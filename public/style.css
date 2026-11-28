@@ -1519,6 +1519,7 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-sg .ic { width: 13px; height: 13px; }
 .oc-sg[data-st="done"] { color: var(--ok); }
 .oc-sg[data-st="bad"] { color: var(--danger); }
+.oc-sg[data-st="bad"] > svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .oc-tool { flex: none; display: grid; place-items: center; width: 12px; height: 15px; margin-left: -2px; color: var(--text-faint); font-style: normal; }
 .oc-tool .ic { width: 11px; height: 11px; }
 .oc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ask); animation: oc-ring 1.8s ease-out infinite; }
