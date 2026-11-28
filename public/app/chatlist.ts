@@ -104,7 +104,7 @@ const tip = (a: Agent) => (a.title ? ` title="${esc(a.title)}" data-tip-cut=".oc
 
 export function ocRow(a: Agent, c: RowCtx): Row {
   const st = stOf(a), subs = subsShown(c, a), here = a.id === c.cur ? ' here' : '';
-  const ak = !c.calm && c.live && st === 'asks' && a.kind === 'chat' && a.ask && has(c, 'answer') && a.id !== c.cur ? `${a.id} ${a.ask.id}` : '';
+  const ak = !c.calm && c.live && st === 'asks' && a.kind === 'chat' && a.ask && has(c, 'answer') ? `${a.id} ${a.ask.id}` : '';
   const open = `data-st="${st}" ${c.attr}="${esc(a.id)}"${tip(a)} role="button" tabindex="0"`;
   let build: (t: boolean) => string;
   if (c.calm) {
