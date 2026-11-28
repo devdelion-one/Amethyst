@@ -29,10 +29,21 @@ export function limitsOfSummary(r: any): AgyLimit[] | null {
   }));
 }
 
-let reading: Promise<AgyLimit[] | null> | null = null;
+let reading: Promise<AgyLimit[] | null> | null = null, updated = 0, updating = false;
+const UPDATE_EVERY = 6 * 3600e3;
 
 export function agyQuota(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<AgyLimit[] | null> {
-  return (reading ||= ask(cmd, pre, env).finally(() => (reading = null)));
+  return (reading ||= ask(cmd, pre, env).finally(() => ((reading = null), update(cmd, pre, env))));
+}
+
+function update(cmd: string, pre: string[], env: NodeJS.ProcessEnv) {
+  if (updating || Date.now() - updated < UPDATE_EVERY) return;
+  updating = true;
+  const p = spawn(cmd, [...pre, 'update'], { cwd: os.homedir(), env, windowsHide: true, stdio: 'ignore' });
+  const done = (ok: boolean) => ((updating = false), ok && (updated = Date.now()));
+  setTimeout(() => p.kill(), 120e3).unref();
+  p.once('error', () => done(false));
+  p.once('exit', (code) => done(code === 0));
 }
 
 async function ask(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<AgyLimit[] | null> {
