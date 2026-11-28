@@ -39,7 +39,7 @@ async function ask(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<
   const port = await freePort().catch(() => 0);
   if (!port) return null;
   const token = crypto.randomUUID();
-  const hub = spawn(cmd, [...pre, '--hub', `--hub-port=${port}`, '--app_data_dir=antigravity-cli', `--csrf_token=${token}`], { cwd: os.homedir(), env, windowsHide: true, stdio: 'ignore' });
+  const hub = spawn(cmd, [...pre, '--hub', `--hub-port=${port}`, '--app_data_dir=antigravity-cli', `--csrf_token=${token}`], { cwd: os.homedir(), env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: '1' }, windowsHide: true, stdio: 'ignore' });
   let gone = false;
   hub.once('error', () => (gone = true));
   hub.once('exit', () => (gone = true));
