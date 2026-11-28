@@ -137,7 +137,8 @@ async function soloGo(kind: string, { more = '', msgs = [], warm = null }: SoloO
   tag(`${kind} window: the app knows ${own || 'none'}`);
   if (own) return void msgs.forEach(([t, d]) => send(t, { win: own, ...d }));
   const m = solos.get(levelKey() + '|' + kind);
-  const n = popWith(levelKey(), kind) || (m && (isOpen(m.n) || Date.now() - m.at < 3000) ? m.n : 0);
+  const fresh = m && Date.now() - m.at < 3000 ? m.n : 0;
+  const n = window.amethyst?.soloFront ? fresh : popWith(levelKey(), kind) || (m && isOpen(m.n) ? m.n : fresh);
   if (n && (await reach(n, [...msgs, ['raise', {}]]))) return;
   const s = warm && (await fromSpare(warm, { pop: true, kind }));
   if (s) return void solos.set(levelKey() + '|' + kind, { n: s, at: Date.now() });
