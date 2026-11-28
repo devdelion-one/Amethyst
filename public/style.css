@@ -669,7 +669,9 @@ body.out-mod .lk:is(a, code, span):not(.miss), body.out-mod .cm-content.pm-mod .
 .act-run .ch-io pre { max-height: none; display: block; mask-image: none; }
 .act-run .ch-io .io-k::after { display: none; }
 .act-pane > .sv-head .ch-mini { flex: none; }
-.ch-ask { display: flex; flex-direction: column; gap: 6px; padding: var(--s2) 10px; border: 0; border-radius: var(--r-lg); background: color-mix(in srgb, var(--ask) 13%, var(--bg)); box-shadow: inset 3px 0 0 var(--ask); }
+.ch-asks { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 40cqh; padding: var(--s1) max(var(--s3), calc((100% - 820px) / 2)) 0; overflow: auto; }
+.ch-asks[hidden] { display: none; }
+.ch-ask { flex: none; display: flex; flex-direction: column; gap: 6px; padding: var(--s2) 10px; border: 0; border-radius: var(--r-lg); background: color-mix(in srgb, var(--ask) 13%, var(--bg)); box-shadow: inset 3px 0 0 var(--ask); }
 .ch-ask:has(.ask-opts) { background: var(--chrome); box-shadow: none; }
 .ch-ask:has(:focus-visible) { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 .ask-h { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--fs-sm); }

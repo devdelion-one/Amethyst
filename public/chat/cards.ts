@@ -17,19 +17,31 @@ type CardsCtx = {
   state: (s: string, cls?: string) => void;
   tools: Map<string, Step>;
   asks: Map<string, Line>;
+  dock: HTMLElement;
   chat: () => string | null | undefined;
   backToEnd: () => void;
   input: { value: string; contains(n: Node | null): boolean };
 };
 
-export function createCards({ line, state, tools, asks, chat, backToEnd, input }: CardsCtx) {
+export function createCards({ line, state, tools, asks, dock, chat, backToEnd, input }: CardsCtx) {
+  function place(html: string) {
+    const mark = line('ch-note', '');
+    mark.hidden = true;
+    const row = document.createElement('div') as Line;
+    row.className = 'ch-ask';
+    row.innerHTML = html;
+    row.mark = mark;
+    dock.append(row);
+    dock.hidden = false;
+    return row;
+  }
   function ask(ev: AskEvent) {
     if (ev.form) return askForm(ev);
     const tc = ev.toolCall || {}, t = tools.get(tc.toolCallId), { q, what, why, input: args } = askCard(ev, t?.data);
     const opts = ev.options.map((o: { kind: string; optionId: string; name: string }, i: number) => `<button type="button" class="${o.kind === 'allow_once' ? 'p' : ''}" data-opt="${esc(o.optionId)}"><span class="n">${i + 1}</span>${esc(o.name)}</button>`).join('');
     const holder = { diffs: (tc.content || []).filter((c: Part) => c.type === 'diff') };
     const files = holder.diffs.map((c: Part) => `<div class="ch-fileline"><span class="ch-file lk-chip lk lk-file" data-chopen="${esc(c.path)}">${icon('file')}${esc(c.path)}</span>${diffBtn(holder, c)}</div>`).join('');
-    const row = line('ch-ask', `<div class="ask-h"><span class="q">${q}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</div><pre class="ask-cmd">${esc(what)}${inputHtml(args)}</pre>${files}<div class="row">${opts}</div>`);
+    const row = place(`<div class="ask-h"><span class="q">${q}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</div><pre class="ask-cmd">${esc(what)}${inputHtml(args)}</pre>${files}<div class="row">${opts}</div>`);
     row.diffs = holder.diffs;
     row.dataset.ask = '';
     row.askId = ev.ask;
@@ -51,7 +63,7 @@ export function createCards({ line, state, tools, asks, chat, backToEnd, input }
         : `<input type="text" autocomplete="off" spellcheck="false" placeholder="${f.other ? 'other: type your own answer' : 'your answer'}">`;
       return `<div class="ask-q" data-k="${esc(f.key)}">${head}${body}</div>`;
     };
-    const row = line('ch-ask', `<div class="ask-h"><span class="why">${esc(message || 'The agent asks')}</span></div>${fields.map(part).join('')}<div class="row"><button type="button" class="p" data-send-answer>send answer</button></div>`);
+    const row = place(`<div class="ask-h"><span class="why">${esc(message || 'The agent asks')}</span></div>${fields.map(part).join('')}<div class="row"><button type="button" class="p" data-send-answer>send answer</button></div>`);
     row.dataset.ask = '';
     row.askId = ev.ask;
     row.what = message || 'a question';
@@ -81,13 +93,16 @@ export function createCards({ line, state, tools, asks, chat, backToEnd, input }
     asks.delete(ev.ask);
     const held = row?.contains(document.activeElement) ? row.closest<HTMLElement>('.chat') : null;
     queueMicrotask(() => held && !held.contains(document.activeElement) && held.focus({ preventScroll: true }));
-    const t = row && tools.get(row.toolId);
+    if (!row) return;
+    const t = tools.get(row.toolId), mark = row.mark;
+    row.remove();
+    dock.hidden = !dock.childElementCount;
     if (t) {
       t.row.hidden = false;
-      row.remove();
-    } else if (row) {
-      row.className = 'ch-note';
-      row.textContent = `${ev.optionId ? 'answered' : 'cancelled'} · ${row.what}`;
+      mark?.remove();
+    } else if (mark) {
+      mark.hidden = false;
+      mark.textContent = `${ev.optionId ? 'answered' : 'cancelled'} · ${row.what}`;
     }
   }
   const optsOf = (row: Line, from?: Element | null) => {

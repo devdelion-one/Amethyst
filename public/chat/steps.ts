@@ -10,7 +10,7 @@ import { pref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
 import { runTime } from '../base/words.ts';
 
-export type Line = HTMLDivElement & { raw?: string; before?: any; qid?: any; diffs?: any[]; askId?: any; what?: string; toolId?: any; fields?: any; t0?: number; raf?: number; imgs?: number; st?: { line: number; seen: Map<string, number>; n: number }; paths?: Map<string, { full: string; dir: boolean | null; at: number } | null | undefined>; from?: string | null; unfolded?: Set<number>; shape?: string; fills?: Fill[]; body?: HTMLElement; res?: HTMLElement; status?: string | null; summary?: string; error?: string; at?: number; waits?: boolean; show?: () => void };
+export type Line = HTMLDivElement & { raw?: string; before?: any; qid?: any; diffs?: any[]; askId?: any; mark?: Line; what?: string; toolId?: any; fields?: any; t0?: number; raf?: number; imgs?: number; st?: { line: number; seen: Map<string, number>; n: number }; paths?: Map<string, { full: string; dir: boolean | null; at: number } | null | undefined>; from?: string | null; unfolded?: Set<number>; shape?: string; fills?: Fill[]; body?: HTMLElement; res?: HTMLElement; status?: string | null; summary?: string; error?: string; at?: number; waits?: boolean; show?: () => void };
 export type Step = { data: any; row: Line; t0: number; t1?: number; t2?: number; out?: string; bg?: boolean; live?: string; ended?: boolean; exit?: number | null; running?: boolean; words?: string[] };
 export type Part = { type: string; path: string; oldText?: string | null; newText?: string | null; content?: { type: string; text: string } };
 

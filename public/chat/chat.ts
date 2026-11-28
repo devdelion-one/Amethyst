@@ -219,6 +219,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     <div class="ch-artifacts" hidden></div>
     <div class="ch-find-at"></div>
     <div class="ch-rules" aria-hidden="true"></div><div class="ch-log"><div class="ch-flow"></div></div><div class="ch-marks" aria-hidden="true"></div><button type="button" class="ch-up" title="${UP_TIP}" hidden>${icon('up')}</button>
+    <div class="ch-asks" hidden></div>
     ${composerHtml({ chat: true })}`;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => el.querySelector<T>(s)!;
 
@@ -285,7 +286,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   const seen = seenWhenPicked(el, () => tab.chat);
   onShut(seen.stop);
 
-  const flow = $('.ch-flow'), jump = $('.ch-jump');
+  const flow = $('.ch-flow'), jump = $('.ch-jump'), dock = $('.ch-asks');
   const st = stick(log, flow, jump, { el, selected: () => isSelected(el), grew: (g: boolean) => marks(g), up: $('.ch-up'), live: () => (busy ? text : null), hold: () => !!pref('chat:holdStart') });
   onShut(() => st.stop());
   const { pin, easeTo, atEnd, toEnd } = st;
@@ -681,7 +682,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     if (atEnd()) pin(true);
   }
 
-  const cards = createCards({ line, state, tools, asks, chat: () => tab.chat, backToEnd, input });
+  const cards = createCards({ line, state, tools, asks, dock, chat: () => tab.chat, backToEnd, input });
 
   function onUpdate(u: AgentUpdate, at?: number) {
     const kind = u.sessionUpdate;
@@ -966,7 +967,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const a = tab.chat ? agents.all.get(tab.chat) : null;
     if (!a?.ask || a.status !== 'asks' || ended || !el.isConnected) return null;
     const row = asks.get(a.ask.id);
-    return row && flow.contains(row) && !row.hidden ? null : a.ask.id;
+    return row && dock.contains(row) && !row.hidden ? null : a.ask.id;
   }
   function missLine(id: string) {
     const row = asks.get(id), kids = [...flow.children] as HTMLElement[];
@@ -1009,6 +1010,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     roots.reset();
     runs = cmdRuns();
     asks.clear();
+    dock.replaceChildren();
+    dock.hidden = true;
     steps = null;
     plan([]);
     artifactsList = [];
