@@ -4,6 +4,7 @@ import { clearedOf, onCleared, setCleared } from '../base/agentlook.ts';
 import { gem } from '../base/kinds.ts';
 import { every } from '../base/life.ts';
 import { page } from '../base/page.ts';
+import { tell } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { cdOf, chipsOf, nameOf, runName } from './subagents.ts';
@@ -135,7 +136,8 @@ function close(chat: string) {
 
 export function openActivity(chat: string | null | undefined, sub: string | null = null, cmd: string | null = null) {
   sub ||= cmd;
-  if (!chat || !(modeOn() || cmdsOn())) return;
+  if (!chat) return;
+  if (!(modeOn() || cmdsOn())) return void tell(document.activeElement || document.body, { title: 'Agent activity is off', line: pref('subagents:on') ? 'Show the Agent activity button in the chat header, or subagents in the lists, to open it.' : 'Turn on "Subagents get their own window and list rows" in Settings, Agents, to open it.' });
   if (OWN) return void import('../app/float.ts').then((f) => f.soloOut(`activity-${chat}`, { more: sub ? `&sub=${encodeURIComponent(sub)}` : '', msgs: sub ? [['actsub', { sub }]] : [], warm: ['claimact', { chat, sub }] }));
   const s = shells.get(chat) || shell(chat);
   raise(s.el);

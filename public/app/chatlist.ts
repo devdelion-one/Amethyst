@@ -80,16 +80,19 @@ const when = (a: Agent, t: boolean) => whenSpan(a, t);
 const xBtn = (a: Agent) => `<button class="oc-x" data-dk-end="${esc(a.id)}" title="Close it\nIt asks where from. Shift+click closes without asking." aria-label="close it">${ICONS.x}</button>`;
 const slotEnd = (a: Agent, t: boolean, time: boolean) => `<span class="oc-slot">${time ? when(a, t) : ''}${xBtn(a)}</span>`;
 const subLine = (a: Agent, s: Sub, t: boolean) => `<div class="oc-sub" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}\nOpens Agent activity: every subagent of this chat.`)}">${slot('working')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
-function subOne(a: Agent, s: Sub, t: boolean) {
-  if (s.status === 'running') return subLine(a, s, t);
-  const bad = s.status === 'failed';
-  return `<div class="oc-sub fin" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}\nOpens Agent activity: every subagent of this chat.`)}">${bad ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
-}
-function finLine(a: Agent, subs: Sub[]) {
+const subDone = (a: Agent, s: Sub, t: boolean, kid = false) =>
+  `<div class="oc-sub fin${kid ? ' kid' : ''}" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}
+${kid ? 'Opens it in Agent activity.' : 'Opens Agent activity: every subagent of this chat.'}`)}">${s.status === 'failed' ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
+const subOne = (a: Agent, s: Sub, t: boolean) => (s.status === 'running' ? subLine(a, s, t) : subDone(a, s, t));
+const finOpen = new Set<string>();
+function finLine(a: Agent, subs: Sub[], t: boolean) {
   const fin = subs.filter((s) => s.status !== 'running');
   if (!fin.length) return '';
-  const bad = fin.filter((s) => s.status === 'failed').length;
-  return `<div class="oc-sub fin" data-oc-sub="${esc(fin[0].id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="Agent activity\nOpens every subagent of this chat.">${bad ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${fin.length} finished${bad ? `, ${bad} failed` : ''}</span></div>`;
+  const bad = fin.filter((s) => s.status === 'failed').length, open = finOpen.has(a.id);
+  const tip = `${fin.length} finished
+${open ? 'Click to fold them away.' : 'Click to list them. Click one to open it in Agent activity.'}`;
+  const line = `<div class="oc-sub fin oc-fin-l${open ? ' open' : ''}" data-oc-fin="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${open}" title="${esc(tip)}">${bad ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${fin.length} finished${bad ? `, ${bad} failed` : ''}</span><i class="oc-cv">${icon('chev')}</i></div>`;
+  return line + (open ? fin.map((s) => subDone(a, s, t, true)).join('') : '');
 }
 function ticks(a: Agent, subs: Sub[]) {
   if (!subs.length) return '';
@@ -118,10 +121,10 @@ export function ocRow(a: Agent, c: RowCtx): Row {
           ? ''
           : c.live
             ? (() => {
-                const lines = run.map((s) => subLine(a, s, t)).join('') + (tight ? '' : finLine(a, subs));
+                const lines = run.map((s) => subLine(a, s, t)).join('') + (tight ? '' : finLine(a, subs, t));
                 return lines ? `<div class="oc-subs">${lines}</div>` : '';
               })()
-            : `<div class="oc-subs">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs)}</div>`;
+            : `<div class="oc-subs">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs, t)}</div>`;
       return `<div class="${cls}" ${open}>${eye}${topic(a)}${tray}</div>`;
     };
   }
@@ -284,6 +287,11 @@ export function createChatList(o: ListOpts) {
     markHere();
   }
 
+  function foldFin(id: string) {
+    if (!finOpen.delete(id)) finOpen.add(id);
+    paint();
+    el.querySelector<HTMLElement>(`[data-oc-fin="${CSS.escape(id)}"]`)?.focus();
+  }
   function click(e: MouseEvent) {
     const t = e.target as HTMLElement;
     if (!el.contains(t) || t.closest('.dk-ask')) return false;
@@ -291,6 +299,8 @@ export function createChatList(o: ListOpts) {
     if (nb) return o.newChat(nb), true;
     const ans = t.closest<HTMLElement>('[data-oc-ans]');
     if (ans) return o.open(ans.dataset.ocAns!), true;
+    const fin = t.closest<HTMLElement>('[data-oc-fin]');
+    if (fin) return foldFin(fin.dataset.ocFin!), true;
     const sub = t.closest<HTMLElement>('[data-oc-sub]');
     if (sub) return o.sub(sub.dataset.ocOf!, sub.dataset.ocSub!), true;
     const rb = t.closest<HTMLElement>('[data-dk-mark], [data-dk-end]');
@@ -308,10 +318,11 @@ export function createChatList(o: ListOpts) {
   function key(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
     if (!el.contains(t) || t.closest('.dk-ask') || (e.key !== 'Enter' && e.key !== ' ')) return false;
-    const r = t.closest<HTMLElement>(`[${attr}]`), s = t.closest<HTMLElement>('[data-oc-sub]');
-    if (!r && !s) return false;
+    const r = t.closest<HTMLElement>(`[${attr}]`), s = t.closest<HTMLElement>('[data-oc-sub]'), f = t.closest<HTMLElement>('[data-oc-fin]');
+    if (!r && !s && !f) return false;
     e.preventDefault();
-    if (s) o.sub(s.dataset.ocOf!, s.dataset.ocSub!);
+    if (f) foldFin(f.dataset.ocFin!);
+    else if (s) o.sub(s.dataset.ocOf!, s.dataset.ocSub!);
     else o.open(r!.getAttribute(attr)!);
     return true;
   }
