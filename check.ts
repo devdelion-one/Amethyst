@@ -543,7 +543,8 @@ const RAW_WRITE_DEBT: Record<string, number> = {
   'server/ue/link.ts': 1, 'server/ue/engines.ts': 1, 'desktop/hitch.ts': 1, 'desktop/update.ts': 1,
 };
 const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
-  'server.ts': { n: 2, why: "the user's own files" },
+  'server/base/disk.ts': { n: 1, why: "the user's own files" },
+  'server/base/ext.ts': { n: 1, why: "the user's own files" },
   'server/base/util.ts': { n: 2, why: 'replace and replaceSync themselves' },
   'desktop/main.ts': { n: 1, why: 'its own replaceSync' },
   'server/chat/agents.ts': { n: 2, why: 'a handoff written once under a new name' },
