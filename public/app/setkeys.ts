@@ -3,6 +3,7 @@ import { keyWords, labelFor } from '../base/keycap.ts';
 import { page } from '../base/page.ts';
 import { chatOn, pref } from '../base/prefs.ts';
 import { setSave } from '../base/util.ts';
+import { AGENTS as ALL } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { PROG } from '../terminal/qterm.ts';
 import { modelKeys, optFor, seenModels, setModelKey } from './composer.ts';
@@ -15,7 +16,7 @@ type Opt = { value: string; name: string };
 
 export const KEYS_LEAD = 'Click a key, then press the new one. Esc keeps the old key and Backspace clears it. Press ? anywhere to see every key.';
 
-const AGENTS: [string, string][] = [['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']];
+const AGENTS: [string, string][] = ALL.map((a) => [a.id, a.word]);
 const at = (key: string): At => ({ key, place: 'keys', on: () => true });
 const NO_KEY = 'No key is set.';
 const setTo = (ids: string[]) => {

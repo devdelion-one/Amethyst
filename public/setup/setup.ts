@@ -2,10 +2,11 @@ import { ask, offClasses, popMenu } from '../base/controls.ts';
 import { api, atLaunch, levelKey } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
 import { $, setSave, showErr, store, baseName } from '../base/util.ts';
+import { AGENTS as ALL } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, onPref } from '../base/prefs.ts';
 
-const AGENTS = [['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']];
+const AGENTS = ALL.map((a) => [a.id, a.word]);
 const U: { key: string | null; info: any; agent: string } = { key: null, info: null, agent: store.get('setup:agent', 'claude') };
 const panel = $('#setup');
 const shown = () => {

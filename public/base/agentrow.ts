@@ -1,6 +1,7 @@
 import { every } from './life.ts';
 import { onPref, pref, PREFS } from './prefs.ts';
 import { showErr, sinceShort, store, shortAgent } from './util.ts';
+import { agentOf } from './agents.ts';
 import { esc } from './text.ts';
 import { busyNow, gem, workCorner, workGem } from './kinds.ts';
 import { clearedOf, codeOf, markOf, providerOf } from './agentlook.ts';
@@ -67,7 +68,7 @@ every(1000, () => {
   for (const e of ticks) put(e, runTime(Math.max(0, Math.round((Date.now() - +e.dataset.from!) / 1000))));
 });
 const WAITING = new Set(['idle', 'done', 'asks']);
-const keepsCache = (a: { kind?: string; program?: string; status?: string }) => a.kind === 'chat' && a.program === 'claude' && WAITING.has(a.status || '');
+const keepsCache = (a: { kind?: string; program?: string; status?: string }) => a.kind === 'chat' && !!agentOf(a.program)?.cacheNotice && WAITING.has(a.status || '');
 const coolOf = (at: number, now = Date.now()) => (!pref('cache:color') ? '' : now - at >= 60 * 60e3 ? 'gone' : now - at >= 45 * 60e3 ? 'soon' : '');
 const COOL_TIP: Record<string, string> = {
   soon: "Cache runs out soon\nThis chat's cache lasts an hour after its last turn. A message after that costs more.",
@@ -95,7 +96,7 @@ export async function cacheFlip(a: Agent, over: HTMLElement | null) {
   a.cacheOff = !res.cacheWarn;
   tell(over, { title: res.cacheWarn ? 'Cache notices on for this chat' : 'No cache notices for this chat', ms: 2000, ok: true });
 }
-const cacheShows = (a: Agent | null | undefined): a is Agent => !!a && a.kind === 'chat' && a.program === 'claude' && a.status !== 'ended' && !!pref('cache:notice');
+const cacheShows = (a: Agent | null | undefined): a is Agent => !!a && a.kind === 'chat' && !!agentOf(a.program)?.cacheNotice && a.status !== 'ended' && !!pref('cache:notice');
 const cacheWords = (a: Agent) => (a.cacheOff ? { label: 'cache notices for this chat', tip: "No notice comes before this chat's cache runs out. Click to get one again, 15 minutes before." } : { label: 'no cache notices for this chat', tip: "A notice comes 15 minutes before this chat's cache runs out. Click to stop it for this chat." });
 export const cacheOpt = (a: Agent | null | undefined) => (cacheShows(a) ? topRow(!a.cacheOff, `data-cache-on title="${esc("Cache notices for this chat\nTicked, a notice comes 15 minutes before this chat's cache runs out. Unticked, none comes for this chat.")}"`, icon('history'), 'cache notices for this chat') : '');
 export const cacheRow = (a: Agent) => {

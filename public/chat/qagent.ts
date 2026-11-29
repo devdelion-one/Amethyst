@@ -10,7 +10,7 @@ import { chatOn, chatsOn, onPref, pref, PREFS } from '../base/prefs.ts';
 import { agentShort, pinnedAt, pinOf, ringSvg, setPin } from '../base/agentmenu.ts';
 import { agents, endAgent, onAgents, started } from '../base/stream.ts';
 import { openQuick } from '../app/tabs.ts';
-import { $, agentName, AM, chatProgram, chatTabOf, store, uid } from '../base/util.ts';
+import { $, agentName, AM, CHATS, chatProgram, chatTabOf, store, uid } from '../base/util.ts';
 import { heldElsewhere, hold, on, onHeld, popWith, send, SOLO, WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
 import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, paintHead, toolsSlot } from '../app/chathead.ts';
@@ -26,7 +26,6 @@ type Cur = { key: string; program: any; tab: QTab; view: ReturnType<typeof creat
 type QWin = { el: HTMLElement; body: HTMLElement; pj: HTMLElement; cur: Cur | null; fr: any };
 
 export const QAKEY = 'quickAgent';
-const AGENTS = [['claude', 'use your Claude sign-in'], ['codex', 'use your Codex CLI sign-in'], ['antigravity', 'use your Antigravity CLI sign-in'], ['cursor', 'use your Cursor CLI sign-in'], ['copilot', 'use your GitHub Copilot CLI sign-in'], ['grok', 'use your Grok CLI sign-in']];
 
 const state = () => store.get('qagent', { open: false });
 const QA_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, bench: false, closeTip: 'close the chat: it asks whether to end it, or move it to Orchestration (it keeps running there)', where: 'Quick Agent' };
@@ -126,8 +125,8 @@ function chooser() {
     const mine = cur === p, tip = mine ? `Unpin ${agentShort(p)}&#10;A new quick chat asks which agent again.` : `Pin ${agentShort(p)}&#10;A new quick chat starts with ${agentShort(p)}, without asking.`;
     return `<button class="am-pin qa-pin${mine ? ' on' : ''}" data-qapin="${p}" title="${tip}" data-tip-set="agents" aria-label="${mine ? 'unpin' : 'pin ' + agentShort(p)}" aria-pressed="${mine}">${ringSvg(mine)}</button>`;
   };
-  const row = ([p, tip]: string[]) => `<div class="qa-row"><button class="qa-opt" data-qa="${p}"><i>${gem('ai')}</i><span class="qa-t"><span class="nm">${agentName(p)}</span><span class="d">${tip}</span></span></button>${ring(p)}</div>`;
-  w!.body.innerHTML = `<div class="qa-pick"><div class="qa-card"><span class="qa-h">which agent?</span><div class="qa-list">${AGENTS.filter(([p]) => chatOn(p)).map(row).join('')}</div><div class="qa-foot"><button class="qa-set" data-qaset>change it in settings</button></div></div></div>`;
+  const row = ([p, , tip]: string[]) => `<div class="qa-row"><button class="qa-opt" data-qa="${p}"><i>${gem('ai')}</i><span class="qa-t"><span class="nm">${agentName(p)}</span><span class="d">${tip}</span></span></button>${ring(p)}</div>`;
+  w!.body.innerHTML = `<div class="qa-pick"><div class="qa-card"><span class="qa-h">which agent?</span><div class="qa-list">${CHATS.filter(([p]) => chatOn(p)).map(row).join('')}</div><div class="qa-foot"><button class="qa-set" data-qaset>change it in settings</button></div></div></div>`;
   w!.body.querySelector('.qa-pick')!.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('[data-qaset]')) return toSettings();
     const pin = (e.target as HTMLElement).closest<HTMLElement>('[data-qapin]');

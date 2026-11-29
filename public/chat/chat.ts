@@ -32,7 +32,8 @@ import { record } from '../base/undo.ts';
 import { CHAT_SIZES, lookOf } from '../base/theme.ts';
 import { every } from '../base/life.ts';
 import { cmdRuns, subagents } from './subagents.ts';
-import type { AgentUpdate, Artifact, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
+import type { AgentCan, AgentUpdate, Artifact, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
+import { AGENT_IDS, tabAgent } from '../base/agents.ts';
 import { modelTip, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
@@ -460,6 +461,8 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   }
   el.showModel = showModel;
   const lastKey = () => (agentOf(tab) === 'claude' ? pid() : `${agentOf(tab)}:${pid()}`);
+  let live: { type: string; can: AgentCan } | null = null;
+  const can = (): AgentCan => (live?.type === tab.type ? live.can : tabAgent(tab.type).can);
   async function setSwitch(key: string, value: string) {
     if (starter?.extras().some((p) => p.key === key)) return starter.pick(key, value), true;
     if (starter && !ready) {
@@ -546,7 +549,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     b.before = lastAi;
     const lines = ctx?.lines ? ` · ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
-    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${tab.type === 'codex' ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
+    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
     return b;
   }
@@ -760,7 +763,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
         closeSteps();
         modes = ev.modes ?? null;
         setConfigs(ev.configOptions);
-        [...el.querySelectorAll('[data-ch="history"]'), ...bar.querySelectorAll('[data-ch="history"]')].forEach((h) => ((h as HTMLElement).hidden = !ev.canList));
+        if (ev.can) live = { type: tab.type, can: ev.can };
+        [...el.querySelectorAll('[data-ch="history"]'), ...bar.querySelectorAll('[data-ch="history"]')].forEach((h) => ((h as HTMLElement).hidden = !can().list));
         const si = bar.querySelector<HTMLElement>('[data-ch="signin"]');
         if (si) {
           si.title = signTip(ev.auth?.line || '');
@@ -1180,7 +1184,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     return done;
   }
 
-  const rewind = createRewind({ tab: () => tab, name: () => name, busy: () => busy, rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id) });
+  const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id) });
   const stopTurn = () => tab.chat && api('POST', '/api/agent/send', { id: tab.chat, cancel: true }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;
@@ -1253,12 +1257,11 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     if (row?.dataset.ch === 'swap') swapHover = window.setTimeout(() => swapMenu(row, true), 200);
   });
 
-  const AGENT_IDS = ['claude', 'codex', 'antigravity', 'cursor', 'copilot', 'grok'];
   let swapping = false;
   function paintAgent() {
     name = nameOf(tab);
     $('.ch-name span').textContent = name;
-    el.querySelectorAll<HTMLElement>('[data-ch="signin"]').forEach((b) => (b.hidden = tab.type === 'codex'));
+    el.querySelectorAll<HTMLElement>('[data-ch="signin"]').forEach((b) => (b.hidden = !tabAgent(tab.type).signIn.pill));
     const si = bar.querySelector<HTMLElement>('[data-ch="signin"]');
     if (si) si.title = signinTip(name);
     el.querySelector('.cm-content')?.setAttribute('aria-label', `message to ${name}`);
@@ -1436,7 +1439,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     });
   }
 
-  const hist = pastChatsPopup({ el, tab: () => tab, pid, input, blank: () => !flow.querySelector('.ch-msg') && !composer.value().trim(), openBeside: (s: Earlier) => openBeside(s), restart: (r: string | null) => restart(r), retitle: (t: string) => ((named = true), titled(t)) });
+  const hist = pastChatsPopup({ el, tab: () => tab, can, pid, input, blank: () => !flow.querySelector('.ch-msg') && !composer.value().trim(), openBeside: (s: Earlier) => openBeside(s), restart: (r: string | null) => restart(r), retitle: (t: string) => ((named = true), titled(t)) });
   onShut(hist.shut);
 
   const composer = createComposer($('.ch-input'), {

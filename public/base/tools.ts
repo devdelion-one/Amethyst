@@ -1,8 +1,7 @@
 import { esc } from './text.ts';
+import { AGENTS, agentOf } from './agents.ts';
 
 const svg = (d: string) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
-
-const TOOL_WORD: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
 
 export const TOOL_IC: Record<string, string> = {
   claude: svg('<path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/>'),
@@ -14,7 +13,7 @@ export const TOOL_IC: Record<string, string> = {
 };
 
 const toolTip = (program: string, model?: string) => {
-  const word = TOOL_WORD[program] || TOOL_WORD.claude;
+  const word = (agentOf(program) || AGENTS[0]).word;
   if (!model) return word;
   const [name, effort] = model.split(' · ');
   return `${word}\n${effort ? `${name}, ${effort} effort` : name}`;

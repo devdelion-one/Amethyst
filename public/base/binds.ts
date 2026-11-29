@@ -1,4 +1,5 @@
 import { store } from './util.ts';
+import { AGENTS } from './agents.ts';
 import { upFirst } from './words.ts';
 
 type Keyish = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean };
@@ -85,7 +86,7 @@ export const BINDS = [
   ['newWorkspace', 'more', 'New workspace', 'w', 'plain'],
   ['archive', 'more', 'Archive what is open', 'delete', 'plain'],
   ['sheet', 'more', 'Show every key', '?', 'plain'],
-  ...[['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']].flatMap(([a, name]) => [1, 2, 3, 4, 5].map((n) => [`model.${a}.${n}`, 'agents and terminals', `Model key ${n} in a ${name} chat`, `alt+${n}`])),
+  ...AGENTS.flatMap(({ id: a, word: name }) => [1, 2, 3, 4, 5].map((n) => [`model.${a}.${n}`, 'agents and terminals', `Model key ${n} in a ${name} chat`, `alt+${n}`])),
 ];
 const UE_ONLY = 'Only while Unreal Engine 5 support is on.', ANYWHERE = 'It works from anywhere in a project.', IN_BOX = "It works in a chat's message box.", BP = 'On the cursor line of a C or C++ file.';
 const NOTES: Record<string, string> = {

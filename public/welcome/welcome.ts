@@ -2,6 +2,7 @@ import { api, atLaunch, S } from '../base/model.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
 import { ago, CHATS, showErr, folderName, shortAgent } from '../base/util.ts';
+import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { notify, tell } from '../base/notify.ts';
@@ -21,7 +22,6 @@ type Found = { path: string; agents: string[]; last: number };
 type Engine = { id: string; dir: string; from?: string };
 type Place = { key: string; name: string; path: string; draft: boolean };
 
-const MARK: Record<string, [string, string]> = { claude: ['✳', '#d97757'], codex: ['◎', ''], antigravity: ['▲', '#7aa7ff'], cursor: ['◆', '#a3a3a3'], copilot: ['⬢', '#8b7bd8'], grok: ['✦', '#e0a96d'] };
 const FRESH = 60 * 24 * 3600e3;
 const desk = window.amethyst;
 
@@ -63,7 +63,7 @@ function agentRows() {
   const last = chatsOn().length === 1;
   return agents
     .map((a) => {
-      const [m, c] = MARK[a.id] || ['•', ''], name = shortAgent(a.name), can = Object.hasOwn(MARK, a.id), on = !can || chatOn(a.id), lock = can && on && last;
+      const [m, c] = agentOf(a.id)?.mark || ['•', ''], name = shortAgent(a.name), can = !!agentOf(a.id), on = !can || chatOn(a.id), lock = can && on && last;
       const tip = lock ? `${name}: in use\nAt least one agent stays on.` : on ? `${name}: in use\n${name} shows in every new agent menu, tile and picker. Click to hide it from all of them.` : `${name}: off\n${name} is hidden from every new agent menu, tile and picker. Click to use it ${a.version ? 'again' : 'once it is installed'}.`;
       const sw = can ? `<button class="wl-sw${on ? ' on' : ''}" data-wl-agent="${esc(a.id)}" role="switch" aria-checked="${on}" aria-label="use ${esc(name)}" title="${esc(tip)}" data-tip-icon="agent"${lock ? ' aria-disabled="true"' : ''}></button>` : '<span></span>';
       const st = a.version ? `<span class="wl-ok">✓ found${a.id === 'claude' ? '' : ' · ' + esc(a.version)}</span>` : '<span class="wl-dim">not found</span>';

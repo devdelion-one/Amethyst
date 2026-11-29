@@ -6,6 +6,7 @@ import { refuse, tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { DECLINED, record, undoer } from '../base/undo.ts';
 import type { Line } from './steps.ts';
+import type { AgentCan } from '../base/types.ts';
 import { andList, upFirst } from '../base/words.ts';
 
 type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean };
@@ -14,6 +15,7 @@ type RewindRec = { to: string | null | undefined; orig: string | null; session: 
 type RewindItem = { path: string; tick: boolean; how: string; why?: string; clash?: boolean };
 type RewindCtx = {
   tab: () => { type: string; chat?: string | null };
+  can: () => AgentCan;
   name: () => string;
   busy: () => boolean;
   rewound: (resume: string | null, box: Line) => Promise<void>;
@@ -69,13 +71,13 @@ undoer('rewind', {
   },
 });
 
-export function createRewind({ tab, name, busy, rewound, put, focus, from }: RewindCtx) {
+export function createRewind({ tab, can, name, busy, rewound, put, focus, from }: RewindCtx) {
   async function rewind(box: Line, over: Element = box) {
-    if (tab().type === 'codex') return refuse(over, { title: `${name()} chats can't go back` });
+    if (!can().rewind) return refuse(over, { title: `${name()} chats can't go back` });
     if (busy()) return refuse(over, { title: `${name()} is working`, line: 'Stop it first, then go back' });
     const id = tab().chat;
     const plan = pref('rewind:files') ? await api('POST', '/api/agent/rewind', { id, messageId: box.before || null }).catch((e) => ({ none: e.message })) : { none: 'Bring files back when you go back in a chat is off, in Settings, Agents and chat, Providers and tools.' };
-    const copied = (tab().type === 'antigravity' || tab().type === 'cursor' || tab().type === 'copilot' || tab().type === 'grok') && !!box.before, short = shortAgent(name());
+    const copied = !can().fork && !!box.before, short = shortAgent(name());
     const base = `The chat goes on from before it, with the message in the text box to change and send.${copied ? ` ${name()} can't cut its own chat, so it goes on as a new ${name()} chat that is given the messages before this one.` : ''}`;
     const items: RewindItem[] = plan.items || [];
     const unsure = items.filter((x) => !x.tick).length;

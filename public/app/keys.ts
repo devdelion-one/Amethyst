@@ -26,6 +26,7 @@ import { activeGroup, browserInView, chats, closeActive, nextEditor, nthTab, pic
 import { col } from '../base/theme.ts';
 import { redo, redoIn, undo, undoIn } from '../base/undo.ts';
 import { $, CHATS, inText, isChatTab, pointerNow, showErr } from '../base/util.ts';
+import { AGENT_IDS } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { clearSearch, lastWorkspace, render } from './views.ts';
 import { DEFAULT, gem, NAME } from '../base/kinds.ts';
@@ -114,7 +115,7 @@ function topGroups(all = false): any[][] {
     bk('modelPrevKey'),
     bk('micKey'),
     bk('railKey'),
-    ...[['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']].filter(([a]) => all || chatOn(a)).flatMap(([a]) => [1, 2, 3, 4, 5].map((n) => bk(`model.${a}.${n}`))),
+    ...AGENT_IDS.filter((a) => all || chatOn(a)).flatMap((a) => [1, 2, 3, 4, 5].map((n) => bk(`model.${a}.${n}`))),
     bk('quoteKey'),
     bk('noteKey'),
     bk('clearKey'),

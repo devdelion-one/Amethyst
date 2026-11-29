@@ -11,6 +11,7 @@ import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse, tell } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { setSave, showErr, store, baseName, folderName } from '../base/util.ts';
+import { AGENTS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
@@ -78,10 +79,9 @@ const firstLine = (s: string) => {
   const t = s.replace(/\s+/g, ' ').trim(), m = /^.{20,200}?[.!?](?=\s|$)/.exec(t);
   return m ? m[0] : t.length > 200 ? t.slice(0, 199) + '…' : t;
 };
-const perAgent = (name: string, agent: string) => (agent === 'claude' ? name : `${name}.${agent}`);
 export const modelKeys = (agent = 'claude'): { model: string; effort: string }[] => {
   const mine = store.get(perAgent('modelKeys', agent), []);
-  return KEY_DEFAULTS[agent as keyof typeof KEY_DEFAULTS].map((d, i) => ({ ...d, ...mine[i] }));
+  return (KEY_DEFAULTS[agent as keyof typeof KEY_DEFAULTS] || []).map((d, i) => ({ ...d, ...mine[i] }));
 };
 export function setModelKey(agent: string, i: number, part: string, value: string) {
   const keys = modelKeys(agent);
@@ -107,7 +107,7 @@ onPref('chrow:chips', hideChips);
 onPref('chat:hint', () => document.querySelectorAll<HTMLElement & { fitHint?: () => void }>('.ch-input').forEach((f) => f.fitHint?.()));
 onPref('effort:look', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
 onPref('chat:shrinkRow', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
-const LV_SLOTS: Record<string, number> = { claude: 5, codex: 6, antigravity: 5, cursor: 5, copilot: 5, grok: 5 }, LV_WORDS = ['Default', 'Low', 'Medium', 'High', 'Xhigh', 'Max', 'none'];
+const LV_SLOTS: Record<string, number> = Object.fromEntries(AGENTS.map((a) => [a.id, a.effortSlots])), LV_WORDS = ['Default', 'Low', 'Medium', 'High', 'Xhigh', 'Max', 'none'];
 const CR_W = 8, CR_H = 14, CR_LOW = 7;
 const crystal = (i: number, n: number) => {
   if (pref('effort:look') !== 'crystals') {
@@ -123,7 +123,7 @@ export const optFor = (options: Opt[], want: string) => want && (options.find((o
 
 const TONE: Record<string, string> = { acceptEdits: 'accent', 'accept-edits': 'accent', plan: 'ok', sandbox: 'ok', auto: 'accent', bypassPermissions: 'danger', 'skip-permissions': 'danger', force: 'danger', autopilot: 'danger', 'allow-all': 'danger', 'always-approve': 'danger' };
 const DELIBERATE = new Set(['bypassPermissions', 'skip-permissions', 'sandbox', 'force', 'autopilot', 'allow-all', 'always-approve']);
-const SHORT: Record<string, string> = { acceptEdits: 'Edit auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', sandbox: 'Sandbox', 'allow-all': 'Allow all', 'always-approve': 'Always approve', claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
+const SHORT: Record<string, string> = { acceptEdits: 'Edit auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', sandbox: 'Sandbox', 'allow-all': 'Allow all', 'always-approve': 'Always approve', ...Object.fromEntries(AGENTS.map((a) => [a.id, a.word])) };
 const MODE_TEXT: Record<string, Partial<Opt>> = {
   default: { description: 'Asks before every change' },
   acceptEdits: { name: 'Edit automatically', description: 'Edits freely, asks before commands' },

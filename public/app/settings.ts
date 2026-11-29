@@ -25,6 +25,7 @@ import { shows } from './tabs.ts';
 import { UE_LEAD, ueHtml } from './setue.ts';
 import { loadVoice, MODEL_NAME, voiceGet, voiceNow, voiceRemove } from './voice.ts';
 import { $, setSave, showErr, store } from '../base/util.ts';
+import { isAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { seenUpdate, tellUpdate, updateClick } from './update.ts';
 import { DOCS_LEAD, docsHtml, UPD_LEAD, updHtml } from './setupd.ts';
@@ -79,8 +80,6 @@ function card(title: string, rows: string, attrs = '') {
   return `<div class="box set-grp${cls}"${attrs}><span class="bt">${title}</span>${rows}${more}</div>`;
 }
 
-const AGENT_NAME: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
-const isChatKey = (c: unknown) => typeof c === 'string' && Object.hasOwn(AGENT_NAME, c);
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
 
@@ -100,7 +99,7 @@ function prefRow(key: string) {
   const e = PREFS[key], v = pref(key), at = `data-pref="${key}"`, name = nameOf(e);
   const o: RowOpts = { desc: descOf(e), rs: 'p:' + key, on: isChanged(key), attrs: ` data-row="${esc(key)}"`, cls: [e.under && 'set-under', e.under && !pref(e.under) && 'set-off', e.adv && 'set-adv'].filter(Boolean).join(' ') };
   if (e.choices) {
-    const list = e.choices.filter(([c]) => !isChatKey(c) || chatOn(c as string));
+    const list = e.choices.filter(([c]) => !isAgent(c) || chatOn(c));
     const ctl = list.length > 4
       ? `<select ${at} data-pref-sel aria-label="${esc(name)}">${[...list, ...(list.some(([c]) => c === v) ? [] : [[v, v]])].map(([c, label, tip]) => `<option value="${esc(JSON.stringify(c))}" ${c === v ? 'selected' : ''}${tip ? ` title="${esc(choiceTip(label, tip))}"` : ''}>${esc(String(label))}</option>`).join('')}</select>`
       : seg(list.map(([c, label, tip]) => chip(v === c, `${at} data-pref-v="${esc(JSON.stringify(c))}"${tip ? ` title="${esc(choiceTip(label, tip))}"` : ''}`, esc(String(label)))).join(''));

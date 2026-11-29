@@ -5,6 +5,7 @@ import { page } from '../base/page.ts';
 import { allLimits, limitsOf, limitsRead, notify, tell, watchLimits } from '../base/notify.ts';
 import { chatOn, isOff, onPref, pref, setPref } from '../base/prefs.ts';
 import { $, AM, store } from '../base/util.ts';
+import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { WIN } from '../base/windows.ts';
@@ -359,7 +360,7 @@ function paintButton(el: HTMLElement = btn, cfg = cfgOf(el)) {
   if (!REPORTS.includes(a)) {
     el.classList.add('none');
     el.innerHTML = `${name}<span class="um-none">no limits</span>`;
-    el.title = `${AGENT_WORD[a]}\n${AGENT_WORD[a]} reports no limits. Claude, Codex and Antigravity do: turn one on in Settings to see its limits here.\n\nClick for usage and limits.`;
+    el.title = `${agentWord(a)}\n${agentWord(a)} reports no limits. Claude, Codex and Antigravity do: turn one on in Settings to see its limits here.\n\nClick for usage and limits.`;
     return;
   }
   el.classList.remove('none');
@@ -373,7 +374,7 @@ function paintButton(el: HTMLElement = btn, cfg = cfgOf(el)) {
   el.innerHTML = `${name}<span class="um-rows">${rows}</span>`;
   const line = (l: Lim | undefined, name: string) => (l ? `${limitName(l)}: ${nowPct(l)}%${l.resets ? ', ' + (l.resets < Date.now() ? 'has reset' : `${resetLine(l.resets)}, ${leftWords(l.resets)}`) : ''}.` : `${name}: not read yet.`);
   const how = `Click for usage and limits${got.length > 1 ? ', or scroll to switch agent' : ''}.`;
-  el.title = `${AGENT_WORD[a]}\n${line(lims[0], 'Current session')}\n${line(lims[1], 'Weekly limit')}\n\n${how}`;
+  el.title = `${agentWord(a)}\n${line(lims[0], 'Current session')}\n${line(lims[1], 'Weekly limit')}\n\n${how}`;
 }
 const paintButtons = () => allButtons().forEach((el) => paintButton(el));
 const SAMPLE: Acct = { id: 'default', signedIn: true, email: 'you', plan: 'max' };
@@ -387,11 +388,10 @@ export const usageHeadPic = () => topBar(popOn());
 export const usageAcctPic = () => `<div class="uw-head"><span>Claude Agent</span><span class="uw-sw">${acctChip(inUse() || SAMPLE)}</span><small></small></div>`;
 export const usageWakePic = () => `<div class="uw-pane"><div class="uw-ph"><b>${esc(userOf(inUse() || SAMPLE))}</b></div><div class="uw-pfoot"><button class="uw-wake" data-uw-wake="pic">Start</button><button class="primary uw-go">Switch</button></div></div>`;
 
-const ORDER = ['claude', 'codex', 'antigravity', 'cursor', 'copilot', 'grok'], REPORTS = ['claude', 'codex', 'antigravity'];
-const AGENT_WORD: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
+const REPORTS = AGENTS.filter((a) => a.reportsLimits).map((a) => a.id);
 const PICK = 'usage:agent' + (AM > 1 ? ':' + AM : '');
 function meterAgents() {
-  const on = ORDER.filter(chatOn), lims = allLimits() as any[];
+  const on = AGENT_IDS.filter(chatOn), lims = allLimits() as any[];
   return { on, got: on.filter((a) => lims.some((l) => l.agent === a)) };
 }
 function shownAgent(el: HTMLElement = btn): string {
@@ -428,7 +428,7 @@ function wireButton(el: HTMLElement) {
     e.preventDefault();
     const { got } = meterAgents();
     if (got.length < 2) {
-      if (!toldOne) tell(el, { title: got.length ? `Only ${AGENT_WORD[got[0]]} reports limits here` : 'No agent here reports limits', line: 'Claude, Codex and Antigravity report them; turn two of them on in settings to switch between them', ms: 3000 });
+      if (!toldOne) tell(el, { title: got.length ? `Only ${agentWord(got[0])} reports limits here` : 'No agent here reports limits', line: 'Claude, Codex and Antigravity report them; turn two of them on in settings to switch between them', ms: 3000 });
       toldOne = true;
       return;
     }
@@ -551,7 +551,6 @@ function draw() {
 }
 
 const popOn = () => store.get('usage:pop', false);
-const AGENTS = { claude: 'Claude Agent', codex: 'Codex Agent', antigravity: 'Antigravity Agent' };
 function popSteps() {
   if (WIN !== 1) return;
   const told = store.get('limits.told' + (AM > 1 ? ':' + AM : ''), {});
@@ -565,7 +564,7 @@ function popSteps() {
     if (step < before || !popOn() || !chatOn(l.agent)) continue;
     const reset = l.resets ? ' · ' + resetLine(l.resets) : '';
     const text = `${limitName(l)} ${step >= 100 ? '100% used, limit reached' : pct + '% used'}${reset}`;
-    const who = (AGENTS as Record<string, string>)[l.agent] || l.agent, here = () => notify(`<b>${esc(who)}</b> · ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
+    const ag = agentOf(l.agent), who = ag?.reportsLimits ? ag.name : l.agent, here = () => notify(`<b>${esc(who)}</b> · ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
     Promise.resolve(window.amethyst?.forgetToast?.({ text: `${who} · ${text}`, from: 'usage' })).then((card) => card === true || here(), here);
   }
   if (changed) store.set('limits.told' + (AM > 1 ? ':' + AM : ''), told);
@@ -806,7 +805,7 @@ buttonMenu('.st-usage', {
     if (!cfgOf(el).meter || got.length < 2) return undefined;
     return ['agent', got.map((a) => {
       const s = meterLims(a)[0];
-      return `<button class="mi pick chk tb-row${a === cur ? ' on' : ''}" data-bm="agent" data-ag="${a}" title="${esc(`${AGENT_WORD[a]}\nShows ${AGENT_WORD[a]}'s limits in the bars.\n\nScrolling over the bars does the same.`)}"><i class="tb-ic">${icon('agent')}</i><span class="nm">${AGENT_WORD[a]}</span>${s ? chip(`${nowPct(s)}%`) : ''}</button>`;
+      return `<button class="mi pick chk tb-row${a === cur ? ' on' : ''}" data-bm="agent" data-ag="${a}" title="${esc(`${agentWord(a)}\nShows ${agentWord(a)}'s limits in the bars.\n\nScrolling over the bars does the same.`)}"><i class="tb-ic">${icon('agent')}</i><span class="nm">${agentWord(a)}</span>${s ? chip(`${nowPct(s)}%`) : ''}</button>`;
     }).join('')];
   },
   pick: (b, el) => {

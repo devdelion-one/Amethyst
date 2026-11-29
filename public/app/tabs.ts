@@ -11,6 +11,7 @@ import { col } from '../base/theme.ts';
 import { agents } from '../base/stream.ts';
 import { record, resave, undoer } from '../base/undo.ts';
 import { sortOf } from '../base/files.ts';
+import { AGENTS } from '../base/agents.ts';
 import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, showErr, store, uid, baseName, shortAgent } from '../base/util.ts';
 import { beside, without } from '../base/split.ts';
 import { busyNow, gem, workCorner, workGem } from '../base/kinds.ts';
@@ -77,12 +78,7 @@ export const TYPES: Record<string, TabKind> = {
   inbox: { label: 'INBOX', gem: 'inbox', one: true, what: 'every file in the inbox' },
   list: { label: 'list', gem: 'folder', one: true, key: '2', what: 'everything, as boxes of rows' },
   archive: { label: 'archive', gem: 'archive', one: true, key: '4', what: 'archived things, to bring back' },
-  ai: { label: 'Claude Agent', gem: 'ai', what: 'an AI agent that works in this project with you' },
-  codex: { label: 'Codex Agent', gem: 'ai', what: 'Codex in this project, with its own account and permissions' },
-  antigravity: { label: 'Antigravity Agent', gem: 'ai', what: 'Antigravity in this project, with its own account and permissions' },
-  cursor: { label: 'Cursor Agent', gem: 'ai', what: 'Cursor in this project, with its own account and permissions' },
-  copilot: { label: 'Copilot Agent', gem: 'ai', what: 'GitHub Copilot in this project, with its own account and permissions' },
-  grok: { label: 'Grok Agent', gem: 'ai', what: 'Grok in this project, with its own account and permissions' },
+  ...Object.fromEntries(AGENTS.map((a): [string, TabKind] => [a.tab, { label: a.name, gem: 'ai', what: a.what }])),
   term: { label: 'terminal', gem: 'term', what: 'a terminal in the project folder' },
   browser: { label: 'browser', gem: 'link', what: 'a website in a tab: a local server or any address' },
   new: { label: 'new tab', gem: 'link', ws: true },
@@ -91,7 +87,7 @@ export const TYPES: Record<string, TabKind> = {
   pane: { label: 'view', gem: 'file' },
 };
 
-export const NEWTAB = ['md', 'text', 'browser', 'ai', 'term', 'mind', 'board', 'txt', 'open', 'list', 'archive', 'scratch', 'sketch', 'codex', 'antigravity', 'cursor', 'copilot', 'grok'];
+export const NEWTAB = ['md', 'text', 'browser', AGENTS[0].tab, 'term', 'mind', 'board', 'txt', 'open', 'list', 'archive', 'scratch', 'sketch', ...AGENTS.slice(1).map((a) => a.tab)];
 export const setNewTabOrder = (list: string[]) => store.set('newtab-order', list);
 export const tileOn = (k: string): boolean => !isChatTab(k) || chatOn(chatProgram(k));
 export const newTabOrder = () => {

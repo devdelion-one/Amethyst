@@ -1,6 +1,7 @@
 import { chatsOn, listKey, pref, PREFS, setPref } from '../base/prefs.ts';
 import { agentMenu, agentShort, pinOf } from '../base/agentmenu.ts';
 import { agentName, amElse, amKey, store, track } from '../base/util.ts';
+import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { busyNow, gem, workGem } from '../base/kinds.ts';
 import { crystalOf } from '../base/codes.ts';
@@ -73,7 +74,7 @@ const topic = (a: Agent) => `<span class="oc-t">${a.title ? esc(a.title) : `<i>$
 function rail(a: Agent, st: string, t: boolean) {
   const note = a.kind === 'chat' && a.note ? `<i class="oc-ic" title="${esc(`Note\n${noteFirst(a)}`)}">${NOTE_IC}</i>` : '';
   const bell = a.report ? `<i class="oc-ic" title="Notifying you\nA notification each time it's ready.">${ICONS.bell}</i>` : '';
-  const cold = a.cacheOff && a.program === 'claude' && pref('cache:notice') ? `<i class="oc-ic oc-cold" title="No cache notices&#10;No notice comes before this chat's cache runs out. Turn it back on from its menu.">${icon('history')}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5l11 11"/></svg></i>` : '';
+  const cold = a.cacheOff && agentOf(a.program)?.cacheNotice && pref('cache:notice') ? `<i class="oc-ic oc-cold" title="No cache notices&#10;No notice comes before this chat's cache runs out. Turn it back on from its menu.">${icon('history')}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5l11 11"/></svg></i>` : '';
   const status = st === 'working' ? workGem() : st === 'asks' ? '<i class="oc-dot" title="Needs you"></i>' : st === 'done' ? `<span class="oc-fin" title="Finished">${ICONS.check}</span>` : '';
   return `<div class="oc-icons"><span class="oc-sl">${note}</span><span class="oc-sl oc-sl-b">${bell}${cold}</span><span class="oc-sl oc-sl-m">${markSign(a)}</span><span class="oc-sl oc-sl-s" data-st="${st}">${status}</span>${slotEnd(a, t, st !== 'working')}</div>`;
 }

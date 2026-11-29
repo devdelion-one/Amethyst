@@ -1,4 +1,5 @@
 import { plural } from './words.ts';
+import { AGENTS, agentOf, isAgentTab, tabAgent } from './agents.ts';
 
 export const $ = <T = any>(s: string): T => document.querySelector(s) as T;
 export const parentOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -268,20 +269,12 @@ export function sinceShort(ms: number): string {
   return ago(ms);
 }
 
-const CHAT_TABS: Record<string, string> = { ai: 'claude', codex: 'codex', antigravity: 'antigravity', cursor: 'cursor', copilot: 'copilot', grok: 'grok' };
-export const isChatTab = (type: string): boolean => Object.hasOwn(CHAT_TABS, type);
-export const chatProgram = (type: string): string => CHAT_TABS[type] || 'claude';
-export const CHATS = [
-  ['claude', 'Claude Agent', 'use your Claude sign-in'],
-  ['codex', 'Codex Agent', 'use your Codex CLI sign-in'],
-  ['antigravity', 'Antigravity Agent', 'use your Antigravity CLI sign-in'],
-  ['cursor', 'Cursor Agent', 'use your Cursor CLI sign-in'],
-  ['copilot', 'Copilot Agent', 'use your GitHub Copilot CLI sign-in'],
-  ['grok', 'Grok Agent', 'use your Grok CLI sign-in'],
-];
-export const chatTabOf = (program: string | undefined): string => (program === 'codex' || program === 'antigravity' || program === 'cursor' || program === 'copilot' || program === 'grok' ? program : 'ai');
+export const isChatTab = isAgentTab;
+export const chatProgram = (type: string): string => tabAgent(type).id;
+export const CHATS = AGENTS.map((a) => [a.id, a.name, a.line]);
+export const chatTabOf = (program: string | undefined): string => (agentOf(program) || AGENTS[0]).tab;
 export const shortAgent = (label: string): string => label.replace(/ Agent$/, '');
-export const agentName = (program: string | undefined): string => ({ codex: 'Codex Agent', antigravity: 'Antigravity Agent', cursor: 'Cursor Agent', copilot: 'Copilot Agent', grok: 'Grok Agent' } as Record<string, string>)[program as string] || 'Claude Agent';
+export const agentName = (program: string | undefined): string => (agentOf(program) || AGENTS[0]).name;
 export function onSelEnd(el: HTMLElement, fn: (e: MouseEvent) => void) {
   el.addEventListener('mousedown', () => document.addEventListener('mouseup', fn, { capture: true, once: true }), true);
 }

@@ -5,6 +5,7 @@ import { chatOn, pref, setPref } from './prefs.ts';
 import { $, agentName, setSave } from './util.ts';
 import { esc } from './text.ts';
 import { WRITERS } from './writers.ts';
+import { agentOf } from './agents.ts';
 
 type Model = { id: string; name: string };
 type Use = { agent: string; models: Record<string, Model> };
@@ -22,14 +23,14 @@ const writerAgent = (): string => use().agent;
 export const writerName = (): string => agentName(writerAgent());
 export function writerModel(agent = writerAgent()): string {
   const m = picked(agent);
-  return m ? m.name || own(agent) : agent === 'claude' ? 'Haiku' : own(agent);
+  return m ? m.name || own(agent) : agentOf(agent)?.writerModel?.name || own(agent);
 }
 export function writerBody(): { agent: string; model?: string } {
   const agent = writerAgent(), m = picked(agent);
   return { agent, ...(m ? { model: m.id } : {}) };
 }
 export const writerTip = (name: string, does: string): string => {
-  const m = picked(writerAgent()), known = !m ? writerAgent() === 'claude' : !!m.id;
+  const m = picked(writerAgent()), known = !m ? !!agentOf(writerAgent())?.writerModel : !!m.id;
   return `${name}\n${writerName()}${known ? `, with ${writerModel()},` : ''} ${does}\n\nRight-click to pick another agent or model.`;
 };
 export const writerLine = (): string => `${writerName()} writes, with ${writerModel()}.`;
@@ -50,7 +51,7 @@ const agentRows = (): string =>
   WRITERS.filter((k) => chatOn(k) || k === writerAgent()).map((k) => pickRow(`data-wa="${k}"`, k === writerAgent(), agentName(k), gem('ai'))).join('');
 
 function modelRows(agent: string, l: List): string {
-  const m = picked(agent), now = m ? m.id : agent === 'claude' ? 'haiku' : '';
+  const m = picked(agent), now = m ? m.id : agentOf(agent)?.writerModel?.id || '';
   const known = !now || l.models.some((x) => x.id === now);
   const all = [...(known || !m ? [] : [m]), ...l.models];
   return pickRow('data-wm=""', !now, own(agent)) +

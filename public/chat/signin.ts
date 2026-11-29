@@ -3,6 +3,8 @@ import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
 import { agentPrograms } from '../base/stream.ts';
+import { agentOf, tabAgent } from '../base/agents.ts';
+import type { Agent, KeyScreen } from '../base/agents.ts';
 
 type SignInCtx = {
   el: HTMLElement;
@@ -30,12 +32,32 @@ const WAYS: Record<string, { title: string; sub: string; text: string; login?: b
   foundry: { title: 'Microsoft Foundry', sub: 'Claude through your Azure resource', fields: [['resource', 'Resource name', 'my-resource'], ['apiKey', 'API key (optional)', '', true]], text: 'Without an API key it uses your Azure sign-in on this PC: az login.' },
 };
 
+const keyScreen = (a: Agent, k: KeyScreen, info: any, why: string, back: string, name: string) => {
+  const signedIn = k.ready && !!info?.signedIn;
+  const title = signedIn ? `${a.name} is ready` : k.ready || why ? `Sign in to use ${a.name}` : `Connect ${name}`;
+  const says = signedIn ? `Signed in with ${esc(info.line)}.` : k.defaultLine && info?.line && info.line !== k.defaultLine ? `Uses ${esc(info.line)}.` : k.lead;
+  return {
+    signedIn,
+    html: `${back}<b class="si-title">${title}</b>
+        <p>${says}${info?.saved ? ` <button class="outline" data-si-out>${k.forget}</button>` : ''}</p>
+        ${why ? `<p class="err">${esc(why)}</p>` : ''}
+        <div class="si-list">
+          <details class="si-way" data-way="login" ${info?.saved ? '' : 'open'}><summary><b>${k.login}</b></summary><div class="si-body"><p class="dim">${k.loginText}</p><div class="row"><button class="primary" data-si-login="${a.id}">Sign in in a terminal…</button></div></div></details>
+          <details class="si-way" data-way="${k.way}" ${info?.saved ? 'open' : ''}><summary><b>${k.title}</b>${info?.saved ? '<em>in use</em>' : ''}</summary><div class="si-body"><p class="dim">${k.text}</p><div class="si-fields"><label><span>${k.label}</span><input name="${k.field}" type="password" placeholder="${k.placeholder}" autocomplete="off" spellcheck="false"></label></div><div class="row"><button class="primary" data-si-save="${k.way}">${k.use}</button></div></div></details>
+        </div>
+        <p class="dim si-foot">${k.cli} keeps its own sign-in, and Amethyst never reads it. A ${k.thing} you enter stays on this PC, in your workspace folder, and goes only to ${name}.</p>`,
+  };
+};
+
 export function createSignIn({ el, tab, name, line, state, ended, end, close, reset, restart }: SignInCtx) {
-  const infoOf = (all: any) => ({ codex: all, antigravity: all.antigravity, cursor: all.cursor, copilot: all.copilot, grok: all.grok } as Record<string, any>)[tab().type] || all.auth;
+  const infoOf = (all: any) => {
+    const a = tabAgent(tab().type);
+    return a.signIn.kind === 'ways' ? all.auth : a.signIn.kind === 'cli' ? all : all[a.id];
+  };
   let account = 'default';
   function signInScreen(info: any, why = '', keep = false) {
     if (info?.account) account = info.account;
-    const codex = tab().type === 'codex', agy = tab().type === 'antigravity', cursor = tab().type === 'cursor', copilot = tab().type === 'copilot', grok = tab().type === 'grok';
+    const ag = tabAgent(tab().type), kind = ag.signIn.kind, codex = kind === 'cli';
     const back = keep ? `<button type="button" class="si-x" data-si-back title="Close&#10;Closes this window." aria-label="close">×</button>` : '';
     const put = keep ? (cls: string, html: string) => {
       const d = document.createElement('div');
@@ -47,59 +69,19 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
     if (!keep) {
       end();
     }
-    if (!keep && !agy && !cursor && !copilot && !grok) state(codex ? (info?.codex?.signedIn ? 'signed in' : 'not signed in') : (info?.method ? 'signed in' : 'not signed in'), codex ? (info?.codex?.signedIn ? '' : 'warn') : (info?.method ? '' : 'warn'));
+    if (!keep && (kind === 'ways' || kind === 'cli')) state(codex ? (info?.codex?.signedIn ? 'signed in' : 'not signed in') : (info?.method ? 'signed in' : 'not signed in'), codex ? (info?.codex?.signedIn ? '' : 'warn') : (info?.method ? '' : 'warn'));
     if (codex) {
       const signedIn = !!info?.codex?.signedIn;
       put('ch-signin', `${back}<b class="si-title">${signedIn ? 'Codex Agent is ready' : 'Sign in to use Codex Agent'}</b><p>${signedIn ? 'Signed in with your Codex CLI account.' : 'Codex uses the sign-in managed by the Codex CLI.'}</p>${why ? `<p class="err">${esc(why)}</p>` : ''}${signedIn ? '' : '<div class="row"><button class="primary" data-si-login="codex">Sign in to Codex…</button></div><p class="dim">This opens the Codex CLI sign-in flow. Amethyst does not store your Codex credentials.</p>'}`);
       return;
     }
-    if (cursor) {
-      const signedIn = !!info?.signedIn;
-      if (!keep) state(signedIn ? 'signed in' : 'not signed in', signedIn ? '' : 'warn');
-      put(
-        'ch-signin',
-        `${back}<b class="si-title">${signedIn ? 'Cursor Agent is ready' : 'Sign in to use Cursor Agent'}</b>
-        <p>${signedIn ? `Signed in with ${esc(info.line)}.` : "Cursor Agent uses the sign-in kept by Cursor's CLI, or an API key."}${info?.saved ? ' <button class="outline" data-si-out>forget the key</button>' : ''}</p>
-        ${why ? `<p class="err">${esc(why)}</p>` : ''}
-        <div class="si-list">
-          <details class="si-way" data-way="login" ${info?.saved ? '' : 'open'}><summary><b>Cursor CLI sign-in</b></summary><div class="si-body"><p class="dim">Your Cursor account, signed in once in the browser with <code>agent login</code>.</p><div class="row"><button class="primary" data-si-login="cursor">Sign in in a terminal…</button></div></div></details>
-          <details class="si-way" data-way="cursor-key" ${info?.saved ? 'open' : ''}><summary><b>Cursor API key</b>${info?.saved ? '<em>in use</em>' : ''}</summary><div class="si-body"><p class="dim">A key from your Cursor dashboard, under API keys.</p><div class="si-fields"><label><span>API key</span><input name="apiKey" type="password" placeholder="your Cursor API key" autocomplete="off" spellcheck="false"></label></div><div class="row"><button class="primary" data-si-save="cursor-key">Use this key</button></div></div></details>
-        </div>
-        <p class="dim si-foot">Cursor's CLI keeps its own sign-in, and Amethyst never reads it. A key you enter stays on this PC, in your workspace folder, and goes only to ${name()}.</p>`,
-      );
+    if (ag.signIn.key) {
+      const k = keyScreen(ag, ag.signIn.key, info, why, back, name());
+      if (!keep) state(k.signedIn ? 'signed in' : 'not signed in', k.signedIn ? '' : 'warn');
+      put('ch-signin', k.html);
       return;
     }
-    if (copilot) {
-      if (!keep) state('not signed in', 'warn');
-      put(
-        'ch-signin',
-        `${back}<b class="si-title">${why ? 'Sign in to use Copilot Agent' : `Connect ${name()}`}</b>
-        <p>${info?.line && info.line !== 'your Copilot CLI sign-in' ? `Uses ${esc(info.line)}.` : 'Copilot Agent uses the sign-in kept by GitHub Copilot CLI, or a GitHub token.'}${info?.saved ? ' <button class="outline" data-si-out>forget the token</button>' : ''}</p>
-        ${why ? `<p class="err">${esc(why)}</p>` : ''}
-        <div class="si-list">
-          <details class="si-way" data-way="login" ${info?.saved ? '' : 'open'}><summary><b>GitHub sign-in</b></summary><div class="si-body"><p class="dim">Your GitHub account (or Microsoft Entra), signed in once in the browser with <code>copilot login</code>. It needs a Copilot plan.</p><div class="row"><button class="primary" data-si-login="copilot">Sign in in a terminal…</button></div></div></details>
-          <details class="si-way" data-way="copilot-token" ${info?.saved ? 'open' : ''}><summary><b>GitHub token</b>${info?.saved ? '<em>in use</em>' : ''}</summary><div class="si-body"><p class="dim">A fine-grained personal access token with the Copilot Requests permission, from github.com/settings/tokens. Classic tokens (ghp_…) don't work.</p><div class="si-fields"><label><span>Token</span><input name="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></label></div><div class="row"><button class="primary" data-si-save="copilot-token">Use this token</button></div></div></details>
-        </div>
-        <p class="dim si-foot">GitHub Copilot CLI keeps its own sign-in, and Amethyst never reads it. A token you enter stays on this PC, in your workspace folder, and goes only to ${name()}.</p>`,
-      );
-      return;
-    }
-    if (grok) {
-      if (!keep) state('not signed in', 'warn');
-      put(
-        'ch-signin',
-        `${back}<b class="si-title">${why ? 'Sign in to use Grok Agent' : `Connect ${name()}`}</b>
-        <p>${info?.line && info.line !== 'your Grok CLI sign-in' ? `Uses ${esc(info.line)}.` : 'Grok Agent uses the sign-in kept by Grok Build CLI, or an xAI API key.'}${info?.saved ? ' <button class="outline" data-si-out>forget the API key</button>' : ''}</p>
-        ${why ? `<p class="err">${esc(why)}</p>` : ''}
-        <div class="si-list">
-          <details class="si-way" data-way="login" ${info?.saved ? '' : 'open'}><summary><b>Grok sign-in</b></summary><div class="si-body"><p class="dim">Your Grok account, signed in once in the browser with <code>grok login</code>.</p><div class="row"><button class="primary" data-si-login="grok">Sign in in a terminal…</button></div></div></details>
-          <details class="si-way" data-way="grok-key" ${info?.saved ? 'open' : ''}><summary><b>xAI API key</b>${info?.saved ? '<em>in use</em>' : ''}</summary><div class="si-body"><p class="dim">An API key from console.x.ai, sent as <code>XAI_API_KEY</code>.</p><div class="si-fields"><label><span>API key</span><input name="apiKey" type="password" placeholder="xai-…" autocomplete="off" spellcheck="false"></label></div><div class="row"><button class="primary" data-si-save="grok-key">Use this key</button></div></div></details>
-        </div>
-        <p class="dim si-foot">Grok Build CLI keeps its own sign-in, and Amethyst never reads it. A key you enter stays on this PC, in your workspace folder, and goes only to ${name()}.</p>`,
-      );
-      return;
-    }
-    if (agy) {
+    if (kind === 'methods') {
       if (!keep) state('not signed in', 'warn');
       const key = 'gemini-api-key';
       const way = (w: { id: string; name: string; description?: string }) => `<details class="si-way" data-way="${esc(w.id)}" ${info?.method === w.id ? 'open' : ''}><summary><b>${esc(w.name)}</b>${info?.method === w.id ? '<em>in use</em>' : ''}</summary><div class="si-body"><p class="dim">${esc(w.description || '')}</p>${
@@ -158,12 +140,11 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
   async function useWay(method: string | null, fields = {}) {
     const box = el.querySelector(`.si-way[data-way="${method}"] .si-body`);
     try {
-      if (tab().type === 'cursor') await api('PUT', '/api/agent/auth', { agent: 'cursor', apiKey: method ? (fields as Record<string, string>).apiKey || '' : null });
-      else if (tab().type === 'copilot') await api('PUT', '/api/agent/auth', { agent: 'copilot', token: method ? (fields as Record<string, string>).token || '' : null });
-      else if (tab().type === 'grok') await api('PUT', '/api/agent/auth', { agent: 'grok', apiKey: method ? (fields as Record<string, string>).apiKey || '' : null });
-      else await api('PUT', '/api/agent/auth', { method, ...fields, ...(tab().type === 'antigravity' ? { agent: 'antigravity' } : {}) });
-      setSave(`${name()}: ${tab().type === 'cursor' || tab().type === 'grok' ? (method ? 'API key saved' : 'API key forgotten') : tab().type === 'copilot' ? (method ? 'token saved' : 'token forgotten') : method ? WAYS[method]?.title || 'sign-in chosen' : 'signed out'}`);
-      if ((tab().type === 'antigravity' || tab().type === 'cursor' || tab().type === 'copilot' || tab().type === 'grok') && tab().chat && !ended()) el.querySelector('.si-win')?.remove();
+      const ag = tabAgent(tab().type), k = ag.signIn.key;
+      if (k) await api('PUT', '/api/agent/auth', { agent: ag.id, [k.field]: method ? (fields as Record<string, string>)[k.field] || '' : null });
+      else await api('PUT', '/api/agent/auth', { method, ...fields, ...(ag.signIn.kind === 'methods' ? { agent: ag.id } : {}) });
+      setSave(`${name()}: ${k ? `${k.saved} ${method ? 'saved' : 'forgotten'}` : method ? WAYS[method]?.title || 'sign-in chosen' : 'signed out'}`);
+      if (ag.signIn.kind !== 'ways' && tab().chat && !ended()) el.querySelector('.si-win')?.remove();
       else await restart();
     } catch (e) {
       box?.querySelector('.err')?.remove();
@@ -171,10 +152,11 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
     }
   }
   async function login(method: string) {
-    if (method === 'codex' || method === 'antigravity' || method === 'cursor' || method === 'copilot' || method === 'grok') {
+    const ag = agentOf(method);
+    if (ag && ag.signIn.kind !== 'ways') {
       try {
         const r = await api('POST', '/api/agent/login', { agent: method });
-        line('ch-signin', `<p>${esc(r.opened ? `${name()} sign-in opened. Finish signing in, then start the chat.` : 'Sign in in a terminal, then start the chat:')}</p><code>${esc(r.cmd || 'codex login')}</code><div class="row"><button class="primary" data-si-start>start</button></div>`);
+        line('ch-signin', `<p>${esc(r.opened ? `${name()} sign-in opened. Finish signing in, then start the chat.` : 'Sign in in a terminal, then start the chat:')}</p><code>${esc(r.cmd)}</code><div class="row"><button class="primary" data-si-start>start</button></div>`);
       } catch (e) { line('ch-signin', `<p class="err">${esc((e as Error).message)}</p>`); }
       return;
     }

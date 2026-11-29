@@ -1,4 +1,5 @@
 import { bound, onTwice, show } from './binds.ts';
+import { agentWord } from './agents.ts';
 import { CAPTURE_NOTE, keyText, pressKey, pressTwice } from './keycap.ts';
 import { tipCard } from './tipcard.ts';
 import { codeBox } from './codebox.ts';
@@ -57,9 +58,8 @@ export const MARK_NOS = [1, 2, 3, 4, 5, 6];
 export const markName = (n: number): string => pref('marks:names')[n - 1]?.trim() || `mark ${n}`;
 export const markBadge = (n: number | undefined): string => (n && MARK_NOS.includes(n) ? `<i class="fs-mk m${n}">${ICONS['mark' + n]}</i>` : '');
 export const agentsOn = (rel: string): string[] => (pref('agentMarks') ? agentsOf(rel).filter(chatOn) : []);
-const AGENT_WORD: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
-export const agentWords = (ags: string[]): string => ags.map((a) => AGENT_WORD[a]).join(' and ');
-export const agentTag = (a: string): string => `<span class="ag-mk" data-ag="${a}" title="Read by ${AGENT_WORD[a]}&#10;A file ${AGENT_WORD[a]} reads for its instructions, skills or settings.">${AGENT_WORD[a]}</span>`;
+export const agentWords = (ags: string[]): string => ags.map(agentWord).join(' and ');
+export const agentTag = (a: string): string => `<span class="ag-mk" data-ag="${a}" title="Read by ${agentWord(a)}&#10;A file ${agentWord(a)} reads for its instructions, skills or settings.">${agentWord(a)}</span>`;
 export const agentMark = (rel: string): string => agentsOn(rel).map(agentTag).join('');
 export const colorTray = (): Swatch[] => {
   const t = store.get('colors:tray', null);

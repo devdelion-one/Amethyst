@@ -5,6 +5,7 @@ import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { setSave, showErr, store } from '../base/util.ts';
+import { AGENT_IDS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Pick, Row } from './setstd.ts';
@@ -210,7 +211,7 @@ const outsideRows = (): Row[] => [
   ...(DESKTOP ? [button('f:apps', 'Make Amethyst the app for text and Markdown files', "Windows decides which app opens .txt and .md files. The button opens Windows' default apps on Amethyst.", 'Only in the desktop app.', 'text and markdown files make Amethyst their default app in Windows', { label: 'open default apps', tip: "Open default apps\nOpens Windows' default apps on Amethyst.", run: () => DESKTOP!.defaultApps() })] : []),
 ];
 
-const SAVED = () => ['theme3', 'far', 'solid', 'look', 'code', 'codePreset', 'setColors', 'colors:tray', 'files:extColors', ...Object.keys(PREFS).filter((k) => !PREFS[k].local), 'newtab-order', 'timer:steps', 'forget:colors', 'modelKeys', 'modelKeys.codex', 'modelKeys.antigravity', 'modelKeys.cursor', 'modelKeys.copilot', 'modelKeys.grok'];
+const SAVED = () => ['theme3', 'far', 'solid', 'look', 'code', 'codePreset', 'setColors', 'colors:tray', 'files:extColors', ...Object.keys(PREFS).filter((k) => !PREFS[k].local), 'newtab-order', 'timer:steps', 'forget:colors', ...AGENT_IDS.map((a) => perAgent('modelKeys', a))];
 function download(file: string, text: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

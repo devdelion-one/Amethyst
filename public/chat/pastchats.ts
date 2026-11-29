@@ -6,11 +6,12 @@ import { chatProgram, quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 import { when } from './shape.ts';
+import type { AgentCan } from '../base/types.ts';
 
 type Past = { id: string; title?: string; updatedAt?: string; current?: boolean; snip?: string; i?: number };
 export type Earlier = { session: string; program: string; title: string | undefined; pid: string };
 type Tab = { id: string; type: string; chat?: string | null };
-type HistoryCtx = { el: HTMLElement; tab: () => Tab; pid: () => string; input: { focus(): void }; blank: () => boolean; openBeside: (s: Earlier) => unknown; restart: (resume: string | null) => Promise<void>; retitle: (title: string) => void };
+type HistoryCtx = { el: HTMLElement; tab: () => Tab; can: () => AgentCan; pid: () => string; input: { focus(): void }; blank: () => boolean; openBeside: (s: Earlier) => unknown; restart: (resume: string | null) => Promise<void>; retitle: (title: string) => void };
 
 function marked(text: string, words: string[]) {
   if (!words.length) return esc(text);
@@ -27,7 +28,7 @@ const pastChats = new Map<string, { chat: string; sessions: Past[] }>();
 
 const opening = new Set();
 
-export function pastChatsPopup({ el, tab, pid, input, blank, openBeside, restart, retitle }: HistoryCtx) {
+export function pastChatsPopup({ el, tab, can, pid, input, blank, openBeside, restart, retitle }: HistoryCtx) {
   let hist: { shut: () => void } | null = null;
   function history(b: HTMLElement) {
     if (hist) return hist.shut();
@@ -38,7 +39,7 @@ export function pastChatsPopup({ el, tab, pid, input, blank, openBeside, restart
     p.className = 'ch-hist';
     p.setAttribute('role', 'dialog');
     p.setAttribute('aria-label', 'earlier chats');
-    p.innerHTML = `<div class="ch-hist-head">${icon('search')}<input type="text" placeholder="${tab().type === 'codex' || tab().type === 'cursor' ? 'Search chat titles' : 'Search chats: titles and what was said'}" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="${lid}" aria-label="search earlier chats"><span class="ch-hist-n"></span></div><ul class="ch-hist-list" id="${lid}" role="listbox"></ul>`;
+    p.innerHTML = `<div class="ch-hist-head">${icon('search')}<input type="text" placeholder="${!can().search ? 'Search chat titles' : 'Search chats: titles and what was said'}" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="${lid}" aria-label="search earlier chats"><span class="ch-hist-n"></span></div><ul class="ch-hist-list" id="${lid}" role="listbox"></ul>`;
     document.body.append(p);
     const q = p.querySelector('input')!, list = p.querySelector('ul')!, count = p.querySelector('.ch-hist-n')!;
     const cached = pastChats.get(key);
@@ -122,7 +123,7 @@ export function pastChatsPopup({ el, tab, pid, input, blank, openBeside, restart
       clearTimeout(timer);
       const v = q.value.trim(), my = ++seq;
       found = null;
-      searching = tab().type !== 'codex' && tab().type !== 'cursor' && v.length >= 2;
+      searching = can().search && v.length >= 2;
       rows = [];
       draw();
       if (!searching) return;
