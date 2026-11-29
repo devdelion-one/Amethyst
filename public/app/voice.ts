@@ -247,7 +247,7 @@ async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
   }
 }
 
-type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; busy: boolean; stopping: boolean; t0: number; changed: number; loud: number; floor: number; off: () => void };
+type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; busy: boolean; stopping: boolean; t0: number; changed: number; loud: number; floor: number; late: boolean; off: () => void };
 let live: Live | null = null;
 const QUIET_MS = 1500, QUIET_NOISY_MS = 4000, NOTHING_MS = 8000;
 
@@ -320,7 +320,8 @@ function hear(L: Live, f: Float32Array) {
   L.queue.push(pcmOf(f));
   pump(L);
   if (!L.text && now - L.t0 > NOTHING_MS) return endLive(L, true);
-  if (L.text && now - L.changed > QUIET_MS && (now - L.loud > QUIET_MS * 0.6 || now - L.changed > QUIET_NOISY_MS)) endLive(L, true);
+  const still = L.late ? now - L.loud > QUIET_MS : now - L.changed > QUIET_MS && now - L.loud > QUIET_MS * 0.6;
+  if (L.text && (still || now - L.changed > QUIET_NOISY_MS)) endLive(L, true);
 }
 
 async function endLive(L: Live, keep: boolean) {
@@ -353,7 +354,7 @@ async function endLive(L: Live, keep: boolean) {
 
 async function startLive(btn: HTMLElement, box: Box) {
   const at = box.selectionStart ?? box.value.length, now = Date.now();
-  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], busy: false, stopping: false, t0: now, changed: now, loud: 0, floor: 1, off: () => {} };
+  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], busy: false, stopping: false, t0: now, changed: now, loud: 0, floor: 1, late: lang() === 'pl', off: () => {} };
   try {
     L.r = await record((f) => hear(L, f));
   } catch (e) {
