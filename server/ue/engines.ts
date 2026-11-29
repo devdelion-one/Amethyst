@@ -1,12 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
-import { guard } from '../base/routes.ts';
 import { HttpError } from '../base/http.ts';
 import { readJsonAsync, replace, unBom } from '../base/util.ts';
-import { samePath as sameDir, WIN } from '../base/paths.ts';
+import { guard, samePath as sameDir, WIN } from '../base/paths.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
-import { network } from '../base/live.ts';
+import { network } from '../base/open.ts';
 import * as asks from './ask.ts';
 import * as gate from '../base/runs.ts';
 
