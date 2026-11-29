@@ -616,4 +616,4 @@ async function newProject(root: string, b: { name?: string; engine: { id: string
   return { name, engine: b.engine.id, made: [...files.map(([f]) => slash(path.relative(root, f))), 'Content/'] };
 }
 
-export { checkProjectName, newProject, create, addModuleDeps, pluginTemplates, projectPlugins, TYPES, PHASES };
+export { checkProjectName, newProject, create, addModuleDeps, pluginTemplates, projectPlugins, TYPES, PHASES, addDependency, addTargetModule, addToList, fields, finish, mentions };
