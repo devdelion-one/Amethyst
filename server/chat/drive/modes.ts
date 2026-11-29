@@ -1,4 +1,4 @@
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 
 const OFF = '"chats answer other chats\' permission asks" is off';
 const ASKING: Record<string, string[]> = {

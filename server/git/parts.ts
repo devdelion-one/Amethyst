@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, must, placeOf } from '../base/gitcli.ts';
 import { lineDiff } from '../../public/base/linediff.ts';
 

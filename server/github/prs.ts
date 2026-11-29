@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { gh, ghState } from '../base/ghcli.ts';
 import { filesOf, bothSides } from '../base/gitdiff.ts';

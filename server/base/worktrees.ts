@@ -3,7 +3,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { samePath, WIN } from './paths.ts';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug } from './branchnames.ts';
 

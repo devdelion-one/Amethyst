@@ -40,7 +40,7 @@ import type { ChildProcessWithoutNullStreams } from 'child_process';
 import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
 import { firstLine, readJson, replaceSync, stamp, TAIL } from '../base/util.ts';
 import { overlaps, samePath, within, WIN } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
 import { killTree } from '../base/proc.ts';
 import { setTimeout as sleep } from 'node:timers/promises';

@@ -8,7 +8,7 @@ import { createRequire } from 'module';
 import type { Routes } from '../../public/base/types.ts';
 import { firstLine, readJson, replaceSync, TAIL } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { killTree } from '../base/proc.ts';
 const require = createRequire(import.meta.url);
 

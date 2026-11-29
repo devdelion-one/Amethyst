@@ -5,7 +5,7 @@ import path from 'path';
 import { accountInUse, homeOf, items, shareOf, tagOf } from '../base/accounts.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { readJsonAsync, stamp } from '../base/util.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 
 type Skill = { name: string; abs: string; description: string };
 type Plugin = { id: string; name: string; abs: string; disabled: boolean; description: string };

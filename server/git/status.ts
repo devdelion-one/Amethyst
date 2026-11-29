@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { within } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, must, why, placeOf, forgetPlace, guardsAt } from '../base/gitcli.ts';
 import type { Place } from '../base/gitcli.ts';
 import { ghSeen, ghState } from '../base/ghcli.ts';

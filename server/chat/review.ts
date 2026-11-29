@@ -4,7 +4,7 @@ import { blobs, g, key, must, nameOfChat, ready, remember, REVIEW_MODES, serial,
 import type { Entry, PointChat, RevFile, Store } from './checkpoints.ts';
 import { lineCount } from '../../public/base/linediff.ts';
 import { replaceSync, unBom } from '../base/util.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 
 interface Row {
   path: string;

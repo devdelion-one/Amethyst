@@ -3,7 +3,7 @@ import type { ChildProcess } from 'child_process';
 import path from 'path';
 import { pathKey, WIN } from './paths.ts';
 import { killTree } from './proc.ts';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import { NONE, cachedGuards, withFlags } from './gitconfig.ts';
 import type { Guards } from './gitconfig.ts';
 

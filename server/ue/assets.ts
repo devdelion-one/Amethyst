@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
 import { projectPlugins } from './make.ts';

@@ -1,6 +1,6 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 import { codeOf, route } from '../drive/caller.ts';
 import { answerOf } from '../drive/answer.ts';
 import { sendTo, startChat, waitFor } from '../drive/track.ts';

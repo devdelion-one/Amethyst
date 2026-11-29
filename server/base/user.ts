@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import crypto from 'crypto';
 import { given } from './env.ts';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import type { IncomingHttpHeaders } from 'http';
 
 export const USER_HEADER = 'x-amethyst-user';

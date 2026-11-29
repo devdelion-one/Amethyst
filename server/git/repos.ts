@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
 import { WIN } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import os from 'os';
 import { git, gitLong, must, placeOf, forgetPlace } from '../base/gitcli.ts';
 import { hasGit, repoDir } from '../base/gitdiff.ts';

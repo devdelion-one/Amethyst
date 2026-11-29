@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import { git } from './gitcli.ts';
 
 const MAX_TEXT = 2e6;

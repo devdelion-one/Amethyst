@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 import { gate, isUser } from '../../base/user.ts';
 import { samePath, WIN } from '../../base/paths.ts';
 import { CODE, crystalOf } from '../../../public/base/codes.ts';

@@ -3,7 +3,7 @@ import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
-import { HttpError } from '../base/routes.ts';
+import { HttpError, readBody, send } from '../base/http.ts';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'http';
 import type { Socket } from 'net';
 import type { Routes } from '../../public/base/types.ts';
@@ -103,26 +103,6 @@ const nameOf = (ua: string) => {
   const browser = /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
   return `${device}, ${browser}`;
 };
-const json = (res: ServerResponse, status: number, obj: unknown, head: Record<string, string> = {}) => {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...head });
-  res.end(JSON.stringify(obj));
-};
-const bodyOf = (req: IncomingMessage) =>
-  new Promise<any>((ok) => {
-    let s = '';
-    req.on('data', (d) => {
-      s += d;
-      if (s.length > 4096) req.destroy();
-    });
-    req.on('end', () => {
-      try {
-        ok(JSON.parse(s || '{}'));
-      } catch {
-        ok({});
-      }
-    });
-  });
-
 export const allows = (key: string) => ALLOW.has(key);
 export function followOk(body: any) {
   const bad = Object.keys(body || {}).find((k) => !FOLLOWS.has(k) && body[k] != null && body[k] !== false);
@@ -132,32 +112,32 @@ export function followOk(body: any) {
 async function pair(req: IncomingMessage, res: ServerResponse) {
   const now = Date.now();
   wrong = wrong.filter((t) => now - t < 60e3);
-  if (wrong.length >= TRIES) return json(res, 429, { error: 'Too many tries. Wait a minute, then scan the code again.' });
-  const { code: got } = await bodyOf(req);
+  if (wrong.length >= TRIES) return send(res, 429, { error: 'Too many tries. Wait a minute, then scan the code again.' });
+  const { code: got } = await readBody(req, { max: 4096, lenient: true });
   const live = code && code.until > now ? code : null;
   const ok = live && typeof got === 'string' && got.length === live.value.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(live.value));
   if (!ok) {
     wrong.push(now);
-    return json(res, 403, { error: 'This code no longer works. In Amethyst, press Pair a phone for a new one.' });
+    return send(res, 403, { error: 'This code no longer works. In Amethyst, press Pair a phone for a new one.' });
   }
   code = null;
   const tok = crypto.randomBytes(32).toString('hex');
   const p: Phone = { id: crypto.randomBytes(6).toString('hex'), name: nameOf(String(req.headers['user-agent'] || '')), hash: sha(tok), paired: now, seen: now };
   st.phones.push(p);
   save();
-  json(res, 200, { ok: true, name: p.name }, { 'set-cookie': `${COOKIE}=${tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${AGE}` });
+  send(res, 200, { ok: true, name: p.name }, { 'set-cookie': `${COOKIE}=${tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${AGE}` });
 }
 
 async function onRequest(req: IncomingMessage, res: ServerResponse) {
   try {
-    if (!hosts().has(String(req.headers.host || ''))) return json(res, 403, { error: 'forbidden host' });
-    if (foreign(req.headers)) return json(res, 403, { error: "Only Amethyst's own pages can use this address." });
+    if (!hosts().has(String(req.headers.host || ''))) return send(res, 403, { error: 'forbidden host' });
+    if (foreign(req.headers)) return send(res, 403, { error: "Only Amethyst's own pages can use this address." });
     const url = new URL(req.url || '/', 'http://localhost');
     const key = `${req.method} ${url.pathname}`;
     if (key === 'POST /api/remote/pair') return await pair(req, res);
     const phone = phoneOf(req.headers);
     if (!phone) {
-      if (url.pathname.startsWith('/api/')) return json(res, 401, { error: PAIR_FIRST });
+      if (url.pathname.startsWith('/api/')) return send(res, 401, { error: PAIR_FIRST });
       const own = url.pathname === '/phone/pair.ts';
       req.url = own ? url.pathname : '/phone/pair.html';
       return await serveIt!(req, res, { phone: null });
@@ -166,8 +146,8 @@ async function onRequest(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(302, { location: '/app?phone=1', 'cache-control': 'no-store' });
       return res.end();
     }
-    if (key === 'GET /api/remote/me') return json(res, 200, { name: phone.name, alerts: st.alerts });
-    if (url.pathname.startsWith('/api/') && !ALLOW.has(key)) return json(res, 403, { error: NOT_HERE });
+    if (key === 'GET /api/remote/me') return send(res, 200, { name: phone.name, alerts: st.alerts });
+    if (url.pathname.startsWith('/api/') && !ALLOW.has(key)) return send(res, 403, { error: NOT_HERE });
     if (key === 'GET /api/stream') {
       const set = streams.get(phone.id) || new Set<ServerResponse>();
       streams.set(phone.id, set.add(res));
@@ -175,7 +155,7 @@ async function onRequest(req: IncomingMessage, res: ServerResponse) {
     }
     await serveIt!(req, res, { phone });
   } catch (e) {
-    if (!res.headersSent) json(res, (e as HttpError).status || 500, { error: (e as Error).message });
+    if (!res.headersSent) send(res, (e as HttpError).status || 500, { error: (e as Error).message });
   }
 }
 

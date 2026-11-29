@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { target, ready, ghRun, ghJson, gh, num, said, inRepo, listed, names, listArg, hands } from './prs.ts';

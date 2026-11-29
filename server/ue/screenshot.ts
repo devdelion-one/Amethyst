@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { guard, HttpError } from '../base/routes.ts';
+import { guard } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
 import { WIN } from '../base/paths.ts';

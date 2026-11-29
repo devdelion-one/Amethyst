@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { WIN } from '../base/paths.ts';
 import { readJson } from '../base/util.ts';

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { isUser } from '../base/user.ts';
 import * as runs from '../base/runs.ts';
 import type { Routes } from '../../public/base/types.ts';

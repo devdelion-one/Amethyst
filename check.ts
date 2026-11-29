@@ -431,7 +431,7 @@ for (const f of fs.readdirSync(here('public')).filter((n) => n.endsWith('.css'))
 const linesOf = (f: string) => fs.readFileSync(here(f), 'utf8').split('\n');
 for (const f of ['server.ts', ...serverFiles]) {
   linesOf(f).forEach((l, i) => {
-    if (/\bclass \w+ extends Error\b/.test(l) && f !== 'server/base/routes.ts') problems.push(`${f}:${i + 1} makes its own error class: throw HttpError from server/base/routes.ts`);
+    if (/\bclass \w+ extends Error\b/.test(l) && f !== 'server/base/http.ts') problems.push(`${f}:${i + 1} makes its own error class: throw HttpError from server/base/http.ts`);
     if (/Object\.assign\(new Error\(.*\{ status:/.test(l)) problems.push(`${f}:${i + 1} gives an Error a status by hand: throw new HttpError(status, message)`);
   });
 }

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
 import { stamp } from '../base/util.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, placeOf } from '../base/gitcli.ts';
 import { hands, inRepo, said, but, relArg, leaveOut, status, repoStatus, forget, done, mineIsTheirs, untrackedIn, fileRow, MAX_FILES } from './status.ts';
 import { push, markers, plural } from './sync.ts';

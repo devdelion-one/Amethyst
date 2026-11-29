@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import { git } from './gitcli.ts';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import * as runs from './runs.ts';
 
 type Body = Record<string, unknown> | null | undefined;

@@ -1,5 +1,5 @@
 import type { Routes } from '../../public/base/types.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, placeOf } from '../base/gitcli.ts';
 import { filesOf } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';

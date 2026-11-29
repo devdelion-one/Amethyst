@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { stripTypeScriptTypes } from 'module';
-import { HttpError } from './routes.ts';
-import { isImage, MIME, mimeOf, VIEW_IMAGES } from './mime.ts';
+import { HttpError } from './http.ts';
+import { MIME } from './mime.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 const fsp = fs.promises;
@@ -13,16 +13,6 @@ const ENTRY = '/app/main.ts';
 const PAGE_ENTRY: Record<string, string> = { '/app.html': '/app/main.ts', '/qterm.html': '/terminal/qtermpage.ts' };
 const isPackaged = () => process.env.AMETHYST_PACKAGED === '1';
 
-export class Raw {
-  body: Uint8Array;
-  head: Record<string, string>;
-  constructor(body: Uint8Array, head: Record<string, string>) {
-    this.body = body;
-    this.head = head;
-  }
-}
-export const raw = (body: Uint8Array, file: string, csp: string, { type = 'application/octet-stream', ...head }: Record<string, string> = {}) =>
-  new Raw(body, { 'content-type': (isImage(file, VIEW_IMAGES) && mimeOf(file)) || type, 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', ...head });
 const SAFE = {
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src http: https: file:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff',

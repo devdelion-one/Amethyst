@@ -4,7 +4,7 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { roamDir } from '../base/datadir.ts';
 import { WIN } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 
 const ADAPTER = { name: 'dap-dbgeng', version: '0.3.0-unreal.3', url: 'https://github.com/devdelion-one/dap-dbgeng-unreal/releases/download/v0.3.0-unreal.3/dap-dbgeng-0.3.0-unreal.3-win-x64.zip', sha256: '79028a20efd0888d930af813f3a440d7e2a228466cc060f015c9166143278354', exe: 'dap-dbgeng.exe', licence: 'MIT', home: 'https://github.com/devdelion-one/dap-dbgeng-unreal' };
 const DBGENG = { id: 'Microsoft.Debugging.Platform.DbgEng', version: '20260319.1511.0', sha256: '875678516f9ceed4a1c8b9b106d165106fcaa38723ad7c584c47b95b231600de', licence: 'https://aka.ms/WinSDKLicenseURL', mb: 15 };

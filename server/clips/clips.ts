@@ -3,8 +3,8 @@ const fsp = fs.promises;
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
 import { readJsonAsync, replace, stamp } from '../base/util.ts';
-import { HttpError } from '../base/routes.ts';
-import { raw } from '../base/page.ts';
+import { HttpError } from '../base/http.ts';
+import { raw } from '../base/http.ts';
 import { extOfMime } from '../base/mime.ts';
 
 interface Clip {

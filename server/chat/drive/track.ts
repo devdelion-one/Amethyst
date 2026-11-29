@@ -3,7 +3,7 @@ import path from 'path';
 import * as live from '../../base/live.ts';
 import { within } from '../../base/paths.ts';
 import * as agents from '../agents.ts';
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 import { ago, byUser, chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';
 import { askOut, optionsLine, permissionLike, setOption } from './answer.ts';
 import { asksIn, heldQids, heldText } from './modes.ts';

@@ -33,9 +33,10 @@ import { ACTIONS as GH_ACTS } from './server/github/actions.ts';
 import { checkActs } from './server/base/acts.ts';
 import { installCli, removeCli } from './server/cli/install.ts';
 import { inFlight, startHitch } from './server/base/hitch.ts';
-import { Raw, raw, serveStatic } from './server/base/page.ts';
+import { serveStatic } from './server/base/page.ts';
 import { appDir, dataDir, initDataDir, localDir, serverFile, sweepUnused } from './server/base/datadir.ts';
-import { DOT, HttpError, HEX, ID, MAX_TEXT, cleanName, knownBinary, newId, openRoot } from './server/base/routes.ts';
+import { DOT, MAX_TEXT, cleanName, knownBinary, openRoot } from './server/base/routes.ts';
+import { HttpError, HEX, ID, newId, Raw, raw, readBody, send } from './server/base/http.ts';
 import { MAX_PATHS } from './public/base/files.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Disk, ArchiveStore } from './server/base/routes.ts';
@@ -1115,35 +1116,6 @@ welcome.init({
   },
 });
 
-
-function send(res: ServerResponse, status: number, obj: unknown) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(obj));
-}
-
-function readBody(req: IncomingMessage) {
-  return new Promise<any>((resolve, reject) => {
-    let data = '', big = false;
-    req.setEncoding('utf8');
-    req.on('data', (c: string) => {
-      if (big) return;
-      data += c;
-      if (data.length <= 20e6) return;
-      big = true;
-      data = '';
-      reject(new HttpError(413, 'too big: at most 20 MB'));
-    });
-    req.on('end', () => {
-      if (big) return;
-      try {
-        resolve(data ? JSON.parse(data) : {});
-      } catch {
-        reject(new HttpError(400, 'bad json'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
 
 const APP_TABLES = [APP_ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES];
 const PART_TABLES = [agents.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debug.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];

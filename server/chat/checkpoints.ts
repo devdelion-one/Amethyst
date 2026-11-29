@@ -5,7 +5,7 @@ import { execFile } from 'child_process';
 import os from 'os';
 import { readJson, replaceSync } from '../base/util.ts';
 import { overlaps, WIN } from '../base/paths.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 
 interface Meta {
   off: string | null;

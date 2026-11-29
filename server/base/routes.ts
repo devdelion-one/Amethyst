@@ -1,5 +1,6 @@
 import type { FileInfo, FileMeta, Pin, TreeNode } from '../../public/base/types.ts';
 import { BOARD_EXT, MAX_PATHS, TEXT_EXT } from '../../public/base/files.ts';
+import { HttpError, ID, limiter, newId } from './http.ts';
 
 interface DiskEntry {
   name: string;
@@ -65,18 +66,6 @@ interface ForgetItem {
   at: number | null;
 }
 
-export class HttpError extends Error {
-  declare status: number;
-  declare detail?: string;
-  declare fix?: string;
-  constructor(status: number, msg: string, more: { detail?: string; fix?: string } = {}) {
-    super(msg);
-    this.status = status;
-    if (more.detail) this.detail = more.detail;
-    if (more.fix) this.fix = more.fix;
-  }
-}
-
 const IGNORE = new Set(['desktop.ini', 'Thumbs.db', '.DS_Store']);
 export const DOT = '.amethyst';
 const HIDDEN = new Set(['.git', DOT]);
@@ -86,8 +75,6 @@ const BINARY_EXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|psd|pdf|zip|7z|rar|gz|tg
 export const MAX_TEXT = 2e6;
 export const knownBinary = (name: string) => BINARY_EXT.test(name);
 const MAX_ENTRIES = 10000;
-export const ID = /^[a-z0-9]{1,24}$/;
-export const HEX = /^#[0-9a-f]{6}$/i;
 const META = 'meta.json';
 const SCRATCH = 'scratch.json';
 const SCRATCH_TEXT = 'scratch.md';
@@ -98,7 +85,6 @@ const UE_HIDE = ['Intermediate', 'Binaries', 'Saved', 'DerivedDataCache', '.vs']
 const kindOf = (name: string) => (TEXT_EXT.test(name) ? 'code' : BOARD_EXT.test(name) ? 'board' : 'file');
 const titleOf = (name: string) => name.replace(BOARD_EXT, '');
 
-export const newId = () => Math.random().toString(36).slice(2, 10);
 const baseName = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1);
 const parentOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
@@ -107,22 +93,6 @@ const extOf = (name: string) => {
   return i > 0 ? name.slice(i) : '';
 };
 const utf8 = new TextDecoder();
-
-function limiter(n: number) {
-  let busy = 0;
-  const wait: (() => void)[] = [];
-  return async <T>(f: () => Promise<T>): Promise<T> => {
-    if (busy < n) busy++;
-    else await new Promise<void>((r) => wait.push(r));
-    try {
-      return await f();
-    } finally {
-      const w = wait.shift();
-      if (w) w();
-      else busy--;
-    }
-  };
-}
 
 type CachedFile = { title: string; kind: FileInfo['kind']; size: number; mtime: number };
 type CachedDir = { list?: DiskEntry[]; dirs: Map<string, CachedDir>; files: Map<string, CachedFile> };

@@ -1,5 +1,5 @@
 import os from 'os';
-import { HttpError } from './routes.ts';
+import { HttpError } from './http.ts';
 import { git } from './gitcli.ts';
 
 type Kind = 'chat' | 'issue' | 'pr' | 'new';

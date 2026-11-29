@@ -4,7 +4,7 @@ import net from 'net';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { killTree } from '../base/proc.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { ENGINE, modelOf, onRemove } from './voice.ts';
 import { setTimeout as sleep } from 'node:timers/promises';

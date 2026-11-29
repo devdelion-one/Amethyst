@@ -1,4 +1,4 @@
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 import { fieldsOf } from '../../../public/base/asks.ts';
 import * as agents from '../agents.ts';
 import { chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';

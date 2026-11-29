@@ -1,7 +1,7 @@
 import path from 'path';
 import { placeOf } from '../base/gitcli.ts';
 import { tagOf } from '../base/worktrees.ts';
-import { HttpError } from '../base/routes.ts';
+import { HttpError } from '../base/http.ts';
 import { within as inside, WIN } from '../base/paths.ts';
 import { AGENTS, reader } from './logs.ts';
 import { commitsOf } from './commits.ts';

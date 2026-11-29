@@ -1,4 +1,4 @@
-import { HttpError } from '../../base/routes.ts';
+import { HttpError } from '../../base/http.ts';
 import { callerOf, listOf } from '../drive/caller.ts';
 import { waitFor } from '../drive/track.ts';
 import { allowed, answer, init, mine, run, secsOf, send, stop } from './workers.ts';
