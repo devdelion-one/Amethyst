@@ -3,7 +3,7 @@ import path from 'path';
 import { handoff, lastSpoke } from './handoff.ts';
 import { AGENT_FILES } from '../../public/base/text.ts';
 import { stamp } from '../base/util.ts';
-import { HttpError } from '../base/http.ts';
+import { HttpError, raw } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
 import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
 import type { Chat, ChatImage, Core } from './chat.ts';
@@ -107,4 +107,12 @@ function saveWhole(c: Chat) {
   }
 }
 
-export { wire, imageFile, storeImage, saveImages, dropImages, dropHandoffs, handoffOf, saveWhole };
+const readImage = async (root: string, name: string) => {
+  if (!/^[\w\- ]+\.\w+$/.test(name) || !isImage(name, CHAT_IMAGES)) throw new HttpError(400, 'bad image name');
+  const dir = path.join(dataDir(root), 'images');
+  let p = path.join(dir, name);
+  if (!fs.existsSync(p)) p = path.join(dir, 'unused', name);
+  return raw(await fs.promises.readFile(p), p, "default-src 'none'; img-src data:");
+};
+
+export { wire, imageFile, storeImage, readImage, saveImages, dropImages, dropHandoffs, handoffOf, saveWhole };

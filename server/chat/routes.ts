@@ -9,7 +9,7 @@ import * as auth from './auth.ts';
 import * as spares from './spares.ts';
 import { lastSpoke } from './handoff.ts';
 import { configDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, snippet } from './transcripts.ts';
-import { storeImage, saveImages, handoffOf } from './images.ts';
+import { storeImage, readImage, saveImages, handoffOf } from './images.ts';
 import { canCompactNow, isModel, shrinkOn, shrinks, shrinkThen, summarize } from './shrink.ts';
 import { peekContext } from './context.ts';
 import { forgetModels, helperDef, helperModels } from './helpers.ts';
@@ -164,6 +164,7 @@ const forUsage = {
 
 const ROUTES: Routes = {
   'POST /api/image': async (im, _q, cwd) => ({ path: storeImage(cwd, im).path }),
+  'GET /api/img': async (_, q, root: string) => readImage(root, String(q!.get('name') || '')),
   'GET /api/agents': async (_b, q, _r, _p, _R, am = 1) => {
     auth.pinAm(am);
     if (q?.get('again')) {

@@ -1,11 +1,6 @@
-import fs from 'fs';
-import path from 'path';
-import { dataDir } from './datadir.ts';
 import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, Routes, SubSummary } from '../../public/base/types.ts';
-import { HttpError, raw } from './http.ts';
 import { CALM } from './util.ts';
 import { samePath } from './paths.ts';
-import { CHAT_IMAGES, isImage } from './mime.ts';
 import { channel } from './stream.ts';
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -108,14 +103,6 @@ channel('agents', (_, out, here) => watch(here.scope(), out));
 let onSeen: (id?: string) => void = () => {};
 
 const ROUTES: Routes = {
-  'GET /api/img': async (_, q, root: string) => {
-    const name = String(q!.get('name') || '');
-    if (!/^[\w\- ]+\.\w+$/.test(name) || !isImage(name, CHAT_IMAGES)) throw new HttpError(400, 'bad image name');
-    const dir = path.join(dataDir(root), 'images');
-    let p = path.join(dir, name);
-    if (!fs.existsSync(p)) p = path.join(dir, 'unused', name);
-    return raw(await fs.promises.readFile(p), p, "default-src 'none'; img-src data:");
-  },
   'POST /api/agents/seen': async ({ id, ids, all }, _q, root: string, pid?: string) => {
     const these = all ? [...list.values()].filter((a) => !a.under && (a.pid ? a.pid === pid : !!root && samePath(a.cwd || '', root))) : (Array.isArray(ids) ? ids : [id]).map((x: unknown) => list.get(String(x || '')));
     let cleared = 0;
