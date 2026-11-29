@@ -479,7 +479,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     if (!chat) return false;
     const known = key === 'mode:' ? modes?.currentModeId : configs.find((c) => c.id === key)?.currentValue;
     if (value !== known) {
-      const r = await api('POST', '/api/agent/send', key === 'mode:' ? { id: chat, mode: value } : { id: chat, config: { id: key, value } });
+      const r = await (key === 'mode:' ? api('POST', '/api/agent/mode', { id: chat, mode: value }) : api('POST', '/api/agent/config', { id: chat, config: { id: key, value } }));
       if (r?.shrink === 'failed') tell($('.ch-box'), { title: "Couldn't summarize the chat first", line: `${r.why ? r.why + '. ' : ''}The new model got the whole chat.`, ms: 5000 });
       if (tab.chat !== chat) return false;
     }
@@ -1167,7 +1167,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     if (starting) await starting;
     if (ended || !tab.chat) return;
     const worktree = wtc.wants();
-    const r = await api('POST', '/api/agent/send', { id: tab.chat, prompt: t, images, points: !!pref('rewind:files'), ...(worktree ? { worktree } : {}) });
+    const r = await api('POST', '/api/agent/prompt', { id: tab.chat, prompt: t, images, points: !!pref('rewind:files'), ...(worktree ? { worktree } : {}) });
     wtc.setSpoke(true);
     if (!hearing() && tab.chat) follow(tab.chat);
     if (r.images?.length) filesChanged();
@@ -1185,7 +1185,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   }
 
   const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id) });
-  const stopTurn = () => tab.chat && api('POST', '/api/agent/send', { id: tab.chat, cancel: true }).catch(showErr);
+  const stopTurn = () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;
     posted = false;
@@ -1602,8 +1602,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       const a = agents.all.get(d.fromChat);
       return a ? void page.showAgent(a).catch(showErr) : refuse(b, { title: 'That chat has ended' });
     }
-    if (d.unq != null) return api('POST', '/api/agent/send', { id: tab.chat, unqueue: d.unq }).catch(showErr);
-    if (d.now != null) return api('POST', '/api/agent/send', { id: tab.chat, now: d.now }).catch(showErr);
+    if (d.unq != null) return api('POST', '/api/agent/unqueue', { id: tab.chat, qid: d.unq }).catch(showErr);
+    if (d.now != null) return api('POST', '/api/agent/now', { id: tab.chat, qid: d.now }).catch(showErr);
     if (b.classList.contains('ch-img')) {
       if (b.dataset.img && (e.ctrlKey || e.metaKey) && e.shiftKey) return void showPath(fullPath(b.dataset.img, where(pid())));
       return viewImage(b.querySelector<HTMLImageElement>('.pv')!.src, b.dataset.img && imgLink(b.dataset.img));

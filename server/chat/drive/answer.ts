@@ -48,14 +48,14 @@ export async function setOption(c: Chat, option: string, value: string, who: Cal
   const alias = word === 'effort' ? agents.agentOf(c.agent)?.effortId || option : option;
   const o = pickFrom(list, alias, (x) => x.id);
   if (c.agent === 'copilot' && word === 'model' && (!o || (o.id === 'model' && !o.choices.length))) {
-    await route('POST /api/agent/send')({ id: c.id, config: { id: 'model', value: value.trim() } }, new URLSearchParams());
+    await route('POST /api/agent/config')({ id: c.id, config: { id: 'model', value: value.trim() } }, new URLSearchParams());
     return { option: 'model', value: value.trim(), text: `${code}: Model is ${value.trim()}. Copilot lists no models, so it checks the name only at the first message.` };
   }
   if (!o) throw new HttpError(400, `${code} has no option ${option}: ${list.map((x) => x.id).join(', ') || 'none yet (it is still starting)'}`);
   const v = pickFrom(o.choices, value, (x) => x.value);
   if (!v) throw new HttpError(400, `${o.name} takes ${o.choices.map((x) => x.value).join(', ')}`);
   if (!mayAnswer(who)) heldOption(c.agent, code, o, v);
-  await route('POST /api/agent/send')(o.mode ? { id: c.id, mode: v.value } : { id: c.id, config: { id: o.id, value: v.value } }, new URLSearchParams());
+  await (o.mode ? route('POST /api/agent/mode')({ id: c.id, mode: v.value }, new URLSearchParams()) : route('POST /api/agent/config')({ id: c.id, config: { id: o.id, value: v.value } }, new URLSearchParams()));
   const later = c.agent === 'copilot' && o.id === 'reasoning_effort' && configsOf(c).find((x: any) => x.id === 'reasoning_effort')?._meta?.amethyst;
   return { option: o.id, value: v.value, text: `${code}: ${o.name} is ${v.name}.${later ? ' Copilot starts again with it before the next message; the conversation stays.' : ''}` };
 }
@@ -148,6 +148,6 @@ export async function answerAsk(who: Caller, a: Live, o: { ask?: unknown; option
       }
     } else out.optionId = null;
   }
-  await route('POST /api/agent/send')(out, new URLSearchParams());
+  await route('POST /api/agent/answer')(out, new URLSearchParams());
   return { chat: code, text: cancel ? `dismissed ${code}'s ask.` : `answered ${code}.` };
 }

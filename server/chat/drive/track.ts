@@ -121,7 +121,7 @@ function tellNow(by: string) {
     else s.told = true;
   }
   const told = due.map((s) => ({ s, ask: s.state === 'asks' ? s.askTold! : null }));
-  route('POST /api/agent/send')({ id: by, prompt: due.map(lineOf).join('\n'), from: 'amethyst' }, new URLSearchParams())
+  route('POST /api/agent/prompt')({ id: by, prompt: due.map(lineOf).join('\n'), from: 'amethyst' }, new URLSearchParams())
     .then((r) => {
       if (!r?.queued) return;
       notices.set(r.qid, { by, told });
@@ -145,7 +145,7 @@ function recheck() {
     if (!n.told.some(stale)) continue;
     drop(qid);
     if (!agents.chatFor(n.by, false)?.queue.some((m) => m.qid === qid)) continue;
-    route('POST /api/agent/send')({ id: n.by, unqueue: qid }, new URLSearchParams()).catch(() => {});
+    route('POST /api/agent/unqueue')({ id: n.by, qid }, new URLSearchParams()).catch(() => {});
     for (const t of n.told) {
       if (stale(t)) continue;
       if (t.ask != null) delete t.s.askTold;
@@ -302,12 +302,12 @@ type Pics = unknown[];
 
 async function deliver(o: Send, a: Live, prompt: string, images: Pics, worktree: boolean, qid?: string) {
   const code = codeOf(a.id);
-  const r = await route('POST /api/agent/send')({ id: a.id, prompt, images, worktree, ...(o.by ? { from: o.by } : {}), ...(qid ? { qid } : {}) }, new URLSearchParams());
+  const r = await route('POST /api/agent/prompt')({ id: a.id, prompt, images, worktree, ...(o.by ? { from: o.by } : {}), ...(qid ? { qid } : {}) }, new URLSearchParams());
   const st: State = current.get(a.id) === r.qid ? 'working' : 'queued';
   const s = sent.get(r.qid);
   if (s) s.state = s.state === 'queued' ? st : s.state;
   else sent.set(r.qid, { qid: r.qid, by: o.by || 'cli', worker: a.id, at: Date.now(), tell: o.tell !== false, tool: o.tool || 'chat', state: st, seen: false, told: false });
-  if (o.now === true && r.queued) await route('POST /api/agent/send')({ id: a.id, now: r.qid }, new URLSearchParams()).catch(() => {});
+  if (o.now === true && r.queued) await route('POST /api/agent/now')({ id: a.id, qid: r.qid }, new URLSearchParams()).catch(() => {});
   const how = r.queued && current.get(a.id) !== r.qid ? `queued: ${code} is busy, it takes it when its turn ends` : `${code} works on it now`;
   return { qid: r.qid as string, queued: !!r.queued, held: false, how };
 }

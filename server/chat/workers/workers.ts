@@ -158,7 +158,7 @@ function forward(w: Worker, ev: any) {
     const form = ev.form ? { ...ev.form, message: `${name}: ${ev.form.message || ''}` } : undefined;
     const { type: _t, ask: _a, at: _at, ...rest } = ev;
     agents.addAsk(parent, ask, { ...rest, toolCall, ...(form ? { form } : {}) }, (optionId, content) => {
-      route('POST /api/agent/send')({ id: w.id, ask: ev.ask, optionId, content }, new URLSearchParams()).catch(() => {});
+      route('POST /api/agent/answer')({ id: w.id, ask: ev.ask, optionId, content }, new URLSearchParams()).catch(() => {});
     });
     return;
   }
@@ -182,7 +182,7 @@ function seen(c: Chat, ev: any) {
   const w = workers.get(c.id);
   if (w) return forward(w, ev);
   if (ev.type === 'cancel') {
-    for (const x of workers.values()) if (x.parent === c.id && x.v.running) route('POST /api/agent/send')({ id: x.id, cancel: true }, new URLSearchParams()).catch(() => {});
+    for (const x of workers.values()) if (x.parent === c.id && x.v.running) route('POST /api/agent/cancel')({ id: x.id }, new URLSearchParams()).catch(() => {});
   } else if (ev.type === 'end') {
     calls.delete(c.id);
     for (const x of [...workers.values()]) if (x.parent === c.id) route('DELETE /api/agent')({}, new URLSearchParams({ id: x.id })).catch(() => {});
@@ -256,7 +256,7 @@ export async function send(who: NonNullable<Caller>, w: Worker, text: string, ba
 }
 
 export async function stop(w: Worker) {
-  await route('POST /api/agent/send')({ id: w.id, cancel: true }, new URLSearchParams());
+  await route('POST /api/agent/cancel')({ id: w.id }, new URLSearchParams());
   return { agent: codeOf(w.id), text: `stopped ${codeOf(w.id)}.` };
 }
 

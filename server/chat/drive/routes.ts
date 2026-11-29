@@ -106,7 +106,7 @@ const ROUTES: Routes = {
   'POST /api/chats/stop': async (body, _q, root, pid) => {
     const who = callerOf(body), a = find(body.chat, scopeOf(who, root, pid));
     chatOf(a);
-    await route('POST /api/agent/send')({ id: a.id, cancel: true }, new URLSearchParams());
+    await route('POST /api/agent/cancel')({ id: a.id }, new URLSearchParams());
     return { chat: codeOf(a.id), text: `stopped ${codeOf(a.id)}'s turn.` };
   },
 

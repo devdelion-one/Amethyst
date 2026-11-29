@@ -166,7 +166,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       const row = b.closest<Line>('[data-ask]')!;
       b.disabled = true;
       backToEnd();
-      api('POST', '/api/agent/send', { id: chat(), ask: row.askId, content: formAnswers(row) }).catch((err) => {
+      api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, content: formAnswers(row) }).catch((err) => {
         formReady(row);
         showErr(err);
       });
@@ -175,7 +175,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     if (d.opt) {
       const row = b.closest<Line>('[data-ask]')!;
       backToEnd();
-      api('POST', '/api/agent/send', { id: chat(), ask: row.askId, optionId: d.opt }).catch(showErr);
+      api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, optionId: d.opt }).catch(showErr);
       return true;
     }
     return false;

@@ -49,7 +49,7 @@ export function answers(open: (id: string) => unknown) {
       busy = true;
       el.classList.add('sending');
       ready();
-      api('POST', '/api/agent/send', { id: a.id, ask: k.id, ...body }).catch((err) => {
+      api('POST', '/api/agent/answer', { id: a.id, ask: k.id, ...body }).catch((err) => {
         busy = false;
         el.classList.remove('sending');
         ready();
