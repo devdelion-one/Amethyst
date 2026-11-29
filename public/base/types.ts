@@ -253,6 +253,7 @@ export type ChatDraft = { text: string; at: number };
 export type ChatReview = { path: string | null; at: number };
 
 export type ChatModes = { currentModeId?: string; availableModes: { id: string; name: string; description?: string }[] };
+export type AgentCan = { list: boolean; load: boolean; steer: boolean; fork: boolean; rewind: boolean; search: boolean };
 export type ChatConfig = { id: string; name: string; category?: string; description?: string; type: string; currentValue: unknown; options?: any[] };
 type ChatImage = { path: string; [k: string]: unknown };
 type AgentContent = { type: 'text'; text: string } | { type: 'image'; data?: string; mimeType?: string } | { type: 'resource' | 'resource_link'; [k: string]: unknown };
@@ -275,7 +276,7 @@ export type AgentUpdate = UpdateBase &
 type At = { at?: number };
 export type ChatEvent = At &
   (
-    | { type: 'status'; state: 'starting' | 'ready' | 'error'; text: string; signIn?: boolean; update?: boolean; agent?: unknown; program?: string; modes?: ChatModes | null; configOptions?: ChatConfig[]; canList?: boolean; auth?: { line?: string | null } | null; [k: string]: unknown }
+    | { type: 'status'; state: 'starting' | 'ready' | 'error'; text: string; signIn?: boolean; update?: boolean; agent?: unknown; program?: string; modes?: ChatModes | null; configOptions?: ChatConfig[]; canList?: boolean; can?: AgentCan; auth?: { line?: string | null } | null; [k: string]: unknown }
     | { type: 'you'; text: string; qid: string; images?: ChatImage[]; ctx?: { lines?: number; path: string } | null; handoff?: { from: string; to: string; since: number; turns: number }; from?: string }
     | { type: 'queued'; qid: string; text: string; images?: ChatImage[]; from?: string }
     | { type: 'unqueued'; qids: string[]; back?: boolean }
