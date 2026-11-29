@@ -34,7 +34,7 @@ function fresh(v: EditorView, list: Checker[], name: string, abs: Abs, d: Found,
   v.dispatch({ changes: best.actions!.find((y) => y.name === a.name)!.changes, userEvent: 'input' });
 }
 
-function lintable(L: Lib, list: Checker[], name: string, abs: Abs) {
+function lintable(list: Checker[], name: string, abs: Abs) {
   return (view: EditorView): Diagnostic[] => {
     const doc = view.state.doc, n = doc.length;
     return found(list, doc.toString(), name, abs).map((d) => {
@@ -316,7 +316,7 @@ export function problemMarks(L: Lib, name: string, abs: Abs = () => null) {
   recheck ||= L.StateEffect.define();
   const again = recheck;
   const ext = [
-    L.linter(lintable(L, list, name, abs), { delay: 150, needsRefresh: (u) => u.transactions.some((tr) => tr.effects.some((e) => e.is(again))) }),
+    L.linter(lintable(list, name, abs), { delay: 150, needsRefresh: (u) => u.transactions.some((tr) => tr.effects.some((e) => e.is(again))) }),
     gutter.of(pref('marks:gutter') ? L.lintGutter({ markerFilter: (ds) => ds.filter((d) => d.severity !== 'hint') }) : []),
     lineTexts(L, list, name, abs, again),
     looks(L),

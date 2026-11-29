@@ -138,7 +138,7 @@ function editorProc(full: string): Promise<Proc> {
   const norm = (s: string) => String(s).replace(/\//g, '\\').toLowerCase();
   const ps = "Get-CimInstance Win32_Process -Filter \"Name LIKE 'UnrealEditor%'\" | ForEach-Object { [string]$_.ProcessId + ' ' + [string]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + ' ' + $_.CommandLine }";
   return new Promise<Proc>((res) =>
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15e3 }, (err, out) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15e3 }, (_err, out) => {
       const hit = String(out || '').split(/\r?\n/).find((l) => norm(l).includes(norm(full)));
       const [pid, started] = hit ? hit.split(' ').map(Number) : [0, 0];
       res(hit ? { open: true, started: started || 0, pid: pid || 0 } : { open: false, started: 0, pid: 0 });
@@ -201,7 +201,7 @@ async function closeEditor(full: string, timeoutSec = 15): Promise<CloseResult> 
 function anyEditor() {
   if (process.env.MIND_FAKE_UE_EDITOR) return Promise.resolve(fakeOpen());
   if (!WIN) return Promise.resolve(false);
-  return new Promise<boolean>((res) => execFile('tasklist', ['/FI', 'IMAGENAME eq UnrealEditor.exe', '/NH'], { windowsHide: true, timeout: 10e3 }, (err, out) => res(/UnrealEditor/i.test(String(out || '')))));
+  return new Promise<boolean>((res) => execFile('tasklist', ['/FI', 'IMAGENAME eq UnrealEditor.exe', '/NH'], { windowsHide: true, timeout: 10e3 }, (_err, out) => res(/UnrealEditor/i.test(String(out || '')))));
 }
 
 const watches = new Map<string, Watch>();

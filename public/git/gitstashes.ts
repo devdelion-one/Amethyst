@@ -1,7 +1,8 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import { esc, store } from '../base/util.ts';
+import { store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { G, gitRow, panel, gapi, doing, post, say, draw } from './gitstate.ts';
 import { openChange, fileRows, since } from './gitviews.ts';

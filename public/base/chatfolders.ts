@@ -8,7 +8,8 @@ import { icon } from './icon.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
 import { COLORS } from './theme.ts';
-import { esc, track } from './util.ts';
+import { track } from './util.ts';
+import { esc } from './text.ts';
 import type { AgentInfo as Agent } from './types.ts';
 
 export type Group = { k: string; label: string; list: Agent[] };

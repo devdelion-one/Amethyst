@@ -1,5 +1,5 @@
 import { diffCount } from './chattext.ts';
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 
 export interface Field {
   key: string;

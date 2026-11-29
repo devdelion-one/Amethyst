@@ -182,8 +182,8 @@ const onScreen = (b: Rectangle) => screen.getAllDisplays().some(({ workArea: a }
 
 const wins = new Map<BrowserWindow, string>();
 
-app.on('web-contents-created', (e, wc) => {
-  wc.on('will-attach-webview', (ev, prefs, params) => {
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('will-attach-webview', (_ev, prefs, params) => {
     delete prefs.preload;
     Object.assign(prefs, { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false });
     params.partition = 'persist:browser';
@@ -219,9 +219,9 @@ async function iconFor(w: BrowserWindow, title: string) {
   const img = await shellIcons.get(name);
   if (img && !w.isDestroyed()) w.setIcon(img), shellIconed.add(w);
 }
-if (process.platform === 'win32') app.on('browser-window-created', (e, w) => w.on('page-title-updated', (ev, title) => void iconFor(w, title)));
+if (process.platform === 'win32') app.on('browser-window-created', (_e, w) => w.on('page-title-updated', (_ev, title) => void iconFor(w, title)));
 const HARMLESS = new Set(['fullscreen', 'clipboard-sanitized-write']);
-app.whenReady().then(() => session.fromPartition('persist:browser').setPermissionRequestHandler((wc, what, answer) => answer(HARMLESS.has(what))));
+app.whenReady().then(() => session.fromPartition('persist:browser').setPermissionRequestHandler((_wc, what, answer) => answer(HARMLESS.has(what))));
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 function zoomBy(wc: WebContents, dir: number, host: () => WebContents | null) {
   const now = wc.getZoomFactor();
@@ -243,7 +243,7 @@ function browsing(wc: WebContents, host: () => WebContents | null) {
     else return;
     e.preventDefault();
   });
-  wc.on('zoom-changed', (e, dir) => zoomBy(wc, dir === 'in' ? 1 : -1, host));
+  wc.on('zoom-changed', (_e, dir) => zoomBy(wc, dir === 'in' ? 1 : -1, host));
   wc.setWindowOpenHandler(({ url, frameName, features, disposition }) => {
     if (!/^https?:/i.test(url)) return { action: 'deny' };
     if (features || (frameName && frameName !== '_blank')) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, webPreferences: { session: wc.session, sandbox: true, contextIsolation: true, nodeIntegration: false } } };
@@ -398,7 +398,7 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     if (!w.isVisible()) w.show();
     const leave = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Leave', 'Stay'], defaultId: 1, cancelId: 1, message: 'Some changes are not saved yet.', detail: 'Leave anyway? They are lost.' });
     if (leave === 0) e.preventDefault();
-    else closingAll = installing = leaving = lastGoing = false;
+    else closingAll = installing = lastGoing = false;
   });
   const moved = (url: string) => {
     if (!ours(url)) return;
@@ -408,9 +408,9 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     remember();
   };
   const forgetAsk = () => closeOk.get(w) !== true && (clearTimeout(closeOk.get(w) as NodeJS.Timeout), closeOk.delete(w));
-  wc.on('did-navigate', (e, url) => (forgetAsk(), shuts.delete(w), moved(url)));
+  wc.on('did-navigate', (_e, url) => (forgetAsk(), shuts.delete(w), moved(url)));
   wc.on('render-process-gone', forgetAsk);
-  wc.on('did-navigate-in-page', (e, url) => moved(url));
+  wc.on('did-navigate-in-page', (_e, url) => moved(url));
   wc.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F5') wc.reload();
@@ -507,7 +507,7 @@ ipcMain.handle('close-held', (e) => {
   w.close();
   return true;
 });
-ipcMain.handle('claim-spare', (e, of, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
+ipcMain.handle('claim-spare', (e, _of, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
   const from = BrowserWindow.fromWebContents(e.sender), a = from && wins.get(from);
   const w = a && [...spares].find((x) => !x.isDestroyed() && amOf(wins.get(x)!) === amOf(a));
   if (!ours(e.senderFrame?.url || '') || !from || !w) return false;
@@ -550,7 +550,7 @@ ipcMain.handle('at-project', (e, wid, pid) => {
   }
   remember();
 });
-ipcMain.handle('window-alive', (e, of, n) => {
+ipcMain.handle('window-alive', (e, _of, n) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
   if (!ours(e.senderFrame?.url || '') || !at) return false;
   return [...wins].some(([w, a]) => !w.isDestroyed() && w !== from && projOf(a) === projOf(at) && Number(new URL(a, BASE).searchParams.get('win')) === Number(n));
@@ -1553,7 +1553,6 @@ const trayPrefs = () => ({ on: true, login: true, told: false, ...state.tray });
 let tray: Tray | null = null;
 let hidden: BrowserWindow[] = [];
 let quiet = process.argv.includes('--tray');
-let leaving = false;
 const inTray = () => quiet || hidden.some((w) => !w.isDestroyed());
 function makeTray() {
   if (tray) return;
@@ -1583,7 +1582,7 @@ function fromTray() {
 function quitAll() {
   remember();
   writeState();
-  leaving = closingAll = true;
+  closingAll = true;
   for (const w of wins.keys()) if (!w.isDestroyed()) w.close();
   closeQtermSpare();
   closeToasts();
@@ -1602,7 +1601,7 @@ ipcMain.handle('tray-set', (e, c) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', (e, argv, cwd) => {
+  app.on('second-instance', (_e, argv, cwd) => {
     const files = filesIn(argv, cwd);
     app.whenReady().then(() => {
       const back = inTray();

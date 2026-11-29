@@ -8,8 +8,8 @@ import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { toggleBottomBar } from '../base/bottombar.ts';
 import { pref, chatOn } from '../base/prefs.ts';
-import { $, CHATS, esc, store } from '../base/util.ts';
-import { WIN } from '../base/windows.ts';
+import { $, CHATS, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 type Step = {
   title: string;

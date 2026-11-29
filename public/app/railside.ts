@@ -1,7 +1,8 @@
 import { ICONS, keepMenu, topBarMenu, topRow } from '../base/controls.ts';
 import { atLaunch, S } from '../base/model.ts';
 import { pref, setPref } from '../base/prefs.ts';
-import { $, esc, track } from '../base/util.ts';
+import { $, track } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { dashSpot, dragging } from './slots.ts';
 
 export type Edge = 'left' | 'right';

@@ -1,5 +1,5 @@
 import { accentFor, THEMES, themeName } from '../base/theme.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 const CARDS: [string, string][] = [['ink', 'built in'], ['ink-light', 'light'], ['ash', 'calm'], ['slate', 'soft'], ['paper', 'warm light']];
 

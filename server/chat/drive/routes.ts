@@ -1,7 +1,6 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/routes.ts';
-import { fieldsOf } from '../../../public/base/asks.ts';
 import { ago, alias, argsOf, askerOf, byUser, callerOf, knownCaller, cfg, chatById, chatOf, codeOf, dropAliases, find, inScope, listOf, mayAnswer, nameFor, quote, route, scopeOf, setCfg, shellFor } from './caller.ts';
 import { answerAsk, answerOf, askOut, optionsOf, setOption } from './answer.ts';
 import { heldText } from './modes.ts';
@@ -169,7 +168,7 @@ const ROUTES: Routes = {
     return { chat: codeOf(a.id), text: `showing ${codeOf(a.id)}.` };
   },
 
-  'POST /api/chats/review': async (body, q, root, pid) => {
+  'POST /api/chats/review': async (body, _q, root, pid) => {
     if (body.done != null) {
       const a = chatById(body.id);
       if (a.review?.at === Number(body.done)) live.set(a.id, { review: null });

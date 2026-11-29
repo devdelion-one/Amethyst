@@ -8,7 +8,7 @@ import { colorTray, keyChip, modeOrder, NB_LOOKS, newBtnColor, setNewBtnColor, T
 import { modeGem, workMark } from '../base/kinds.ts';
 import { atWs } from '../base/model.ts';
 import { BTN_OF, isOff, pref, PREFS, setPref } from '../base/prefs.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { addPart, box, isOn, mark, markAll, pic, rowHtml, subh, wordsOf } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
 

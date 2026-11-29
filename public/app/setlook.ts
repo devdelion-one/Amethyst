@@ -1,7 +1,8 @@
 import { colorTray, popMenu, setColorTray, sortable, swatches, trayName } from '../base/controls.ts';
 import { page } from '../base/page.ts';
 import { ACCENTS, BRIGHTS, CHAT_SIZES, col, COLORS, LOOK, lookOf, setLook, setSolid, solidLook, STRENGTHS, theme as tokens, themeName, THEMES } from '../base/theme.ts';
-import { $, esc, setSave } from '../base/util.ts';
+import { $, setSave } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { resetSetColors, setColors, setColorsChanged, setSetColors } from '../decks/deck.ts';
 import { useTheme } from './header.ts';
 import { winBar } from './setgen.ts';

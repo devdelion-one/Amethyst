@@ -1,4 +1,5 @@
-import { esc, ago } from '../base/util.ts';
+import { ago } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { countMore, countNow, countTog, hasCount, setCount } from './count.ts';
 import { licenseNow } from './license.ts';
 import { addPart, box, rowHtml } from './setstd.ts';

@@ -1,7 +1,7 @@
 import { codePath, imgsIn, linkLook, outKeys, outTo, relIn, splitLine, target, URL_RE, withHint } from './links.ts';
 import { lastBlock, markdown } from './markdown.ts';
 import { hunks, lineCount, lineDiff } from './linediff.ts';
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 
 export interface ChatCtx {
   root?: string;

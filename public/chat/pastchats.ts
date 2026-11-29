@@ -2,7 +2,8 @@ import { icon } from '../base/icon.ts';
 import { onOutside } from '../base/lift.ts';
 import { api } from '../base/model.ts';
 import { chatOfSession } from '../base/stream.ts';
-import { chatProgram, esc, quietly, showErr } from '../base/util.ts';
+import { chatProgram, quietly, showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 import { when } from './shape.ts';
 

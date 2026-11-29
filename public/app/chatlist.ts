@@ -1,6 +1,7 @@
 import { chatsOn, listKey, pref, PREFS, setPref } from '../base/prefs.ts';
 import { agentMenu, agentShort, pinOf } from '../base/agentmenu.ts';
-import { agentName, amElse, amKey, esc, store, track } from '../base/util.ts';
+import { agentName, amElse, amKey, store, track } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { busyNow, gem, workGem } from '../base/kinds.ts';
 import { crystalOf } from '../base/codes.ts';
 import { barMenu, ICONS, isBig, miRow, rowIcons, sortable, topRow } from '../base/controls.ts';

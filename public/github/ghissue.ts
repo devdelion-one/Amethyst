@@ -3,7 +3,8 @@ import { ask, popMenu } from '../base/controls.ts';
 import { markdown } from '../base/markdown.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { esc, setSave, showErr } from '../base/util.ts';
+import { setSave, showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { ghapi, ago, link } from './ghbase.ts';
 import { openPr } from './ghpr.ts';
 

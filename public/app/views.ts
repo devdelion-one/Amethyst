@@ -26,7 +26,8 @@ import { api, atLaunch, atWs, dirGem, dirLabel, gemOf, HOME, inboxLoc, inboxTint
 import { page } from '../base/page.ts';
 import { deselect, placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
-import { $, ago, AM, amElse, amKey, amTag, esc, parentOf, setSave, showErr, store, uid } from '../base/util.ts';
+import { $, ago, amKey, amTag, parentOf, setSave, showErr, store, uid } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { gem, NAME, NAMES } from '../base/kinds.ts';
 import { archiveTop } from './archlook.ts';
 import { level as tabsLevel, place, revealWaiting } from './groups.ts';

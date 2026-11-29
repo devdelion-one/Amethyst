@@ -35,7 +35,7 @@ import { installCli, removeCli } from './server/cli/install.ts';
 import { inFlight, startHitch } from './server/base/hitch.ts';
 import { Raw, raw, serveStatic } from './server/base/page.ts';
 import { dataDir, initDataDir, sweepUnused } from './server/base/datadir.ts';
-import { DOT, HttpError, HEX, ID, MAX_TEXT, cleanName, guard, knownBinary, newId, openRoot } from './server/base/routes.ts';
+import { DOT, HttpError, HEX, ID, MAX_TEXT, cleanName, knownBinary, newId, openRoot } from './server/base/routes.ts';
 import { MAX_PATHS } from './public/base/files.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Disk, ArchiveStore } from './server/base/routes.ts';

@@ -1,6 +1,6 @@
 import { every } from './life.ts';
 import { gem, workGem } from './kinds.ts';
-import { agentName, esc, store } from './util.ts';
+import { agentName, store } from './util.ts';
 import { crystalOf } from './codes.ts';
 import { ask } from './controls.ts';
 export { crystalOf };
@@ -34,7 +34,7 @@ export const groupOf = (a: { status?: string }) => (a.status === 'starting' ? 'w
 export const markOf = (a: { kind: string }) => gem(a.kind === 'term' ? 'term' : 'ai');
 export const stepWord = (step: string | undefined, program?: string) => (step === 'making' ? 'making the worktree…' : step === 'starting' ? `starting ${agentName(program)} in it…` : '');
 export const providerOf = (a: { kind: string; program?: string }) => (a.kind === 'chat' ? agentName(a.program) : a.program || 'terminal');
-export const codeOf = (id: string, title = '', tip = true) => `<span class="dk-code">${crystalOf(id).code}</span>`;
+export const codeOf = (id: string) => `<span class="dk-code">${crystalOf(id).code}</span>`;
 export const titleOf = (a: { kind: string; title?: string; program?: string }) => a.title || providerOf(a);
 export function addClosed(a: { kind: string; title?: string; program?: string; session?: string | null; pid?: string | null }) {
   if (a.kind !== 'chat' || !a.session) return;

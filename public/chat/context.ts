@@ -1,6 +1,6 @@
 import { onOutside, raise } from '../base/lift.ts';
 import { api } from '../base/model.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { tokens } from '../base/words.ts';
 import { when } from './shape.ts';
 

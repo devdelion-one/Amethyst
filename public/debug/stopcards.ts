@@ -1,5 +1,5 @@
 import { setPref } from '../base/prefs.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { acts, changed, D, fold, frameText, stopped } from './state.ts';
 
 export type Card = { key: string; line: number; dom: () => HTMLElement };

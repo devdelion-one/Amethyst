@@ -1,4 +1,4 @@
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 interface ToolUpdate {
   toolCallId?: string;

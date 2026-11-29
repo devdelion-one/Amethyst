@@ -1,5 +1,6 @@
 import { atLaunch, levelKey, api } from '../base/model.ts';
-import { $, esc, setSave, showErr, store } from '../base/util.ts';
+import { $, setSave, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { ghapi, ago, checkMark, reviewMark, link } from './ghbase.ts';

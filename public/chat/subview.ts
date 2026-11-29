@@ -8,7 +8,7 @@ import { agents, follow } from '../base/stream.ts';
 import { chipsOf, cmdRuns, nameOf, runName, subagents } from './subagents.ts';
 import type { Run, Sub } from './subagents.ts';
 import { stick } from './stick.ts';
-import { esc, OUT_MAX } from '../base/util.ts';
+import { esc, OUT_MAX } from '../base/text.ts';
 import { runTime } from '../base/words.ts';
 
 export const subDur = (s: { status: string; start: number; end: number }) => {

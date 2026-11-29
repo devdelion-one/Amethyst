@@ -1,7 +1,7 @@
 import { answersOf, fieldsOf, inputHtml, readyOf } from './asks.ts';
 import { api } from './model.ts';
 import { tell } from './notify.ts';
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 import type { Field } from './asks.ts';
 import type { Agent } from './stream.ts';
 import type { AskCard } from './types.ts';

@@ -6,7 +6,8 @@ import { page } from '../base/page.ts';
 import { place } from '../base/place.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { every } from '../base/life.ts';
-import { amElse, esc, quietly, store } from '../base/util.ts';
+import { amElse, quietly, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Agent } from '../base/stream.ts';
 
 const ON = typeof location === 'object' && new URLSearchParams(location.search).has('phone');

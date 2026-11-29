@@ -4,7 +4,8 @@ import { icon } from '../base/icon.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { api } from '../base/model.ts';
 import { notify, tell } from '../base/notify.ts';
-import { $, esc } from '../base/util.ts';
+import { $ } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { SOLO, WIN } from '../base/windows.ts';
 
 const MAX = 14 * 1024 * 1024;

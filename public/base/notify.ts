@@ -1,6 +1,7 @@
 import { raise } from './lift.ts';
 import { pref } from './prefs.ts';
-import { AM, esc, pointerNow, setSave, store } from './util.ts';
+import { AM, pointerNow, setSave, store } from './util.ts';
+import { esc } from './text.ts';
 
 let stack: HTMLElement | null = null;
 export const noticeInner = (html: string, pct: number | null = null) => `<span class="nt">${html}</span>${pct == null ? '' : `<i class="nbar" style="--p:${pct}"></i>`}`;

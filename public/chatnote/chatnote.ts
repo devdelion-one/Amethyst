@@ -6,7 +6,8 @@ import { onOutside } from '../base/lift.ts';
 import { api, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { agents } from '../base/stream.ts';
-import { esc, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 const SAVE_MS = 400;
 const NOTE_MAX = 2000;

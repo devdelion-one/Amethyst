@@ -10,7 +10,8 @@ import { agents, onAgents } from '../base/stream.ts';
 import { cdOf, chipsOf, nameOf, runName } from './subagents.ts';
 import type { Run, Sub } from './subagents.ts';
 import { cmdPane, followSubs, paneClick, runDur, subDur, subPane } from './subview.ts';
-import { $, agentName, amTag, esc, store } from '../base/util.ts';
+import { $, agentName, amTag, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, send, SOLO, toSpare } from '../base/windows.ts';
 
 const OWN = !!window.amethyst?.desktop;
@@ -156,9 +157,9 @@ if (SOLO.startsWith('activity-')) beActivity(SOLO.slice('activity-'.length), new
 else if (!OWN) {
   import('../app/float.ts').then((f) => {
     float = f;
-    shells.forEach((s, chat) => (s.fr = f.frame(s.el, 'actWin', () => f.preset(4)), s.fr.fit()));
+    shells.forEach((s) => (s.fr = f.frame(s.el, 'actWin', () => f.preset(4)), s.fr.fit()));
   });
-  onAgents(() => shells.forEach((s, chat) => title(chat)));
+  onAgents(() => shells.forEach((_s, chat) => title(chat)));
 }
 if (isSpare())
   on('claimact', (m) => {

@@ -2,7 +2,7 @@ import { ICONS } from '../base/controls.ts';
 import { crystalOf } from '../base/codes.ts';
 import { gem } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 export type Ask = { ask: string; kind: string; q?: string; what?: string; why?: string; message?: string; options?: { id: string; name: string }[]; fields?: { key: string; title: string; choices: string[] | null }[] };
 export type Got = { id: string; chat: string; title: string; agent?: string; status: string; am: number; pid: string; wid?: string; report: boolean; cacheOff?: boolean; text: string; asked: string; asks: Ask[] };

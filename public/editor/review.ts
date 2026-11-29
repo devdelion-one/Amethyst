@@ -1,12 +1,13 @@
 import { codeLib, lineNumbers } from '../base/textbox.ts';
 import { chunkMeta } from '../base/reviewmarks.ts';
 import { counts, editFile, editsOf, editsSoon, editTurns, keepBase, keepSome, loadEdits, noteReject, onEdits, rejectAll, rejectSome, rowLabel, rowTip, TIPS, turnFile, writeEdit } from '../base/edits.ts';
-import type { EditRow, Turn } from '../base/edits.ts';
+import type { Turn } from '../base/edits.ts';
 import { ICONS } from '../base/controls.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { agents, onAgents } from '../base/stream.ts';
-import { $, amTag, esc, onSelEnd, showErr } from '../base/util.ts';
+import { $, amTag, onSelEnd, showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, POP, send, SOLO, toSpare } from '../base/windows.ts';
 import { selHide, selShow } from '../base/quote.ts';
 import type { EditorView } from '/vendor/codemirror.mjs';

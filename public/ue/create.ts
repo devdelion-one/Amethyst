@@ -5,7 +5,8 @@ import { notify, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
 import { record } from '../base/undo.ts';
-import { esc, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { setCreate, ueProjectFiles, ueState } from './ue.ts';
 
 type Kind = 'class' | 'module' | 'plugin';

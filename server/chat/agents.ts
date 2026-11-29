@@ -14,7 +14,7 @@ import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
 import * as review from './review.ts';
 import { handoff, lastSpoke } from './handoff.ts';
-import { AGENT_FILES, OUT_MAX } from '../../public/base/util.ts';
+import { AGENT_FILES, OUT_MAX } from '../../public/base/text.ts';
 import type { Review } from './checkpoints.ts';
 import * as tails from './tails.ts';
 import * as submodel from './submodel.ts';

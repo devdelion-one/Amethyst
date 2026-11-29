@@ -8,7 +8,8 @@ import { isOff, termOn, onPref, pref, PREFS, setOff, setPref } from '../base/pre
 import { agents, onAgents, started } from '../base/stream.ts';
 import { freeSet, owner, place } from '../base/place.ts';
 import { record } from '../base/undo.ts';
-import { $, AM, amElse, amKey, esc, inText, quietly, setSave, showErr, store, track, uid } from '../base/util.ts';
+import { $, AM, amElse, amKey, inText, quietly, setSave, showErr, store, track, uid } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { gem, modeGem } from '../base/kinds.ts';
 import { notify, tell } from '../base/notify.ts';
 import { answers } from '../base/answer.ts';
@@ -17,7 +18,7 @@ import { col } from '../base/theme.ts';
 import { addClosed, askEnd, codeOf, crystalOf, groupOf, markOf, onCleared, spark, stillAt, titleOf, workVerb } from '../base/agentlook.ts';
 import { onSize } from '../base/measure.ts';
 import { anchorOf, SPOT_IC } from '../app/fold.ts';
-import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, offBtn, ORCH_TIP, paintHead, spotHtml, toolsSlot } from '../app/chathead.ts';
+import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, ORCH_TIP, paintHead } from '../app/chathead.ts';
 import type { HeadCan } from '../app/chathead.ts';
 import { agentRow, headRow, markMenu } from '../base/agentrow.ts';
 import { LIST_W, snapDrag } from '../app/chatlist.ts';
@@ -572,7 +573,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     if (body.firstElementChild !== want) body.replaceChildren(want);
   }
 
-  const repaintList = () => (el.hidden ? (stale = true) : paintList());
+  const repaintList = () => void (el.hidden || paintList());
   const fh = folderHost(list, { list: 'deck', attr: 'data-dk-agent', agentOf: (id) => get(id), repaint: repaintList, on: false });
   function paintList() {
     const at = new Map<string, number>();
@@ -603,7 +604,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     }
   }
 
-  let stale = false;
   const full = (i: number) => i >= 0 && i < n && (!!cells[i] || views.has(i));
   function fixSel() {
     if (sel < 0 || full(sel)) return;
@@ -615,13 +615,13 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
   function paint() {
     markKey = markSig();
     fixSel();
-    if (el.hidden) return void (stale = true);
+    if (el.hidden) return;
     for (let i = 0; i < n; i++) paintCell(i);
     paintList();
   }
   function sync({ lineOnly = false } = {}) {
     if (levelKey() !== lvl) return;
-    if (lineOnly) return el.hidden ? void (stale = true) : paintList();
+    if (lineOnly) return el.hidden ? undefined : paintList();
     if (agents.loaded) {
       let out = false;
       cells = cells.map((id) => {
@@ -892,7 +892,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
         ghost.className = 'dk-ch dk-ghost';
         ghost.style.cssText = `width:${r0.width}px${a ? `;--gem-c:${crystalOf(id!).color}` : ''}`;
         document.body.append(ghost);
-        hd!.insertAdjacentHTML('afterend', a ? `<div class="dk-ph"><i class="dk-mark">${markOf(a)}</i>${pref('deck:code', 'win') ? codeOf(id!, a.title || '') : ''}${pref('deck:title', 'win') && a.title ? `<b>${esc(a.title)}</b>` : ''}</div>` : `<div class="dk-ph"><b>${from + 1} empty</b></div>`);
+        hd!.insertAdjacentHTML('afterend', a ? `<div class="dk-ph"><i class="dk-mark">${markOf(a)}</i>${pref('deck:code', 'win') ? codeOf(id!) : ''}${pref('deck:title', 'win') && a.title ? `<b>${esc(a.title)}</b>` : ''}</div>` : `<div class="dk-ph"><b>${from + 1} empty</b></div>`);
         c.classList.add('dragged');
         document.body.classList.add('dk-sorting');
       }
@@ -954,8 +954,8 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
   };
   document.addEventListener('keydown', onKey);
   const unwatch = onAgents(sync);
-  const uncleared = onCleared(() => (el.hidden ? (stale = true) : paintList()));
-  const unfolders = onFolders(() => (el.hidden ? (stale = true) : paintList()));
+  const uncleared = onCleared(() => void (el.hidden || paintList()));
+  const unfolders = onFolders(() => void (el.hidden || paintList()));
 
   build();
   sync();
@@ -965,7 +965,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     focus: () => focusCell(sel),
     newAgent,
     refresh() {
-      el.hidden ? (stale = true) : paintList();
+      el.hidden || paintList();
     },
     open,
     paintPins() {
@@ -991,7 +991,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       cells[at] = id;
       claim(kind, id, set);
       save();
-      el.hidden ? (stale = true) : paint();
+      el.hidden || paint();
     },
     show(on: boolean) {
       if (on === !el.hidden) return;
@@ -1002,7 +1002,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
         return;
       }
       el.hidden = false;
-      stale = false;
       sync();
     },
     back(d: Back) {

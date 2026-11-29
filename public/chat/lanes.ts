@@ -1,6 +1,6 @@
 import { icon } from '../base/icon.ts';
 import { page } from '../base/page.ts';
-import { esc, OUT_MAX } from '../base/util.ts';
+import { esc, OUT_MAX } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';

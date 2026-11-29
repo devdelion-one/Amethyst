@@ -1,5 +1,4 @@
 export const $ = <T = any>(s: string): T => document.querySelector(s) as T;
-export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 export const parentOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 export const fileUrl = (abs: string): string => 'file:///' + abs.replace(/\\/g, '/').replace(/^\//, '').split('/').map(encodeURIComponent).join('/').replace('%3A', ':');
@@ -17,7 +16,6 @@ export const addrPlace = () => {
 export const amKey = AM > 1 ? '@' + AM : '';
 export const amTag = AM > 1 ? `#${AM} ` : '';
 export const amElse = (a: { kind?: string; am?: number } | null | undefined): number => (a?.kind === 'chat' && (a.am || 1) !== AM ? a.am || 1 : 0);
-export const OUT_MAX = 20000;
 const parsed = new Map<string, { raw: string | null; value: any }>();
 export const store = {
   get(k: string, d?: any): any {
@@ -242,11 +240,6 @@ export const CHATS = [
 ];
 export const chatTabOf = (program: string | undefined): string => (program === 'codex' || program === 'antigravity' || program === 'cursor' || program === 'copilot' || program === 'grok' ? program : 'ai');
 export const agentName = (program: string | undefined): string => ({ codex: 'Codex Agent', antigravity: 'Antigravity Agent', cursor: 'Cursor Agent', copilot: 'Copilot Agent', grok: 'Grok Agent' } as Record<string, string>)[program as string] || 'Claude Agent';
-export const AGENT_FILES: Record<string, string[]> = { claude: ['.claude/', 'CLAUDE.md'], codex: ['.codex/', '.agents/', 'AGENTS.md'], antigravity: ['.agents/', 'GEMINI.md'], cursor: ['.cursor/', 'AGENTS.md'], copilot: ['AGENTS.md', 'copilot-instructions.md', '.github/instructions/', '.github/skills/', '.github/agents/'], grok: ['.grok/', 'AGENTS.md'] };
-export const agentsOf = (rel: unknown): string[] => {
-  const p = String(rel ?? '').replace(/\\/g, '/'), name = p.split('/').pop();
-  return Object.keys(AGENT_FILES).filter((a) => AGENT_FILES[a].some((r) => (r.endsWith('/') ? p.startsWith(r) : name === r)));
-};
 export function onSelEnd(el: HTMLElement, fn: (e: MouseEvent) => void) {
   el.addEventListener('mousedown', () => document.addEventListener('mouseup', fn, { capture: true, once: true }), true);
 }

@@ -1,6 +1,6 @@
 import { api } from './model.ts';
 import { notify } from './notify.ts';
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 
 type AcctSetup = { id: string; dir?: string; share?: 'main' | 'all' | 'own'; running?: number; repair?: { fixed: string[]; kept: string[]; waits: string[] } | null; [k: string]: any };
 

@@ -1,6 +1,7 @@
 import { copyPicture } from './controls.ts';
 import { icon } from './icon.ts';
-import { esc, setSave } from './util.ts';
+import { setSave } from './util.ts';
+import { esc } from './text.ts';
 
 type CopyBtn = Element & { was?: string; back?: number };
 

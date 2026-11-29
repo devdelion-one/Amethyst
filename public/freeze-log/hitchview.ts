@@ -3,8 +3,9 @@ import { icon } from '../base/icon.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
 import { setSolid, setTheme } from '../base/theme.ts';
-import { esc, store } from '../base/util.ts';
-import { hgBar, hgHead, KINDS, SNAPS } from './hgbar.ts';
+import { store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
+import { hgBar, hgHead, KINDS } from './hgbar.ts';
 
 const desk = window.amethyst!;
 const MAX = 2000;

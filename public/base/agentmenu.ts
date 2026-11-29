@@ -3,7 +3,8 @@ import { bound, show } from './binds.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
 import { chatOn, chatsOn, pref, setOff, setPref } from './prefs.ts';
-import { $, CHATS, esc, store } from './util.ts';
+import { $, CHATS, store } from './util.ts';
+import { esc } from './text.ts';
 
 const short = (label: string) => label.replace(/ Agent$/, '');
 

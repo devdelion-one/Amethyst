@@ -2,7 +2,8 @@ import { api } from './model.ts';
 import { lineDiff } from './linediff.ts';
 import { ask } from './controls.ts';
 import { notify, tell } from './notify.ts';
-import { esc, showErr } from './util.ts';
+import { showErr } from './util.ts';
+import { esc } from './text.ts';
 import { on, send } from './windows.ts';
 import { plural } from './words.ts';
 

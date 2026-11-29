@@ -4,7 +4,8 @@ import { withHint } from '../base/links.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { shellLine } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
-import { esc, quietly } from '../base/util.ts';
+import { quietly } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Line } from './steps.ts';
 
 const CHECKED = 'a.ch-path:not([data-drag]), a.ch-link:not([data-drag])';

@@ -1,5 +1,6 @@
 import { api } from '../base/model.ts';
-import { esc, setSave } from '../base/util.ts';
+import { setSave } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
 
 type SignInCtx = {

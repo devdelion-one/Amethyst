@@ -1,7 +1,7 @@
 import { icon } from '../base/icon.ts';
 import { fullPath, pathChip } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 export type HandItem = { who: 'user' | 'agent' | 'tool' | 'note'; by: string; text: string };
 export type HandParts = {

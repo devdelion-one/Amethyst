@@ -1,4 +1,3 @@
-import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
 import { HttpError } from '../base/routes.ts';
@@ -226,7 +225,10 @@ const ROUTES: Routes = {
       forget(cwd);
     }
   },
-  ...Object.fromEntries((['diff', 'history', 'branch', 'blame'] as const).map((what) => [`POST /api/git/show/${what}`, (body: any, _q: unknown, root: string | null) => showInApp(what, body, root)])),
+  'POST /api/git/show/diff': (body, _q, root: string | null) => showInApp('diff', body, root),
+  'POST /api/git/show/history': (body, _q, root: string | null) => showInApp('history', body, root),
+  'POST /api/git/show/branch': (body, _q, root: string | null) => showInApp('branch', body, root),
+  'POST /api/git/show/blame': (body, _q, root: string | null) => showInApp('blame', body, root),
 };
 
 export { ROUTES, diffAt };

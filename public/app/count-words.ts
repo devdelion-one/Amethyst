@@ -1,4 +1,4 @@
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 export const COUNT = {
   ask: 'Can I count you?',

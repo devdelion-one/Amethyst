@@ -1,4 +1,5 @@
-import { esc, store } from '../base/util.ts';
+import { store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { grow, H, NS, PAD, readBoard, union, W } from './boardfile.ts';
 import type { Box } from './boardfile.ts';

@@ -1,7 +1,8 @@
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { qrSvg } from '../base/qr.ts';
-import { ago, esc } from '../base/util.ts';
+import { ago } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 

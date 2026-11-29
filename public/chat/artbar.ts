@@ -1,5 +1,5 @@
 import { icon } from '../base/icon.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Artifact } from '../base/types.ts';
 
 const artifactTip = (a: Artifact) => {

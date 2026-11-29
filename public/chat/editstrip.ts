@@ -2,7 +2,7 @@ import { counts, editsOf, editsSoon, keepSome, loadEdits, onEdits, rejectAll, re
 import type { EditRow } from '../base/edits.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { onOutside } from '../base/lift.ts';
 

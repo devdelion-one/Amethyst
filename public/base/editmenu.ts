@@ -1,6 +1,7 @@
 import { bands, chip, menuHead, popMenu } from './controls.ts';
 import { pref } from './prefs.ts';
-import { esc, setSave } from './util.ts';
+import { setSave } from './util.ts';
+import { esc } from './text.ts';
 
 type EditCtx = { target: Element; text: string; editable: boolean };
 export type EditRow = { icon: string; label: string; key?: string; tip?: string; run: () => unknown };

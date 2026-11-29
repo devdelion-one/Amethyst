@@ -1,6 +1,7 @@
 import { is, show as keyName, bound } from '../base/binds.ts';
 import { agents, chatOfSession, onAgents } from '../base/stream.ts';
-import { amElse, amKey, chatTabOf, CHATS, esc, quietly, sinceShort, store, track, uid } from '../base/util.ts';
+import { amElse, amKey, chatTabOf, CHATS, quietly, store, track, uid } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { addClosed, crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheRow, doneInner, fileDrag, markFly, markMenu, markPick, renameAsk, renameItem } from '../base/agentrow.ts';
 import { createChatList, hideDrag, listMenu, listPrefs, orchHas, rowListBands, rowListPick, showDrag } from '../app/chatlist.ts';

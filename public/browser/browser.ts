@@ -3,7 +3,8 @@ import { barMenu, buttonMenu, chip, ICONS, popMenu, rowIcons } from '../base/con
 import { EDIT_ICONS, editHead, editMenu, editRowsFor, writeText } from '../base/editmenu.ts';
 import { isOff, onPref, pref, setPref, wasSet } from '../base/prefs.ts';
 import type { EditRow } from '../base/editmenu.ts';
-import { $, esc, fileUrl, setSave, showErr, store, track } from '../base/util.ts';
+import { $, fileUrl, setSave, showErr, store, track } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Tab } from '../base/types.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';

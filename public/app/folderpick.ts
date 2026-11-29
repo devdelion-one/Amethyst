@@ -3,7 +3,8 @@ import { gem, NAME } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
 import { setPref } from '../base/prefs.ts';
 import { fit, rank, type Rankable } from '../base/rank.ts';
-import { $, esc } from '../base/util.ts';
+import { $ } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 
 interface Row extends Rankable {

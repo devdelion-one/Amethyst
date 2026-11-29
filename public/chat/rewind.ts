@@ -15,7 +15,6 @@ type RewindCtx = {
   tab: () => { type: string; chat?: string | null };
   name: () => string;
   busy: () => boolean;
-  restart: (resume: string | null) => Promise<void>;
   rewound: (resume: string | null, box: Line) => Promise<void>;
   put: (text: string) => void;
   focus: () => void;
@@ -69,7 +68,7 @@ undoer('rewind', {
   },
 });
 
-export function createRewind({ tab, name, busy, restart, rewound, put, focus, from }: RewindCtx) {
+export function createRewind({ tab, name, busy, rewound, put, focus, from }: RewindCtx) {
   async function rewind(box: Line, over: Element = box) {
     if (tab().type === 'codex') return refuse(over, { title: `${name()} chats can't go back` });
     if (busy()) return refuse(over, { title: `${name()} is working`, line: 'Stop it first, then go back' });

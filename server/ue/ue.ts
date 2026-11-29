@@ -368,7 +368,7 @@ function spawnUbt(f: Found, args: string[]) {
   if (bad) throw new HttpError(400, `a path or name here has a character cmd would read (" % ^ & | < > !): ${bad}`);
   try {
     if (fake) return spawn(process.execPath, [fake, ...args], { cwd: path.dirname(f.path), windowsHide: true });
-    const line = [`"${b}"`, ...args.map((a) => (/\s/.test(a) ? a.replace(/^(-\w+=)?(.*)$/, (m: string, k: string, v: string) => `${k || ''}"${v}"`) : a))].join(' ');
+    const line = [`"${b}"`, ...args.map((a) => (/\s/.test(a) ? a.replace(/^(-\w+=)?(.*)$/, (_m: string, k: string, v: string) => `${k || ''}"${v}"`) : a))].join(' ');
     return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], { cwd: path.dirname(f.path), windowsHide: true, windowsVerbatimArguments: true, env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } });
   } catch (e) {
     throw new HttpError(500, `the build could not start: ${(e as Error).message}`);

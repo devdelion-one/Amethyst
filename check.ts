@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { createRequire, stripTypeScriptTypes } from 'module';
-import type { Diagnostic } from 'typescript';
+import { spawnSync } from 'child_process';
+import type { CompilerOptions, Diagnostic, FileReference, ResolvedProjectReference, SourceFile, StringLiteralLike } from 'typescript';
 
 const here = (f: string) => path.join(import.meta.dirname, f);
 const problems: string[] = [];
@@ -17,7 +18,37 @@ const serverFiles = fs.existsSync(here('server')) ? tsIn('server') : [];
 const rootCode = (dir: string) => fs.readdirSync(here(dir || '.')).filter((f) => CODE.test(f)).map((f) => (dir ? `${dir}/${f}` : f));
 const files = [...rootCode(''), ...serverFiles, ...rootCode('desktop'), ...modules.map((f) => 'public/' + f)];
 
-const ts = fs.existsSync(here('node_modules/typescript')) ? createRequire(import.meta.url)('typescript') : null;
+const noTypes = process.argv.includes('--no-types');
+const mainApp = (() => {
+  const git = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: import.meta.dirname, encoding: 'utf8' });
+  if (git.status !== 0) return null;
+  const app = path.join(path.dirname(path.resolve(import.meta.dirname, git.stdout.trim())), 'Amethyst');
+  return path.relative(app, import.meta.dirname) && fs.existsSync(path.join(app, 'node_modules/typescript')) ? app : null;
+})();
+const tsHome = noTypes ? null : fs.existsSync(here('node_modules/typescript')) ? import.meta.dirname : mainApp;
+const ts = tsHome ? createRequire(path.join(tsHome, 'check.ts'))('typescript') : null;
+if (!ts && !noTypes) {
+  console.error('check: TypeScript is not installed here or in the main folder, so types cannot be checked. Run npm install, or check.ts --no-types to skip them.');
+  process.exit(1);
+}
+const borrowed = tsHome !== null && tsHome !== import.meta.dirname;
+const hostFor = (options: CompilerOptions) => {
+  const host = ts.createCompilerHost(options);
+  if (!borrowed) return host;
+  const there = (f: string) => path.join(tsHome as string, path.relative(import.meta.dirname, f));
+  host.resolveModuleNameLiterals = (literals: readonly StringLiteralLike[], file: string, redirect: ResolvedProjectReference | undefined, opts: CompilerOptions, sf: SourceFile) => literals.map((l) => {
+    const mode = ts.getModeForUsageLocation(sf, l, opts);
+    const local = ts.resolveModuleName(l.text, file, opts, host, undefined, redirect, mode);
+    return local.resolvedModule ? local : ts.resolveModuleName(l.text, there(file), opts, host, undefined, redirect, mode);
+  });
+  host.resolveTypeReferenceDirectiveReferences = <T extends FileReference | string>(refs: readonly T[], file: string, redirect: ResolvedProjectReference | undefined, opts: CompilerOptions, sf: SourceFile | undefined) => refs.map((r) => {
+    const name = typeof r === 'string' ? r : r.fileName.toLowerCase();
+    const mode = typeof r === 'string' || !sf ? undefined : ts.getModeForFileReference(r, sf.impliedNodeFormat);
+    const local = ts.resolveTypeReferenceDirective(name, file, opts, host, redirect, undefined, mode);
+    return local.resolvedTypeReferenceDirective ? local : ts.resolveTypeReferenceDirective(name, there(file), opts, host, redirect, undefined, mode);
+  });
+  return host;
+};
 const rel = (abs: string) => path.relative(import.meta.dirname, abs).split(path.sep).join('/');
 const say = (d: Diagnostic) => ts.flattenDiagnosticMessageText(d.messageText, '\n');
 const where = (d: Diagnostic) => {
@@ -44,13 +75,13 @@ for (const config of ts ? ['tsconfig.json', 'public/tsconfig.json', 'test/tsconf
   if (!parsed) continue;
   for (const d of parsed.errors) add(`${config}: ${where(d)}`);
   const isJs = (f: string) => f.endsWith('.js');
-  const runs: [string[], object][] = [
+  const runs: [string[], CompilerOptions][] = [
     [parsed.fileNames.filter((f: string) => !isJs(f)), parsed.options],
     [parsed.fileNames.filter(isJs), { ...parsed.options, strict: false }],
   ];
   for (const [rootNames, options] of runs) {
     if (!rootNames.length) continue;
-    const program = ts.createProgram({ rootNames, options });
+    const program = ts.createProgram({ rootNames, options, host: hostFor(options) });
     for (const d of [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics()]) add(`${config}: ${where(d)}`);
     for (const sf of program.getSourceFiles()) {
       const f = rel(sf.fileName);
@@ -256,6 +287,34 @@ for (const f of serverFiles) {
 }
 for (const pair of SERVER_EXCEPTIONS) if (!serverBroken.has(pair)) problems.push(`SERVER_EXCEPTIONS in check.ts lists ${pair}, which the code no longer needs: take it out`);
 
+const BROWSER = /(?<![\w$.])(document|window|localStorage|sessionStorage|navigator|location|requestAnimationFrame|cancelAnimationFrame|getComputedStyle|matchMedia|HTML\w*Element|ResizeObserver|MutationObserver|IntersectionObserver|DOMParser|innerWidth|innerHeight|devicePixelRatio)(?![\w$])(?!\s*:)/;
+const RUNS_PUBLIC = /^import\s*(?:\{[^}]*\}|\*\s*as\s+[\w$]+|[\w$]+)?\s*(?:from\s*)?'(\.{1,2}\/[^']+\.ts)'|import\(\s*'(\.{1,2}\/[^']+\.ts)'\s*\)/gm;
+const blankText = (s: string) => s.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+const serverLoads = new Map<string, { from: string; through: string[] }>();
+const loadQueue: string[] = [];
+for (const f of [...rootCode(''), ...serverFiles, ...rootCode('desktop')]) {
+  for (const m of fs.readFileSync(here(f), 'utf8').matchAll(RUNS_PUBLIC)) {
+    const to = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1] || m[2]));
+    if (!to.startsWith('public/') || serverLoads.has(to.slice(7)) || !srcOf.has(to.slice(7))) continue;
+    serverLoads.set(to.slice(7), { from: f, through: [] });
+    loadQueue.push(to.slice(7));
+  }
+}
+while (loadQueue.length) {
+  const f = loadQueue.shift()!, at = serverLoads.get(f)!;
+  for (const d of [...deps.get(f), ...lazy.get(f)]) if (!serverLoads.has(d)) {
+    serverLoads.set(d, { from: at.from, through: [...at.through, 'public/' + f] });
+    loadQueue.push(d);
+  }
+}
+for (const [f, { from, through }] of serverLoads) {
+  const lines = blankText(stripTypeScriptTypes(srcOf.get(f)!)).split('\n');
+  const i = lines.findIndex((l) => BROWSER.test(l));
+  if (i === -1) continue;
+  const via = through.length ? ` (through ${through.join(' → ')})` : '';
+  problems.push(`public/${f}:${i + 1} uses the browser global ${lines[i].match(BROWSER)![1]}, and ${from} loads it${via}: the server has no DOM, so move what it needs into a public/ module that doesn't touch the page (like public/base/text.ts)`);
+}
+
 const REGEX_AFTER = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof']);
 function jsComments(src: string, from = 0, to = src.length) {
   const out: number[] = [], braces: number[] = [];
@@ -378,10 +437,12 @@ for (const f of ['server.ts', ...serverFiles]) {
 const routeAt = new Map<string, string>();
 for (const f of ['server.ts', ...serverFiles]) {
   linesOf(f).forEach((l, i) => {
-    const key = /^\s*'((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^']*)':/.exec(l)?.[1];
-    if (!key) return;
-    if (routeAt.has(key)) problems.push(`${f}:${i + 1} names the route ${key}, which ${routeAt.get(key)} already has: a route lives in one table`);
-    else routeAt.set(key, `${f}:${i + 1}`);
+    if (/`(?:GET|POST|PUT|PATCH|DELETE) \/api\/[^`]*\$\{|\[\s*`(?=[^`]*\/api\/)[^`]*\$\{[^`]*`\s*\]\s*:|\[\s*['"`](?:GET|POST|PUT|PATCH|DELETE) \/api\/[^'"`]*['"`]\s*\+/.test(l)) problems.push(`${f}:${i + 1} builds a route name from parts: write each route as its own 'METHOD /api/...' key, so check sees it`);
+    for (const m of l.matchAll(/(?:^|[{,])\s*(\[\s*)?(['"`])((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^'"`$]*)\2\s*(?:\]\s*)?:/g)) {
+      const key = m[3];
+      if (routeAt.has(key)) problems.push(`${f}:${i + 1} names the route ${key}, which ${routeAt.get(key)} already has: a route lives in one table`);
+      else routeAt.set(key, `${f}:${i + 1}`);
+    }
   });
 }
 if (/url\.pathname === '\/api\/(?!stream')/.test(fs.readFileSync(here('server.ts'), 'utf8'))) problems.push(`server.ts picks a route by its path before the tables: put it in a table (a route that answers a file returns raw() from server/base/page.ts)`);
@@ -390,16 +451,146 @@ for (const f of modules.filter((m) => m !== 'base/util.ts' && !m.startsWith('sit
     if (/\blocalStorage\b/.test(l)) problems.push(`public/${f}:${i + 1} reads or writes localStorage itself: go through store in base/util.ts (pref for what the user sets)`);
   });
 }
-const SILENT = /\.catch\(\(\) => (?:\{\}|null|false|undefined|\[\]|\(\{[^)]*\}\))\)/;
+const SILENT_DEBT: Record<string, number> = { 'app/keys.ts': 1, 'app/palette.ts': 3, 'app/views.ts': 1, 'base/reviewmarks.ts': 1, 'chat/chat.ts': 1, 'chat/rewind.ts': 1, 'chat/signin.ts': 1, 'chat/wtchip.ts': 1, 'dash/dash.ts': 1, 'debug/column.ts': 1, 'debug/debug.ts': 1, 'debug/gutter.ts': 2, 'git/gitbranches.ts': 1, 'git/githead.ts': 1, 'report/report.ts': 1, 'ue/checks.ts': 4, 'ue/ue.ts': 1, 'usage/usage.ts': 1, 'welcome/welcome.ts': 1 };
+const pastQuote = (src: string, at: number): number => {
+  const q = src[at];
+  let i = at + 1;
+  for (; i < src.length && src[i] !== q; i++) {
+    if (src[i] === '\\') i++;
+    else if (q === '`' && src[i] === '$' && src[i + 1] === '{') i = shut(src, i + 1);
+  }
+  return i;
+};
+const shut = (src: string, at: number): number => {
+  for (let i = at, depth = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "'" || c === '"' || c === '`') i = pastQuote(src, i);
+    else if ('({['.includes(c)) depth++;
+    else if (')}]'.includes(c) && --depth === 0) return i;
+  }
+  return src.length;
+};
+const argsOf = (src: string, at: number): { text: string; at: number }[] => {
+  const end = shut(src, at), out: { text: string; at: number }[] = [];
+  let from = at + 1, depth = 0;
+  for (let i = at + 1; i < end; i++) {
+    const c = src[i];
+    if (c === "'" || c === '"' || c === '`') i = pastQuote(src, i);
+    else if ('({['.includes(c)) depth++;
+    else if (')}]'.includes(c)) depth--;
+    else if (c === ',' && !depth) out.push({ text: src.slice(from, i), at: from }), (from = i + 1);
+  }
+  out.push({ text: src.slice(from, end), at: from });
+  return out.map((a) => ({ text: a.text.trim(), at: a.at + a.text.length - a.text.trimStart().length }));
+};
+const dropsIt = (param: string | undefined, body: string) => !/[\w$\])]\(|\?\.\(/.test(body.replace(/\bnew\s+[\w$.]+(?:<[^>]*>)?\(/g, '')) && !(param && new RegExp(`(?<![\\w$.])${param.replace(/\$/g, '\\$')}\\b`).test(body));
+const silentHandler = (arg: string | undefined) => {
+  const m = arg && /^(?:async\s*)?(?:\(\s*([\w$]*)[^)]*\)|([\w$]+))\s*(?::[^=]+)?=>\s*([^]*)$/.exec(arg);
+  return !!m && dropsIt(m[1] || m[2], m[3]);
+};
+const nameRe = (names: Set<string>) => new RegExp(`(?<![\\w$.])(?<!function\\s+)(?:${[...names].join('|')})\\s*\\(`, 'g');
+const wrappers = new Map<string, Set<string>>(modules.map((f) => [f, new Set<string>()]));
+const callersOf = (f: string) => {
+  const known = new Set(['api', ...wrappers.get(f)!]);
+  for (const [, list, spec] of srcOf.get(f)!.matchAll(IMPORT_FROM)) {
+    const theirs = wrappers.get(resolve(f, spec));
+    for (const [name, as = name] of (list || '').split(',').map((s) => s.trim().split(/\s+as\s+/))) if (theirs?.has(name)) known.add(as);
+  }
+  return known;
+};
+for (let grew = true; grew; ) {
+  grew = false;
+  for (const f of modules) {
+    const src = srcOf.get(f)!, calls = nameRe(callersOf(f)), mine = wrappers.get(f)!;
+    for (const m of src.matchAll(/(?:function\s+([\w$]+)\s*(?:<[^>]*>)?\([^)]*\)[^{=;]*(\{)|(?:const|let)\s+([\w$]+)\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=;]+?)?=>\s*)/g)) {
+      const name = m[1] || m[3], at = m.index + m[0].length - (m[2] ? 1 : 0);
+      if (mine.has(name)) continue;
+      const block = src[at] === '{' ? src.slice(at, shut(src, at)) : null;
+      calls.lastIndex = 0;
+      const returns = block ? new RegExp(`\\breturn\\s+(?:await\\s+)?${calls.source}`).test(block) : new RegExp(`^(?:await\\s+)?${calls.source}`).test(src.slice(at));
+      if (returns) mine.add(name), (grew = true);
+    }
+  }
+}
 for (const f of modules) {
-  linesOf('public/' + f).forEach((l, i) => {
-    if (/\bapi\(/.test(l) && SILENT.test(l)) problems.push(`public/${f}:${i + 1} drops a failed call without a word: .catch(showErr) if the user asked for it, quietly(…) if it runs in the background`);
-  });
+  const src = srcOf.get(f)!, calls = nameRe(callersOf(f)), sites: number[] = [];
+  const lineAt = (i: number) => src.slice(0, i).split('\n').length;
+  for (const m of src.matchAll(calls)) {
+    let end = shut(src, m.index + m[0].length - 1);
+    for (let link; (link = /^\s*\??\.\s*(then|catch|finally)\s*\(/.exec(src.slice(end + 1))); ) {
+      const open = end + link[0].length, args = argsOf(src, open), handler = args[link[1] === 'then' ? 1 : 0];
+      if (link[1] !== 'finally' && handler && silentHandler(handler.text)) sites.push(lineAt(handler.at));
+      end = shut(src, open);
+    }
+  }
+  for (const m of src.matchAll(/\btry\s*\{/g)) {
+    const open = m.index + m[0].length - 1, end = shut(src, open), after = /^\s*catch\s*(?:\(\s*([\w$]+)[^)]*\))?\s*\{/.exec(src.slice(end + 1));
+    if (!after || !nameRe(callersOf(f)).test(src.slice(open, end))) continue;
+    const body = end + after[0].length;
+    if (dropsIt(after[1], src.slice(body + 1, shut(src, body)))) sites.push(lineAt(end + 1 + after[0].indexOf('catch')));
+  }
+  const owed = SILENT_DEBT[f] || 0;
+  if (sites.length > owed) for (const n of sites.sort((a, b) => a - b)) problems.push(`public/${f}:${n} drops a failed call without a word (${sites.length} in the file, ${owed} owed in SILENT_DEBT): .catch(showErr) if the user asked for it, quietly(…) if it runs in the background`);
+  else if (sites.length < owed) problems.push(`public/${f} drops ${sites.length} failed call(s) without a word, SILENT_DEBT owes ${owed}: lower it to ${sites.length}`);
+}
+for (const f of Object.keys(SILENT_DEBT)) if (!srcOf.has(f)) problems.push(`SILENT_DEBT names public/${f}, which is not there: take it out`);
+
+const RAW_WRITE = /\bwriteFile(?:Sync)?\(/, NEW_OR_APPEND = /\{ flag: '(?:wx|a)' \}\)/;
+const RAW_WRITE_DEBT: Record<string, number> = {
+  'server/base/accounts.ts': 1, 'server/chat/checkpoints.ts': 4, 'server/chat/drive/caller.ts': 1, 'server/cli/install.ts': 1,
+  'server/debug/store.ts': 1, 'server/remote/remote.ts': 1, 'server/ue/guard.ts': 1, 'server/ue/known.ts': 1,
+  'server/ue/link.ts': 1, 'server/ue/ue.ts': 1, 'desktop/hitch.ts': 1, 'desktop/main.ts': 1,
+};
+const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
+  'server.ts': { n: 2, why: "the user's own files" },
+  'server/base/util.ts': { n: 2, why: 'replace and replaceSync themselves' },
+  'desktop/main.ts': { n: 1, why: 'its own replaceSync' },
+  'server/chat/agents.ts': { n: 2, why: 'a handoff written once under a new name' },
+  'server/chat/chatlog.ts': { n: 1, why: 'an empty mark' },
+  'server/chat/checkpoints.ts': { n: 2, why: "the user's own file put back, and an empty stamp" },
+  'server/debug/engine.ts': { n: 2, why: 'a download staged before its folder moves in' },
+  'server/voice/voice.ts': { n: 4, why: 'downloads staged before their folder moves in, and speech for one whisper run' },
+  'server/git/commit.ts': { n: 1, why: "the user's .gitignore" },
+  'server/git/parts.ts': { n: 1, why: "the user's own file" },
+  'server/git/repos.ts': { n: 1, why: "the user's .gitignore" },
+  'server/github/review.ts': { n: 1, why: 'a temp file gh reads once' },
+  'server/setup/setup.ts': { n: 7, why: "the user's own agent files" },
+  'server/ue/assets.ts': { n: 1, why: 'a temp file the editor reads once' },
+  'server/ue/editor.ts': { n: 1, why: 'a test fake' },
+  'server/ue/make.ts': { n: 2, why: "the user's own project files" },
+  'server/ue/screenshot.ts': { n: 1, why: 'a test fake' },
+  'desktop/hitch.ts': { n: 2, why: 'a snapshot written once under a new name' },
+};
+const writers = ['server.ts', ...serverFiles, ...rootCode('desktop')];
+for (const f of writers) {
+  const at = linesOf(f).flatMap((l, i) => (RAW_WRITE.test(l) && !NEW_OR_APPEND.test(l) ? [i + 1] : []));
+  const ok = RAW_WRITE_OK[f], owed = RAW_WRITE_DEBT[f] || 0, allowed = owed + (ok?.n || 0);
+  if (at.length > allowed) problems.push(`${f} writes files in place on line(s) ${at.join(', ')} (${at.length}, ${allowed} allowed${ok ? `; RAW_WRITE_OK: ${ok.why}` : ''}): an app file goes through replace/replaceSync in server/base/util.ts; the user's own file, a temp file or a file written once goes in RAW_WRITE_OK with why`);
+  else if (at.length < allowed) problems.push(`${f} writes files in place ${at.length} time(s), RAW_WRITE_DEBT and RAW_WRITE_OK allow ${allowed}: lower the count`);
+}
+for (const f of new Set([...Object.keys(RAW_WRITE_DEBT), ...Object.keys(RAW_WRITE_OK)])) if (!writers.includes(f)) problems.push(`RAW_WRITE_DEBT or RAW_WRITE_OK names ${f}, which is not there: take it out`);
+
+const INTERVAL_DEBT: Record<string, number> = { 'app/voice.ts': 1, 'base/controls.ts': 1, 'base/util.ts': 1, 'freeze-log/hitchview.ts': 1, 'report/card.ts': 1, 'welcome/tutorial.ts': 1 };
+const SIZE_DEBT: Record<string, number> = { 'app/edges.ts': 1, 'app/settings.ts': 2, 'base/chatfolders.ts': 1, 'report/notice.ts': 1 };
+const DRAG_DEBT: Record<string, number> = { 'app/slots.ts': 1, 'debug/column.ts': 2, 'debug/gutter.ts': 1, 'editor/board.ts': 1 };
+const ONE_WAY = [
+  { table: 'INTERVAL_DEBT', debt: INTERVAL_DEBT, home: 'base/life.ts', line: /\bsetInterval\(/, what: 'repeats a timer with setInterval', fix: 'use every() in base/life.ts (it rests while the window is hidden)' },
+  { table: 'SIZE_DEBT', debt: SIZE_DEBT, home: 'base/measure.ts', line: /\bnew ResizeObserver\b/, what: 'watches a size with a ResizeObserver of its own', fix: 'use onSize() in base/measure.ts (every job reads, then every job writes, so the page lays out once)' },
+  { table: 'DRAG_DEBT', debt: DRAG_DEBT, home: 'base/util.ts', line: /\.setPointerCapture\(|removeEventListener\(\s*'(?:pointermove|mousemove)'/, what: 'drags the pointer by hand', fix: 'use track() in base/util.ts (it always ends, and Escape, a lost capture or a lost window cancel it)' },
+];
+for (const r of ONE_WAY) {
+  for (const f of modules.filter((m) => m !== r.home && !m.startsWith('site/'))) {
+    const at = linesOf('public/' + f).flatMap((l, i) => (r.line.test(l) ? [i + 1] : []));
+    const owed = r.debt[f] || 0;
+    if (at.length > owed) for (const n of at) problems.push(`public/${f}:${n} ${r.what}${owed ? ` (${at.length} in the file, ${owed} owed in ${r.table})` : ''}: ${r.fix}`);
+    else if (at.length < owed) problems.push(`public/${f} ${r.what} on ${at.length} line(s), ${r.table} owes ${owed}: lower it to ${at.length}`);
+  }
+  for (const f of Object.keys(r.debt)) if (!srcOf.has(f)) problems.push(`${r.table} names public/${f}, which is not there: take it out`);
 }
 
 if (problems.length) {
   console.error(problems.join('\n') + `\n\n${problems.length} problem(s). Fix them before deploying.`);
   process.exit(1);
 }
-const typeNote = ts ? 'no type errors' : 'types not checked: npm install first';
+const typeNote = !ts ? 'types skipped: --no-types' : borrowed ? `no type errors, TypeScript from ${tsHome}` : 'no type errors';
 console.log(`check: ${checked.size} files parse (${typeNote}), ${imports} imports name real exports, ${modules.length} browser modules import without a loop and keep to their folders (${EXCEPTIONS.length} exceptions listed), each field of S is set only in its owner, ${scanned} files have no comments`);

@@ -2,7 +2,8 @@ import { ICONS } from '../base/controls.ts';
 import { keyText } from '../base/keycap.ts';
 import { modeFns } from '../base/model.ts';
 import { isOff, onPref } from '../base/prefs.ts';
-import { $, esc } from '../base/util.ts';
+import { $ } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 const GROUPS: [string, [string, string][]][] = [
   ['Go to', [['modeEditor', 'Editor'], ['modeTerm', 'Terminals'], ['modeOrch', 'Orchestration']]],

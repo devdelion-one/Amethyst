@@ -1,5 +1,5 @@
 import { ask, barMenu } from '../base/controls.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { DiffNotes, DiffParts, FileDiff } from '../base/types.ts';
 import { lineDiff, type Op } from '../base/linediff.ts';
 

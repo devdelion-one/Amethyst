@@ -1,4 +1,5 @@
-import { esc, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { api, colorOf, S } from '../base/model.ts';
 import { colorRow, ICONS, MARK_NOS, markName, trayName } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';

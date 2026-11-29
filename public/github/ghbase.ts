@@ -1,6 +1,6 @@
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { webLink } from '../base/markdown.ts';
 
 export function ghapi(method: string, url: string, body?: object): Promise<any> {

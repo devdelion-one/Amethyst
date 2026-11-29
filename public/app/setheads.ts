@@ -11,7 +11,8 @@ import { chatHead, chatMenu, chatTools, doneInner, markSign, noteSign, swapRow }
 import { barOrder, fwHead, maxBtn, setBarOrder, sizeButtons, sortable } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { BTN_OF, pillAt, PLACES, pref, PREFS, setPillAt, setPref } from '../base/prefs.ts';
-import { esc, setSave, store } from '../base/util.ts';
+import { setSave, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Agent } from '../base/stream.ts';
 import { addPart, bigPic, box, isOn, mark, pic, rowHtml, subh, tipOf } from './setstd.ts';
 import type { At, Kit, Row } from './setstd.ts';

@@ -1,4 +1,4 @@
-import { bound, is, show } from '../base/binds.ts';
+import { is } from '../base/binds.ts';
 import { ask, barMenu, copyHook, dragWindow, fwHead, ICONS, isBig, keepMenu, keyChip, menuHead, MENU_IC, popMenu, rowIcons, setBig, sizeBar, TOPBAR, topBarMenu, topRow, winX } from '../base/controls.ts';
 import { onFileSaved } from '../base/checkers.ts';
 import { createFind } from '../base/find.ts';
@@ -12,7 +12,8 @@ import { isOff, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { follow } from '../base/stream.ts';
 import { setTheme } from '../base/theme.ts';
-import { $, addrPlace, amTag, esc, placeKey, setSave, showErr, store } from '../base/util.ts';
+import { $, addrPlace, amTag, placeKey, setSave, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { askAgent, refreshChecks, setBuildProblems, setUht } from './checks.ts';
 import type { Uht } from './checks.ts';

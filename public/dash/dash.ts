@@ -2,7 +2,7 @@ import { ICONS } from '../base/controls.ts';
 import { api, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { THEMES, themeName } from '../base/theme.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 type Bucket = { at: number; tokens: Record<string, number>; chats: number; commits: number; files: number };
 type Model = { id: string; agent: string; tokens: number; cost: number | null };

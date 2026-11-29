@@ -1,4 +1,4 @@
-import { ask, barMenu, rowIcons, resetBarOrder, TOPBAR } from '../base/controls.ts';
+import { barMenu, rowIcons, resetBarOrder, TOPBAR } from '../base/controls.ts';
 import { is } from '../base/binds.ts';
 import { icon } from '../base/icon.ts';
 import { chatHeadHtml, headsInit, QUICK_LEAD, quickHtml, WIN2_LEAD, win2Html } from './setheads.ts';
@@ -24,8 +24,8 @@ import { chatOn, isChanged, isOff, onPref, pref, PREFS, resetPref, setAt, setOff
 import { shows } from './tabs.ts';
 import { UE_LEAD, ueHtml } from './setue.ts';
 import { loadVoice, MODEL_NAME, voiceGet, voiceNow, voiceRemove } from './voice.ts';
-import { col } from '../base/theme.ts';
-import { $, esc, setSave, showErr, store } from '../base/util.ts';
+import { $, setSave, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { seenUpdate, tellUpdate, updateClick } from './update.ts';
 import { DOCS_LEAD, docsHtml, UPD_LEAD, updHtml } from './setupd.ts';
 import { tell } from '../base/notify.ts';
@@ -36,7 +36,6 @@ import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from './license.ts';
 
-type Opt = { value: string; name: string };
 type HideFolder = { name: string; hidden: boolean; built: boolean; flip: boolean };
 type Field = Event & { target: HTMLInputElement };
 type RowOpts = { desc?: string; rs?: string; on?: boolean; cls?: string; attrs?: string };
@@ -78,7 +77,6 @@ function card(title: string, rows: string, attrs = '') {
   const { cls, more } = foldAdv(title, rows);
   return `<div class="box set-grp${cls}"${attrs}><span class="bt">${title}</span>${rows}${more}</div>`;
 }
-const group = card;
 
 const AGENT_NAME: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot', grok: 'Grok' };
 const isChatKey = (c: unknown) => typeof c === 'string' && Object.hasOwn(AGENT_NAME, c);
@@ -120,7 +118,6 @@ function prefRow(key: string) {
   return row(esc(name), `<span class="pills">${pills}${e.all ? chip(false, `${at} data-pref-all ${v.length ? '' : 'disabled'}`, 'show all') : ''}</span>`, { ...o, cls: o.cls + ' set-pills' });
 }
 const prefKeys = (box: string, part?: string, skip?: Set<string>) => Object.keys(PREFS).filter((k) => PREFS[k].box === box && (!part || PREFS[k].part === part) && visible(k) && !skip?.has(k));
-const prefRows = (box: string) => prefKeys(box).map(prefRow).join('');
 type CardOpts = { part?: string; pre?: [string, string][]; post?: [string, string][]; skip?: Set<string>; title?: string };
 function prefCards(box: string, o: CardOpts = {}) {
   const cards = new Map<string, [string, string, string]>();
@@ -643,7 +640,6 @@ el.addEventListener('click', async (e: MouseEvent) => {
   }
 });
 el.addEventListener('change', (e: Field) => {
-  const ct = e.target.dataset;
   if (e.target.matches('[data-hide]')) {
     hide.text = e.target.value;
     return saveHide(hideListOf());

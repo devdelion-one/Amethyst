@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { agyHome } from '../base/agystore.ts';
 import { configDir } from '../base/agentdirs.ts';
 import { WIN } from '../base/util.ts';
-import { OUT_MAX } from '../../public/base/util.ts';
+import { OUT_MAX } from '../../public/base/text.ts';
 import type { Artifact } from '../../public/base/types.ts';
 import { clean } from './tails.ts';
 

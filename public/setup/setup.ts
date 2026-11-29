@@ -1,7 +1,8 @@
 import { ask, offClasses, popMenu } from '../base/controls.ts';
 import { api, atLaunch, levelKey } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
-import { $, esc, setSave, showErr, store } from '../base/util.ts';
+import { $, setSave, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, onPref } from '../base/prefs.ts';
 
 const AGENTS = [['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']];

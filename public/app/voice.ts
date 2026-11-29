@@ -4,7 +4,8 @@ import { land, lift, onOutside } from '../base/lift.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { esc, quietly } from '../base/util.ts';
+import { quietly } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 export type VoiceState = { os: boolean; ready: boolean; program: boolean; models: Record<string, { have: boolean; mb: number }>; live: { os: boolean; have: boolean; mb: number }; installing: boolean; got: number; total: number; error: string; bytes: number };
 type Box = HTMLElement & { setRangeText(t: string, a: number, b: number): void; readonly selectionStart: number; readonly selectionEnd: number; value: string; focus(): void };
@@ -358,7 +359,7 @@ async function startLive(btn: HTMLElement, box: Box) {
   }
   live = L;
   lit(btn, true);
-  const typed = (e: Event) => {
+  const typed = () => {
     const v = L.box.value;
     if (v === L.own) return;
     const d = v.length - L.own.length, end = L.at + L.ins.length;

@@ -14,7 +14,7 @@ import { icon } from '../base/icon.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import type { Artifact } from '../base/types.ts';
 import type { Agent } from '../base/stream.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { tokens } from '../base/words.ts';
 import { addPart, bigPic, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';

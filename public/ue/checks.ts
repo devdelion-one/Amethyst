@@ -544,7 +544,7 @@ function shownCard(c: Card) {
   return { title: `${who}, ${KIND[c.kind] || c.kind} in ${fileOf(c.abs)}:${c.line}`, code: c.decl, text: c.comment };
 }
 
-async function nameCard(doc: string, from: number, name: string, abs: string | null) {
+async function nameCard(doc: string, from: number, name: string) {
   const rc = receiver(doc, from);
   if (rc) {
     const c = await aboutAsk({ from: rc.from, steps: rc.steps, op: rc.op, name });
@@ -602,7 +602,7 @@ addChecker({
     const options = [...own, ...names];
     return options.length ? { from: word.from, options } : null;
   },
-  async hover(text: string, pos: number, _name: string, abs: string | null, ctx?: { text(): string; pos: number }) {
+  async hover(text: string, pos: number, _name: string, _abs: string | null, ctx?: { text(): string; pos: number }) {
     const p = project();
     if (!p?.unreal) return null;
     let a = pos, b = pos;
@@ -620,7 +620,7 @@ addChecker({
       return { from: a, to: b, title: `${shown}, a ${at.meta ? 'meta' : at.macro} specifier`, text: d.text };
     }
     if (!pref('ue:namehelp') || !ctx || KEYWORDS.has(name) || !inCode(text, a)) return null;
-    const card = await nameCard(ctx.text(), ctx.pos - (pos - a), name, abs);
+    const card = await nameCard(ctx.text(), ctx.pos - (pos - a), name);
     return card ? { from: a, to: b, ...card } : null;
   },
 });

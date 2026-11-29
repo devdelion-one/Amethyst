@@ -3,17 +3,15 @@ import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
 import type { TopRowRef } from '../base/controls.ts';
 import { ask, barMenu, flyFocus, ICONS, isBig, keepMenu, keyChip, menuHead, modeOrder, popMenu, railActions, setSwatches, sortable, sorting, topBarMenu, topRow } from '../base/controls.ts';
-import { addSet, agentLine, createDeck, dropSet, markSet, moveAway, moveSet, moveSetChats, nextColor, orderHex, putInSet, restoreSet, setAgents, setAway, setColor, setInfo, setInfos, setOf, setOn, sets, setsMenu, setTurn, shareDeck, showSet, takeHere, toOrch } from '../decks/deck.ts';
+import { addSet, agentLine, createDeck, dropSet, markSet, moveAway, moveSet, moveSetChats, nextColor, orderHex, putInSet, setAgents, setAway, setColor, setInfo, setInfos, setOf, setOn, sets, setsMenu, setTurn, shareDeck, showSet, takeHere, toOrch } from '../decks/deck.ts';
 import { aim, baseOf, bottomBtns, btnShown, clearSpans, dragging, freeAt, freeNear, inDash, isCopy, moveRef, orderAt, paintSlots, pinDropIn, placeAt, placeBoth, railSel, setSpan, slotDrag, topBtns, watchFold, watchSlots, withCopies } from './slots.ts';
 import type { Side, SlotView, Spot } from './slots.ts';
 import { drawDash, showDash } from './topdash.ts';
 import type { MoveHow } from '../decks/deck.ts';
 import { agentHead, headClick, reportMenu } from './chathead.ts';
 import type { HeadCan } from './chathead.ts';
-import { anchorOf, foldHead } from './fold.ts';
 import { codeOf, stillAt, titleOf } from '../base/agentlook.ts';
 import { decks, decksMaker } from '../decks/decks.ts';
-import { follow, here } from '../base/follow.ts';
 import { gem, modeGem, pjMark, workGem, workMark } from '../base/kinds.ts';
 import { icon } from '../base/icon.ts';
 import { dockProjects, onPjHidden, pjHidden } from './pjhide.ts';
@@ -21,21 +19,22 @@ import { createOrch, filesUnder, listSides, orchOrder, orchWidth, placeFiles } f
 import { addText, createChat } from '../chat/chat.ts';
 import { isQuickChat, showQuickAgent } from '../chat/qagent.ts';
 import { createTerm } from '../terminal/term.ts';
-import { bound, modeBind, show } from '../base/binds.ts';
+import { bound, modeBind } from '../base/binds.ts';
 import { agentPin, api, atLaunch, atWs, keepMode, mode, modeFns, pjColor, projectOf, S, toEditor } from '../base/model.ts';
 import { nextFrame, onSize } from '../base/measure.ts';
 import { page } from '../base/page.ts';
 import { chatsOn, isOff, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
 import { agentCounts, agents, onAgents, watchAgents } from '../base/stream.ts';
-import { owner, place as putIn } from '../base/place.ts';
+import { place as putIn } from '../base/place.ts';
 import { heldAnywhere, inTab, openAgent } from './groups.ts';
 import { heldElsewhere, onHeld, WIN } from '../base/windows.ts';
 import { notify, refuse, tell } from '../base/notify.ts';
 import { every } from '../base/life.ts';
 import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, newOfType, openInTab, showEditor, useOrch } from './tabs.ts';
 import { col, paleOnFlip } from '../base/theme.ts';
-import { record, undoer } from '../base/undo.ts';
-import { $, AM, amElse, chatTabOf, esc, quietly, showErr, store } from '../base/util.ts';
+import { undoer } from '../base/undo.ts';
+import { $, AM, amElse, chatTabOf, quietly, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
 import type { ChatPlace, ChatSpot, Project } from '../base/types.ts';
@@ -98,9 +97,6 @@ export function setMode(m: string) {
 function orchFile(path: string) {
   if (!pref('orch:files')) setPref('orch:files', true);
   return openInTab(path);
-}
-function deckOpen(path: string) {
-  return page.floatOpen(path) || (projectOf(S.pid) ? follow(here(path)) : openInTab(path));
 }
 
 export const ORCH_CAN: HeadCan = { mark: true, pin: true, set: true, bench: false, closeKey: 'orch:closeBtn', closeTip: "Close\nAsks where to close it from.", done: false, where: 'Orchestration' };
@@ -225,7 +221,7 @@ export function paintSwitch() {
   sw.hidden = atLaunch();
   if (sw.hidden) return void showDash(false);
   const m = mode(), ws = atWs(), lys = editors();
-  const marks = (info: Info, k: string) => {
+  const marks = (info: Info) => {
     const st = info.asks ? 'asks' : info.done ? 'done' : '';
     return `${st ? `<b class="md-n" data-st="${st}">${info[st]}</b>` : ''}${info.working && pref('switch:wkOn') ? workMark() : ''}`;
   };
@@ -260,11 +256,11 @@ export function paintSwitch() {
     const shown = !isOff('modesHidden', k) || m === k;
     const { list, on } = sets(k), infoAt = infosOf(k, tabbed), left = m !== k && list.length > 1, first = infoAt(list[0].id), label = MODES[k].label!;
     const more = k === 'orch' ? '=tab:the next chat, top to bottom' : '';
-    view(k, list[0].id, main(k, m === k && on === list[0].id, MODES[k].icon!(), label[0].toUpperCase() + label.slice(1), `${MODES[k].what}${said2(first)}`, marks(first, k), keys(k, label, '', more), setColor(0, k, list[0].color), left && on === list[0].id, !first.chats, true, list[0].mark as string), shown);
+    view(k, list[0].id, main(k, m === k && on === list[0].id, MODES[k].icon!(), label[0].toUpperCase() + label.slice(1), `${MODES[k].what}${said2(first)}`, marks(first), keys(k, label, '', more), setColor(0, k, list[0].color), left && on === list[0].id, !first.chats, true, list[0].mark as string), shown);
     list.slice(1).forEach((x, j) => {
       const i = j + 1, info = infoAt(x.id), empty = !info.chats, st = said(info);
       const tip = `Set ${i + 1}\n${empty ? `No ${MODES[k].label} yet.` : `${info.chats} ${NOUN[k]}${info.chats === 1 ? '' : 's'}${st ? `: ${st}` : ''}.`}${x.id === on ? (m === k ? ' On screen.' : ' Last used.') : ''}\n\n${tip2}`;
-      view(k, x.id, `<button class="ly${m === k && x.id === on ? ' cur' : ''}${left && x.id === on ? ' last' : ''}${empty ? ' empty' : ''}${x.mark ? ' mk' : ''}${paleOnFlip(setColor(i, k, x.color)) ? ' pale' : ''}" style="${style(setColor(i, k, x.color), x.mark as string)}" data-set="${esc(x.id)}" data-n="${i + 1}" title="${esc(tip)}" aria-label="set ${i + 1}">${MODES[k].icon!()}${marks(info, k)}</button>`, shown);
+      view(k, x.id, `<button class="ly${m === k && x.id === on ? ' cur' : ''}${left && x.id === on ? ' last' : ''}${empty ? ' empty' : ''}${x.mark ? ' mk' : ''}${paleOnFlip(setColor(i, k, x.color)) ? ' pale' : ''}" style="${style(setColor(i, k, x.color), x.mark as string)}" data-set="${esc(x.id)}" data-n="${i + 1}" title="${esc(tip)}" aria-label="set ${i + 1}">${MODES[k].icon!()}${marks(info)}</button>`, shown);
     });
   }
   const order = modeOrder();

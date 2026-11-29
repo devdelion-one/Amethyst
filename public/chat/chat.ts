@@ -17,12 +17,13 @@ import { showPath } from '../base/follow.ts';
 import { api, edShown, isSelected, mode, S, seenWhenPicked } from '../base/model.ts';
 import { fullPath, inProject, quotePieces, quoteSplit, quoteToken, refLabel, streamed, youLinks } from '../base/chattext.ts';
 import { agents, follow as stream, forgetAgent, onAgents, started } from '../base/stream.ts';
-import { agentName, bigStore, chatProgram, chatTabOf, esc, quietly, setSave, showErr, store, uid } from '../base/util.ts';
+import { agentName, bigStore, chatProgram, chatTabOf, quietly, setSave, showErr, store, uid } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { on, POP, send, WIN } from '../base/windows.ts';
 import { editsStrip } from './editstrip.ts';
 import { clearNote, editFile, editsOf, firstChange, noteOf, onEdits, onNote } from '../base/edits.ts';
 import { draftOf, keepDraft as putDraft } from '../base/place.ts';
-import { gem, workGem } from '../base/kinds.ts';
+import { workGem } from '../base/kinds.ts';
 import { limitUpdate, refuse, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { chatOn, onPref, pref, setPref } from '../base/prefs.ts';
@@ -33,7 +34,7 @@ import { every } from '../base/life.ts';
 import { cmdRuns, subagents } from './subagents.ts';
 import type { AgentUpdate, Artifact, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
 import { modelTip, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
-import { drawStep, foldStep, ioBox, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
+import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 import { checkPaths, imgChip, imgInText, imgSrc, linkPath, recheck, shaped } from './shape.ts';
 import { linkRoots } from './linkroots.ts';
@@ -1188,7 +1189,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     return done;
   }
 
-  const rewind = createRewind({ tab: () => tab, name: () => name, busy: () => busy, restart: (r: string | null) => restart(r), rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id) });
+  const rewind = createRewind({ tab: () => tab, name: () => name, busy: () => busy, rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id) });
   const stopTurn = () => tab.chat && api('POST', '/api/agent/send', { id: tab.chat, cancel: true }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;

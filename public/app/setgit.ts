@@ -4,7 +4,8 @@ import { api, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
-import { esc, setSave, showErr, store } from '../base/util.ts';
+import { setSave, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Pick, Row } from './setstd.ts';
 

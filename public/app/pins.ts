@@ -9,7 +9,8 @@ import { page } from '../base/page.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { openInTab } from './tabs.ts';
-import { $, esc } from '../base/util.ts';
+import { $ } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import type { Pin } from '../base/types.ts';
 

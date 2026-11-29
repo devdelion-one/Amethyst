@@ -4,7 +4,7 @@ import { gem } from '../base/kinds.ts';
 import { icon } from '../base/icon.ts';
 import * as groups from '../app/groups.ts';
 import * as tabs from '../app/tabs.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { crystalOf } from '../base/codes.ts';

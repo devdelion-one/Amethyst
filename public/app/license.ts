@@ -1,6 +1,6 @@
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import type { LicenseNow } from '../base/types.ts';
 

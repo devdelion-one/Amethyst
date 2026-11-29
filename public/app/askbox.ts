@@ -4,7 +4,8 @@ import { projectOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { heldKey, watchKeys } from '../base/settle.ts';
 import { agents, onAgents } from '../base/stream.ts';
-import { amElse, esc, sinceShort } from '../base/util.ts';
+import { amElse, sinceShort } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import type { Agent } from '../base/stream.ts';
 
 const box = document.createElement('div');
@@ -28,7 +29,7 @@ const stops = () => [...list.querySelectorAll<HTMLElement>('.ab-card')].flatMap(
 
 function who(a: Agent) {
   const t = titleOf(a);
-  return `<div class="ab-who" style="--gem-c:${crystalOf(a.id).color}"><i class="dk-mark">${markOf(a)}</i>${codeOf(a.id, t)}<b title="${esc(t)}" data-tip-cut>${esc(t)}</b><span class="ab-at">${esc(sinceShort(a.at))}</span></div>`;
+  return `<div class="ab-who" style="--gem-c:${crystalOf(a.id).color}"><i class="dk-mark">${markOf(a)}</i>${codeOf(a.id)}<b title="${esc(t)}" data-tip-cut>${esc(t)}</b><span class="ab-at">${esc(sinceShort(a.at))}</span></div>`;
 }
 function build(a: Agent) {
   const c = document.createElement('section');

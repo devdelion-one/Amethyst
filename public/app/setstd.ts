@@ -1,6 +1,7 @@
 import { tell } from '../base/notify.ts';
 import { isOff, keyed, PLACES, pref, PREFS, setAt, setOff, setPref } from '../base/prefs.ts';
-import { esc, setSave } from '../base/util.ts';
+import { setSave } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 export type At = { place: string; key: string; id?: string; on?: () => boolean; tip?: () => string; set?: (v: boolean) => void; def?: boolean; fix?: boolean; why?: string };
 export type Choice = [string, string, string, string?];

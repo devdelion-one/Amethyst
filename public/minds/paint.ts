@@ -181,7 +181,7 @@ export const FAR = 0.3;
 export const ZMIN = 0.05;
 
 export function painter(st: St) {
-  const { g, nodes, cam, cb } = st;
+  const { g, nodes, cam } = st;
 
   const band = () => Math.max(14, 9 / cam.z);
 

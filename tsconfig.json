@@ -13,7 +13,9 @@
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": true,
-    "strict": true
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "files": ["public/base/types.ts"],
   "include": ["*.ts", "*.js", "server/**/*.ts", "desktop/*.ts", "desktop/*.js"],

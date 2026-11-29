@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { agyHome } from '../base/agystore.ts';
-import { OUT_MAX } from '../../public/base/util.ts';
+import { OUT_MAX } from '../../public/base/text.ts';
 import { mcpTitle, native } from './agysteps.ts';
 
 type U = Record<string, any>;

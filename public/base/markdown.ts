@@ -1,5 +1,5 @@
 import { IMG_MD } from './links.ts';
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 
 function frontRows(lines: string[]) {
   const rows: [string, string][] = [];

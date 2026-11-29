@@ -2,7 +2,8 @@ import { ask, bands, chip, closeSub, ICONS, keepMenu, menuHead, placeSubAgain, p
 import { gem } from './kinds.ts';
 import { api } from './model.ts';
 import { chatOn, pref, setPref } from './prefs.ts';
-import { $, agentName, esc, setSave } from './util.ts';
+import { $, agentName, setSave } from './util.ts';
+import { esc } from './text.ts';
 import { WRITERS } from './writers.ts';
 
 type Model = { id: string; name: string };

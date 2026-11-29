@@ -198,7 +198,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     }, () => moved);
   }
   function resize(e: PointerEvent, n: Item) {
-    const x0 = e.clientX, y0 = e.clientY, w0 = n.w, h0 = n.h;
+    const x0 = e.clientX, w0 = n.w, h0 = n.h;
     go(e, (ev) => {
       n.w = Math.max(MINW, w0 + (ev.clientX - x0) / view.z);
       n.h = n.w * h0 / w0;

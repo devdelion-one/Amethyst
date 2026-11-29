@@ -1,6 +1,7 @@
 import { every } from './life.ts';
 import { onPref, pref, PREFS } from './prefs.ts';
-import { esc, showErr, sinceShort, store } from './util.ts';
+import { showErr, sinceShort, store } from './util.ts';
+import { esc } from './text.ts';
 import { busyNow, gem, workCorner, workGem } from './kinds.ts';
 import { clearedOf, codeOf, markOf, providerOf, setCleared } from './agentlook.ts';
 import { crystalOf } from './codes.ts';
@@ -8,7 +9,6 @@ import { ask, colorRow, ICONS, MARK_NOS, markName, miRow, popMenu, topRow } from
 import { tell } from './notify.ts';
 import { api, markNo, S } from './model.ts';
 import { runTime } from './words.ts';
-import { bound, show as keyName } from './binds.ts';
 import { icon } from './icon.ts';
 
 export const doneInner = (a: { at?: number | null }, down: string) => `${ICONS.check}<b>Finished</b>${a.at ? `<span class="dk-when" data-at="${a.at}">${sinceShort(a.at)}</span>` : ''}<button type="button" class="dk-down" ${down} aria-label="to the end">${icon('down')}</button>`;
@@ -53,7 +53,6 @@ export function subCount(subs: Sub[]) {
 export function subLine(s: Sub, chat: string, last: boolean) {
   const run = s.status === 'running', now = s.now || 'starting…', time = took(s);
   const more = run ? `<span class="x">${esc(now)}</span>` : s.status === 'failed' && s.why ? `<span class="why">${esc(s.why)}</span>` : '';
-  const state = run ? now : s.status === 'failed' ? 'failed' + (s.why ? ': ' + s.why : '') : s.status;
   return `<div class="dk-sub s-${s.status}${last ? ' end' : ''}" data-dk-sub="${esc(s.id)}" data-dk-of="${esc(chat)}" role="button" tabindex="0"><i class="mk">${MARKS[s.status] || MARKS.stopped}</i><span class="n">${esc(s.name)}</span><span class="t${run ? ' dk-tick' : ''}"${run ? ` data-from="${s.start}"` : ''}>${time}</span>${more}${run ? '' : `<span class="cl" data-dk-subclear="${esc(s.id)}" data-dk-of="${esc(chat)}" title="Clear&#10;Clears it from this list. It stays in the chat.">${ICONS.wx}</span>`}</div>`;
 }
 function subsTail(a: Agent, subs: Sub[]) {
@@ -127,7 +126,6 @@ export const tileOf = (a: { kind: string; status?: string }) => (!busyNow(a) ? m
 
 export const NOTE_IC = ICONS.note;
 export const noteFirst = (a: { note?: string }) => (a.note || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
-const noteKey = () => keyName(bound('noteKey'));
 export const clearTip = () => 'Clear this chat\nEmpties the chat and forgets it, to start over.';
 export function noteTip(a: Agent) {
   const first = noteFirst(a);
@@ -203,12 +201,12 @@ export function agentRow(a: Agent, o: RowOpts): Row {
   const subs = subsOf(a), shut = subs.length > 0 && subsShut().has(a.id);
   const n = o.mark && a.kind === 'chat' && a.session && pref('marks:on') ? markNo(a) : 0;
   const rc = on('deck:rowCode'), nb = noteBadge(a), two = pref('deck:title2') && !pref('deck:rowInfo');
-  const build = (text: string, t: number) => `<div class="dk-row dk-one${two ? ' dk-two' : ''}${o.cls ? ' ' + o.cls : ''}${shut ? ' subs-shut' : ''}"${o.benched ? ' data-bench' : ''} data-st="${a.status}" ${o.attr}="${esc(a.id)}"${gemStyle(a.id)}${a.title ? ` title="${esc(a.title)}" data-tip-cut=".dk-topic"` : ''} role="button" tabindex="0">
+  const build = (text: string) => `<div class="dk-row dk-one${two ? ' dk-two' : ''}${o.cls ? ' ' + o.cls : ''}${shut ? ' subs-shut' : ''}"${o.benched ? ' data-bench' : ''} data-st="${a.status}" ${o.attr}="${esc(a.id)}"${gemStyle(a.id)}${a.title ? ` title="${esc(a.title)}" data-tip-cut=".dk-topic"` : ''} role="button" tabindex="0">
         <i class="dk-tile">${tileOf(a)}${rc ? `<b class="dk-short">${code}</b>` : ''}${n ? `<i class="dk-bd m${n}">${ICONS['mark' + n]}</i>` : ''}${nb}${a.report ? `<i class="dk-rp">${ICONS.bell}</i>` : ''}${subCount(subs)}</i>
-        <span class="dk-rt"><span class="dk-r1">${rc ? codeOf(a.id, '', false) : ''}<b class="dk-topic">${topic}</b></span>${info ? `<span class="dk-r2">${a.model ? `<span class="dk-md" title="${esc(modelTip(a.model))}" data-tip-icon="model">${esc(a.model)}</span>` : `<i class="dk-provider">${esc(who)}</i>`}<span class="dk-line">${esc(text)}</span></span>` : ''}</span>${o.pre || ''}
+        <span class="dk-rt"><span class="dk-r1">${rc ? codeOf(a.id) : ''}<b class="dk-topic">${topic}</b></span>${info ? `<span class="dk-r2">${a.model ? `<span class="dk-md" title="${esc(modelTip(a.model))}" data-tip-icon="model">${esc(a.model)}</span>` : `<i class="dk-provider">${esc(who)}</i>`}<span class="dk-line">${esc(text)}</span></span>` : ''}</span>${o.pre || ''}
         <span class="dk-slot">${whenSpan(a)}<span class="dk-acts">${o.mark ? markBtn(a, 'mk-row') : ''}<button class="dk-x" data-dk-end="${esc(a.id)}" title="${esc(o.xTip || (a.kind === 'chat' ? 'Close\nEnds this chat. A busy one asks first.' : 'Close\nStops the terminal and what runs in it.'))}" data-tip-keys="${esc(o.xKeys || '=shift+click:close without asking')}" aria-label="close">×</button></span></span></div>`;
-  const strip = subsBlock(a, subs), html = build(text, a.at) + strip;
-  return { key: 'r:' + a.id, html, cmp: steady(html), shape: steady(build('', a.at ? 1 : 0)) + strip, text, at: a.at, a: null };
+  const strip = subsBlock(a, subs), html = build(text) + strip;
+  return { key: 'r:' + a.id, html, cmp: steady(html), shape: steady(build('')) + strip, text, at: a.at, a: null };
 }
 export const headRow = (k: string, h: string): Row => ({ key: 'h:' + k, html: h, cmp: steady(h), shape: '', text: '', at: 0, a: null });
 

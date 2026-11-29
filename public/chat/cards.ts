@@ -1,6 +1,7 @@
 import { icon } from '../base/icon.ts';
 import { api } from '../base/model.ts';
-import { esc, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { answersOf, askCard, fieldsOf, inputHtml, readyOf } from '../base/asks.ts';
 import type { Field } from '../base/asks.ts';
 import { tell } from '../base/notify.ts';

@@ -1,6 +1,7 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, esc, showErr } from '../base/util.ts';
+import { ago, CHATS, showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { notify, tell } from '../base/notify.ts';
 import { ask, bands, ICONS, menuHead, popMenu, untipIn } from '../base/controls.ts';

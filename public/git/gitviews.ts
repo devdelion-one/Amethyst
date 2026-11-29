@@ -1,7 +1,8 @@
 import * as groups from '../app/groups.ts';
 import * as tabs from '../app/tabs.ts';
 import { popMenu } from '../base/controls.ts';
-import { esc, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { G, gapi, say } from './gitstate.ts';
 import { page } from '../base/page.ts';

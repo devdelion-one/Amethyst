@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { OUT_MAX } from '../../public/base/util.ts';
+import { OUT_MAX } from '../../public/base/text.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
 
 type U = Record<string, any>;

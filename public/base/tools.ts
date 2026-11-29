@@ -1,4 +1,4 @@
-import { esc } from './util.ts';
+import { esc } from './text.ts';
 
 const svg = (d: string) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 

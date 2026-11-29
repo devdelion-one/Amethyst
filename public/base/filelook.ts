@@ -1,7 +1,8 @@
 import { page } from './page.ts';
 import { onPref, pref, PREFS, setPref } from './prefs.ts';
 import { col } from './theme.ts';
-import { esc, setSave, store } from './util.ts';
+import { setSave, store } from './util.ts';
+import { esc } from './text.ts';
 
 const KEY = 'files:extColors';
 export const EXT_DEFAULTS: Record<string, string> = {

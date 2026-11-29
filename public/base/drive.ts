@@ -1,7 +1,8 @@
 import { api, S } from './model.ts';
 import { agents } from './stream.ts';
 import { crystalOf } from './codes.ts';
-import { esc, quietly } from './util.ts';
+import { quietly } from './util.ts';
+import { esc } from './text.ts';
 
 export type Tools = { chats: boolean; asks: boolean; path: boolean; debug: boolean };
 let tools: Tools = { chats: true, asks: false, path: true, debug: true };

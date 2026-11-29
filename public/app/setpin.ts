@@ -5,7 +5,8 @@ import { isBig } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { chatsOn, pref } from '../base/prefs.ts';
 import { selBarHtml } from '../base/quote.ts';
-import { esc, setSave } from '../base/util.ts';
+import { setSave } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 const PLACE: Record<string, [string, string]> = {
   top: ['New agent button in the dashboard', "It makes a tab in the Editor, a window in Agents, or a chat in Orchestration's list."],

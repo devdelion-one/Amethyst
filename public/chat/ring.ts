@@ -1,5 +1,5 @@
 import { buttonMenu, ICONS } from '../base/controls.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { openContext } from './context.ts';
 import { tokens } from '../base/words.ts';

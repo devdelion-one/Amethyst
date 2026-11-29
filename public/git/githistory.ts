@@ -2,7 +2,8 @@ import { filesChanged } from '../app/actions.ts';
 import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import * as groups from '../app/groups.ts';
-import { esc, store, track } from '../base/util.ts';
+import { store, track } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
@@ -274,7 +275,7 @@ export function wireHist() {
     if (t.closest('[data-ghx]')) return Object.assign(H, { path: '', range: '', ref: '' }), drawHist();
     if (t.closest('[data-ghmore]')) return fetchList(true);
     if (t.closest('[data-ghref]'))
-      return reflogMenu(e.clientX, e.clientY, (hash, what) => {
+      return reflogMenu(e.clientX, e.clientY, (hash) => {
         popMenu(e.clientX, e.clientY, menuHead(ICONS.git, hash.slice(0, 7)) + bands({ actions: mi('open', 'open') + mi('branch', 'new branch from here…') + mi('reset', `reset ${G.info.branch} to here…`, '', !!G.busy || !!G.info.state || G.info.detached) }), async (m: HTMLElement) => {
           if (m.dataset.gh === 'open') return openCommit(hash);
           if (m.dataset.gh === 'branch') {

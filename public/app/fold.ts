@@ -1,6 +1,6 @@
 import { ICONS, popMenu } from '../base/controls.ts';
 import { onPref, pref, PREFS } from '../base/prefs.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { nextFrame, onSize } from '../base/measure.ts';
 import { NOTE_IC } from '../base/agentrow.ts';
 import { gem } from '../base/kinds.ts';

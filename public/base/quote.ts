@@ -10,7 +10,8 @@ import { onSize } from './measure.ts';
 import { page } from './page.ts';
 import { onPref, pref } from './prefs.ts';
 import { agentMenu, launchAgent } from './agentmenu.ts';
-import { esc, onSelEnd, setSave, showErr } from './util.ts';
+import { onSelEnd, setSave, showErr } from './util.ts';
+import { esc } from './text.ts';
 
 interface Quoter {
   log: HTMLElement;

@@ -4,7 +4,8 @@ import { markdown } from '../base/markdown.ts';
 import { page } from '../base/page.ts';
 import { onPref } from '../base/prefs.ts';
 import { writerBody, writerName, writerTip, writerUnder } from '../base/writer.ts';
-import { esc, setSave, showErr } from '../base/util.ts';
+import { setSave, showErr } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { ghapi, ago, checkMark, reviewMark, link } from './ghbase.ts';
 

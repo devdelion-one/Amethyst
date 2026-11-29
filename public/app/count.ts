@@ -1,5 +1,5 @@
 import { page } from '../base/page.ts';
-import { esc } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { COUNT, countDetails } from './count-words.ts';
 import type { UsageNow } from '../base/types.ts';
 

@@ -216,7 +216,7 @@ function excludes(s: Store) {
   if (was !== text) fs.writeFileSync(f, text);
 }
 
-async function snapOn(s: Store, prefix: string, spec: string[], chat: string) {
+async function snapOn(s: Store, spec: string[], chat: string) {
   ready(s);
   if (s.meta!.off) return null;
   excludes(s);
@@ -259,8 +259,8 @@ function off(s: Store, why: string) {
   return null;
 }
 async function snap(cwd: string, chat: string) {
-  const { s, prefix, spec } = await storeOf(cwd);
-  return serial(s, () => snapOn(s, prefix, spec, chat));
+  const { s, spec } = await storeOf(cwd);
+  return serial(s, () => snapOn(s, spec, chat));
 }
 
 let spans: Span[] = [];
@@ -395,7 +395,7 @@ async function plan(c: PointChat, k: string | null) {
   return serial(s, async () => {
     ready(s);
     if (s.meta!.off) return { none: `this folder keeps no restore points: ${s.meta!.off}` };
-    const now = await snapOn(s, prefix, spec, c.id);
+    const now = await snapOn(s, spec, c.id);
     if (!now) return { none: `this folder keeps no restore points: ${s.meta!.off}` };
     let tree = now;
     const clash = new Set<string>();

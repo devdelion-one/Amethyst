@@ -3,7 +3,8 @@ import { isOff, onPref } from '../base/prefs.ts';
 import { dirIcon, extMenu, fileIcon, fileTint, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { $, esc, showErr, store } from '../base/util.ts';
+import { $, showErr, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 
 interface WsDir {
   dir: string;

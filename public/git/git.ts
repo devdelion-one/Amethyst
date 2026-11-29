@@ -2,7 +2,8 @@ import { filesChanged } from '../app/actions.ts';
 import { ask, barMenu, hideMenu, ICONS, rowIcons } from '../base/controls.ts';
 import { writerBody, writerModel, writerName, writerTip, writerUnder } from '../base/writer.ts';
 import { icon } from '../base/icon.ts';
-import { $, esc, store } from '../base/util.ts';
+import { $, store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
@@ -70,7 +71,7 @@ async function commit(push: boolean) {
     force = true;
   }
   const word = `${amend ? 'amending' : 'committing'}${push ? ' and pushing' : ''}…`;
-  doing(word, post('/api/git/commit', { message, push, amend, force }), (r: any, key: string | null) => {
+  doing(word, post('/api/git/commit', { message, push, amend, force }), (_r: any, key: string | null) => {
     G.amend = false;
     if (key !== G.key) return setDraft(key, '');
     box!.value = '';

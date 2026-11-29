@@ -1,7 +1,8 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import { $, esc } from '../base/util.ts';
+import { $ } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { openBranch } from './gitviews.ts';

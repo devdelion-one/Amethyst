@@ -12,9 +12,10 @@ import { atWs, dirGem, hexOr, inboxLoc, inboxTint, levelKey, matches, S, styleMa
 import { page } from './page.ts';
 import { holdFor } from './settle.ts';
 import { BAR_LAST, BAR_ORDER, BAR_SHARE, BTN_OF, chatOn, isOff, MENUS, onPref, peek, pref, PREFS, saved, savedOff, setAt, setOff, setPref } from './prefs.ts';
-import { onPrefUndo, prefStep } from './prefundo.ts';
+import { onPrefUndo } from './prefundo.ts';
 import { col, COLORS } from './theme.ts';
-import { $, agentsOf, esc, parentOf, setSave, store, track } from './util.ts';
+import { $, parentOf, setSave, store, track } from './util.ts';
+import { agentsOf, esc } from './text.ts';
 import type { Pref } from './prefs.ts';
 import type { Folder, Note } from './types.ts';
 

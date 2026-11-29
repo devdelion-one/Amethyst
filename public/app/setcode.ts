@@ -3,7 +3,8 @@ import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { codeView } from '../base/textbox.ts';
 import { CODE_LANGS, CODE_PRESETS, CODE_ROLES, CODE_SIZES, codeChanged, codePresetColor, codePresetOf, codeRole, codeVars, exportCode, importCode, LOOK, lookOf, resetCode, setCodePreset, setCodeRole, setLook, themeName, THEMES } from '../base/theme.ts';
-import { esc, setSave } from '../base/util.ts';
+import { setSave } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 

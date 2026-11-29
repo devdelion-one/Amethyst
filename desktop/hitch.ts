@@ -323,17 +323,17 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
     w.on('responsive', () => say('window responsive again'));
     wc.on('unresponsive', () => say('page unresponsive'));
     wc.on('responsive', () => say('page responsive again'));
-    wc.on('render-process-gone', (e, d) => say(`page process gone: ${d.reason} (${d.exitCode})`));
+    wc.on('render-process-gone', (_e, d) => say(`page process gone: ${d.reason} (${d.exitCode})`));
     wc.on('did-start-loading', () => say('page loading (reload or navigation)'));
     wc.on('did-finish-load', () => say('page loaded'));
   }
 
-  app.on('browser-window-created', (e, w) => watch(w));
-  app.on('child-process-gone', (e, d) => log('app', `process gone: ${d.type} ${d.name || ''} ${d.reason} (${d.exitCode})`));
-  app.on('web-contents-created', (e, wc) => {
+  app.on('browser-window-created', (_e, w) => watch(w));
+  app.on('child-process-gone', (_e, d) => log('app', `process gone: ${d.type} ${d.name || ''} ${d.reason} (${d.exitCode})`));
+  app.on('web-contents-created', (_e, wc) => {
     if (wc.getType() !== 'webview') return;
     wc.on('unresponsive', () => log('app', 'a browser tab is unresponsive'));
-    wc.on('render-process-gone', (ev, d) => log('app', `a browser tab's process is gone: ${d.reason}`));
+    wc.on('render-process-gone', (_ev, d) => log('app', `a browser tab's process is gone: ${d.reason}`));
   });
   app.on('will-quit', flushSync);
   let last = Date.now(), ticks = 0;
@@ -354,7 +354,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
 
   app.whenReady().then(async () => {
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) {
-      screen.on(ev as 'display-metrics-changed', (e, d, changed) => log('app', `${ev} ${d.id} ${d.bounds.width}x${d.bounds.height} scale ${d.scaleFactor}${changed ? ' changed: ' + ([] as string[]).concat(changed).join(',') : ''}`));
+      screen.on(ev as 'display-metrics-changed', (_e, d, changed) => log('app', `${ev} ${d.id} ${d.bounds.width}x${d.bounds.height} scale ${d.scaleFactor}${changed ? ' changed: ' + ([] as string[]).concat(changed).join(',') : ''}`));
     }
     for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery']) powerMonitor.on(ev as 'suspend', () => log('app', `power ${ev}`));
     let gpuSaid = '';

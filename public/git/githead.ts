@@ -1,6 +1,7 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask, ICONS, popMenu } from '../base/controls.ts';
-import { esc, store } from '../base/util.ts';
+import { store } from '../base/util.ts';
+import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { G, panel, doing, post, say, pickRepo, okWhileWorking, gapi } from './gitstate.ts';

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CALM, exists, replace, replaceSync } from '../base/util.ts';
-import { OUT_MAX } from '../../public/base/util.ts';
+import { OUT_MAX } from '../../public/base/text.ts';
 
 type Ev = Record<string, any>;
 const fsp = fs.promises;

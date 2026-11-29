@@ -863,7 +863,7 @@ const ROUTES: Routes = {
     for (const [key] of subs) send(key, { type: 'engine', engine: r });
     return r;
   },
-  'POST /api/debug/uninstall': async (body) => {
+  'POST /api/debug/uninstall': async (_body) => {
     if (!isUser()) throw new HttpError(403, 'only the user removes the debugger (Settings → Unreal → debugger)');
     const busy = [...sessions.values()].find(alive);
     if (busy) throw new HttpError(409, `stop debugging ${busy.config.name} first: the debugger is in use`);

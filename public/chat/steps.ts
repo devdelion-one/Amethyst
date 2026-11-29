@@ -4,7 +4,7 @@ import { onSize } from '../base/measure.ts';
 import type { Sizes } from '../base/measure.ts';
 import { diffCount, diffText, pathChip, relOf } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
-import { esc, OUT_MAX } from '../base/util.ts';
+import { esc, OUT_MAX } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
