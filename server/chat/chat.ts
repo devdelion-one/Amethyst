@@ -1,0 +1,254 @@
+import type { ChildProcessWithoutNullStreams } from 'child_process';
+import type { Review } from './checkpoints.ts';
+import type { CodexSubs } from './subs.ts';
+import type { Turn } from './statusline.ts';
+import type { Use } from './shrink.ts';
+import type { subagents } from '../../public/chat/subagents.ts';
+import type { StartFrom } from '../base/worktrees.ts';
+import type { Account } from '../base/accounts.ts';
+import type { ChatEvent } from '../../public/base/types.ts';
+
+export interface Ev {
+  type?: string;
+  update?: any;
+  at?: number;
+  [key: string]: any;
+}
+export interface RpcMsg {
+  id?: any;
+  method?: string;
+  params?: any;
+  result?: any;
+  error?: any;
+}
+export interface Waiter {
+  resolve: (v: any) => void;
+  reject: (e: Error) => void;
+  method: string;
+}
+export interface ChatImage {
+  path: string;
+  mimeType: string;
+  data: string;
+}
+export interface Ctx {
+  path: string;
+  abs: string;
+  sel: string;
+  lines: number;
+}
+export interface Queued {
+  qid: string;
+  text: string;
+  images: ChatImage[];
+  ctx: Ctx | null;
+  from?: string | null;
+}
+export interface Wt {
+  root: string;
+  path: string;
+  cwd: string;
+  branch: string;
+  base: string;
+  gone?: boolean;
+  [key: string]: any;
+}
+export interface CodexModel {
+  model: string;
+  displayName?: string;
+  description?: string;
+  isDefault?: boolean;
+  defaultReasoningEffort?: string;
+  supportedReasoningEfforts?: { reasoningEffort: string; description?: string }[];
+}
+export interface Chat {
+  id: string;
+  agy?: any;
+  agySteps?: any;
+  own?: { at: number; timer: ReturnType<typeof setTimeout> | null } | null;
+  agyQuota?: string;
+  limitHit?: string;
+  nextId: number;
+  waiting: Map<any, Waiter>;
+  asks: Map<any, any>;
+  events: Ev[];
+  state: Map<string, Ev>;
+  clients: Set<(ev: Ev) => void>;
+  stderr: string;
+  busy: boolean;
+  queue: Queued[];
+  said: string;
+  named: boolean;
+  mine?: string;
+  auto?: string;
+  images: Set<string>;
+  points: any[];
+  saved(): void;
+  mode(): string | null;
+  words?: string | null;
+  review?: Review | null;
+  seg?: any;
+  agent: string;
+  cwd: string;
+  sessionId?: string | null;
+  meta?: any;
+  wt?: Wt | null;
+  kept?: boolean;
+  quiet?: boolean;
+  helper?: boolean;
+  asleep?: boolean;
+  hydrated?: boolean;
+  ended?: boolean;
+  spoke?: boolean;
+  ahead?: boolean;
+  proc?: ChildProcessWithoutNullStreams | null;
+  booting?: Promise<void> | null;
+  init?: Promise<any> | null;
+  inited?: boolean;
+  rousing?: boolean;
+  woken?: Promise<void> | null;
+  replaying?: boolean;
+  canList?: boolean;
+  canSteer?: boolean;
+  key?: string;
+  subs?: ReturnType<typeof subagents>;
+  cards?: Map<any, any>;
+  agySkip?: boolean;
+  agySandbox?: boolean;
+  cursorForce?: boolean;
+  cursorTodos?: Map<string, any>;
+  copilotAll?: boolean;
+  copilotModel?: string;
+  copilotEffort?: string;
+  copilotEffortRan?: string;
+  copilotTurn?: Turn;
+  grokMode?: string;
+  sessions?: Record<string, string>;
+  carry?: { from: string; since: number } | null;
+  codexPlanId?: string;
+  codexOut?: Map<string, string>;
+  codexMcpCall?: Map<string, string>;
+  codexSubs?: CodexSubs;
+  codexModels: CodexModel[];
+  codexModePresets: { mode: string; name: string }[];
+  codexModel?: string;
+  codexEffort?: string;
+  codexMode?: string;
+  turnId?: string | null;
+  turnDone?: ((turn: any) => void) | null;
+  stopped?: boolean;
+  sending?: Queued | null;
+  napAfter?: boolean;
+  agyAcc?: string | null;
+  agyAt?: number;
+  homing?: Promise<void> | null;
+  wantWt?: StartFrom | null;
+  pointsOff?: boolean;
+  forked?: { session: string; key: string | null; copy?: boolean };
+  lastAi?: string | null;
+  acct?: string | null;
+  memory?: Record<string, string> | null;
+  shrinking?: { failed: string; said: string; to: any; after?: number } | null;
+  peek?: { got: any; said: string } | null;
+  ctxSeen?: { context: any; at: number } | null;
+  codexUse?: Use & { thread: string };
+}
+export type AgyTokenEntry = { at: number; total: number; input: number; output: number; cached: number; thinking: number };
+export type AgySeen = { email?: string; tier?: string; tokens?: number; tokenLog?: AgyTokenEntry[] };
+export type AgyAccount = AgySeen & { id: string; method: string; apiKey?: string; fresh?: boolean };
+export interface AuthCfg {
+  method?: string;
+  anthropicApiKey?: string;
+  off?: boolean;
+  account?: string;
+  accounts?: Account[];
+  ams?: Record<string, string>;
+  antigravity?: { method?: string; apiKey?: string; fresh?: boolean; accounts?: AgyAccount[]; use?: string; own?: AgySeen };
+  cursor?: { apiKey?: string };
+  copilot?: { token?: string };
+  grok?: { apiKey?: string };
+  bedrock?: Record<string, string>;
+  aws?: Record<string, string>;
+  vertex?: Record<string, string>;
+  foundry?: Record<string, string>;
+}
+export interface How {
+  method: string | null;
+  cfg: AuthCfg;
+}
+export interface Limit {
+  label: string;
+  mins: number;
+  pct: number;
+  resets: number;
+}
+
+export type Put = (update: any) => unknown;
+export type Info = { line: string; [key: string]: unknown };
+export type Hit = { id: string; snip: string; title?: string; at?: number };
+export interface AgentDef {
+  name: string;
+  word: string;
+  program: string;
+  cmd: string;
+  args: string[];
+  adapter?: string | null;
+  probe: string;
+  hint: string;
+  protocol: 'acp' | 'codex';
+  rewind: 'none' | 'copy' | 'cut';
+  compact: boolean;
+  asking: string[];
+  plans: string[];
+  effortId?: string;
+  store?: { search(root: string, words: string[]): Promise<Hit[]>; title?(root: string, id: string): Promise<string | null>; root?: boolean; dir?(root: string): string };
+  how?(am: number): How;
+  meta?(c: Chat): any;
+  env?(): NodeJS.ProcessEnv;
+  keyNow?(): string;
+  stale?(c: Chat): boolean;
+  spareKey(how: How | null): string | null;
+  signedIn?(): Promise<boolean>;
+  signInError?: RegExp;
+  authenticate?(c: Chat, init: any): Promise<unknown>;
+  info?(): Info | Promise<Info>;
+  saveKey?(body: any): unknown;
+  login?: { cmd(): string; fresh?: boolean };
+  boot?(c: Chat): void;
+  flags?(c: Chat): string[];
+  mcp?(c: Chat): Promise<any[]>;
+  opened?(c: Chat, s: any, first: boolean): void;
+  options?(c: Chat, list: any[]): any[];
+  modes?(c: Chat, m: any): any;
+  modeUpdate?(c: Chat, u: any): any;
+  mode?(c: Chat): string | null | undefined;
+  setMode?(c: Chat, mode: unknown, config: any): Promise<unknown> | undefined;
+  setOption?(c: Chat, config: any): Promise<unknown> | undefined;
+  ownEffort?(c: Chat, value: unknown): boolean;
+  model?(c: Chat): string | undefined;
+  asBefore?(c: Chat, s: any, was: { configs: any; mode: any }): Promise<any>;
+  see?(c: Chat, raw: any, put: Put): any[];
+  own?(c: Chat, u: any): boolean;
+  watch?(c: Chat, u: any, id: string): void;
+  request?(c: Chat, m: RpcMsg): boolean;
+  waiting?(c: Chat): string;
+  used?(c: Chat, r: any): void;
+  cancel?(c: Chat): void;
+}
+export interface Kit {
+  auth(): AuthCfg;
+  saveAuth(a: AuthCfg): void;
+  dropSpares(agent: string): void;
+  signIn(key: string, check: () => Promise<boolean>): Promise<boolean>;
+  forgetSignIn(key: string): void;
+  rpc(c: Chat, method: string, params: any): Promise<any>;
+  send(c: Chat, msg: RpcMsg): void;
+  emit(c: Chat, ev: ChatEvent): void;
+  setNow(c: Chat): { configs: any; mode: any };
+  mcpFor(c: Chat): Promise<any[]>;
+  toolOf(c: Chat, id: string): any;
+  home(c: Chat): string;
+  nap(c: Chat): void;
+  wake(c: Chat): Chat;
+  chats(): Iterable<Chat>;
+}

@@ -84,11 +84,11 @@ function snipOf(text: string, words: string[]) {
 export async function search(root: string, words: string[]) {
   const here = pathKey(root);
   const mine = (await summaries()).filter((s) => pathKey(s.cwd) === here).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
-  const hits: { id: string; snip: string }[] = [];
+  const hits: { id: string; snip: string; title?: string; at: number }[] = [];
   for (const s of mine) {
     const text = await textOf(s);
     const low = text.toLowerCase();
-    if (text && words.every((w) => low.includes(w))) hits.push({ id: s.id, snip: snipOf(text, words) });
+    if (text && words.every((w) => low.includes(w))) hits.push({ id: s.id, snip: snipOf(text, words), at: s.at });
   }
   return hits;
 }

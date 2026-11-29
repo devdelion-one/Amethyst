@@ -5,27 +5,22 @@ import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import * as chatlog from './chatlog.ts';
-import * as agyStore from '../base/agystore.ts';
-import * as copilotStore from '../base/copilotstore.ts';
 import { WRITERS } from '../../public/base/writers.ts';
-import * as grokStore from '../base/grokstore.ts';
 import { configDir, transcriptsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet, claudeTokens } from './transcripts.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
 import * as review from './review.ts';
 import { handoff, lastSpoke } from './handoff.ts';
 import { AGENT_FILES, OUT_MAX } from '../../public/base/text.ts';
-import type { Review } from './checkpoints.ts';
 import * as tails from './tails.ts';
 import * as submodel from './submodel.ts';
 import * as subend from './subend.ts';
 import * as agysubs from './agysubs.ts';
 import * as agysteps from './agysteps.ts';
-import { agyQuota, type AgyLimit } from './agyquota.ts';
 import * as workflows from './workflows.ts';
 import * as subs from './subs.ts';
-import { heldText, statusNotice, type Turn } from './statusline.ts';
-import { chatUse, shrinkSkip, type Use } from './shrink.ts';
+import { heldText } from './statusline.ts';
+import { chatUse, shrinkSkip } from './shrink.ts';
 import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
 import { askCard } from '../../public/base/asks.ts';
 import { crystalOf } from '../../public/base/codes.ts';
@@ -36,285 +31,88 @@ import type { StartFrom } from '../base/worktrees.ts';
 import * as accts from '../base/accounts.ts';
 import type { Account, Share } from '../base/accounts.ts';
 import { memoryFile } from './memoryfiles.ts';
-import type { ChildProcessWithoutNullStreams } from 'child_process';
 import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
 import { firstLine, readJson, replaceSync, stamp, TAIL } from '../base/util.ts';
 import { overlaps, samePath, within, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
-import { killTree } from '../base/proc.ts';
+import { killTree, quoteCommand } from '../base/proc.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
-
-interface AgentDef {
-  name: string;
-  program: string;
-  cmd: string;
-  args: string[];
-  adapter?: string | null;
-  probe: string;
-  hint: string;
-  subs: ((u: any) => any) | 'threads' | null;
-}
-interface Ev {
-  type?: string;
-  update?: any;
-  at?: number;
-  [key: string]: any;
-}
-interface RpcMsg {
-  id?: any;
-  method?: string;
-  params?: any;
-  result?: any;
-  error?: any;
-}
-interface Waiter {
-  resolve: (v: any) => void;
-  reject: (e: Error) => void;
-  method: string;
-}
-interface ChatImage {
-  path: string;
-  mimeType: string;
-  data: string;
-}
-interface Ctx {
-  path: string;
-  abs: string;
-  sel: string;
-  lines: number;
-}
-interface Queued {
-  qid: string;
-  text: string;
-  images: ChatImage[];
-  ctx: Ctx | null;
-  from?: string | null;
-}
-interface Wt {
-  root: string;
-  path: string;
-  cwd: string;
-  branch: string;
-  base: string;
-  gone?: boolean;
-  [key: string]: any;
-}
-interface CodexModel {
-  model: string;
-  displayName?: string;
-  description?: string;
-  isDefault?: boolean;
-  defaultReasoningEffort?: string;
-  supportedReasoningEfforts?: { reasoningEffort: string; description?: string }[];
-}
-interface Chat {
-  id: string;
-  agy?: any;
-  agySteps?: any;
-  own?: { at: number; timer: ReturnType<typeof setTimeout> | null } | null;
-  agyQuota?: string;
-  limitHit?: string;
-  nextId: number;
-  waiting: Map<any, Waiter>;
-  asks: Map<any, any>;
-  events: Ev[];
-  state: Map<string, Ev>;
-  clients: Set<(ev: Ev) => void>;
-  stderr: string;
-  busy: boolean;
-  queue: Queued[];
-  said: string;
-  named: boolean;
-  mine?: string;
-  auto?: string;
-  images: Set<string>;
-  points: any[];
-  saved(): void;
-  mode(): string | null;
-  words?: string | null;
-  review?: Review | null;
-  seg?: any;
-  agent: string;
-  cwd: string;
-  sessionId?: string | null;
-  meta?: any;
-  wt?: Wt | null;
-  kept?: boolean;
-  quiet?: boolean;
-  helper?: boolean;
-  asleep?: boolean;
-  hydrated?: boolean;
-  ended?: boolean;
-  spoke?: boolean;
-  ahead?: boolean;
-  proc?: ChildProcessWithoutNullStreams | null;
-  booting?: Promise<void> | null;
-  init?: Promise<any> | null;
-  inited?: boolean;
-  rousing?: boolean;
-  woken?: Promise<void> | null;
-  replaying?: boolean;
-  canList?: boolean;
-  canFork?: boolean;
-  canSteer?: boolean;
-  subs?: ReturnType<typeof subagents>;
-  cards?: Map<any, any>;
-  agySkip?: boolean;
-  agySandbox?: boolean;
-  cursorForce?: boolean;
-  cursorKey?: string;
-  cursorTodos?: Map<string, any>;
-  copilotAll?: boolean;
-  copilotKey?: string;
-  copilotModel?: string;
-  copilotEffort?: string;
-  copilotEffortRan?: string;
-  copilotTurn?: Turn;
-  grokMode?: string;
-  grokKey?: string;
-  sessions?: Record<string, string>;
-  carry?: { from: string; since: number } | null;
-  codexPlanId?: string;
-  codexOut?: Map<string, string>;
-  codexMcpCall?: Map<string, string>;
-  codexSubs?: subs.CodexSubs;
-  codexModels: CodexModel[];
-  codexModePresets: { mode: string; name: string }[];
-  codexModel?: string;
-  codexEffort?: string;
-  codexMode?: string;
-  turnId?: string | null;
-  turnDone?: ((turn: any) => void) | null;
-  stopped?: boolean;
-  sending?: Queued | null;
-  napAfter?: boolean;
-  agyKey?: string;
-  agyAcc?: string | null;
-  agyAt?: number;
-  homing?: Promise<void> | null;
-  wantWt?: StartFrom | null;
-  pointsOff?: boolean;
-  forked?: { session: string; key: string | null; copy?: boolean };
-  lastAi?: string | null;
-  acct?: string | null;
-  memory?: Record<string, string> | null;
-  shrinking?: { failed: string; said: string; to: any; after?: number } | null;
-  peek?: { got: any; said: string } | null;
-  ctxSeen?: { context: any; at: number } | null;
-  codexUse?: Use & { thread: string };
-}
-type AgyTokenEntry = { at: number; total: number; input: number; output: number; cached: number; thinking: number };
-type AgySeen = { email?: string; tier?: string; tokens?: number; tokenLog?: AgyTokenEntry[] };
-type AgyAccount = AgySeen & { id: string; method: string; apiKey?: string; fresh?: boolean };
-interface AuthCfg {
-  method?: string;
-  anthropicApiKey?: string;
-  off?: boolean;
-  account?: string;
-  accounts?: Account[];
-  ams?: Record<string, string>;
-  antigravity?: { method?: string; apiKey?: string; fresh?: boolean; accounts?: AgyAccount[]; use?: string; own?: AgySeen };
-  cursor?: { apiKey?: string };
-  copilot?: { token?: string };
-  grok?: { apiKey?: string };
-  bedrock?: Record<string, string>;
-  aws?: Record<string, string>;
-  vertex?: Record<string, string>;
-  foundry?: Record<string, string>;
-}
-interface How {
-  method: string | null;
-  cfg: AuthCfg;
-}
-interface Limit {
-  label: string;
-  mins: number;
-  pct: number;
-  resets: number;
-}
+import { need, tail, text } from './keyed.ts';
+import { cursorAgent, FORCE } from './cursor.ts';
+import { copilotAgent } from './copilot.ts';
+import { grokAgent, GROK_MODES } from './grok.ts';
+import { antigravityAgent, recordAgyUsage, SANDBOX, SKIP } from './agy.ts';
+import type { AgentDef, AuthCfg, Chat, ChatImage, CodexModel, Ctx, Ev, How, Kit, Limit, Queued, RpcMsg } from './chat.ts';
 
 const PROTOCOL = 1;
-const quoteCommand = (cmd: string) => (/\s/.test(cmd) ? `"${cmd}"` : cmd);
 const CODEX_CMD = (() => {
   if (!WIN) return 'codex';
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const installed = path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
   return fs.existsSync(installed) ? installed : 'codex';
 })();
-
-const AGY_CMD = (() => {
-  const installed = path.join(os.homedir(), '.gemini', 'bin', WIN ? 'agy.exe' : 'agy');
-  return fs.existsSync(installed) ? installed : 'agy';
-})();
-
-const cursorCmd = () => {
-  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  const spots = [path.join(os.homedir(), '.local', 'bin', WIN ? 'agent.exe' : 'agent'), ...(WIN ? [path.join(local, 'cursor-agent', 'agent.cmd'), path.join(local, 'cursor-agent', 'agent.exe')] : [])];
-  return spots.find((p) => fs.existsSync(p)) || 'agent';
-};
-const CURSOR_HINT = WIN
-  ? "Cursor Agent needs Cursor's CLI on this PC. Install it in PowerShell: irm 'https://cursor.com/install?win32=true' | iex (cursor.com/docs/cli/installation)."
-  : "Cursor Agent needs Cursor's CLI on this PC. Install it in a terminal: curl https://cursor.com/install -fsS | bash (cursor.com/docs/cli/installation).";
-
-const copilotCmd = () => {
-  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), roaming = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  const spots = WIN ? [path.join(local, 'GitHubCopilotCLI', 'copilot.exe'), path.join(roaming, 'npm', 'copilot.cmd')] : [path.join(os.homedir(), '.local', 'bin', 'copilot')];
-  return spots.find((p) => fs.existsSync(p)) || 'copilot';
-};
-const COPILOT_HINT = WIN
-  ? 'Copilot Agent needs GitHub Copilot CLI on this PC. Install it in a terminal: winget install GitHub.Copilot (or npm install -g @github/copilot), see docs.github.com/copilot/how-tos/copilot-cli.'
-  : 'Copilot Agent needs GitHub Copilot CLI on this PC. Install it in a terminal: brew install copilot-cli (or npm install -g @github/copilot), see docs.github.com/copilot/how-tos/copilot-cli.';
-
-const grokCmd = () => {
-  const roaming = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  const spots = WIN
-    ? [path.join(os.homedir(), '.grok', 'bin', 'grok.exe'), path.join(roaming, 'npm', 'grok.cmd')]
-    : [path.join(os.homedir(), '.grok', 'bin', 'grok'), path.join(os.homedir(), '.local', 'bin', 'grok')];
-  return spots.find((p) => fs.existsSync(p)) || 'grok';
-};
-const GROK_HINT = WIN
-  ? 'Grok Agent needs Grok Build CLI on this PC. Install it in PowerShell: irm https://x.ai/cli/install.ps1 | iex (or npm install -g @xai-official/grok), see docs.x.ai/build/overview.'
-  : 'Grok Agent needs Grok Build CLI on this PC. Install it in a terminal: curl -fsSL https://x.ai/cli/install.sh | bash (or npm install -g @xai-official/grok), see docs.x.ai/build/overview.';
-
 const ADAPTER = '@agentclientprotocol/claude-agent-acp@0.97.0';
+const kit: Kit = {
+  auth: () => readAuth(),
+  saveAuth: (a) => saveAuth(a),
+  dropSpares: (agent) => dropSpares(agent),
+  signIn: (key, check) => cachedSignIn(key, check),
+  forgetSignIn: (key) => void signedCache.delete(key),
+  rpc: (c, method, params) => rpc(c, method, params),
+  send: (c, msg) => send(c, msg),
+  emit: (c, ev) => emit(c, ev),
+  setNow: (c) => setNow(c),
+  mcpFor: (c) => mcpFor(c),
+  toolOf: (c, id) => toolOf(c, id),
+  home: (c) => home(c),
+  nap: (c) => nap(c),
+  wake: (c) => wake(c),
+  chats: () => chats.values(),
+};
+const agyAuth = antigravityAgent(kit);
 const AGENTS: Record<string, AgentDef> = {
   claude: {
-    name: 'Claude Agent', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
-    probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.', subs: subs.claudeSub,
+    name: 'Claude Agent', word: 'Claude', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
+    probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.',
+    protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], plans: ['exit-plan-default'],
+    store: { search: (root, words) => search(transcriptsDir(root), words), title: (root, id) => firstAsked(path.join(transcriptsDir(root), id + '.jsonl')), root: true, dir: transcriptsDir },
+    how: (am) => auth(am),
+    meta: (c) => claudeMeta(c),
+    spareKey: (how) => (how?.method ? keyOf(how) : null),
+    see: (c, raw) => claudeSee(c, raw),
+    own: (c, u) => claudeOwn(c, u),
+    watch: (c, u, id) => claudeWatch(c, u, id),
   },
   codex: {
-    name: 'Codex Agent', program: 'codex', cmd: CODEX_CMD, args: ['app-server', '--listen', 'stdio://'],
-    probe: `${quoteCommand(CODEX_CMD)} --version`, hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.', subs: 'threads',
+    name: 'Codex Agent', word: 'Codex', program: 'codex', cmd: CODEX_CMD, args: ['app-server', '--listen', 'stdio://'],
+    probe: `${quoteCommand(CODEX_CMD)} --version`, hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
+    protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], plans: [],
+    spareKey: () => 'codex',
+    signedIn: () => codexSignedIn(),
+    signInError: /auth|login|signed out/i,
+    login: { cmd: () => `${quoteCommand(AGENTS.codex.cmd)} login`, fresh: true },
+    mode: (c) => c.codexMode || null,
+    setMode: (c, mode) => (typeof mode === 'string' ? codexMode(c, mode) : undefined),
+    setOption: (c, config) => codexOption(c, config),
   },
-  antigravity: {
-    name: 'Antigravity Agent', program: 'antigravity', cmd: AGY_CMD, args: ['acp'],
-    probe: `${quoteCommand(AGY_CMD)} --version`, hint: 'Antigravity Agent needs Antigravity CLI 1.5 or newer on this PC: antigravity.google/docs/cli.', subs: null,
-  },
-  cursor: {
-    name: 'Cursor Agent', program: 'cursor', get cmd() { return cursorCmd(); }, args: ['acp'],
-    get probe() { return `${quoteCommand(cursorCmd())} --version`; }, hint: CURSOR_HINT, subs: null,
-  },
-  copilot: {
-    name: 'Copilot Agent', program: 'copilot', get cmd() { return copilotCmd(); }, args: ['--acp'],
-    get probe() { return `${quoteCommand(copilotCmd())} --version`; }, hint: COPILOT_HINT, subs: null,
-  },
-  grok: {
-    name: 'Grok Agent', program: 'grok', get cmd() { return grokCmd(); }, args: ['agent', '--no-leader', 'stdio'],
-    get probe() { return `${quoteCommand(grokCmd())} --version`; }, hint: GROK_HINT, subs: null,
-  },
+  antigravity: { ...agyAuth.def, meta: (c) => agyMeta(c), see: (c, raw, put) => agySee(c, raw, put), own: (c, u) => !!agyOwn(c, u), mcp: (c) => agyMcp(c) },
+  cursor: cursorAgent(kit),
+  copilot: copilotAgent(kit),
+  grok: grokAgent(kit),
 };
-const sessionMeta = (c: Chat) => {
-  if (c.agent === 'antigravity') return { ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellOf(c)) } } };
-  if (c.agent === 'cursor') return {};
-  if (c.agent === 'copilot') return {};
-  if (c.agent === 'grok') return grokMeta(c.grokMode);
+const AGENT_IDS = Object.keys(AGENTS);
+const agentOf = (id: string): AgentDef | undefined => AGENTS[id];
+points.init({ agentOf: (id) => ({ rewind: AGENTS[id]?.rewind || 'cut', word: AGENTS[id]?.word || 'Claude' }) });
+const sessionMeta = (c: Chat) => AGENTS[c.agent].meta?.(c);
+function claudeMeta(c: Chat) {
   const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options };
   options.additionalDirectories = [...new Set([...(c.meta?.claudeCode?.options?.additionalDirectories || []), dataDir(home(c))])];
   if (c.memory) options.settings = { ...c.memory, ...c.meta?.claudeCode?.options?.settings };
   return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
-};
+}
+const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellOf(c)) } } });
 const home = (c: Chat) => c.wt?.root || c.cwd;
 if (process.env.MIND_FAKE_AGENT) Object.assign(AGENTS.claude, { cmd: 'node', args: [process.env.MIND_FAKE_AGENT], adapter: null, probe: 'node --version' });
 if (process.env.MIND_FAKE_CODEX) Object.assign(AGENTS.codex, { cmd: process.execPath, args: [process.env.MIND_FAKE_CODEX], probe: 'node --version' });
@@ -347,7 +145,10 @@ function withShell(c: Chat, env: NodeJS.ProcessEnv) {
   return out;
 }
 async function mcpFor(c: Chat) {
-  if (c.agent !== 'antigravity' || c.helper) return [];
+  const a = AGENTS[c.agent];
+  return c.helper || !a.mcp ? [] : a.mcp(c);
+}
+async function agyMcp(c: Chat) {
   try {
     return agysteps.mcpServers(shellOf(c), await c.init);
   } catch {
@@ -477,7 +278,6 @@ function auth(am = 1) {
   if (method === 'claude' && !claudeCode.accounts[acc]?.signedIn) method = null;
   return { method, cfg: { ...a, account: acc } };
 }
-const tail = (s: unknown) => (s ? '…' + String(s).slice(-4) : '');
 function authInfo(am = 1) {
   const { method, cfg } = auth(am);
   const b = cfg.bedrock || {}, w = cfg.aws || {}, v = cfg.vertex || {}, f = cfg.foundry || {};
@@ -538,15 +338,6 @@ function envFor({ method, cfg }: How) {
   return env;
 }
 
-const text = (v: any, re: RegExp, what: string) => {
-  v = String(v ?? '').trim();
-  if (v && !re.test(v)) throw new HttpError(400, `That ${what} doesn't look right.`);
-  return v || undefined;
-};
-const need = <T>(v: T, what: string) => {
-  if (!v) throw new HttpError(400, `Fill in the ${what}.`);
-  return v;
-};
 const REGION = /^[a-z]{2}(-gov)?-[a-z]+-\d$/;
 function settingsFor(method: string, body: any): AuthCfg {
   if (method === 'key') return { anthropicApiKey: need(text(body.apiKey, KEY, 'API key (they start with sk-ant-)'), 'API key') };
@@ -558,7 +349,7 @@ function settingsFor(method: string, body: any): AuthCfg {
 }
 
 function openLogin(method: string | null, agent = 'claude') {
-  const cmd = ({ codex: `${quoteCommand(AGENTS.codex.cmd)} login`, antigravity: `${quoteCommand(AGY_CMD)} acp --login`, cursor: `${quoteCommand(AGENTS.cursor.cmd)} login`, copilot: `${quoteCommand(AGENTS.copilot.cmd)} login`, grok: `${quoteCommand(AGENTS.grok.cmd)} login` } as Record<string, string>)[agent] || `npx -y ${ADAPTER} --cli auth login ${METHODS[method!]?.login}`;
+  const cmd = AGENTS[agent].login?.cmd() || `npx -y ${ADAPTER} --cli auth login ${METHODS[method!]?.login}`;
   return openWindow(`Sign in to ${AGENTS[agent].name}`, cmd);
 }
 function openWindow(title: string, cmd: string, env: Record<string, string | undefined> = {}) {
@@ -587,392 +378,6 @@ function cachedSignIn(key: string, check: () => Promise<boolean>) {
 function codexSignedIn() {
   if (process.env.OPENAI_API_KEY || process.env.CODEX_ACCESS_TOKEN) return Promise.resolve(true);
   return cachedSignIn('codex', () => new Promise((resolve) => exec(`${quoteCommand(AGENTS.codex.cmd)} login status`, { timeout: 10e3, windowsHide: true }, (err) => resolve(!err))));
-}
-
-let agyWays = [
-  { id: 'oauth-personal', name: 'Log in with Google', description: 'Log in with your Google account' },
-  { id: 'oauth-business', name: 'Log in with Gemini Enterprise', description: 'Log in with your Gemini Enterprise account' },
-  { id: 'gemini-api-key', name: 'Gemini API key', description: 'Use an API key with Gemini Developer API' },
-  { id: 'agent-platform', name: 'Gemini Enterprise Agent Platform', description: 'Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials' },
-];
-const AGY_KEY = 'gemini-api-key', SKIP = 'skip-permissions', SANDBOX = 'sandbox';
-function agyAccounts() {
-  const a = readAuth().antigravity || {};
-  if (a.accounts) return { accounts: a.accounts, use: a.accounts.some((x) => x.id === a.use) ? a.use : undefined };
-  return a.method ? { accounts: [{ id: 'g1', method: a.method, ...(a.apiKey ? { apiKey: a.apiKey } : {}), ...(a.fresh ? { fresh: true } : {}) }], use: 'g1' } : { accounts: [] as AgyAccount[], use: undefined };
-}
-function saveAgy(accounts: AgyAccount[], use: string | undefined) {
-  const a = readAuth(), own = a.antigravity?.own;
-  saveAuth({ ...a, antigravity: { accounts, ...(use ? { use } : {}), ...(own ? { own } : {}) } });
-}
-function agyWay(): { id?: string; method: string | null; apiKey?: string; fresh?: boolean } {
-  const { accounts, use } = agyAccounts(), acc = accounts.find((x) => x.id === use);
-  return acc ? { id: acc.id, method: acc.method, apiKey: acc.apiKey, fresh: acc.fresh } : { method: process.env.GEMINI_API_KEY ? AGY_KEY : null };
-}
-function agyNote(id: string | null | undefined, fn: (x: AgySeen) => AgySeen) {
-  if (id) {
-    const { accounts, use } = agyAccounts(), acc = accounts.find((x) => x.id === id);
-    if (acc) saveAgy(accounts.map((x) => (x === acc ? { ...x, ...fn(x) } : x)), use);
-    return;
-  }
-  const a = readAuth(), g = a.antigravity || {};
-  saveAuth({ ...a, antigravity: { ...g, own: { ...g.own, ...fn(g.own || {}) } } });
-}
-const AGY_GOOGLE = new Set(['oauth-personal', 'oauth-business']);
-const AGY_LOG = /^acp-server-(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)-(\d+)\.log$/;
-async function agyEmail(c: Chat) {
-  const dir = path.join(agyStore.agyHome(), 'log'), from = Math.floor((c.agyAt || 0) / 1e3) * 1e3, pid = c.proc?.pid;
-  const logs: { name: string; start: number; mine: boolean }[] = [];
-  for (const name of await fs.promises.readdir(dir).catch(() => [] as string[])) {
-    const m = AGY_LOG.exec(name), start = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0;
-    if (!m || start < from) continue;
-    const st = await fs.promises.stat(path.join(dir, name)).catch(() => null);
-    if (st && st.mtimeMs >= from) logs.push({ name, start, mine: +m[7] === pid });
-  }
-  logs.sort((x, y) => +y.mine - +x.mine || x.start - y.start);
-  for (const l of logs) {
-    const found = [...(await fs.promises.readFile(path.join(dir, l.name), 'utf8').catch(() => '')).matchAll(/applyAuthResult: email=([^,\s]+)/g)];
-    if (found.length) return found[found.length - 1][1];
-  }
-  return null;
-}
-const AGY_KEEP_MS = 30 * 24 * 3600e3;
-function pruneAgyLog(log: AgyTokenEntry[] | undefined, now = Date.now()): AgyTokenEntry[] {
-  if (!Array.isArray(log)) return [];
-  return log.filter((e) => e && typeof e.at === 'number' && now - e.at <= AGY_KEEP_MS && e.total > 0);
-}
-function recordAgyUsage(usage: any, at = Date.now()): AgyTokenEntry | null {
-  if (!usage || typeof usage !== 'object') return null;
-  const input = Number(usage.inputTokens ?? usage.input ?? 0) || 0;
-  const output = Number(usage.outputTokens ?? usage.output ?? 0) || 0;
-  const cached = (Number(usage.cachedReadTokens ?? usage.cached ?? 0) || 0) + (Number(usage.cachedWriteTokens ?? 0) || 0);
-  const thinking = Number(usage.thoughtTokens ?? usage.thinking ?? 0) || 0;
-  const total = Number(usage.totalTokens ?? usage.total ?? 0) || input + output + cached + thinking;
-  return total > 0 ? { at, total, input, output, cached, thinking } : null;
-}
-async function agySeen(c: Chat, s: any) {
-  const tier = s?._meta?.antigravity?.tier?.name, acc = agyAccounts().accounts.find((x) => x.id === c.agyAcc);
-  if (typeof tier === 'string' && tier) agyNote(c.agyAcc, () => ({ tier }));
-  if (acc ? !AGY_GOOGLE.has(acc.method) : agyWay().method) return;
-  for (const ms of [0, 1e3, 5e3, 30e3]) {
-    if (ms) await sleep(ms, undefined, { ref: false });
-    const email = await agyEmail(c);
-    if (email) return agyNote(c.agyAcc, (x) => (x.email === email ? {} : { email, ...(x.email ? { tokens: 0, tokenLog: [] } : {}) }));
-  }
-}
-const agyLine = (w: { method: string | null; apiKey?: string }) => (!w.method ? 'your Antigravity CLI sign-in' : w.method === AGY_KEY ? `API key ${tail(w.apiKey || process.env.GEMINI_API_KEY)}${w.apiKey ? '' : ' (from the environment)'}` : agyWays.find((x) => x.id === w.method)?.name || w.method);
-function agyInfo() {
-  const way = agyWay(), { accounts, use } = agyAccounts(), now = Date.now();
-  const seen = (x: AgySeen = {}) => {
-    const hasLog = Array.isArray(x.tokenLog);
-    const tokenLog = hasLog ? pruneAgyLog(x.tokenLog, now) : undefined;
-    const tokens = hasLog ? tokenLog!.reduce((s, e) => s + e.total, 0) : x.tokens || 0;
-    return { email: x.email || null, tier: x.tier || null, tokens, ...(hasLog ? { tokenLog } : {}) };
-  };
-  const list = accounts.map((x) => ({ id: x.id, method: x.method, line: agyLine(x), inUse: x.id === use, ...seen(x) }));
-  return { method: way.method, line: agyLine(way), ways: agyWays, accounts: list, use: use || null, ...seen(accounts.find((x) => x.id === use) || readAuth().antigravity?.own) };
-}
-const agyKeyNow = () => {
-  const w = agyWay();
-  return `${w.method}|${w.apiKey || ''}`;
-};
-function agyEnv() {
-  const env = { ...process.env }, { method, apiKey } = agyWay();
-  if (method !== AGY_KEY) delete env.GEMINI_API_KEY;
-  else if (apiKey) env.GEMINI_API_KEY = apiKey;
-  return env;
-}
-function saveAgyWay(method: string | null, apiKey: unknown) {
-  if (method && !agyWays.some((w) => w.id === method)) throw new HttpError(400, 'no such way to sign in');
-  const { accounts, use } = agyAccounts(), now = accounts.find((x) => x.id === use);
-  if (!method) return saveAgy(accounts, undefined), agySwitched();
-  const key = method === AGY_KEY ? text(apiKey, /^\S{20,200}$/, 'API key') || (now?.method === AGY_KEY ? now.apiKey : undefined) : undefined;
-  if (method === AGY_KEY) need(key || process.env.GEMINI_API_KEY, 'API key');
-  let acc = accounts.find((x) => x.method === method && (method !== AGY_KEY || x.apiKey === key));
-  if (!acc) {
-    let n = 1;
-    while (accounts.some((x) => x.id === 'g' + n)) n++;
-    acc = { id: 'g' + n, method, ...(key ? { apiKey: key } : {}) };
-  }
-  const id = acc.id;
-  saveAgy([...accounts.filter((x) => x.id !== id), { ...acc, fresh: true }], id);
-  return agySwitched();
-}
-function useAgy(id: string) {
-  const { accounts } = agyAccounts(), acc = accounts.find((x) => x.id === id);
-  if (!acc) throw new HttpError(404, 'no such account');
-  saveAgy(accounts.map((x) => (x.id === id ? { ...x, fresh: true } : x)), id);
-  return agySwitched();
-}
-function forgetAgy(id: string) {
-  const { accounts, use } = agyAccounts();
-  if (!accounts.some((x) => x.id === id)) throw new HttpError(404, 'no such account');
-  saveAgy(accounts.filter((x) => x.id !== id), use === id ? undefined : use);
-  return use === id ? agySwitched() : 0;
-}
-function agySwitched() {
-  for (const sp of spares.filter((x) => x.agent === 'antigravity')) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
-  let busy = 0;
-  for (const c of chats.values()) {
-    if (c.agent !== 'antigravity' || c.quiet || !c.kept || c.asleep || c.ended) continue;
-    if (c.busy || c.queue.length || c.own) busy += +(c.napAfter = true);
-    else if (c.inited && c.sessionId && !c.rousing) {
-      c.hydrated = true;
-      nap(c);
-    }
-  }
-  return busy;
-}
-async function agySignIn(c: Chat) {
-  const { id, method, fresh } = agyWay();
-  if (!method || (!fresh && method !== AGY_KEY)) return;
-  await rpc(c, 'authenticate', { methodId: method });
-  if (!fresh || !id) return;
-  const { accounts, use } = agyAccounts();
-  saveAgy(accounts.map((x) => (x.id === id ? { ...x, fresh: undefined } : x)), use);
-}
-const SANDBOX_OPTION = { value: SANDBOX, name: 'Sandbox', description: 'Runs terminal commands inside a restricted sandbox with workspace access and no network. Fewer approval prompts without skipping all permissions.' };
-const SKIP_OPTION = { value: SKIP, name: 'Dangerously skip permissions', description: 'Approves every tool request without asking: file edits, commands, web requests and MCP tools. Your deny rules still apply and protected commands still ask. Use it only where a mistake can be undone.' };
-const agyNoModels = (s: any) => Array.isArray(s?.configOptions) && !s.configOptions.find((o: any) => o.id === 'model')?.options?.length;
-const agyOptions = (c: Chat, list: any[]) => list?.map((o) => (o.id !== 'mode' ? o : { ...o, options: [...o.options, SANDBOX_OPTION, SKIP_OPTION], ...(c.agySkip ? { currentValue: SKIP } : c.agySandbox ? { currentValue: SANDBOX } : {}) }));
-async function setAgyMode(c: Chat, mode: string) {
-  if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then change this mode.');
-  const skip = mode === SKIP, sandbox = mode === SANDBOX;
-  const wasSkip = !!c.agySkip, wasSandbox = !!c.agySandbox;
-  if (wasSkip !== skip || wasSandbox !== sandbox) {
-    c.agySkip = skip;
-    c.agySandbox = sandbox;
-    c.hydrated = true;
-    nap(c);
-    try {
-      await wake(c).woken;
-    } catch (e: any) {
-      c.agySkip = wasSkip;
-      c.agySandbox = wasSandbox;
-      throw e;
-    }
-    c.saved();
-  }
-  return skip || sandbox ? null : rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: 'mode', value: mode });
-}
-
-const cursorSaved = () => readAuth().cursor?.apiKey || '';
-const cursorKeyNow = () => cursorSaved() || process.env.CURSOR_API_KEY || '';
-function cursorEnv() {
-  const env = { ...process.env }, key = cursorSaved();
-  if (key) env.CURSOR_API_KEY = key;
-  return env;
-}
-function cursorSignedIn() {
-  if (cursorKeyNow()) return Promise.resolve(true);
-  const a = AGENTS.cursor, line = [a.cmd, ...a.args.slice(0, -1), 'status', '--format', 'json'].map(quoteCommand).join(' ');
-  return cachedSignIn('cursor', () => new Promise<boolean>((res) => exec(line, { timeout: 15e3, windowsHide: true, env: cursorEnv() }, (err, out) => {
-    try {
-      res(!err && JSON.parse(String(out)).isAuthenticated === true);
-    } catch {
-      res(false);
-    }
-  })));
-}
-async function cursorInfo() {
-  const saved = cursorSaved(), key = cursorKeyNow();
-  return { signedIn: await cursorSignedIn(), saved: !!saved, line: key ? `API key ${tail(key)}${saved ? '' : ' (from the environment)'}` : 'your Cursor CLI sign-in' };
-}
-function saveCursorKey(apiKey: unknown) {
-  const key = apiKey == null ? undefined : need(text(apiKey, /^\S{20,400}$/, 'API key'), 'API key');
-  const { cursor, ...rest } = readAuth();
-  saveAuth(key ? { ...rest, cursor: { apiKey: key } } : rest);
-  signedCache.delete('cursor');
-  for (const sp of spares.filter((x) => x.agent === 'cursor')) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
-}
-const FORCE = 'force';
-const FORCE_TEXT = "Cursor's --yolo (--force): every command and edit runs without asking, unless your Cursor settings deny it. Use it only where a mistake can be undone.";
-const cursorOptions = (c: Chat, list: any[]) => list?.map((o) => (o.id !== 'mode' ? o : { ...o, options: [...o.options.filter((x: any) => x.value !== FORCE), { value: FORCE, name: 'Run Everything', description: FORCE_TEXT }], ...(c.cursorForce ? { currentValue: FORCE } : {}) }));
-const cursorModes = (c: Chat, m: any) => (Array.isArray(m?.availableModes) ? { ...m, availableModes: [...m.availableModes.filter((x: any) => x.id !== FORCE), { id: FORCE, name: 'Run Everything', description: FORCE_TEXT }], ...(c.cursorForce ? { currentModeId: FORCE } : {}) } : m);
-function cursorForce(c: Chat, mode: unknown, config: any) {
-  const to = typeof mode === 'string' ? mode : config.value, on = to === FORCE;
-  c.cursorForce = on;
-  c.saved();
-  const go = on ? Promise.resolve(null) : typeof mode === 'string' ? rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode }) : rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: 'mode', value: to });
-  return go.then((r) => {
-    if (typeof mode === 'string') return emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: to } });
-    const list = r?.configOptions || setNow(c).configs;
-    if (list) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: cursorOptions(c, list) } });
-  });
-}
-function cursorMessage(c: Chat, m: RpcMsg) {
-  const p = m.params || {};
-  if (m.method === 'cursor/ask_question') {
-    const questions = Array.isArray(p.questions) ? p.questions : [], properties: Record<string, any> = {};
-    for (const q of questions) {
-      const choices = (q.options || []).map((o: any) => ({ const: o.id, title: o.label }));
-      properties[q.id] = q.allowMultiple ? { type: 'array', title: q.prompt, items: { anyOf: choices } } : { type: 'string', title: q.prompt, oneOf: choices };
-    }
-    const title = p.title || 'Cursor asks';
-    c.asks.set(m.id, { cursor: 'question', questions });
-    return emit(c, { type: 'ask', ask: m.id, form: { message: title, schema: { type: 'object', properties, required: questions.map((q: any) => q.id) } }, toolCall: { toolCallId: p.toolCallId, title }, options: [] });
-  }
-  if (m.method === 'cursor/create_plan') {
-    const text = [p.name && `## ${p.name}`, p.overview, p.plan].filter(Boolean).join('\n\n');
-    if (text) emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: `plan-${p.toolCallId}`, content: { type: 'text', text: '\n\n' + text } } });
-    if (Array.isArray(p.todos)) cursorTodos(c, p.todos, false);
-    c.asks.set(m.id, { cursor: 'plan' });
-    return emit(c, { type: 'ask', ask: m.id, toolCall: { toolCallId: p.toolCallId, kind: 'switch_mode', title: p.name ? `Build this plan: ${p.name}` : 'Build this plan' }, options: [{ optionId: 'accepted', name: 'Accept the plan', kind: 'allow_once' }, { optionId: 'rejected', name: 'Reject', kind: 'reject_once' }] });
-  }
-  if (m.method === 'cursor/update_todos' && Array.isArray(p.todos)) return cursorTodos(c, p.todos, !!p.merge);
-  if (m.method === 'cursor/task' && p.toolCallId) {
-    const done = p.durationMs != null, type = typeof p.subagentType === 'string' ? p.subagentType : p.subagentType?.custom;
-    const sub = { agent: true, name: p.description || undefined, type: type && type !== 'unspecified' ? type : undefined, prompt: p.prompt || undefined, model: p.model || undefined, ...(done ? { end: 'done' } : {}) };
-    return emit(c, { type: 'update', update: { sessionUpdate: toolOf(c, p.toolCallId) ? 'tool_call_update' : 'tool_call', toolCallId: p.toolCallId, kind: 'other', title: p.description || 'Sub-agent', status: done ? 'completed' : 'in_progress', rawInput: { description: p.description, prompt: p.prompt }, _meta: { sub } } });
-  }
-  if (m.id != null) send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
-}
-function cursorTodos(c: Chat, todos: any[], merge: boolean) {
-  const all = merge && c.cursorTodos ? c.cursorTodos : new Map<string, any>();
-  for (const t of todos) if (t?.id != null) all.set(String(t.id), t);
-  c.cursorTodos = all;
-  const entries = [...all.values()].filter((t) => t.status !== 'cancelled').map((t) => ({ content: String(t.content || ''), status: t.status === 'in_progress' || t.status === 'completed' ? t.status : 'pending', priority: 'medium' }));
-  emit(c, { type: 'update', update: { sessionUpdate: 'plan', entries } });
-}
-
-const copilotSaved = () => readAuth().copilot?.token || '';
-const copilotKeyNow = () => copilotSaved() || ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'].map((k) => process.env[k]).find(Boolean) || '';
-function copilotEnv() {
-  const env = { ...process.env }, token = copilotSaved();
-  if (token) env.COPILOT_GITHUB_TOKEN = token;
-  return env;
-}
-function copilotInfo() {
-  const saved = copilotSaved(), key = copilotKeyNow();
-  return { saved: !!saved, line: key ? `token ${tail(key)}${saved ? '' : ' (from the environment)'}` : 'your Copilot CLI sign-in' };
-}
-function saveCopilotToken(token: unknown) {
-  const t = token == null ? undefined : need(text(token, /^\S{20,400}$/, 'token'), 'token');
-  if (t && /^ghp_/.test(t)) throw new HttpError(400, "Copilot doesn't take classic tokens (ghp_…): make a fine-grained token with the Copilot Requests permission.");
-  const { copilot, ...rest } = readAuth();
-  saveAuth(t ? { ...rest, copilot: { token: t } } : rest);
-  for (const sp of spares.filter((x) => x.agent === 'copilot')) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
-}
-const COPILOT_MODE = 'https://agentclientprotocol.com/protocol/session-modes#';
-const ALL = 'allow-all';
-const ALL_TEXT = "Copilot's --allow-all (--yolo): every tool, file path and web request is approved without asking. Your deny rules still apply. Use it only where a mistake can be undone.";
-const COPILOT_MODES = new Set(['default', 'plan', 'autopilot', ALL]);
-const copilotId = (v: unknown) => {
-  const s = String(v ?? ''), k = s.startsWith(COPILOT_MODE) ? s.slice(COPILOT_MODE.length) : s;
-  return k === 'agent' ? 'default' : k;
-};
-const copilotRaw = (v: string) => COPILOT_MODE + (v === 'default' ? 'agent' : v);
-const copilotShown = (c: Chat, mode: unknown) => (c.copilotAll && copilotId(mode) !== 'autopilot' ? ALL : copilotId(mode));
-const COPILOT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const COPILOT_LATER = 'Copilot takes effort only when it starts, so it starts again with this level before your next message. The conversation stays.';
-const copilotEffortOption = (c: Chat) => ({ type: 'select', id: 'reasoning_effort', name: 'Reasoning Effort', category: 'thought_level', description: COPILOT_LATER, currentValue: c.copilotEffort || 'default', options: [{ value: 'default', name: 'Default', description: `Copilot's own level. ${COPILOT_LATER}` }, ...COPILOT_EFFORTS.map((v) => ({ value: v, name: v, description: COPILOT_LATER }))], _meta: { amethyst: true } });
-const copilotOwnEffort = (c: Chat) => !!setNow(c).configs?.find((o: any) => o.id === 'reasoning_effort')?._meta?.amethyst;
-function copilotOptions(c: Chat, list: any[]) {
-  if (!Array.isArray(list)) return list;
-  const all = list.find((o) => o.id === 'allow_all');
-  if (all) c.copilotAll = all.currentValue === 'on';
-  const shown = list
-    .filter((o) => o.id !== 'allow_all')
-    .map((o) => (o.id !== 'mode' ? o : { ...o, options: [...o.options.map((x: any) => ({ ...x, value: copilotId(x.value) })).filter((x: any) => x.value !== ALL), { value: ALL, name: 'Allow all', description: ALL_TEXT }], currentValue: copilotShown(c, o.currentValue) }));
-  return shown.some((o) => o.id === 'reasoning_effort') ? shown : [...shown, copilotEffortOption(c)];
-}
-function copilotEffort(c: Chat, value: unknown) {
-  const v = String(value ?? '').trim().toLowerCase();
-  if (v !== 'default' && !COPILOT_EFFORTS.includes(v)) throw new HttpError(400, `Copilot's reasoning effort is one of default, ${COPILOT_EFFORTS.join(', ')}.`);
-  c.copilotEffort = v === 'default' ? '' : v;
-  c.saved();
-  const configs = setNow(c).configs || [];
-  emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: configs.map((o: any) => (o.id === 'reasoning_effort' ? copilotEffortOption(c) : o)) } });
-}
-const copilotModes = (c: Chat, m: any) => (Array.isArray(m?.availableModes) ? { ...m, availableModes: [...m.availableModes.map((x: any) => ({ ...x, id: copilotId(x.id) })).filter((x: any) => x.id !== ALL), { id: ALL, name: 'Allow all', description: ALL_TEXT }], currentModeId: copilotShown(c, m.currentModeId) } : m);
-const copilotSet = (c: Chat, configId: string, value: string) => rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId, value });
-async function copilotMode(c: Chat, to: string) {
-  if (!COPILOT_MODES.has(to)) throw new HttpError(400, 'That Copilot mode is not available.');
-  let r: any;
-  if (to === ALL) r = await copilotSet(c, 'allow_all', 'on');
-  else {
-    if (c.copilotAll) r = await copilotSet(c, 'allow_all', 'off');
-    r = await copilotSet(c, 'mode', copilotRaw(to));
-  }
-  c.copilotAll = to === ALL;
-  const list = r?.configOptions && copilotOptions(c, r.configOptions);
-  if (list) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: list } });
-  emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: copilotShown(c, to) } });
-}
-
-const grokSaved = () => readAuth().grok?.apiKey || '';
-const grokKeyNow = () => grokSaved() || process.env.XAI_API_KEY || '';
-function grokEnv() {
-  const env = { ...process.env }, key = grokSaved();
-  if (key) env.XAI_API_KEY = key;
-  return env;
-}
-function grokInfo() {
-  const saved = grokSaved(), key = grokKeyNow();
-  return { saved: !!saved, line: key ? `API key ${tail(key)}${saved ? '' : ' (from the environment)'}` : 'your Grok CLI sign-in' };
-}
-function saveGrokKey(apiKey: unknown) {
-  const k = apiKey == null ? undefined : need(text(apiKey, /^\S{10,400}$/, 'API key'), 'API key');
-  const { grok, ...rest } = readAuth();
-  saveAuth(k ? { ...rest, grok: { apiKey: k } } : rest);
-  for (const sp of spares.filter((x) => x.agent === 'grok')) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
-}
-const GROK_ALWAYS = 'always-approve';
-const GROK_ALWAYS_TEXT = "Grok's --always-approve (--yolo): approves every tool call without asking. Your deny rules and hooks still apply. Use it only where a mistake can be undone.";
-const GROK_MODES = new Set(['default', 'auto', GROK_ALWAYS]);
-const grokMeta = (mode: string | undefined, reloading = false) =>
-  mode === GROK_ALWAYS ? { yoloMode: true } : mode === 'auto' ? { autoMode: true } : reloading ? { yoloMode: false } : {};
-const grokModeOption = (c: Chat) => ({
-  type: 'select',
-  id: 'mode',
-  name: 'Mode',
-  category: 'mode',
-  currentValue: c.grokMode || 'default',
-  options: [
-    { value: 'default', name: 'Ask', description: 'Asks before editing files or running non-read-only commands.' },
-    { value: 'auto', name: 'Auto', description: 'Classifier approves safe tool calls and prompts on risky ones.' },
-    { value: GROK_ALWAYS, name: 'Always approve', description: GROK_ALWAYS_TEXT },
-  ],
-});
-function grokOptions(c: Chat, list: any[]) {
-  const base = Array.isArray(list) ? list : [];
-  return base.some((o) => o.id === 'mode') ? base : [...base, grokModeOption(c)];
-}
-async function grokMode(c: Chat, to: string) {
-  if (!GROK_MODES.has(to)) throw new HttpError(400, 'That Grok mode is not available.');
-  c.grokMode = to;
-  c.saved();
-  let r: any = null;
-  if (c.sessionId) {
-    c.replaying = true;
-    try {
-      r = await rpc(c, 'session/load', { sessionId: c.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), _meta: grokMeta(to, true) });
-    } finally {
-      c.replaying = false;
-    }
-  }
-  const configs = r?.configOptions || setNow(c).configs || [];
-  emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: grokOptions(c, configs.filter((o: any) => o.id !== 'mode')) } });
-  emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: to } });
-}
-async function copilotAsBefore(c: Chat, s: any, was: ReturnType<typeof setNow>) {
-  for (const o of was.configs || []) {
-    const now = s?.configOptions?.find((x: any) => x.id === o.id);
-    if (!now) continue;
-    let steps: [string, string][] = [];
-    if (o.id === 'mode') {
-      const all = s.configOptions.find((x: any) => x.id === 'allow_all')?.currentValue === 'on', want = String(o.currentValue);
-      if (!COPILOT_MODES.has(want)) continue;
-      if (want === ALL) steps = all ? [] : [['allow_all', 'on']];
-      else steps = [...(all && want !== 'autopilot' ? [['allow_all', 'off'] as [string, string]] : []), ...(copilotId(now.currentValue) !== want ? [['mode', copilotRaw(want)] as [string, string]] : [])];
-    } else if (now.currentValue !== o.currentValue) steps = [[o.id, o.currentValue]];
-    for (const [id, v] of steps) {
-      const r = await copilotSet(c, id, v).catch(() => null);
-      if (r?.configOptions) s = { ...s, configOptions: r.configOptions };
-    }
-  }
-  if (c.copilotModel && !s?.configOptions?.some((x: any) => x.id === 'model')) await rpc(c, 'session/set_model', { sessionId: c.sessionId, modelId: c.copilotModel }).catch(() => null);
-  return s;
 }
 
 const probes = new Map<string, { at: number; p: Promise<string | null>; ok: boolean }>();
@@ -1073,7 +478,7 @@ function report(c: Chat, ev: Ev) {
   }
   if (t === 'turn') {
     const r = ev.stopReason;
-    const wait = c.agent === 'antigravity' && r === 'end_turn' && !ev.own ? agysubs.waiting(c) : '';
+    const wait = r === 'end_turn' && !ev.own ? AGENTS[c.agent].waiting?.(c) || '' : '';
     if (wait) return live.set(c.id, { status: 'working', line: wait });
     if (r === 'cancelled') return live.set(c.id, { status: 'idle', line: 'stopped' });
     if (c.asks.size) {
@@ -1151,7 +556,7 @@ function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
 }
 
 function send(c: Chat, msg: RpcMsg) {
-  if (c.proc?.stdin.writable) c.proc.stdin.write(JSON.stringify(c.agent === 'codex' ? msg : { jsonrpc: '2.0', ...msg }) + '\n');
+  if (c.proc?.stdin.writable) c.proc.stdin.write(JSON.stringify(AGENTS[c.agent].protocol === 'codex' ? msg : { jsonrpc: '2.0', ...msg }) + '\n');
 }
 function rpc(c: Chat, method: string, params: any) {
   const id = ++c.nextId;
@@ -1375,14 +780,16 @@ function updateOut(c: Chat, u: any) {
   const rl = u?.sessionUpdate === 'usage_update' && u._meta?.['_claude/rateLimit'];
   if (rl && c.acct) rl.account = c.acct;
   const ends = ownSeen(c, u);
-  emit(c, { type: 'update', update: c.agent === 'antigravity' && u?.configOptions ? { ...u, configOptions: agyOptions(c, u.configOptions) } : c.agent === 'cursor' && u?.configOptions ? { ...u, configOptions: cursorOptions(c, u.configOptions) } : c.agent === 'cursor' && c.cursorForce && u?.sessionUpdate === 'current_mode_update' ? { ...u, currentModeId: FORCE } : c.agent === 'copilot' && u?.configOptions ? { ...u, configOptions: copilotOptions(c, u.configOptions) } : c.agent === 'copilot' && u?.sessionUpdate === 'current_mode_update' ? { ...u, currentModeId: copilotShown(c, u.currentModeId) } : c.agent === 'grok' && u?.configOptions ? { ...u, configOptions: grokOptions(c, u.configOptions) } : u });
+  const a = AGENTS[c.agent];
+  emit(c, { type: 'update', update: a.options && u?.configOptions ? { ...u, configOptions: a.options(c, u.configOptions) } : a.modeUpdate && u?.sessionUpdate === 'current_mode_update' ? a.modeUpdate(c, u) : u });
   const out = liveOut(c, u);
   if (ends) ownEnd(c);
   return out;
 }
 
 function onMessage(c: Chat, m: RpcMsg) {
-  if (c.agent === 'codex') return onCodexMessage(c, m);
+  const a = AGENTS[c.agent];
+  if (a.protocol === 'codex') return onCodexMessage(c, m);
   if (m.id != null && !m.method) {
     const w = c.waiting.get(m.id);
     if (!w) return;
@@ -1396,18 +803,12 @@ function onMessage(c: Chat, m: RpcMsg) {
   }
   if (m.method === 'session/update') {
     if (c.replaying && !stateOf({ update: m.params?.update })) return;
-    const agy = c.agent === 'antigravity', raw = agy ? agysteps.fix(m.params?.update) : m.params?.update;
-    const tr = AGENTS[c.agent]?.subs, u0 = typeof tr === 'function' ? tr(chatlog.slim(raw)) : chatlog.slim(raw);
-    if (agy && agyQuotaHeld(c, u0)) return;
-    if (c.agent === 'claude' && limitHeld(c, u0)) return;
     const put = (update: any) => !c.ended && emit(c, { type: 'update', update });
-    const u = agy ? agysteps.see(c, agysubs.map(c, u0, put), put) : u0;
-    if (c.agent === 'copilot' && !c.replaying) return statusNotice((c.copilotTurn ||= {}), u).forEach((x) => updateOut(c, x));
-    return updateOut(c, u);
+    for (const u of a.see ? a.see(c, m.params?.update, put) : [chatlog.slim(m.params?.update)]) updateOut(c, u);
+    return;
   }
+  if (a.request?.(c, m)) return;
   if (m.method === 'session/request_permission') {
-    const yes = c.agent === 'cursor' && c.cursorForce && (m.params?.options || []).find((o: any) => o.kind === 'allow_once');
-    if (yes) return send(c, { id: m.id, result: { outcome: { outcome: 'selected', optionId: yes.optionId } } });
     c.asks.set(m.id, m.params);
     return emit(c, { type: 'ask', ask: m.id, toolCall: m.params?.toolCall, options: m.params?.options || [] });
   }
@@ -1416,7 +817,6 @@ function onMessage(c: Chat, m: RpcMsg) {
     c.asks.set(m.id, { form: true });
     return emit(c, { type: 'ask', ask: m.id, form: { message, schema }, toolCall: { toolCallId, title: message }, options: [] });
   }
-  if (c.agent === 'cursor' && m.method?.startsWith('cursor/')) return cursorMessage(c, m);
   if (m.id != null) send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
 }
 
@@ -1460,8 +860,17 @@ function heldTurn(c: Chat, ev: any) {
 const OWN_OUTPUT = /^(agent_message_chunk|agent_thought_chunk|tool_call|tool_call_update|plan)$/;
 function ownSeen(c: Chat, u: any) {
   if (c.busy || c.replaying || c.ended || c.quiet || !c.sessionId) return false;
-  if (c.agent === 'claude') return claudeOwn(c, u);
-  if (c.agent !== 'antigravity') return false;
+  return AGENTS[c.agent].own?.(c, u) || false;
+}
+function claudeSee(c: Chat, raw: any) {
+  const u = subs.claudeSub(chatlog.slim(raw));
+  return limitHeld(c, u) ? [] : [u];
+}
+function agySee(c: Chat, raw: any, put: (update: any) => unknown) {
+  const u = chatlog.slim(agysteps.fix(raw));
+  return agyQuotaHeld(c, u) ? [] : [agysteps.see(c, agysubs.map(c, u, put), put)];
+}
+function agyOwn(c: Chat, u: any) {
   const k = u?.sessionUpdate || '';
   if (k === 'usage_update') return void (c.own && agyLater(c, AGY_QUIET));
   if (!OWN_OUTPUT.test(k)) return false;
@@ -1509,9 +918,9 @@ function ownQuiet(c: Chat) {
   if (c.own) clearTimeout(c.own.timer!);
   c.own = null;
 }
-function agyAfter(c: Chat) {
-  if (c.agent !== 'antigravity' || c.ended) return;
-  const wait = agysubs.waiting(c);
+function afterTurn(c: Chat) {
+  if (c.ended) return;
+  const wait = AGENTS[c.agent].waiting?.(c);
   if (wait) ownStart(c, wait);
 }
 
@@ -1520,9 +929,7 @@ function liveOut(c: Chat, u: any) {
   const id = u?.toolCallId, m = u?._meta;
   if (!id || !m || !/^tool_call/.test(u.sessionUpdate)) return;
   const parent = m.sub?.parent || null;
-  if (c.agent === 'claude' && m.claudeCode?.toolName === 'Agent' && u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, (us) => !c.ended && us.forEach((update) => emit(c, { type: 'update', update })));
-  if (c.agent === 'claude' && m.claudeCode?.toolName === 'Agent' && u.status !== 'completed' && u.status !== 'failed') submodel.watch(c, id, (ranOn: string) => !c.ended && emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
-  if (c.agent === 'claude' && m.claudeCode?.toolName === 'Workflow') workflows.see(c, u, (us) => us.forEach((update) => emit(c, { type: 'update', update })));
+  AGENTS[c.agent].watch?.(c, u, id);
   if (m.terminal_info && !m.terminal_output && !tails.has(c, id)) tails.watch(c, id, (data: string) => emit(c, liveEv(id, parent, { data }), { pass: true }));
   if (m.terminal_output && !tails.named(c, id, m.terminal_output.data)) tails.end(c, id);
   if (m.terminal_exit && tails.isBg(c, id)) setTimeout(() => {
@@ -1530,6 +937,12 @@ function liveOut(c: Chat, u: any) {
     if (r && !c.ended) emit(c, liveEv(id, parent, { data: r.data, exit: r.exit, done: true }));
   }, 800);
   if ((u.status === 'completed' || u.status === 'failed') && !tails.isBg(c, id)) tails.end(c, id);
+}
+function claudeWatch(c: Chat, u: any, id: string) {
+  const m = u._meta;
+  if (m.claudeCode?.toolName === 'Agent' && u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, (us) => !c.ended && us.forEach((update) => emit(c, { type: 'update', update })));
+  if (m.claudeCode?.toolName === 'Agent' && u.status !== 'completed' && u.status !== 'failed') submodel.watch(c, id, (ranOn: string) => !c.ended && emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
+  if (m.claudeCode?.toolName === 'Workflow') workflows.see(c, u, (us) => us.forEach((update) => emit(c, { type: 'update', update })));
 }
 
 function stop(c: Chat, why: string) {
@@ -1555,17 +968,14 @@ function stop(c: Chat, why: string) {
 
 async function boot(c: Chat, a: AgentDef, how: How | null) {
   const entry = await entryOf(a);
-  const env = withShell(c, c.agent === 'antigravity' ? agyEnv() : c.agent === 'cursor' ? cursorEnv() : c.agent === 'copilot' ? copilotEnv() : c.agent === 'grok' ? grokEnv() : how ? envFor(how) : { ...process.env });
-  if (c.agent === 'antigravity') Object.assign(c, { agyKey: agyKeyNow(), agyAcc: agyWay().id || null, agyAt: Date.now() });
-  if (c.agent === 'cursor') c.cursorKey = cursorKeyNow();
-  if (c.agent === 'copilot') c.copilotKey = copilotKeyNow();
-  if (c.agent === 'grok') c.grokKey = grokKeyNow();
+  const env = withShell(c, a.env ? a.env() : how ? envFor(how) : { ...process.env });
+  c.key = a.keyNow?.();
+  a.boot?.(c);
   const acc = c.agent === 'claude' && how?.method === 'claude' ? accountNow(how.cfg) : null;
   c.acct = acc?.id || null;
   c.memory = acc ? accts.memorySetting(acc, home(c)) : null;
-  if (c.agent === 'copilot') c.copilotEffortRan = c.copilotEffort || '';
   try { fs.mkdirSync(dataDir(home(c)), { recursive: true }); } catch {}
-  const args = [...a.args, ...(c.agySkip ? ['--dangerously-skip-permissions'] : []), ...(c.agySandbox ? ['--sandbox'] : []), ...(c.agent === 'copilot' && c.copilotEffort ? ['--reasoning-effort', c.copilotEffort] : []), ...(c.agent === 'copilot' ? ['--add-dir', dataDir(home(c))] : [])];
+  const args = [...a.args, ...(a.flags?.(c) || [])];
   if (c.ended) throw new HttpError(409, 'the agent stopped');
   if (entry) c.proc = spawn(process.versions.electron ? 'node' : process.execPath, [entry], { cwd: home(c), env, windowsHide: true, stdio: 'pipe' });
   else if (WIN) {
@@ -1601,7 +1011,7 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
   c.init = rpc(
     c,
     'initialize',
-    c.agent === 'codex'
+    a.protocol === 'codex'
       ? { clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1.3' }, capabilities: { experimentalApi: true } }
       : { protocolVersion: PROTOCOL, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { compaction: {}, notices: {} }, _meta: { terminal_output: true } }, clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1' } },
   );
@@ -1613,7 +1023,7 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
   try {
     await (c.booting ||= boot(c, a, how));
     const init = await c.init;
-    if (c.agent === 'codex') {
+    if (a.protocol === 'codex') {
       send(c, { method: 'initialized', params: {} });
       let r;
       if (resume) r = await rpc(c, 'thread/resume', { threadId: resume, cwd: c.cwd });
@@ -1636,27 +1046,12 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
         c.codexMode = was.mode || c.codexMode;
       }
       c.canList = true;
-      c.canFork = false;
       live.set(c.id, { session: c.sessionId });
       if (resume && !c.rousing) replayCodex(c, r?.thread);
-      emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: { name: a.name }, modes: codexModes(c), configOptions: codexConfigs(c), canList: true, canFork: false, auth: { line: 'your Codex CLI sign-in' } });
+      emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: { name: a.name }, modes: codexModes(c), configOptions: codexConfigs(c), can: { list: true, load: false, steer: false, fork: false, rewind: false, search: false }, auth: { line: 'your Codex CLI sign-in' } });
       return;
     }
-    const agy = c.agent === 'antigravity';
-    if (agy) {
-      if (init?.authMethods?.length) agyWays = init.authMethods;
-      await agySignIn(c);
-    }
-    if (c.agent === 'cursor') {
-      const late = new Promise((_, no) => setTimeout(() => no(new Error("Cursor didn't accept the sign-in: run agent login in a terminal, or check the API key.")), 20e3).unref?.());
-      await Promise.race([rpc(c, 'authenticate', { methodId: 'cursor_login' }), late]).catch((e) => Promise.reject(Object.assign(e, { code: -32000 })));
-    }
-    if (c.agent === 'grok') {
-      const methods: { id: string }[] = Array.isArray(init?.authMethods) ? init.authMethods : [];
-      const methodId = init?._meta?.defaultAuthMethodId || (grokKeyNow() && methods.some((m) => m.id === 'xai.api_key') ? 'xai.api_key' : null);
-      if (!methodId) throw Object.assign(new Error('Not signed in yet.'), { code: -32000 });
-      await rpc(c, 'authenticate', { methodId, _meta: { headless: true } }).catch((e) => Promise.reject(Object.assign(e, { code: -32000 })));
-    }
+    await a.authenticate?.(c, init);
     const caps = init?.agentCapabilities || {};
     c.canList = !!caps.sessionCapabilities?.list;
     c.canSteer = !!init?._meta?.steering?.supported;
@@ -1670,28 +1065,25 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
       s = await rpc(c, 'session/new', { cwd: c.cwd, mcpServers: await mcpFor(c), _meta: sessionMeta(c) });
       c.sessionId = s.sessionId;
     }
-    if (agy && agyNoModels(s)) throw Object.assign(new Error('Not signed in yet.'), { code: -32000 });
-    if (agy) agysteps.begin(c);
-    if (agy) agySeen(c, s).catch(() => {});
+    a.opened?.(c, s, true);
     if (was) s = await setAsBefore(c, s, was);
     live.set(c.id, { session: c.sessionId });
-    const copilot = c.agent === 'copilot', grok = c.agent === 'grok', opts = copilot ? copilotOptions(c, s?.configOptions) : grok ? grokOptions(c, s?.configOptions) : null;
-    emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: init?.agentInfo || null, modes: (c.agent === 'cursor' ? cursorModes(c, s?.modes) : copilot ? copilotModes(c, s?.modes) : s?.modes) || null, configOptions: (agy ? agyOptions(c, s?.configOptions) : c.agent === 'cursor' ? cursorOptions(c, s?.configOptions) : copilot || grok ? opts : s?.configOptions) || null, canList: c.canList, canFork: !agy && c.agent !== 'cursor' && !copilot && !grok, canLoad: !!caps.loadSession, auth: agy ? agyInfo() : copilot ? copilotInfo() : grok ? grokInfo() : authInfo(amOf(c)), ahead: !!c.ahead });
+    const configOptions = (a.options ? a.options(c, s?.configOptions) : s?.configOptions) || null;
+    const can = { list: !!c.canList, load: !!caps.loadSession, steer: !!c.canSteer, fork: a.rewind === 'cut', rewind: a.rewind !== 'none', search: !!a.store };
+    emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: init?.agentInfo || null, modes: (a.modes ? a.modes(c, s?.modes) : s?.modes) || null, configOptions, can, auth: await (a.info ? a.info() : authInfo(amOf(c))), ahead: !!c.ahead });
   } catch (e: any) {
     if (c.rousing) throw e;
-    const signIn = e.code === -32000 || (c.agent === 'codex' && /auth|login|signed out/i.test(e.message));
+    const signIn = signedOut(c, e);
     if (signIn) signedCache.delete(c.agent);
     emit(c, { type: 'status', state: 'error', text: signIn ? 'Not signed in yet.' : whyOf(e), signIn, update: tooOld(e) });
     stop(c, 'could not start');
   }
 }
 const newChat = (more: Partial<Chat>) => ({ id: Math.random().toString(36).slice(2, 12), nextId: 0, waiting: new Map(), asks: new Map(), events: [], state: new Map(), clients: new Set(), stderr: '', busy: false, queue: [], said: '', named: false, images: new Set(), points: [], saved() { if (this.kept) chatlog.add(this.id, null, () => entryNow(this)); }, mode() { return modeNow(this as Chat); }, ...more }) as Chat;
+const signedOut = (c: Chat, e: any) => e.code === -32000 || !!AGENTS[c.agent].signInError?.test(e.message);
 function modeNow(c: Chat) {
-  if (c.agent === 'codex') return c.codexMode || null;
-  if (c.agySkip) return SKIP;
-  if (c.agySandbox) return SANDBOX;
-  if (c.cursorForce) return FORCE;
-  if (c.agent === 'grok' && c.grokMode) return c.grokMode;
+  const own = AGENTS[c.agent].mode?.(c);
+  if (own !== undefined) return own;
   const st = (k: string) => c.state.get(k) as any, cfg = (list: any) => list?.find?.((o: any) => o.id === 'mode')?.currentValue;
   const m = st('current_mode_update')?.update?.currentModeId ?? cfg(st('config_option_update')?.update?.configOptions) ?? st('ready')?.modes?.currentModeId ?? cfg(st('ready')?.configOptions);
   return m ? String(m) : null;
@@ -1699,7 +1091,7 @@ function modeNow(c: Chat) {
 
 function entryNow(c: Chat) {
   const a = live.get(c.id) || {};
-  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(c.agent === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}) };
+  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}) };
 }
 function sleeper(e: any) {
   if (!AGENTS[e.agent]) return;
@@ -1730,7 +1122,8 @@ function setNow(c: Chat) {
   return { configs: last((e) => e.configOptions || e.update?.configOptions), mode: last((e) => e.modes?.currentModeId || e.update?.currentModeId) };
 }
 async function setAsBefore(c: Chat, s: any, was: ReturnType<typeof setNow>) {
-  if (c.agent === 'copilot') return copilotAsBefore(c, s, was);
+  const own = AGENTS[c.agent].asBefore;
+  if (own) return own(c, s, was);
   for (const o of was.configs || []) {
     const now = s?.configOptions?.find((x: any) => x.id === o.id);
     if (!now || now.currentValue === o.currentValue || o.currentValue === SKIP || o.currentValue === SANDBOX || ((c.agySkip || c.agySandbox) && o.id === 'mode')) continue;
@@ -1747,7 +1140,7 @@ async function setAsBefore(c: Chat, s: any, was: ReturnType<typeof setNow>) {
 function wake(c: Chat) {
   if (!c.asleep) return c;
   hydrate(c);
-  const spare = spares.length && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? take(c.agent, c.agent === 'claude' ? auth(amOf(c)) : null) : null;
+  const spare = spares.length && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? take(c.agent, AGENTS[c.agent].how?.(amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
     const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps } = c;
@@ -1766,11 +1159,10 @@ async function canStart(agent: string, am: number) {
   const a = AGENTS[agent];
   if (!a) throw new HttpError(400, 'no such agent');
   if (agent === 'claude' && !claudeCode.at) await readClaudeCode();
-  const how = agent === 'claude' ? auth(am) : null;
+  const how = a.how?.(am) || null;
   if (how && !how.method) throw new HttpError(401, 'Choose how to sign in first.');
   if (!(await installed(a))) throw new HttpError(424, a.hint);
-  if (agent === 'codex' && !(await codexSignedIn())) throw new HttpError(401, 'Sign in to Codex first.');
-  if (agent === 'cursor' && !(await cursorSignedIn())) throw new HttpError(401, 'Sign in to Cursor first.');
+  if (a.signedIn && !(await a.signedIn())) throw new HttpError(401, `Sign in to ${a.word} first.`);
   return { a, how };
 }
 async function rouse(c: Chat) {
@@ -1823,17 +1215,18 @@ async function intoWorktree(c: Chat, start: StartFrom = {}) {
   const old = { cwd: c.cwd, sessionId: c.sessionId }, was = setNow(c);
   c.cwd = wt.cwd;
   c.wt = wt;
+  const a = AGENTS[c.agent];
   try {
-    if (c.agent === 'codex') {
+    if (a.protocol === 'codex') {
       const r = await rpc(c, 'thread/start', { cwd: c.cwd });
       if (!r?.thread?.id) throw new HttpError(502, 'Codex did not return a thread ID.');
       c.sessionId = r.thread.id;
     } else {
       let s = await rpc(c, 'session/new', { cwd: c.cwd, mcpServers: await mcpFor(c), _meta: sessionMeta(c) });
       c.sessionId = s.sessionId;
-      if (c.agent === 'antigravity') agysteps.begin(c);
+      a.opened?.(c, s, false);
       s = await setAsBefore(c, s, was);
-      if (s?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: c.agent === 'antigravity' ? agyOptions(c, s.configOptions) : c.agent === 'cursor' ? cursorOptions(c, s.configOptions) : c.agent === 'copilot' ? copilotOptions(c, s.configOptions) : c.agent === 'grok' ? grokOptions(c, s.configOptions) : s.configOptions } });
+      if (s?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: optionsOf(c, s.configOptions) } });
     }
   } catch (e: any) {
     Object.assign(c, old, { wt: null });
@@ -1878,9 +1271,10 @@ const wanted = new Set<string>(['claude']);
 let idle: NodeJS.Timeout | null = null, filling = false;
 const stalled = new Set<string>();
 const keyOf = (how: How) => JSON.stringify({ ...how, cfg: { ...how.cfg, ams: undefined } });
-const spareKey = (agent: string, how: How | null) => (agent === 'claude' ? (how?.method ? keyOf(how) : null) : agent === 'codex' ? 'codex' : agent === 'antigravity' ? 'agy:' + JSON.stringify(agyWay()) : agent === 'cursor' ? 'cursor:' + cursorKeyNow() : agent === 'copilot' ? 'copilot:' + copilotKeyNow() : agent === 'grok' ? 'grok:' + grokKeyNow() : null);
+const spareKey = (agent: string, how: How | null) => AGENTS[agent]?.spareKey(how) ?? null;
+const howNow = (agent: string) => AGENTS[agent].how?.(1) || null;
 function want(agent?: string) {
-  if (agent && spareKey(agent, agent === 'claude' ? auth() : null)) wanted.add(agent);
+  if (agent && spareKey(agent, howNow(agent))) wanted.add(agent);
   clearTimeout(idle!);
   idle = setTimeout(() => ((idle = null), clearSpares()), IDLE);
   idle!.unref();
@@ -1891,7 +1285,7 @@ async function fill() {
   if (filling || !idle) return;
   const agent = [...wanted].find((x) => !stalled.has(x) && spares.filter((s) => s.agent === x).length < SPARES);
   if (!agent) return;
-  const a = AGENTS[agent], how = agent === 'claude' ? auth() : null, key = spareKey(agent, how);
+  const a = AGENTS[agent], how = howNow(agent), key = spareKey(agent, how);
   if (!key) return void (stalled.add(agent), fill());
   filling = true;
   try {
@@ -1913,7 +1307,7 @@ async function fill() {
 }
 function take(agent: string, how: How | null) {
   const key = spareKey(agent, how);
-  if (!key || (agent === 'claude' && key !== keyOf(auth()))) return null;
+  if (!key || (AGENTS[agent].how && key !== spareKey(agent, howNow(agent)))) return null;
   for (const s of spares.filter((x) => x.agent === agent)) {
     spares.splice(spares.indexOf(s), 1);
     if (s.key === key && !s.c.ended) {
@@ -1928,6 +1322,9 @@ function take(agent: string, how: How | null) {
 }
 function clearSpares() {
   for (const s of spares.splice(0)) stop(s.c, 'not needed');
+}
+function dropSpares(agent: string) {
+  for (const sp of spares.filter((x) => x.agent === agent)) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
 }
 const awake = (c: Chat) => c.agent === 'claude' && !c.quiet && c.kept && !c.asleep && !c.ended;
 const answering = (c: Chat) => awake(c) && (c.busy || c.queue.length);
@@ -2113,7 +1510,7 @@ async function prompt(c: Chat, msg: Queued) {
         throw e;
       }
     }
-    if (((c.agent === 'antigravity' && c.agyKey && c.agyKey !== agyKeyNow()) || (c.agent === 'cursor' && c.cursorKey != null && c.cursorKey !== cursorKeyNow()) || (c.agent === 'copilot' && ((c.copilotKey != null && c.copilotKey !== copilotKeyNow()) || (c.copilotEffortRan != null && c.copilotEffortRan !== (c.copilotEffort || '')))) || (c.agent === 'grok' && c.grokKey != null && c.grokKey !== grokKeyNow())) && !c.ended) {
+    if (stale(c) && !c.ended) {
       c.hydrated = true;
       nap(c);
       c.asleep = false;
@@ -2129,7 +1526,7 @@ async function prompt(c: Chat, msg: Queued) {
       emit(c, { type: 'unsent', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })) });
       emit(c, { type: 'turn', stopReason: 'cancelled' });
     }
-    else if (c.agent === 'codex') {
+    else if (AGENTS[c.agent].protocol === 'codex') {
       points.busy(c, true);
       const context = msg.ctx ? `\n\nCurrent file: ${msg.ctx.path}${msg.ctx.sel ? `\nSelected text:\n${msg.ctx.sel}` : ''}` : '';
       const input: any[] = [];
@@ -2165,10 +1562,7 @@ async function prompt(c: Chat, msg: Queued) {
         c.saved();
       }
       const r = await sent;
-      if (c.agent === 'antigravity') {
-        const entry = recordAgyUsage(r?.usage);
-        if (entry) agyNote(c.agyAcc, (x) => ({ tokens: (x.tokens || 0) + entry.total, tokenLog: [...pruneAgyLog(x.tokenLog, entry.at), entry] }));
-      }
+      AGENTS[c.agent].used?.(c, r);
       heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
       points.busy(c, false);
       await points.end(c);
@@ -2176,7 +1570,7 @@ async function prompt(c: Chat, msg: Queued) {
     }
   } catch (e: any) {
     failed = true;
-    const signIn = e.code === -32000 || (c.agent === 'codex' && /auth|login|signed out/i.test(e.message));
+    const signIn = signedOut(c, e);
     if (signIn && carry && !c.carry) c.carry = carry;
     heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
     emit(c, { type: 'turn', stopReason: 'error', text: signIn ? 'Signed out: sign in again to go on.' : c.limitHit || whyOf(e), signIn });
@@ -2189,7 +1583,7 @@ async function prompt(c: Chat, msg: Queued) {
     points.end(c);
   }
   if (failed) unqueue(c, null, true);
-  if (!c.ended && !c.queue.length) agyAfter(c);
+  if (!c.ended && !c.queue.length) afterTurn(c);
   const next = !c.ended && c.queue.shift();
   if (next) prompt(c, next).catch(() => {});
   else if (c.napAfter && !c.ended) {
@@ -2273,8 +1667,20 @@ function answer(c: Chat, ask: any, optionId: string | null, content?: any) {
   emit(c, { type: 'answered', ask, optionId: optionId || null });
 }
 
-async function setOption(c: Chat, config: any) {
-  if (c.agent === 'codex') {
+const stale = (c: Chat) => {
+  const a = AGENTS[c.agent];
+  return (!!a.keyNow && c.key != null && c.key !== a.keyNow()) || !!a.stale?.(c);
+};
+const optionsOf = (c: Chat, list: any[]) => {
+  const a = AGENTS[c.agent];
+  return a.options ? a.options(c, list) : list;
+};
+async function codexMode(c: Chat, mode: string) {
+  if (!c.codexModePresets.some((m) => m.mode === mode)) throw new HttpError(400, 'That Codex mode is not available.');
+  c.codexMode = mode;
+  emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
+}
+async function codexOption(c: Chat, config: any) {
     if (config.id === 'codex:model') {
       const model = c.codexModels.find((m) => m.model === config.value);
       if (!model) throw new HttpError(400, 'That Codex model is not available.');
@@ -2285,23 +1691,22 @@ async function setOption(c: Chat, config: any) {
       c.codexEffort = config.value;
     } else throw new HttpError(400, 'That Codex option is not available.');
     return codexConfigEvent(c);
-  }
-  if (c.agent === 'copilot' && config.id === 'model' && !setNow(c).configs?.some((o: any) => o.id === 'model')) {
-    await rpc(c, 'session/set_model', { sessionId: c.sessionId, modelId: String(config.value) });
-    c.copilotModel = String(config.value);
-    return c.saved();
-  }
+}
+async function setOption(c: Chat, config: any) {
+  const own = AGENTS[c.agent].setOption?.(c, config);
+  if (own) return own;
   const r = await rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: config.id, value: config.value });
-  if (r?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: c.agent === 'antigravity' ? agyOptions(c, r.configOptions) : c.agent === 'cursor' ? cursorOptions(c, r.configOptions) : c.agent === 'copilot' ? copilotOptions(c, r.configOptions) : c.agent === 'grok' ? grokOptions(c, r.configOptions) : r.configOptions } });
+  if (r?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: optionsOf(c, r.configOptions) } });
 }
 const shrinkOn = (c: Chat) => !!(c.state.get('shrinkMode') as any)?.on;
 const isModel = (c: Chat, config: any) => typeof config?.id === 'string' && (config.id === 'model' || setNow(c).configs?.find((o: any) => o.id === config.id)?.category === 'model');
-const modelNow = (c: Chat, config: any) => setNow(c).configs?.find((o: any) => o.id === config.id)?.currentValue ?? (c.agent === 'copilot' ? c.copilotModel : undefined);
+const modelNow = (c: Chat, config: any) => setNow(c).configs?.find((o: any) => o.id === config.id)?.currentValue ?? AGENTS[c.agent].model?.(c);
 const modelName = (c: Chat, config: any, value: unknown) => String(setNow(c).configs?.find((o: any) => o.id === config.id)?.options?.find((o: any) => o.value === value)?.name || value || 'the old model');
-const useOf = (c: Chat) => (c.agent === 'codex' ? c.codexUse || null : chatUse(c.events));
+const useOf = (c: Chat) => (AGENTS[c.agent].protocol === 'codex' ? c.codexUse || null : chatUse(c.events));
 function canCompactNow(c: Chat) {
-  if (c.agent === 'cursor' || !c.sessionId || c.busy || c.queue.length || c.homing) return false;
-  if (c.agent !== 'codex' && !(c.state.get('available_commands_update') as any)?.update?.availableCommands?.some((x: any) => x.name === 'compact')) return false;
+  const a = AGENTS[c.agent];
+  if (!a.compact || !c.sessionId || c.busy || c.queue.length || c.homing) return false;
+  if (a.protocol !== 'codex' && !(c.state.get('available_commands_update') as any)?.update?.availableCommands?.some((x: any) => x.name === 'compact')) return false;
   return !shrinkSkip(c.events, Date.now(), useOf(c));
 }
 function shrinks(c: Chat, config: any) {
@@ -2350,7 +1755,7 @@ async function shrinkThen(c: Chat, config: any) {
   const saved = saveWhole(c);
   let got: Shrunk;
   try {
-    got = c.agent === 'codex' ? await compactCodex(c) : await compactAcp(c, saved);
+    got = AGENTS[c.agent].protocol === 'codex' ? await compactCodex(c) : await compactAcp(c, saved);
   } catch (e: any) {
     got = { state: 'failed', text: whyOf(e) };
   }
@@ -2417,12 +1822,12 @@ function cancel(c: Chat) {
   if (!c.sessionId) return;
   unqueue(c, null, true);
   if (c.sending) return void (c.stopped = true);
-  if (c.agent === 'codex') {
+  if (AGENTS[c.agent].protocol === 'codex') {
     if (c.turnId) rpc(c, 'turn/interrupt', { threadId: c.sessionId, turnId: c.turnId }).catch(() => {});
     else if (c.busy) c.stopped = true;
     for (const t of subs.kidTurns(c.codexSubs)) rpc(c, 'turn/interrupt', t).catch(() => {});
   } else send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });
-  if (c.agent === 'antigravity') agysubs.cancel(c);
+  AGENTS[c.agent].cancel?.(c);
   if (c.own && !c.busy) {
     ownQuiet(c);
     emit(c, { type: 'turn', stopReason: 'cancelled', own: true });
@@ -2499,19 +1904,6 @@ async function readCodex() {
   };
 }
 let codexRead: { at: number; said: ReturnType<typeof readCodex> } | null = null;
-let agyRead: { at: number; key: string; said: Promise<AgyLimit[] | null> } | null = null;
-function agyLimits(max = 60e3) {
-  const { method } = agyWay();
-  if (method && !AGY_GOOGLE.has(method)) return Promise.resolve([] as AgyLimit[]);
-  const key = agyKeyNow();
-  if (!agyRead || agyRead.key !== key || Date.now() - agyRead.at > max) {
-    const fake = process.env.MIND_FAKE_AGY_HUB;
-    const read = { at: Date.now(), key, said: agyQuota(fake ? process.execPath : AGY_CMD, fake ? [fake] : [], agyEnv()) };
-    agyRead = read;
-    read.said.then((list) => list || (read.at = 0));
-  }
-  return agyRead.said;
-}
 
 async function codexUsage(max = 60e3) {
   if (!(await installed(AGENTS.codex))) return null;
@@ -2603,20 +1995,17 @@ const ROUTES: Routes = {
       signedCache.clear();
       modelLists.clear();
     }
-    const [, codexOk, cursor, agents] = await Promise.all([
+    const [, codexOk, infos, agents] = await Promise.all([
       claudeCodeNow(),
       codexSignedIn(),
-      cursorInfo(),
+      Promise.all(Object.entries(AGENTS).flatMap(([id, a]) => (a.info ? [Promise.resolve(a.info()).then((v) => [id, v])] : []))),
       Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, version: await installed(a), hint: a.hint }))),
     ]);
     return {
       available: true,
       auth: authInfo(am),
       codex: { signedIn: codexOk, line: 'your Codex CLI sign-in' },
-      antigravity: agyInfo(),
-      cursor,
-      copilot: copilotInfo(),
-      grok: grokInfo(),
+      ...Object.fromEntries(infos),
       agents,
     };
   },
@@ -2628,30 +2017,16 @@ const ROUTES: Routes = {
   'GET /api/agents/usage': async (_b, q, _r, _p, _R, am = 1) => {
     pinAm(am);
     const age = Number(q?.get('age')), bg = q?.has('age') && age >= 60e3 ? age : 0;
-    const [tokens, limits, codex, agy, cursor, copilot, grok] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? cursorInfo() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? copilotInfo() : null), () => null), installed(AGENTS.grok).then((v) => (v ? grokInfo() : null), () => null), (!bg || Date.now() - claudeCode.at > bg) && readClaudeCode()]);
-    const agyLims = agy && q?.get('agy') === '1' ? await agyLimits(bg || 60e3) : [];
+    const [tokens, limits, codex, agy, cursor, copilot, grok] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? AGENTS.cursor.info!() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? AGENTS.copilot.info!() : null), () => null), installed(AGENTS.grok).then((v) => (v ? AGENTS.grok.info!() : null), () => null), (!bg || Date.now() - claudeCode.at > bg) && readClaudeCode()]);
+    const agyLims = agy && q?.get('agy') === '1' ? await agyAuth.limits(bg || 60e3) : [];
     const { accounts, account } = authInfo(am), a = readAuth();
     const ams = Object.fromEntries([1, ...Object.keys(a.ams || {}).map(Number)].map((n) => [n, accountNow(a, n).id]));
-    return { claude: { tokens, limits, accounts: claudeCode.path ? accounts : null, account, ams }, codex, antigravity: agy ? { ...agyInfo(), limits: agyLims } : null, cursor, copilot, grok };
+    return { claude: { tokens, limits, accounts: claudeCode.path ? accounts : null, account, ams }, codex, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
   },
   'PUT /api/agent/auth': async (body) => {
     const method = body.method == null ? null : String(body.method);
-    if (body.agent === 'antigravity') {
-      const busy = saveAgyWay(method, body.apiKey);
-      return { ...agyInfo(), busy };
-    }
-    if (body.agent === 'cursor') {
-      saveCursorKey(body.apiKey);
-      return cursorInfo();
-    }
-    if (body.agent === 'copilot') {
-      saveCopilotToken(body.token);
-      return copilotInfo();
-    }
-    if (body.agent === 'grok') {
-      saveGrokKey(body.apiKey);
-      return grokInfo();
-    }
+    const own = typeof body.agent === 'string' ? agentOf(body.agent)?.saveKey : undefined;
+    if (own) return own(body);
     if (method && !METHODS[method]) throw new HttpError(400, 'no such way to sign in');
     const { antigravity, cursor, copilot, grok, accounts, account, ams } = readAuth();
     saveAuth({ ...(method ? { method, ...settingsFor(method, body) } : { off: true }), antigravity, cursor, copilot, grok, accounts, account, ams });
@@ -2721,8 +2096,8 @@ const ROUTES: Routes = {
   },
   'PUT /api/agent/account': async ({ agent, use, forget, dropAm, id: which, share, repair }, _q, _r, _p, _R, am = 1) => {
     if (agent === 'antigravity') {
-      const busy = use != null ? useAgy(String(use)) : forgetAgy(String(forget ?? ''));
-      return { ...agyInfo(), busy };
+      const busy = use != null ? agyAuth.use(String(use)) : agyAuth.forget(String(forget ?? ''));
+      return { ...agyAuth.info(), busy };
     }
     if (!claudeCode.at) await readClaudeCode();
     if (share != null || repair) return setShare(String(which ?? ''), share == null ? null : String(share), am);
@@ -2769,28 +2144,12 @@ const ROUTES: Routes = {
     return { ok: true, am: n };
   },
   'POST /api/agent/login': async ({ method, agent = 'claude' }) => {
-    if (agent === 'codex') {
-      if (!(await installed(AGENTS.codex))) throw new HttpError(424, AGENTS.codex.hint);
-      signedCache.delete('codex');
-      clearSpares();
-      return openLogin(null, 'codex');
-    }
-    if (agent === 'antigravity') {
-      if (!(await installed(AGENTS.antigravity))) throw new HttpError(424, AGENTS.antigravity.hint);
-      return openLogin(null, 'antigravity');
-    }
-    if (agent === 'cursor') {
-      if (!(await installed(AGENTS.cursor))) throw new HttpError(424, AGENTS.cursor.hint);
-      signedCache.delete('cursor');
-      return openLogin(null, 'cursor');
-    }
-    if (agent === 'copilot') {
-      if (!(await installed(AGENTS.copilot))) throw new HttpError(424, AGENTS.copilot.hint);
-      return openLogin(null, 'copilot');
-    }
-    if (agent === 'grok') {
-      if (!(await installed(AGENTS.grok))) throw new HttpError(424, AGENTS.grok.hint);
-      return openLogin(null, 'grok');
+    const a = typeof agent === 'string' ? agentOf(agent) : undefined;
+    if (a?.login) {
+      if (!(await installed(a))) throw new HttpError(424, a.hint);
+      if (a.signedIn) signedCache.delete(agent);
+      if (a.login.fresh) clearSpares();
+      return openLogin(null, agent);
     }
     if (!METHODS[method]?.login) throw new HttpError(400, 'that way signs in without a terminal');
     clearSpares();
@@ -2845,14 +2204,11 @@ const ROUTES: Routes = {
     return { id: c.id, name: a.name };
   },
   'POST /api/agent/send': async ({ id, prompt: text, images, ctx, cancel: stopTurn, unqueue: qid, now, ask, optionId, content, mode, config, worktree, points: keep, from, qid: asQid }) => {
-    const c1 = chatOf(id);
-    if (c1.agent === 'copilot' && config?.id === 'reasoning_effort') {
+    const c1 = chatOf(id), a1 = AGENTS[c1.agent];
+    if (a1.ownEffort && config?.id === a1.effortId) {
       if (c1.asleep) hydrate(c1);
       else if (c1.woken) await c1.woken;
-      if (copilotOwnEffort(c1)) {
-        copilotEffort(c1, config.value);
-        return { ok: true };
-      }
+      if (a1.ownEffort(c1, config.value)) return { ok: true };
     }
     const needsAgent = !stopTurn && qid == null && ask == null;
     const c = needsAgent ? wake(c1) : c1;
@@ -2864,28 +2220,12 @@ const ROUTES: Routes = {
       }
       if (shrinks(c, config)) return { ok: true, ...(await shrinkThen(c, config)) };
     }
+    let setting: unknown;
     if (stopTurn) cancel(c);
     else if (qid != null) unqueue(c, String(qid));
     else if (now != null) await sendNow(c, String(now));
     else if (ask != null) answer(c, ask, optionId, content);
-    else if (c.agent === 'codex' && typeof mode === 'string') {
-      if (!c.codexModePresets.some((m) => m.mode === mode)) throw new HttpError(400, 'That Codex mode is not available.');
-      c.codexMode = mode;
-      emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
-    } else if (c.agent === 'antigravity' && config?.id === 'mode' && (config.value === SKIP || config.value === SANDBOX || c.agySkip || c.agySandbox)) {
-      const r = await setAgyMode(c, config.value);
-      if (r?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: agyOptions(c, r.configOptions) } });
-    } else if (c.agent === 'cursor' && (mode === FORCE || (config?.id === 'mode' && config.value === FORCE) || (c.cursorForce && (typeof mode === 'string' || config?.id === 'mode')))) {
-      await cursorForce(c, mode, config);
-    } else if (c.agent === 'copilot' && config?.id === 'model' && !setNow(c).configs?.some((o: any) => o.id === 'model')) {
-      await setOption(c, config);
-    } else if (c.agent === 'copilot' && (typeof mode === 'string' || config?.id === 'mode')) {
-      await copilotMode(c, String(typeof mode === 'string' ? mode : config.value));
-    } else if (c.agent === 'grok' && (typeof mode === 'string' || config?.id === 'mode')) {
-      await grokMode(c, String(typeof mode === 'string' ? mode : config.value));
-    } else if (c.agent === 'codex' && config && typeof config.id === 'string') {
-      await setOption(c, config);
-    }
+    else if ((setting = (typeof mode === 'string' || config) && AGENTS[c.agent].setMode?.(c, mode, config))) await setting;
     else if (typeof mode === 'string') {
       await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
       emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
@@ -2946,7 +2286,7 @@ const ROUTES: Routes = {
       const saved = saveWhole(c0);
       let got: Shrunk;
       try {
-        got = c0.agent === 'codex' ? await compactCodex(c0) : await compactAcp(c0, saved);
+        got = AGENTS[c0.agent].protocol === 'codex' ? await compactCodex(c0) : await compactAcp(c0, saved);
       } catch (e: any) {
         got = { state: 'failed', text: whyOf(e) };
       }
@@ -2959,12 +2299,12 @@ const ROUTES: Routes = {
       const smaller = got.state === 'done' && after != null && before != null && after < before;
       if (!c0.ended) emit(c0, { type: 'shrink', state: got.state, from: AGENTS[from].name, to: a.name, ...(before != null ? { before } : {}), ...(smaller ? { after } : {}), ...(saved ? { file: saved.file } : {}), ...(got.text ? { text: got.text } : {}) });
     }
-    const was = { agent: from, sessionId: c0.sessionId, spoke: c0.spoke, sessions: c0.sessions, carry: c0.carry, state: new Map(c0.state), asleep: c0.asleep, codexModel: c0.codexModel, codexEffort: c0.codexEffort, codexMode: c0.codexMode, codexModels: c0.codexModels, codexModePresets: c0.codexModePresets, agySkip: c0.agySkip, agySandbox: c0.agySandbox, cursorForce: c0.cursorForce, copilotAll: c0.copilotAll, grokMode: c0.grokMode, canList: c0.canList, canFork: c0.canFork, canSteer: c0.canSteer };
+    const was = { agent: from, sessionId: c0.sessionId, spoke: c0.spoke, sessions: c0.sessions, carry: c0.carry, state: new Map(c0.state), asleep: c0.asleep, codexModel: c0.codexModel, codexEffort: c0.codexEffort, codexMode: c0.codexMode, codexModels: c0.codexModels, codexModePresets: c0.codexModePresets, agySkip: c0.agySkip, agySandbox: c0.agySandbox, cursorForce: c0.cursorForce, copilotAll: c0.copilotAll, grokMode: c0.grokMode, canList: c0.canList, canSteer: c0.canSteer };
     const since = lastSpoke(c0.events, to, from);
     const sessions = { ...c0.sessions, ...(c0.sessionId ? { [from]: c0.sessionId } : {}) };
     nap(c0);
     for (const kind of ['ready', 'available_commands_update', 'current_mode_update', 'config_option_update']) c0.state.delete(kind);
-    Object.assign(c0, { agent: to, sessions, sessionId: sessions[to] || null, spoke: !!sessions[to], carry: said ? { from, since } : null, hydrated: true, codexModel: undefined, codexEffort: undefined, codexMode: undefined, codexModels: [], codexModePresets: [], codexUse: undefined, agySkip: false, agySandbox: false, agySteps: null, cursorForce: false, copilotAll: false, grokMode: undefined, canList: undefined, canFork: undefined, canSteer: undefined });
+    Object.assign(c0, { agent: to, sessions, sessionId: sessions[to] || null, spoke: !!sessions[to], carry: said ? { from, since } : null, hydrated: true, codexModel: undefined, codexEffort: undefined, codexMode: undefined, codexModels: [], codexModePresets: [], codexUse: undefined, agySkip: false, agySandbox: false, agySteps: null, cursorForce: false, copilotAll: false, grokMode: undefined, canList: undefined, canSteer: undefined });
     const c = wake(c0);
     try {
       await c.woken;
@@ -2994,11 +2334,12 @@ const ROUTES: Routes = {
   'POST /api/agent/fork': async ({ id, messageId }) => {
     const c = wake(chatOf(id));
     await c.woken;
-    if (c.agent === 'codex') throw new HttpError(400, `${AGENTS[c.agent].name} cannot rewind a chat here.`);
+    const a = AGENTS[c.agent];
+    if (a.rewind === 'none') throw new HttpError(400, `${a.name} cannot rewind a chat here.`);
     const cut = c.events.findLastIndex((e) => e.type === 'switch');
     if (cut >= 0 && typeof messageId === 'string' && messageId && c.events.findIndex((e) => e.update?.messageId === messageId) < cut) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
     if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
-    if (c.agent === 'antigravity' || c.agent === 'cursor' || c.agent === 'copilot' || c.agent === 'grok') {
+    if (a.rewind === 'copy') {
       if (typeof messageId === 'string' && messageId && !c.events.some((e) => e.update?.messageId === messageId)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
       c.forked ={ session: '', key: typeof messageId === 'string' ? messageId : null, copy: true };
       return { copy: true };
@@ -3075,13 +2416,14 @@ const ROUTES: Routes = {
     const c = wake(chatOf(q!.get('id')));
     await c.woken;
     if (!c.canList) return { sessions: [] };
-    if (c.agent === 'codex') {
+    const a = AGENTS[c.agent];
+    if (a.protocol === 'codex') {
       const r = await rpc(c, 'thread/list', { cwd: c.cwd, limit: 100 });
       const sessions = (r?.data || []).map((s: any) => ({ id: s.id, title: s.name || s.preview || null, updatedAt: s.updatedAt || null, ...(s.id === c.sessionId ? { current: true } : {}) }));
       return { sessions };
     }
     const r = await rpc(c, 'session/list', { cwd: c.cwd });
-    const dir = c.agent === 'claude' ? transcriptsDir(c.cwd) : null;
+    const dir = a.store?.dir?.(c.cwd) || null;
     if (dir) textIndex(dir).catch(() => {});
     const sessions: any[] = (r?.sessions || []).filter((s: any) => /^[\w-]+$/.test(s.sessionId || ''));
     const now = (s: any): any => s.sessionId === c.sessionId;
@@ -3094,13 +2436,11 @@ const ROUTES: Routes = {
   },
   'GET /api/agent/sessions/search': async (_b, q, root) => {
     const c = chats.get(String(q!.get('id') || ''));
-    if (c && (c.agent === 'codex' || c.agent === 'cursor')) return { hits: [] };
+    const store = AGENTS[c?.agent || 'claude'].store;
+    if (!store) return { hits: [] };
     const words = [...new Set(String(q!.get('q') || '').slice(0, 200).toLowerCase().split(/\s+/).filter(Boolean))];
     if (!root || !words.length) return { hits: [] };
-    if (c?.agent === 'antigravity') return { hits: await agyStore.search(c.cwd, words) };
-    if (c?.agent === 'copilot') return { hits: await copilotStore.search(c.cwd, words) };
-    if (c?.agent === 'grok') return { hits: await grokStore.search(c.cwd, words) };
-    return { hits: await search(transcriptsDir(root), words) };
+    return { hits: await store.search(store.root || !c ? root : c.cwd, words) };
   },
   'GET /api/agent/chats/search': async (_b, q, root, pid) => {
     const words = [...new Set(String(q!.get('q') || '').slice(0, 200).toLowerCase().split(/\s+/).filter(Boolean))];
@@ -3122,9 +2462,10 @@ const ROUTES: Routes = {
       const was = mine.find((m) => m.session === session);
       hits.push({ session, program, title: was?.title || title, snip, at });
     };
-    const dir = transcriptsDir(root);
-    for (const h of await search(dir, words).catch(() => [])) shut(h.id, 'claude', (await firstAsked(path.join(dir, h.id + '.jsonl')).catch(() => null)) || '', h.snip, h.at);
-    for (const h of await agyStore.search(root, words).catch(() => [])) shut(h.id, 'antigravity', h.title, h.snip, h.at);
+    for (const [program, { store }] of Object.entries(AGENTS)) {
+      if (!store) continue;
+      for (const h of await store.search(root, words).catch(() => [])) shut(h.id, program, (store.title ? await store.title(root, h.id).catch(() => null) : h.title) || '', h.snip, h.at || 0);
+    }
     const opened = hits.filter((h) => h.chat), earlier = hits.filter((h) => !h.chat).sort((x, y) => y.at - x.at);
     return { hits: [...opened.sort((x, y) => y.at - x.at), ...earlier].slice(0, 30).map(({ at, ...h }) => h) };
   },
@@ -3171,7 +2512,7 @@ async function holdToWriting(c: Chat) {
     if (!(c.state.get('ready') as any)?.modes?.availableModes?.some((m: any) => m.id === mode)) throw new Error(`it has no ${mode} mode to keep it from changing files.`);
     await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
   }
-  if (c.agent === 'copilot') await copilotMode(c, 'default');
+  if (c.agent === 'copilot') await AGENTS.copilot.setMode!(c, 'default', null);
 }
 async function pickModel(c: Chat, a: AgentDef, agent: string, model: string) {
   const o = modelOption(c);
@@ -3348,4 +2689,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, ROUTES, accountDirs, renameChat, follow, stopAll, leave, slimOld, warmUp, ask, claudeAccount, napIn, touchedIn, onEvent, onUpdate, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, NAMES };
+export { init, ROUTES, AGENT_IDS, agentOf, accountDirs, renameChat, follow, stopAll, leave, slimOld, warmUp, ask, claudeAccount, napIn, touchedIn, onEvent, onUpdate, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, NAMES };

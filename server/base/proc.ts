@@ -1,6 +1,8 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { WIN } from './paths.ts';
 
+export const quoteCommand = (cmd: string) => (/\s/.test(cmd) ? `"${cmd}"` : cmd);
+
 type Killable = { pid?: number; exitCode?: number | null; signalCode?: string | null; kill: (signal?: NodeJS.Signals) => unknown };
 type How = { sync?: boolean; group?: boolean };
 

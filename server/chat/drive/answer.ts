@@ -30,7 +30,8 @@ export function optionsOf(c: Chat) {
   const modeNow = c.mode();
   const choice = (x: any) => ({ value: String(x.value ?? x.id), name: String(x.name ?? x.value ?? x.id), ...(x.description ? { description: String(x.description) } : {}) });
   const list: { id: string; name: string; category?: string; value: unknown; choices: { value: string; name: string; description?: string }[]; mode: boolean }[] = configs.map((o) => ({ id: String(o.id), name: String(o.name || o.id), ...(o.category ? { category: String(o.category) } : {}), value: o.currentValue, choices: (o.options || []).flatMap((x: any) => x.options || x).map(choice), mode: false }));
-  if (c.agent === 'copilot' && c.copilotModel && !list.some((o) => o.id === 'model')) list.push({ id: 'model', name: 'Model', category: 'model', value: c.copilotModel, choices: [], mode: false });
+  const own = agents.agentOf(c.agent)?.model?.(c);
+  if (own && !list.some((o) => o.id === 'model')) list.push({ id: 'model', name: 'Model', category: 'model', value: own, choices: [], mode: false });
   if (modes?.availableModes?.length && !list.some((o) => o.id === 'mode')) list.push({ id: 'mode', name: 'Mode', category: 'mode', value: modeNow ?? modes.currentModeId, choices: modes.availableModes.map(choice), mode: true });
   return list;
 }
@@ -44,7 +45,7 @@ export async function setOption(c: Chat, option: string, value: string, who: Cal
   if (c.woken) await c.woken.catch(() => {});
   const list = optionsOf(c), code = codeOf(c.id);
   const word = option.trim().toLowerCase();
-  const alias = word === 'effort' ? (c.agent === 'copilot' || c.agent === 'grok' ? 'reasoning_effort' : c.agent === 'antigravity' ? 'thought_level' : option) : option;
+  const alias = word === 'effort' ? agents.agentOf(c.agent)?.effortId || option : option;
   const o = pickFrom(list, alias, (x) => x.id);
   if (c.agent === 'copilot' && word === 'model' && (!o || (o.id === 'model' && !o.choices.length))) {
     await route('POST /api/agent/send')({ id: c.id, config: { id: 'model', value: value.trim() } }, new URLSearchParams());

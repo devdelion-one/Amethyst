@@ -126,7 +126,10 @@ const NO_GIT =['node_modules/', '.venv/', 'venv/', '__pycache__/', 'dist/', 'bui
 let home = () => path.join(os.tmpdir(), 'amethyst-checkpoints');
 let nameOf: (id: string) => string | null = () => null;
 let placeOf: (cwd: string) => Promise<any> = async () => null;
-function init(o: { home?: () => string; nameOf?: (id: string) => string | null; placeOf?: (cwd: string) => Promise<any> }) {
+type AgentOf = (agent: string) => { rewind: 'none' | 'copy' | 'cut'; word: string };
+let agentOf: AgentOf = () => ({ rewind: 'cut', word: 'Claude' });
+function init(o: { home?: () => string; nameOf?: (id: string) => string | null; placeOf?: (cwd: string) => Promise<any>; agentOf?: AgentOf }) {
+  if (o.agentOf) agentOf = o.agentOf;
   if (o.home) home = o.home;
   if (o.nameOf) nameOf = o.nameOf;
   if (o.placeOf) placeOf = o.placeOf;
@@ -288,7 +291,7 @@ function see(c: PointChat, ev: any) {
   }
 }
 
-const on = (c: PointChat) => c.agent !== 'codex' && !c.pointsOff;
+const on = (c: PointChat) => agentOf(c.agent).rewind !== 'none' && !c.pointsOff;
 const after = (c: PointChat, fn: () => Promise<void>) => (c.pointing = (c.pointing || Promise.resolve()).then(fn).catch((e) => console.error('restore point:', e.message)));
 
 function begin(c: PointChat) {
@@ -376,8 +379,8 @@ async function unturn(s: Store, tree: string, p: Point) {
 
 async function plan(c: PointChat, k: string | null) {
   await c.pointing;
-  if (c.agent === 'codex') return { none: 'a Codex chat keeps no restore points' };
-  const ai = c.agent === 'antigravity' ? 'Antigravity' : c.agent === 'cursor' ? 'Cursor' : c.agent === 'copilot' ? 'Copilot' : c.agent === 'grok' ? 'Grok' : 'Claude';
+  const { rewind, word: ai } = agentOf(c.agent);
+  if (rewind === 'none') return { none: `a ${ai} chat keeps no restore points` };
   const i = (c.points || []).findIndex((p) => p.key === (k || 'start'));
   if (i < 0) return { none: 'there is no restore point for this message (sent before restore points were on, or with them off)' };
   const segs = c.points.slice(i);

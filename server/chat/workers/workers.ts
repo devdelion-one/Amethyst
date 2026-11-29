@@ -28,7 +28,6 @@ interface Call {
   effort?: string;
 }
 
-const KINDS = ['claude', 'codex', 'antigravity', 'cursor', 'copilot', 'grok'];
 const RUN = /(^|[_.:/\s])agent_run$/;
 const CLI_RUN = /(?:^|[;&|]\s*|\n\s*)(?:(?:"[^"]*[\\/])?|[^\s"']*[\\/])?amethyst(?:\.cmd|\.exe)?["']?\s+agent\s+run(?:\s+|$)/i;
 const CLI_VAL = new Set(['model', 'effort', 'mode', 'timeout']);
@@ -96,7 +95,7 @@ export function cliRun(u: any) {
     pos.push(t);
   }
   const first = (pos[0] || '').toLowerCase();
-  const agent = KINDS.includes(first) ? first : '';
+  const agent = agents.AGENT_IDS.includes(first) ? first : '';
   const prompt = (agent ? pos.slice(1) : pos).join(' ').trim();
   return { agent, prompt, bg, model: model || undefined, effort: effort || undefined };
 }
@@ -105,7 +104,7 @@ function isRun(u: any) {
   const name = String(u._meta?.claudeCode?.toolName || u.title || '');
   if (RUN.test(name)) return true;
   const i = u.rawInput;
-  if (!!i && typeof i.prompt === 'string' && KINDS.includes(String(i.agent))) return true;
+  if (!!i && typeof i.prompt === 'string' && agents.AGENT_IDS.includes(String(i.agent))) return true;
   return !!cliRun(u);
 }
 
@@ -212,7 +211,7 @@ type Run = { agent: string; prompt: string; model?: unknown; effort?: unknown; m
 
 export async function run(who: NonNullable<Caller>, o: Run) {
   const agent = String(o.agent || 'claude').toLowerCase();
-  if (!KINDS.includes(agent)) throw new HttpError(400, `agent: one of ${KINDS.join(', ')}`);
+  if (!agents.AGENT_IDS.includes(agent)) throw new HttpError(400, `agent: one of ${agents.AGENT_IDS.join(', ')}`);
   const prompt = String(o.prompt ?? '').trim();
   if (!prompt) throw new HttpError(400, 'prompt: what the subagent should do');
   const parent = agents.chatFor(who.id, false);
