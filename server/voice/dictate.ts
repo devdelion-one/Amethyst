@@ -6,18 +6,19 @@ import { spawn, type ChildProcess } from 'child_process';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
 import type { Routes } from '../../public/base/types.ts';
-import { ENGINE, modelOf, onRemove } from './voice.ts';
+import { ENGINE, langOf, modelOf, onRemove } from './voice.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 type Proc = { p: ChildProcess; port: number; ready: Promise<void>; dead: boolean };
 type Sentence = { text: string; tidy: boolean; from: number; to: number; seg: number };
-type Session = { id: string; ws: WebSocket; open: Promise<void>; model: string; audio: Float32Array[]; total: number; sentences: Sentence[]; jobs: Promise<void>[]; seen: number; done: Promise<void>; finish: () => void; version: number; watchers: (() => void)[] };
+type Session = { id: string; ws: WebSocket; open: Promise<void>; model: string; lang: string; cut: number; audio: Float32Array[]; total: number; sentences: Sentence[]; jobs: Promise<void>[]; seen: number; done: Promise<void>; finish: () => void; version: number; watchers: (() => void)[] };
 
 const RATE = 16000;
 const IDLE = () => Number(process.env.MIND_VOICE_IDLE_MS) || 120e3;
 const LOST = 30e3;
+const OWN_SPLIT = (lang: string) => ENGINE.liveOf(lang) === 'pl';
 
-let sherpa: Proc | null = null;
+let sherpa: (Proc & { live: string }) | null = null;
 let whisper: (Proc & { model: string }) | null = null;
 let idle: ReturnType<typeof setTimeout> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -102,12 +103,14 @@ const pick = (dir: string, re: RegExp) => {
   return path.join(dir, all.find((f) => /int8/.test(f)) || all[0] || '');
 };
 
-async function startSherpa() {
-  if (sherpa && !sherpa.dead) return sherpa;
-  const src = ENGINE.sources(), dir = ENGINE.liveModelDir(), bin = path.join(ENGINE.liveDir(), 'bin'), port = await freePort();
-  const args = [`--port=${port}`, `--num-threads=${Math.min(4, ENGINE.threads())}`, `--tokens=${path.join(dir, 'tokens.txt')}`, `--encoder=${pick(dir, /^encoder.*\.onnx$/)}`, `--decoder=${pick(dir, /^decoder.*\.onnx$/)}`, `--joiner=${pick(dir, /^joiner.*\.onnx$/)}`, '--rule2-min-trailing-silence=0.8'];
+async function startSherpa(lang: string) {
+  const live = ENGINE.liveOf(lang);
+  if (sherpa && !sherpa.dead && sherpa.live === live) return sherpa;
+  kill(sherpa);
+  const src = ENGINE.sources(), dir = ENGINE.liveModelDir(lang), bin = path.join(ENGINE.liveDir(), 'bin'), port = await freePort();
+  const args = [`--port=${port}`, `--num-threads=${Math.min(4, ENGINE.threads())}`, `--tokens=${path.join(dir, 'tokens.txt')}`, `--encoder=${pick(dir, /^encoder.*\.onnx$/)}`, `--decoder=${pick(dir, /^decoder.*\.onnx$/)}`, `--joiner=${pick(dir, /^joiner.*\.onnx$/)}`, OWN_SPLIT(lang) ? '--enable-endpoint=false' : '--rule2-min-trailing-silence=0.8'];
   const lib = path.join(ENGINE.liveDir(), 'lib');
-  sherpa = launch(path.join(bin, ENGINE.LIVE_EXE), src.live.exe, args, bin, (log) => /Listening on/.test(log), port, ENGINE.WIN ? undefined : { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') });
+  sherpa = Object.assign(launch(path.join(bin, ENGINE.LIVE_EXE), src.live.exe, args, bin, (log) => /Listening on/.test(log), port, ENGINE.WIN ? undefined : { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') }), { live });
   return sherpa;
 }
 
@@ -166,13 +169,14 @@ function slice(s: Session, from: number, to: number) {
 
 const clean = (t: string) => t.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
 
-async function transcribe(model: string, data: Buffer) {
+async function transcribe(model: string, data: Buffer, lang: string) {
   const w = await startWhisper(model);
   await w.ready;
   const form = new FormData();
   form.append('file', new Blob([new Uint8Array(data)], { type: 'audio/wav' }), 'speech.wav');
   form.append('response_format', 'json');
   form.append('temperature', '0.0');
+  if (lang !== 'auto') form.append('language', lang);
   const r = await fetch(`http://127.0.0.1:${w.port}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(60e3) });
   if (!r.ok) throw new Error(`whisper answered ${r.status}`);
   return clean(String(((await r.json()) as { text?: string }).text || ''));
@@ -184,7 +188,7 @@ function tidy(s: Session, x: Sentence) {
     return;
   }
   const from = Math.max(0, x.from - RATE * 0.2), to = Math.min(s.total, x.to + RATE * 0.3);
-  const run = queue.then(() => transcribe(s.model, wav(slice(s, from, to))));
+  const run = queue.then(() => transcribe(s.model, wav(slice(s, from, to)), s.lang));
   queue = run.catch(() => {});
   const job = run
     .then((t: string) => {
@@ -204,14 +208,41 @@ function close(s: Session, x: Sentence) {
   tidy(s, x);
 }
 
+function timeAt(tokens: string[], times: number[], i: number) {
+  const all = tokens.join(''), lead = all.length - all.trimStart().length;
+  let at = 0;
+  for (let k = 0; k < tokens.length; k++) if ((at += tokens[k].length) > i + lead) return Number(times[k]) || 0;
+  return Number(times.at(-1)) || 0;
+}
+
+function splitOwn(s: Session, j: { text?: string; tokens?: string[]; timestamps?: number[] }) {
+  const text = String(j.text || '').trim(), tokens = (j.tokens || []).map(String), times = j.timestamps || [];
+  for (let m; (m = /[.?!…]+\s+(?=\S)/.exec(text.slice(s.cut))); ) {
+    const end = s.cut + m.index + m[0].trimEnd().length, next = s.cut + m.index + m[0].length;
+    const at = Math.min(s.total, Math.round(((timeAt(tokens, times, end - 1) + timeAt(tokens, times, next)) / 2) * RATE));
+    let cur = s.sentences.at(-1);
+    if (!cur || cur.to >= 0) s.sentences.push((cur = { text: '', tidy: false, from: cur ? cur.to : 0, to: -1, seg: 0 }));
+    cur.text = text.slice(s.cut, end).trim();
+    cur.to = Math.max(cur.from, at);
+    tidy(s, cur);
+    s.cut = next;
+  }
+  const rest = text.slice(s.cut).trim();
+  let cur = s.sentences.at(-1);
+  if (rest && (!cur || cur.to >= 0)) s.sentences.push((cur = { text: '', tidy: false, from: cur ? cur.to : 0, to: -1, seg: 0 }));
+  if (cur && cur.to < 0) cur.text = rest;
+  bump(s);
+}
+
 function onResult(s: Session, data: unknown) {
-  let j: { text?: string; segment?: number };
+  let j: { text?: string; segment?: number; tokens?: string[]; timestamps?: number[] };
   try {
     j = JSON.parse(String(data));
   } catch {
     if (/^Done/.test(String(data))) s.finish();
     return;
   }
+  if (OWN_SPLIT(s.lang)) return splitOwn(s, j);
   const seg = Number(j.segment) || 0, text = String(j.text || '').trim();
   let cur = s.sentences.at(-1);
   if (!cur || seg > cur.seg) {
@@ -245,20 +276,21 @@ async function watch(id: unknown, seen: unknown) {
 
 const view = (s: Session) => ({ sentences: s.sentences.filter((x) => x.text.trim() || !x.tidy).map((x) => ({ text: x.text, tidy: x.tidy })) });
 
-function warm(model: string) {
-  const st = ENGINE.state(model);
+function warm(model: string, lang: string) {
+  const st = ENGINE.state(model, lang);
   if (!st.ready || !st.live.have) return { warm: false };
   touch();
-  startSherpa().catch(() => {});
+  if (![...sessions.values()].some((x) => ENGINE.liveOf(x.lang) !== ENGINE.liveOf(lang))) startSherpa(lang).catch(() => {});
   startWhisper(model).catch(() => {});
   return { warm: true };
 }
 
-async function start(model: string) {
-  const st = ENGINE.state(model);
+async function start(model: string, lang: string) {
+  const st = ENGINE.state(model, lang);
   if (!st.ready || !st.live.have) throw new HttpError(409, "Live speech to text isn't downloaded yet.");
   touch();
-  const sh = await startSherpa();
+  for (const x of sessions.values()) if (ENGINE.liveOf(x.lang) !== ENGINE.liveOf(lang)) (sessions.delete(x.id), x.finish());
+  const sh = await startSherpa(lang);
   startWhisper(model).catch(() => {});
   try {
     await sh.ready;
@@ -269,7 +301,7 @@ async function start(model: string) {
   ws.binaryType = 'arraybuffer';
   let finish = () => {};
   const done = new Promise<void>((r) => (finish = r));
-  const s: Session = { id: crypto.randomUUID(), ws, model, audio: [], total: 0, sentences: [], jobs: [], seen: Date.now(), done, finish: () => finish(), open: Promise.resolve(), version: 0, watchers: [] };
+  const s: Session = { id: crypto.randomUUID(), ws, model, lang, cut: 0, audio: [], total: 0, sentences: [], jobs: [], seen: Date.now(), done, finish: () => finish(), open: Promise.resolve(), version: 0, watchers: [] };
   s.open = new Promise<void>((resolve, reject) => {
     ws.onopen = () => resolve();
     ws.onerror = () => reject(new HttpError(500, "Can't reach the live speech program."));
@@ -331,11 +363,11 @@ setInterval(() => {
 }, 10e3).unref();
 
 const ROUTES: Routes = {
-  'POST /api/voice/live/start': async (body) => start(modelOf(body?.model)),
+  'POST /api/voice/live/start': async (body) => start(modelOf(body?.model), langOf(body?.lang)),
   'POST /api/voice/live/feed': async (body) => feed(body?.id, body?.pcm),
   'POST /api/voice/live/stop': async (body) => stop(body?.id),
   'POST /api/voice/live/watch': async (body) => watch(body?.id, body?.seen),
-  'POST /api/voice/live/warm': async (body) => warm(modelOf(body?.model)),
+  'POST /api/voice/live/warm': async (body) => warm(modelOf(body?.model), langOf(body?.lang)),
 };
 
 export { ROUTES };

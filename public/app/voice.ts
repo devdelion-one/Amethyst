@@ -19,13 +19,14 @@ export const MODEL_NAME: Record<string, string> = { base: 'Smaller and faster', 
 let state: VoiceState | null = null;
 let poll = 0;
 const model = () => (pref('voice:model') === 'base' ? 'base' : 'small');
+const lang = () => String(pref('voice:lang') || 'en');
 const liveOn = () => !!pref('voice:live') && !!state?.live?.os;
 const needLive = (s: VoiceState) => liveOn() && !s.live.have;
 const mb = (n: number) => Math.round(n / 1e6);
 export const voiceNow = () => state;
 
 export async function loadVoice() {
-  state = await quietly(api('POST', '/api/voice/state', { model: model() }), null);
+  state = await quietly(api('POST', '/api/voice/state', { model: model(), lang: lang() }), null);
   paint();
   return state;
 }
@@ -46,7 +47,7 @@ function watch() {
   }, 500) as unknown as number;
 }
 export async function voiceGet() {
-  state = await api('POST', '/api/voice/install', { model: model(), live: liveOn() });
+  state = await api('POST', '/api/voice/install', { model: model(), live: liveOn(), lang: lang() });
   paint();
   watch();
 }
@@ -59,6 +60,7 @@ export async function voiceRemove() {
   await loadVoice();
 }
 onPref('voice:model', () => loadVoice());
+onPref('voice:lang', () => loadVoice());
 onPref('voice:live', () => {
   for (const b of document.querySelectorAll<HTMLElement>('.ch-mic')) b.title = micTip();
   loadVoice();
@@ -85,7 +87,7 @@ function askHtml() {
 let askMore = false;
 const MORE = `<div class="vk-more"><span class="k">What</span><span>Whisper, free open speech recognition made by OpenAI, run by whisper.cpp, a free open source program.</span>` +
   `<span class="k">From</span><span>The model from <a href="https://huggingface.co/ggerganov/whisper.cpp" target="_blank">Hugging Face</a>, the biggest public library of open AI models. The program from <a href="https://github.com/ggml-org/whisper.cpp" target="_blank">GitHub</a>.</span>` +
-  `<span class="k">Live text</span><span>sherpa-onnx, a free open source program from <a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank">GitHub</a>, with NVIDIA's NeMo streaming English model (CC-BY-4.0). It writes words as you say them, and Whisper tidies each sentence.</span>` +
+  `<span class="k">Live text</span><span>sherpa-onnx, a free open source program from <a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank">GitHub</a>, with NVIDIA's NeMo streaming English model (CC-BY-4.0), or for Polish NVIDIA's Nemotron streaming model (OpenMDW). It writes words as you say them, and Whisper tidies each sentence.</span>` +
   `<span class="k">Checked</span><span>Amethyst knows each file's fingerprint in advance. A download that doesn't match is thrown away and nothing is installed.</span>` +
   `<span class="k">Kept in</span><span>Amethyst's own folder. Remove it any time in Settings, speech to text.</span></div>`;
 function paintAsk() {
@@ -234,7 +236,7 @@ async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
   try {
     const blob = await r.stop();
     if (!blob) return;
-    const { text } = await api('POST', '/api/voice/text', { model: model(), wav: await b64(blob) });
+    const { text } = await api('POST', '/api/voice/text', { model: model(), wav: await b64(blob), lang: lang() });
     if (text && btn.isConnected) put(box, at, String(text));
     else if (!text) tell(btn, { title: "Didn't hear any words", line: 'Click the mic and speak, then click it again', ms: 2500 });
   } catch (e) {
@@ -369,7 +371,7 @@ async function startLive(btn: HTMLElement, box: Box) {
   box.addEventListener('input', typed);
   L.off = () => box.removeEventListener('input', typed);
   try {
-    const { id } = await api('POST', '/api/voice/live/start', { model: model() });
+    const { id } = await api('POST', '/api/voice/live/start', { model: model(), lang: lang() });
     L.id = id;
     if (L.stopping) return void quietly(api('POST', '/api/voice/live/stop', { id }), null);
     L.t0 = L.changed = Date.now();
@@ -423,7 +425,7 @@ async function warmUp(e: Event) {
   warmed = Date.now();
   if (!state) await loadVoice();
   if (!state?.ready || !liveOn() || !state.live.have || state.installing) return;
-  quietly(api('POST', '/api/voice/live/warm', { model: model() }), null);
+  quietly(api('POST', '/api/voice/live/warm', { model: model(), lang: lang() }), null);
 }
 document.addEventListener('focusin', warmUp);
 document.addEventListener('pointerover', warmUp);
