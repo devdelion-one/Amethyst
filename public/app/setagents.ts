@@ -14,7 +14,7 @@ import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
 import { andList, upFirst } from '../base/words.ts';
 
-export const AGENTS_LEAD = 'Which agents you use, what a click on + opens, the writing helper, how working and finished chats show, Claude\'s cache, marks, worktrees, Claude accounts and what chats may do with Amethyst\'s tools.';
+export const AGENTS_LEAD = 'Which agents you use, what a click on + opens, the writing helper, how working and finished chats show, Claude\'s cache, switching agents, marks, worktrees, Claude accounts and what chats may do with Amethyst\'s tools.';
 
 type Arch = { worktrees?: string; worktreesDefault?: string; tools?: Tools };
 type Acc = { id: string; email?: string; where?: string; share?: 'main' | 'all' | 'own'; fixed?: string[]; kept?: string[]; waits?: string[] };
@@ -79,6 +79,7 @@ const moveRows = (): Row[] => [
   sw('deck:moveGo', 'follow a chat you move with »'),
   ...(shown('deck:setAms') ? [sw('deck:setAms', 'other Amethysts in the » menu')] : []),
 ];
+const switchRows = (): Row[] => [sw('chat:handoffAsk', 'continue with another agent improved handoff')];
 const subRows = (): Row[] => [sw('subagents:on', 'Advanced subagents mode')];
 const clearRows = (): Row[] => [sw('clear:ask', 'Ask before clearing a chat'), sw('rewind:files', 'restore points for going back')];
 const longRows = (): Row[] => [sw('chat:recent', 'draw only the recent part of long chats')];
@@ -182,7 +183,7 @@ const accRows = (): Row[] => (accsNow().length && chatOn('claude') ? [{
   }),
 }] : []);
 
-const parts = [agentsRow, ringsRows, writerRow, workRows, cacheRows, noticeRows, moveRows, subRows, clearRows, longRows, marksRow, worktreesRow, accRows, toolRows];
+const parts = [agentsRow, ringsRows, writerRow, workRows, cacheRows, noticeRows, moveRows, switchRows, subRows, clearRows, longRows, marksRow, worktreesRow, accRows, toolRows];
 addPart({ rows: () => parts.flatMap((f) => f()), example: () => '', home: 'agents' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
@@ -195,6 +196,7 @@ export function agentsHtml() {
     boxOf('ag-cache', "Claude's cache", cacheRows(), "A Claude chat keeps its cache for an hour after its last turn. The time at the right of a chat's row in the chat lists counts it.") +
     boxOf('ag-notice', 'Notifications', noticeRows(), 'The notification a chat sends while its Amethyst is minimized. Only in the desktop app.') +
     boxOf('ag-move', 'Opening and moving chats', moveRows(), 'Ctrl click in the list of earlier chats, sending scratch text with + chat, and the » Move menu on a chat.') +
+    boxOf('ag-switch', 'Switching agents', switchRows(), "Continue with, in a chat's menu, carries the chat on with another agent.") +
     boxOf('ag-subs', 'Subagents', subRows(), "The helpers a chat starts for part of its work. Agent activity in the chat's header shows them.") +
     boxOf('ag-clear', 'Clearing and going back', clearRows(), "Clear in a chat's header and menu, and edit on one of your messages to go back to it.") +
     boxOf('ag-long', 'Long chats', longRows(), 'Any chat with many messages, wherever it is open.') +
