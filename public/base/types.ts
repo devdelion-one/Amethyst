@@ -276,7 +276,7 @@ export type AgentUpdate = UpdateBase &
 type At = { at?: number };
 export type ChatEvent = At &
   (
-    | { type: 'status'; state: 'starting' | 'ready' | 'error'; text: string; signIn?: boolean; update?: boolean; agent?: unknown; program?: string; modes?: ChatModes | null; configOptions?: ChatConfig[]; canList?: boolean; can?: AgentCan; auth?: { line?: string | null } | null; [k: string]: unknown }
+    | { type: 'status'; state: 'starting' | 'ready' | 'error'; text: string; signIn?: boolean; update?: boolean; agent?: unknown; program?: string; modes?: ChatModes | null; configOptions?: ChatConfig[]; can?: AgentCan; auth?: { line?: string | null } | null; [k: string]: unknown }
     | { type: 'you'; text: string; qid: string; images?: ChatImage[]; ctx?: { lines?: number; path: string } | null; handoff?: { from: string; to: string; since: number; turns: number }; from?: string }
     | { type: 'queued'; qid: string; text: string; images?: ChatImage[]; from?: string }
     | { type: 'unqueued'; qids: string[]; back?: boolean }
