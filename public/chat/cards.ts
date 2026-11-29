@@ -101,11 +101,12 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     if (t) {
       t.row.hidden = false;
       mark?.remove();
-    } else if (brief(row.toolId, row.what)) mark?.remove();
+    } else if (brief(row.toolId || '', row.what || '')) mark?.remove();
     else if (mark) {
       mark.hidden = false;
       mark.classList.add('one');
-      mark.textContent = `${ev.optionId ? 'Answered' : 'Cancelled'}: ${row.what.split('\n')[0]}`;    }
+      mark.textContent = `${ev.optionId ? 'Answered' : 'Cancelled'}: ${(row.what || '').split('\n')[0]}`;
+    }
   }
   const optsOf = (row: Line, from?: Element | null) => {
     if (!row.fields) return [...row.querySelectorAll<HTMLElement>('[data-opt]')];
