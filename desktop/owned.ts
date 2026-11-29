@@ -1,4 +1,4 @@
-import { amIn, kindIn, ownKey, projIn } from './snap.ts';
+import { amIn, kindIn, ownKey, projIn } from './addr.ts';
 
 interface Win {
   isDestroyed(): boolean;

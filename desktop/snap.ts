@@ -13,44 +13,6 @@ interface Zone {
   shared: boolean;
 }
 
-export const USER_HEADER = 'x-amethyst-user';
-const HOSTS = ['localhost', '127.0.0.1'];
-export const userUrls = (port: number) => HOSTS.map((h) => `http://${h}:${port}/api/*`);
-const ownApi = (url: string, port: number) => {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'http:' && HOSTS.includes(u.hostname) && Number(u.port || 80) === port && u.pathname.startsWith('/api/');
-  } catch {
-    return false;
-  }
-};
-export function withUser(url: string, headers: Record<string, string>, port: number, key: string): Record<string, string> {
-  const out = Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== USER_HEADER));
-  return key && ownApi(url, port) ? { ...out, [USER_HEADER]: key } : out;
-}
-export function userKey(make: () => string) {
-  let now = '';
-  return {
-    now: () => now,
-    start(post: (m: { user: string }) => void) {
-      const key = make();
-      let live = true;
-      const say = () => post({ user: key });
-      say();
-      return { again: say, up: () => void (live && (now = key)), end: () => void ((live = false), now === key && (now = '')) };
-    },
-  };
-}
-type Port = { packaged: boolean; answers: () => Promise<boolean>; taken: () => Promise<boolean>; wait: (ms: number) => Promise<unknown>; tries?: number };
-export async function portPlan({ packaged, answers, taken, wait, tries = 20 }: Port): Promise<'join' | 'start' | 'used'> {
-  if (!packaged && (await answers())) return 'join';
-  for (let i = 0; await taken(); i++) {
-    if (!packaged || i >= tries) return 'used';
-    await wait(250);
-  }
-  return 'start';
-}
-
 const CORNER = 80, EDGE = 24;
 export const WAIT = 200;
 
@@ -92,56 +54,4 @@ export function intoView(b: Box, areas: Box[]): Box | null {
   const a = areas.reduce((m, x) => (gap(x) < gap(m) ? x : m));
   const width = Math.min(b.width, a.width), height = Math.min(b.height, a.height);
   return { x: Math.min(Math.max(b.x, a.x), a.x + a.width - width), y: Math.min(Math.max(b.y, a.y), a.y + a.height - height), width, height };
-}
-
-const query = (addr: string) => new URL(addr, 'http://x').searchParams;
-
-export const amOf = (addr: string) => Math.max(1, Math.floor(Number(query(addr).get('am'))) || 1);
-
-export const projOf = (addr: string) => {
-  const q = query(addr);
-  return `${amOf(addr)}|${q.get('w') ?? ''}|${q.get('p') ?? ''}`;
-};
-
-export const ownKey = (kind: string, proj: string) => `${kind}@${proj}`;
-export const kindIn = (key: string) => key.split('@')[0];
-export const projIn = (key: string) => key.slice(key.indexOf('@') + 1);
-export const amIn = (key: string) => Math.max(1, Math.floor(Number(projIn(key).split('|')[0])) || 1);
-
-export const ownAddr = (page: string, proj: string) => {
-  const [am, w, p] = proj.split('|');
-  return `${page}${page.includes('?') ? '&' : '?'}${new URLSearchParams({ w, p, ...(Number(am) > 1 ? { am } : {}) })}`;
-};
-
-export const soloIn = (addrs: string[], kind: string, proj: string) =>
-  addrs.find((a) => {
-    const q = query(a);
-    return q.has('win') && q.has('pop') && !q.has('spare') && q.get('solo') === kind && projOf(a) === proj;
-  }) || '';
-
-export const inEvery = (addr: string) => {
-  const q = query(addr);
-  return q.has('win') && !q.has('pop') && q.get('every') === '1';
-};
-
-export const stays = (addr: string, here: string) => inEvery(addr) || projOf(addr) === here;
-
-export function leftBehind(addrs: string[], gone: string): number[] {
-  const n = amOf(gone), extra = (a: string) => query(a).has('win');
-  if (extra(gone) || addrs.some((a) => !extra(a) && amOf(a) === n)) return [];
-  return addrs.flatMap((a, i) => (extra(a) && amOf(a) === n ? [i] : []));
-}
-
-export type NoticeAm = { n: number; shown: boolean; open: boolean; disp: number | null };
-type NoticePlan = { inApp: number[]; toasts: { n: number; disp: number }[]; native: boolean };
-export function noticePlan(ams: NoticeAm[], o: { hushed: boolean; main: boolean; primary: number }): NoticePlan {
-  const inApp = ams.filter((x) => x.shown).map((x) => x.n), rest = ams.filter((x) => !x.shown);
-  if (!rest.length) return { inApp, toasts: [], native: false };
-  if (o.hushed) return { inApp: [...inApp, ...rest.filter((x) => x.open).map((x) => x.n)], toasts: [], native: true };
-  const toasts: { n: number; disp: number }[] = [];
-  for (const x of rest) {
-    const disp = o.main || x.disp == null ? o.primary : x.disp;
-    if (!toasts.some((t) => t.disp === disp)) toasts.push({ n: x.n, disp });
-  }
-  return { inApp, toasts, native: false };
 }

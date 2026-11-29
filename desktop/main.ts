@@ -4,21 +4,19 @@ import fs from 'fs';
 import http from 'http';
 import net from 'net';
 import path from 'path';
-import { settle } from './update-state.ts';
-import { accept, accepted, blocks, last, readRecord, versionOf } from './license-state.ts';
-import type { LicenseRecord, LicenseText } from './license-state.ts';
-import { due } from './usage-state.ts';
-import type { Usage } from './usage-state.ts';
 import { execFile, execSync } from 'child_process';
-import { createRequire } from 'module';
 import hitch from './hitch.ts';
 import { ownedWindows, SITE } from './owned.ts';
-import { SHELL_EXES, shellFile } from './shellexe.ts';
-import { amIn, amOf, inEvery, intoView, kindIn, leftBehind, noticePlan, ownAddr, ownKey, portPlan, projIn, projOf, sizeBox, soloIn, stays, userKey, userUrls, WAIT, withUser, zoneBox, zoneOf } from './snap.ts';
-import type { NoticeAm } from './snap.ts';
-import type { BrowserWindowConstructorOptions, NativeImage, Point, Rectangle, UtilityProcess, WebContents } from 'electron';
-import type { AppUpdater, CancellationToken } from 'electron-updater';
-const require = createRequire(import.meta.url);
+import { amIn, amOf, inEvery, kindIn, leftBehind, ownAddr, ownKey, projIn, projOf, soloIn, stays } from './addr.ts';
+import { portPlan, userKey, userUrls, withUser } from './user-state.ts';
+import browser from './browse.ts';
+import shellIcons from './icons.ts';
+import notices from './notices.ts';
+import drags from './drag.ts';
+import updates from './update.ts';
+import pings from './ping.ts';
+import trays from './tray.ts';
+import type { BrowserWindowConstructorOptions, Rectangle, UtilityProcess, WebContents } from 'electron';
 
 const SRC = app.isPackaged ? path.join(process.resourcesPath, 'app-src') : path.join(import.meta.dirname, '..');
 
@@ -27,6 +25,7 @@ if (app.isPackaged) app.setAppUserModelId('dev.enthr.amethyst');
 const PORT = Number(process.env.PORT) || 4777;
 const BASE = `http://localhost:${PORT}`;
 const ICON = path.join(import.meta.dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+const PRELOAD = path.join(import.meta.dirname, 'preload.js');
 const APPDATA = process.env.APPDATA || app.getPath('appData');
 const DATA = process.env.MIND_DESKTOP_DATA || path.join(APPDATA, fs.existsSync(path.join(APPDATA, 'Amethyst', 'desktop', 'windows.json')) || !fs.existsSync(path.join(APPDATA, 'ProjectMind', 'desktop')) ? 'Amethyst' : 'ProjectMind', 'desktop');
 const STATE = path.join(DATA, 'windows.json');
@@ -111,8 +110,8 @@ Close that program (often a dev server started with npm run dev) or move it to a
     const failed = () => fail(new Error(log.trim() || 'The server did not start.'));
     const timer = setTimeout(failed, 15000);
     proc.on('message', (m) => {
-      if (m?.report) return void ringReport(m.report);
-      if (m?.unring) return void unring(String(m.unring));
+      if (m?.report) return void notes.ringReport(m.report);
+      if (m?.unring) return void notes.unring(String(m.unring));
       if (m?.up !== true) return hitchLog.fromServer(m);
       key.up();
       clearTimeout(timer);
@@ -182,82 +181,8 @@ const onScreen = (b: Rectangle) => screen.getAllDisplays().some(({ workArea: a }
 
 const wins = new Map<BrowserWindow, string>();
 
-app.on('web-contents-created', (_e, wc) => {
-  wc.on('will-attach-webview', (_ev, prefs, params) => {
-    delete prefs.preload;
-    Object.assign(prefs, { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false });
-    params.partition = 'persist:browser';
-  });
-  if (wc.getType() === 'webview') browsing(wc, () => wc.hostWebContents);
-});
-const shellIcons = new Map<string, Promise<NativeImage | null>>();
-const whereExe = (exe: string) => new Promise<string | null>((done) => execFile('where', [exe], { windowsHide: true }, (err, out) => done(err ? null : String(out).split(/\r?\n/)[0].trim() || null)));
-const selfExe = (exe: string) => new Promise<string | null>((done) => execFile(exe, ['-NoProfile', '-NonInteractive', '-Command', '(Get-Process -Id $PID).Path'], { windowsHide: true, timeout: 5000 }, (err, out) => done(err ? null : String(out).trim() || null)));
-async function badged(name: string) {
-  const file = await shellFile(name, whereExe, selfExe);
-  if (!file) return null;
-  const S = 32, B = 16;
-  const base = (await app.getFileIcon(file, { size: 'large' })).resize({ width: S, height: S });
-  const mark = nativeImage.createFromPath(ICON).resize({ width: B, height: B });
-  if (base.isEmpty() || mark.isEmpty()) return null;
-  const px = Buffer.from(base.toBitmap()), m = mark.toBitmap();
-  for (let y = 0; y < B; y++)
-    for (let x = 0; x < B; x++) {
-      const s = (y * B + x) * 4, d = ((S - B + y) * S + (S - B + x)) * 4, a = m[s + 3] / 255;
-      for (let c = 0; c < 4; c++) px[d + c] = Math.round(m[s + c] + px[d + c] * (1 - a));
-    }
-  return nativeImage.createFromBitmap(px, { width: S, height: S });
-}
-const shellIconed = new WeakSet<BrowserWindow>();
-async function iconFor(w: BrowserWindow, title: string) {
-  const name = Object.keys(SHELL_EXES).find((n) => new RegExp(`^(#\\d+ )?${n} · `).test(title));
-  if (!name) {
-    if (shellIconed.delete(w) && !w.isDestroyed()) w.setIcon(ICON);
-    return;
-  }
-  if (!shellIcons.has(name)) shellIcons.set(name, badged(name).catch(() => null));
-  const img = await shellIcons.get(name);
-  if (img && !w.isDestroyed()) w.setIcon(img), shellIconed.add(w);
-}
-if (process.platform === 'win32') app.on('browser-window-created', (_e, w) => w.on('page-title-updated', (_ev, title) => void iconFor(w, title)));
-const HARMLESS = new Set(['fullscreen', 'clipboard-sanitized-write']);
-app.whenReady().then(() => session.fromPartition('persist:browser').setPermissionRequestHandler((_wc, what, answer) => answer(HARMLESS.has(what))));
-const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
-function zoomBy(wc: WebContents, dir: number, host: () => WebContents | null) {
-  const now = wc.getZoomFactor();
-  const to = dir === 0 ? 1 : dir > 0 ? ZOOMS.find((z) => z > now + 0.001) : ZOOMS.findLast((z) => z < now - 0.001);
-  if (!to) return;
-  wc.setZoomFactor(to);
-  const h = host();
-  if (h && !h.isDestroyed()) h.send('browser-zoom', { id: wc.id, factor: to });
-}
-function browsing(wc: WebContents, host: () => WebContents | null) {
-  wc.setZoomMode('isolated');
-  wc.on('before-input-event', (e, input) => {
-    if (input.type !== 'keyDown') return;
-    const zoom = input.control || input.meta ? ({ '+': 1, '=': 1, '-': -1, 0: 0 } as Record<string, number>)[input.key] : undefined;
-    if (zoom !== undefined) zoomBy(wc, zoom, host);
-    else if (input.key === 'F5' && input.control) wc.reloadIgnoringCache();
-    else if (input.key === 'F5') wc.reload();
-    else if (input.key === 'F12') wc.toggleDevTools();
-    else return;
-    e.preventDefault();
-  });
-  wc.on('zoom-changed', (_e, dir) => zoomBy(wc, dir === 'in' ? 1 : -1, host));
-  wc.setWindowOpenHandler(({ url, frameName, features, disposition }) => {
-    if (!/^https?:/i.test(url)) return { action: 'deny' };
-    if (features || (frameName && frameName !== '_blank')) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, webPreferences: { session: wc.session, sandbox: true, contextIsolation: true, nodeIntegration: false } } };
-    const to = host();
-    if (to && !to.isDestroyed()) to.send('browser-open', { url, from: wc.id, behind: disposition === 'background-tab' });
-    return { action: 'deny' };
-  });
-  wc.on('did-create-window', (w) => {
-    w.removeMenu();
-    browsing(w.webContents, host);
-    const to = host(), from = to && BrowserWindow.fromWebContents(to);
-    if (from) owned.add(w, ownKey(SITE, projFrom(from)));
-  });
-}
+browser({ app, BrowserWindow, session, adopt: (w, from) => owned.add(w, ownKey(SITE, projFrom(from))) });
+shellIcons({ app, nativeImage, icon: ICON });
 
 let lastMain: BrowserWindow | null = null;
 const spares = new Set<BrowserWindow>();
@@ -304,7 +229,7 @@ function newOwned(kind: string, proj: string, page: string, o: BrowserWindowCons
     show: false,
     icon: ICON,
     ...o,
-    webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, ...o.webPreferences },
+    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, ...o.webPreferences },
   });
   owned.add(w, ownKey(kind, proj));
   w.removeMenu();
@@ -366,17 +291,17 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     show: false,
     title: 'Amethyst',
     icon: ICON,
-    webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true, backgroundThrottling: !spare },
+    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true, backgroundThrottling: !spare },
   });
   w.removeMenu();
   wins.set(w, addr);
   if (spare) spares.add(w);
-  if (!isExtra(addr)) w.once('show', () => setTimeout(ensureHint, 3000));
+  if (!isExtra(addr)) w.once('show', () => setTimeout(dragger.ensureHint, 3000));
   w.once('ready-to-show', () => {
     if (spare) return;
     if (hiddenAway.has(w)) return;
     const max = place?.max && !pop;
-    if (quiet) return void (hidden.push(w), max && w.once('show', () => w.maximize()));
+    if (tray.quiet()) return void (tray.tuck(w), max && w.once('show', () => w.maximize()));
     if (max) w.maximize();
     w.show();
   });
@@ -398,7 +323,7 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     if (!w.isVisible()) w.show();
     const leave = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Leave', 'Stay'], defaultId: 1, cancelId: 1, message: 'Some changes are not saved yet.', detail: 'Leave anyway? They are lost.' });
     if (leave === 0) e.preventDefault();
-    else closingAll = installing = lastGoing = false;
+    else ((closingAll = lastGoing = false), updater.stay());
   });
   const moved = (url: string) => {
     if (!ours(url)) return;
@@ -440,7 +365,7 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
       closeLeft(w, a, 'close');
     }
     if (isExtra(wins.get(w)!) || [...wins].some(([x, a]) => x !== w && !isExtra(a))) return;
-    if (trayPrefs().on) return void (shuts.delete(w), e.preventDefault(), toTray());
+    if (tray.on()) return void (shuts.delete(w), e.preventDefault(), tray.toTray());
     lastGoing = w;
   });
   w.on('session-end', () => {
@@ -462,12 +387,12 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
       closingAll = true;
       for (const x of wins.keys()) if (!x.isDestroyed()) x.close();
       closeQtermSpare();
-      closeToasts();
+      notes.closeToasts();
     }
     if (wins.size && !closingAll) remember();
     if (!anyMain()) (owned.leave(null), closeQtermSpare());
     else if (!isExtra(gone) && !mainOf(amOf(gone))) owned.leave(amOf(gone));
-    if (!anyMain()) dropHint();
+    if (!anyMain()) dragger.dropHint();
   });
   if (!isExtra(addr)) {
     w.on('minimize', () => downWith(w));
@@ -677,259 +602,9 @@ ipcMain.handle('forget-window', (e, at) => {
   return !!owned.at('forget', proj) && at !== null;
 });
 
-const TOAST = { w: 300, h: 76, gap: 8, max: 4, ms: 10000 };
-const toasts: BrowserWindow[] = [];
-type Card = { h: number; w: number; asker: WebContents | null; timer?: NodeJS.Timeout; disp?: number };
-const cards = new Map<BrowserWindow, Card>();
-let noticeMain = false;
-const dispFor = (c: Card | undefined) => (c?.disp == null || noticeMain ? null : screen.getAllDisplays().find((d) => d.id === c.disp)) || screen.getPrimaryDisplay();
-function placeToasts() {
-  const tops = new Map<number, number>();
-  for (const w of toasts.slice().reverse()) {
-    const c = cards.get(w)!, d = dispFor(c), a = d.workArea;
-    const y = (tops.get(d.id) ?? a.y + a.height - 12) - c.h;
-    w.setBounds({ x: a.x + a.width - c.w - 12, y, width: c.w, height: c.h });
-    tops.set(d.id, y - TOAST.gap);
-  }
-}
-function closeToasts() {
-  toasts.slice().forEach((w) => !w.isDestroyed() && w.close());
-}
-ipcMain.handle('forget-toast', (e, o) => {
-  if (!ours(e.senderFrame?.url || '') || !o || typeof o.text !== 'string') return;
-  const q = new URLSearchParams({ t: o.text.slice(0, 200), v: String(Math.min(3, Math.max(1, Math.floor(+o.level) || 1))) });
-  if (/^[a-z0-9]{1,24}$/.test(o.id)) q.set('id', o.id), q.set('a', String(o.again || '').slice(0, 12));
-  const usage = o.from === 'usage';
-  if (usage) q.set('k', 'usage');
-  return !!toast(e.sender, TOAST.h, TOAST.ms, q.toString(), usage ? 'usage' : "don't forget");
-});
-ipcMain.handle('forget-list', (e, list) => {
-  if (!ours(e.senderFrame?.url || '') || !list || typeof list !== 'object') return;
-  const id = (x: string) => (/^[a-z0-9]{1,24}$/.test(x) ? x : '');
-  const items = (Array.isArray(list.items) ? list.items : []).slice(0, 8).map((i: any) => ({ id: id(i?.id), text: String(i?.text ?? '').slice(0, 200), time: String(i?.time ?? '').slice(0, 8) }));
-  const more = Math.max(0, Math.floor(+list.more) || 0);
-  const h = items.length ? 66 + items.length * 24 + (more ? 18 : 0) : 96;
-  toast(e.sender, h, 20000, 'l=' + encodeURIComponent(JSON.stringify({ items, more })));
-});
-type ToastOpts = { page?: string; width?: number; focusable?: boolean; sized?: boolean; disp?: number; force?: boolean };
-function toast(asker: WebContents | null, h: number, ms: number, query: string, title = "don't forget", o: ToastOpts = {}) {
-  if (!o.force && BrowserWindow.getAllWindows().some((x) => x.isFocused() && !toasts.includes(x) && kindIn(owned.keyOf(x)) !== 'forget')) return null;
-  if (toasts.length >= TOAST.max) toasts[0].close();
-  const width = o.width || TOAST.w;
-  const w = new BrowserWindow({
-    width,
-    height: h,
-    frame: false,
-    resizable: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    focusable: !!o.focusable,
-    show: false,
-    title,
-    webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
-  });
-  w.setAlwaysOnTop(true, 'screen-saver');
-  w.removeMenu();
-  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  w.webContents.on('will-navigate', (ev) => ev.preventDefault());
-  toasts.push(w);
-  const timer = ms > 0 ? setTimeout(() => !w.isDestroyed() && w.close(), ms) : undefined;
-  cards.set(w, { h, w: width, asker, timer, disp: o.disp });
-  if (o.sized) setTimeout(() => !w.isDestroyed() && !w.isVisible() && w.showInactive(), 2500);
-  else w.once('ready-to-show', () => w.showInactive());
-  w.on('closed', () => {
-    clearTimeout(timer);
-    toasts.splice(toasts.indexOf(w), 1);
-    cards.delete(w);
-    placeToasts();
-  });
-  placeToasts();
-  w.loadURL(BASE + (o.page || '/forget-toast.html') + '?' + query);
-  return w;
-}
-ipcMain.on('forget-toast-act', (e, what) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '')) return;
-  const key = owned.keyOf(w);
-  if (kindIn(key) === 'forget' && what === 'settings') {
-    const m = someMain(amIn(key));
-    if (!m) return;
-    if (inTray()) fromTray();
-    m.webContents.send('forget-act', 'settings');
-    if (m.isMinimized()) m.restore();
-    m.show();
-    return m.focus();
-  }
-  if (!toasts.includes(w!)) return;
-  if (what === 'hold') return clearTimeout(cards.get(w!)!.timer);
-  const asker = cards.get(w!)!.asker, main = !!asker && !asker.isDestroyed() && BrowserWindow.fromWebContents(asker);
-  w!.close();
-  const answer = /^(again|ok|done):[a-z0-9]{1,24}$/.test(what) || /^confirm:[a-z0-9]{1,24}(,[a-z0-9]{1,24}){0,7}$/.test(what);
-  if ((['add', 'settings'].includes(what) || answer) && main) main.webContents.send('forget-act', what);
-  if (!['add', 'settings'].includes(what)) return;
-  if (inTray()) fromTray();
-  const t = main || (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0]);
-  if (!t) return;
-  if (t.isMinimized()) t.restore();
-  t.show();
-  t.focus();
-});
-
-type Ring = { id: string; code: string; title: string; line: string; text: string; why: 'done' | 'error' | 'asks' | 'cold'; am: number; ask: { q: string; options: string[] } | null; until?: number };
-const RING_ID = /^[a-z0-9]{1,24}$/;
-const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-function ringOf(r: any): Ring | null {
-  if (!r || !RING_ID.test(String(r.id))) return null;
-  const why = r.why === 'asks' || r.why === 'error' || r.why === 'cold' ? r.why : 'done';
-  const ask = r.ask && typeof r.ask === 'object' ? { q: cut(r.ask.q, 300), options: (Array.isArray(r.ask.options) ? r.ask.options : []).slice(0, 8).map((o: unknown) => cut(o, 40)).filter(Boolean) } : null;
-  return { id: String(r.id), code: cut(r.code, 12), title: cut(r.title, 80), line: cut(r.line, 300), text: String(r.text ?? '').slice(0, 1200), why, am: Math.max(1, Math.floor(+r.am) || 1), ask, ...(r.why === 'cold' && Number.isFinite(+r.until) && +r.until > 0 ? { until: +r.until } : {}) };
-}
-const RING_WORD = { done: 'is ready', error: 'failed', asks: 'asks you', cold: 'runs out of cache' };
-let cacheNotice = true;
-const rings = new Map<string, Notification>();
-const ringWins = new Map<string, Set<BrowserWindow>>();
-const ringAm = new Map<BrowserWindow, number>();
-const NOTICE = { w: 380, h: 120 };
-const QUIET_PS = `$t=(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings' -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED -ErrorAction SilentlyContinue).NOC_GLOBAL_SETTING_TOASTS_ENABLED; Add-Type -Namespace Am -Name Q -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);'; $n=0; [void][Am.Q]::SHQueryUserNotificationState([ref]$n); "t=$t n=$n"`;
-let hush: { at: number; on: Promise<boolean> } | null = null;
-function hushed(): Promise<boolean> {
-  if (process.platform !== 'win32') return Promise.resolve(false);
-  if (hush && Date.now() - hush.at < 60e3) return hush.on;
-  hush = { at: Date.now(), on: hushNow() };
-  return hush.on;
-}
-function hushNow(): Promise<boolean> {
-  return new Promise((done) =>
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', QUIET_PS], { timeout: 6000, windowsHide: true }, (err, out) => {
-      const t = /t=(\d*)/.exec(String(out))?.[1], n = Number(/n=(\d+)/.exec(String(out))?.[1]);
-      done(!err && (t === '0' || [1, 2, 3, 4, 6, 7].includes(n)));
-    }),
-  );
-}
-function unring(id: string, tell = true) {
-  rings.get(id)?.close();
-  rings.delete(id);
-  const ws = ringWins.get(id);
-  ringWins.delete(id);
-  for (const w of ws || []) if (!w.isDestroyed()) w.close();
-  if (tell) for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send('report-unring', id);
-}
-const shownOf = (n: number) => {
-  if (inTray()) return null;
-  const all = [...wins].filter(([w, a]) => !w.isDestroyed() && !spares.has(w) && !isPop(a) && amOf(a) === n && w.isVisible() && !w.isMinimized()).map(([w]) => w);
-  return all.find((w) => w.isFocused()) || all.find((w) => w === mainOf(n)) || all[0] || null;
-};
-function lookOf(n: number): NoticeAm & { w: BrowserWindow | null } {
-  const shown = shownOf(n), main = mainOf(n), w = shown || main;
-  const kept = n > 1 && !w ? state.places[placeOf(state.ams?.[n]?.addr || '')] : null;
-  const box = w ? w.getNormalBounds() : kept && Number.isFinite(kept.x) ? { x: kept.x, y: kept.y, width: kept.width, height: kept.height } : null;
-  return { n, shown: !!shown, open: !!main, disp: box ? screen.getDisplayMatching(box).id : null, w };
-}
-function ringReport(raw: unknown) {
-  const r = ringOf(raw);
-  if (!r || (r.why === 'cold' && !cacheNotice)) return;
-  unring(r.id, false);
-  const ams = [lookOf(r.am)];
-  const send = (q: boolean) => {
-    const plan = noticePlan(ams, { hushed: q, main: noticeMain, primary: screen.getPrimaryDisplay().id });
-    for (const n of plan.inApp) inApp({ ...r, am: n }, ams.find((x) => x.n === n)!.w);
-    let native = plan.native;
-    for (const t of plan.toasts) if (!ringToast(r, t.n, t.disp)) native = true;
-    if (native) ringNative(r);
-  };
-  if (ams.every((x) => x.shown)) return send(false);
-  hushed().then(send);
-}
-function ringToast(r: Ring, n: number, disp: number) {
-  const q = new URLSearchParams({ id: r.id, w: r.why, l: r.line, c: r.code, t: r.title, am: String(n), ...(r.until ? { u: String(r.until) } : {}) });
-  const w = toast(null, r.why === 'asks' || r.why === 'cold' || r.text ? NOTICE.h : 80, 0, q.toString(), `${r.code} ${RING_WORD[r.why]} · Amethyst`, { page: '/notice.html', width: NOTICE.w, focusable: true, sized: true, disp, force: true });
-  if (!w) return false;
-  const set = ringWins.get(r.id) || ringWins.set(r.id, new Set()).get(r.id)!;
-  set.add(w);
-  ringAm.set(w, n);
-  w.on('closed', () => {
-    ringWins.get(r.id)?.delete(w);
-    if (!ringWins.get(r.id)?.size) ringWins.delete(r.id);
-    ringAm.delete(w);
-  });
-  return true;
-}
-const ringOfWin = (w: BrowserWindow | null) => [...ringWins].find(([, x]) => !!w && x.has(w))?.[0] || '';
-ipcMain.on('cache-notice', (e, v) => {
-  if (ours(e.senderFrame?.url || '')) cacheNotice = v !== false;
-});
-ipcMain.on('notice-screen', (e, v) => {
-  if (!ours(e.senderFrame?.url || '')) return;
-  const main = v === 'main';
-  if (main === noticeMain) return;
-  noticeMain = main;
-  if (main) for (const ws of ringWins.values()) [...ws].slice(1).forEach((w) => !w.isDestroyed() && w.close());
-  placeToasts();
-});
-ipcMain.on('ring-act', (e, what, n) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (!w || !ours(e.senderFrame?.url || '') || !toasts.includes(w)) return;
-  const c = cards.get(w)!;
-  if (what === 'size') {
-    const a = dispFor(c).workArea, h = Math.max(40, Math.min(Math.round(+n) || c.h, a.height - 24));
-    if (h !== c.h || !w.isVisible()) {
-      c.h = h;
-      placeToasts();
-    }
-    if (!w.isVisible()) w.showInactive();
-    return;
-  }
-  const id = ringOfWin(w);
-  if (what === 'go' && id) goToChat(id, ringAm.get(w) || Math.max(1, Math.floor(+n) || 1));
-  if (what === 'go' || what === 'close') w.close();
-});
-ipcMain.on('report-seen', (e, id) => {
-  if (!ours(e.senderFrame?.url || '') || !RING_ID.test(String(id))) return;
-  unring(String(id));
-});
-function ringNative(r: Ring) {
-  if (!Notification.isSupported()) return inApp(r, null);
-  rings.get(r.id)?.close();
-  const n = new Notification({
-    id: 'amethyst-' + r.id,
-    title: `${r.code} ${RING_WORD[r.why]}${r.title ? ' · ' + r.title : ''}`,
-    body: (r.why === 'asks' ? r.ask?.q || r.line : r.line).replace(/^\s*`{3}.*$/, '') || (r.why === 'error' ? 'something went wrong' : 'finished'),
-    icon: ICON,
-    actions: [{ type: 'button' as const, text: 'go to' }],
-  });
-  rings.set(r.id, n);
-  const done = () => rings.get(r.id) === n && rings.delete(r.id);
-  n.on('click', () => (done(), goToChat(r.id, r.am)));
-  n.on('action', () => (done(), goToChat(r.id, r.am)));
-  n.on('close', (d: any) => d?.reason !== 'timedOut' && done());
-  n.on('failed', () => (done(), inApp(r, null)));
-  n.show();
-  if (r.until) setTimeout(() => rings.get(r.id) === n && (n.close(), done()), Math.max(0, r.until - Date.now())).unref?.();
-}
-const someMain = (am = 1) => mainOf(am) || (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0]) || null;
-function inApp(r: Ring, w: BrowserWindow | null) {
-  const t = w || someMain(r.am);
-  if (!t) return;
-  t.webContents.send('report-ring', r);
-  if (!t.isFocused()) t.flashFrame(true);
-}
-function goToChat(id: string, am: number) {
-  if (inTray()) fromTray();
-  let w = mainOf(am);
-  if (!w && am > 1 && state.ams?.[am]?.addr) w = openWindow(state.ams[am].addr);
-  w ||= someMain();
-  if (!w) w = openWindow('/app');
-  const t = w;
-  if (t.isMinimized()) t.restore();
-  t.show();
-  t.focus();
-  if (t.webContents.isLoading()) t.webContents.once('did-stop-loading', () => !t.isDestroyed() && t.webContents.send('report-go', id));
-  else t.webContents.send('report-go', id);
-}
-ipcMain.on('report-open', (e, id, am) => {
-  if (!ours(e.senderFrame?.url || '') || !RING_ID.test(String(id))) return;
-  goToChat(String(id), Math.max(1, Math.floor(+am) || 1));
-});
+const front = () => (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0]) || null;
+const someMain = (am = 1) => mainOf(am) || front();
+const notes = notices({ BrowserWindow, Notification, ipcMain, screen, base: BASE, icon: ICON, preload: PRELOAD, ours, state, wins, spares, isPop, placeOf, keyOf: (w) => owned.keyOf(w), mainOf, someMain, front, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
 
 const QUICK = ['term', 'pwsh', 'ue', 'debug'];
 const QT_PAGE: Record<string, string> = { ue: '/ue.html', debug: '/debug.html' }, QT_TITLE: Record<string, string> = { term: 'terminal', pwsh: 'PowerShell', ue: 'build', debug: 'debugger' };
@@ -957,7 +632,7 @@ function warmQterm() {
     show: false,
     icon: ICON,
     title: 'terminal · Amethyst',
-    webPreferences: { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   qtermSpare = w;
   w.removeMenu();
@@ -1079,14 +754,14 @@ const kindOf = (w: BrowserWindow | null | undefined) => {
   return a && isPop(a) ? placeOf(a).slice(4) : '';
 };
 function logName(w: BrowserWindow | null | undefined) {
-  if (!w || w === hint) return w ? 'snap frame' : '';
+  if (!w || dragger.isHint(w)) return w ? 'snap frame' : '';
   const a = wins.get(w);
   if (!a || !isExtra(a)) return kindOf(w) || a || '';
   const q = new URL(a, BASE).searchParams;
   return `${spares.has(w) ? 'spare' : kindOf(w) || 'window'} ${q.get('win')} of ${projOf(a)}`;
 }
 
-const hitchLog = hitch({ app, BrowserWindow, clipboard, ipcMain, powerMonitor, screen, shell, dir: DATA, ours, version: app.getVersion(), nameOf: (w) => logName(w), viewers: () => owned.winsOf('hitch'), server: () => server, target: () => (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0]) });
+const hitchLog = hitch({ app, BrowserWindow, clipboard, ipcMain, powerMonitor, screen, shell, dir: DATA, ours, version: app.getVersion(), nameOf: (w) => logName(w), viewers: () => owned.winsOf('hitch'), server: () => server, target: front });
 
 const down = new Map<BrowserWindow, BrowserWindow[]>();
 function downWith(m: BrowserWindow) {
@@ -1148,11 +823,6 @@ ipcMain.handle('window-back', (e, kind, focus) => {
   reveal(w);
   if (focus && w && !w.isDestroyed()) (w.isMinimized() && w.restore(), keepInView(w), w.show(), w.moveTop(), w.focus());
 });
-function keepInView(w: BrowserWindow) {
-  if (w.isMaximized() || w.isFullScreen()) return;
-  const box = intoView(w.getBounds(), screen.getAllDisplays().map((d) => d.workArea));
-  if (box) (w.setBounds(box), hitchLog(kindOf(w), 'brought back on screen'));
-}
 ipcMain.handle('quick-of', (e) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
   if (!ours(e.senderFrame?.url || '') || !at) return 0;
@@ -1184,45 +854,11 @@ ipcMain.on('ground', (e, color) => {
   if (!ours(e.senderFrame?.url || '') || !/^#[0-9a-f]{6}$/i.test(String(color)) || color === state.ground) return;
   state.ground = color;
   save();
-  for (const w of BrowserWindow.getAllWindows()) if (w !== hint && !toasts.includes(w)) w.setBackgroundColor(color);
+  for (const w of BrowserWindow.getAllWindows()) if (!dragger.isHint(w) && !notes.isToast(w)) w.setBackgroundColor(color);
 });
 
-function sizeFor(w: BrowserWindow, k: number) {
-  const b = w.getBounds();
-  return sizeBox(screen.getDisplayMatching(b).workArea, b, k, w.getMinimumSize());
-}
-const sizeNow = (w: BrowserWindow) => {
-  const b = w.getBounds();
-  return [1, 2, 4].find((k) => { const s = sizeFor(w, k); return Math.abs(s.width - b.width) <= 2 && Math.abs(s.height - b.height) <= 2; }) || 0;
-};
-const ownSize = new WeakMap<BrowserWindow, Rectangle>();
-const sizable = (w: BrowserWindow | null | undefined) => !!kindOf(w) || (!!w && isExtra(wins.get(w) || BASE));
-const tellSize = (w: BrowserWindow) => {
-  if (w.isDestroyed() || !sizable(w)) return;
-  const k = sizeNow(w);
-  if (!k) ownSize.set(w, w.getBounds());
-  w.webContents.send('size', k);
-};
-ipcMain.handle('size-now', (e) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  return ours(e.senderFrame?.url || '') && w && sizable(w) ? sizeNow(w) : 0;
-});
-ipcMain.handle('window-size', (e, k) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !sizable(w) || ![1, 2, 4].includes(k)) return;
-  w.setBounds(sizeFor(w, k));
-  w.emit('resized');
-});
-const unzoomed = new WeakMap<BrowserWindow, Rectangle>();
-ipcMain.handle('window-zoom', (e) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !kindOf(w)) return;
-  const back = unzoomed.get(w) || ownSize.get(w);
-  unzoomed.delete(w);
-  if (sizeNow(w) === 1) w.setBounds(back && onScreen(back) ? back : fresh(w));
-  else (unzoomed.set(w, w.getBounds()), w.setBounds(sizeFor(w, 1)));
-  w.emit('resized');
-});
+const dragger = drags({ BrowserWindow, ipcMain, screen, ours, kindOf, isExtra: (w) => !!wins.get(w) && isExtra(wins.get(w)!), anyMain, onScreen, fresh, log: (who, line) => hitchLog(who, line) });
+const { tellSize, keepInView } = dragger;
 ipcMain.handle('window-os', (e, what) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (!ours(e.senderFrame?.url || '') || !w || !wins.has(w) || isPop(wins.get(w)!)) return false;
@@ -1231,384 +867,31 @@ ipcMain.handle('window-os', (e, what) => {
   else if (what === 'max') w.isMaximized() ? w.unmaximize() : w.maximize();
 });
 
-const VIOLET = '#b994ec';
-let hint: BrowserWindow | null = null, hintColor = VIOLET, hintBox: Rectangle | null = null;
-function ensureHint() {
-  if ((hint && !hint.isDestroyed()) || !anyMain()) return;
-  hint = new BrowserWindow({ width: 200, height: 200, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, show: false, alwaysOnTop: true });
-  hint.setIgnoreMouseEvents(true);
-  hint.webContents.on('did-start-loading', () => (hintColor = VIOLET));
-  hintColor = VIOLET;
-  hintBox = null;
-  hint.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<body style="margin:0;--c:${VIOLET};--b:${VIOLET}24"><div style="position:fixed;inset:0;box-sizing:border-box;border:2px solid var(--c);border-radius:8px;background:var(--b)"></div>`));
-}
-function dropHint() {
-  if (hint && !hint.isDestroyed()) hint.destroy();
-  hint = null;
-}
-function showHint(box: Rectangle | '' | null) {
-  if (!hint || hint.isDestroyed()) return;
-  if (box && hintBox && (['x', 'y', 'width', 'height'] as const).every((k) => box[k] === hintBox![k])) return;
-  if (!box && !hintBox) return;
-  hintBox = box || null;
-  if (!box) return hint.hide();
-  hint.setBounds(box);
-  hint.showInactive();
-}
-function boxAt(g: any, p: Point) {
-  const d = screen.getDisplayNearestPoint(p), { z: raw, shared } = zoneOf(p, d.bounds, g.all), now = performance.now();
-  if (raw !== g.first) g.first = null;
-  if (raw !== g.zone) (g.zone = raw, (g.since = now));
-  const z = g.moved && raw !== g.first ? raw : '';
-  g.waiting = !!z && shared && now - g.since < WAIT;
-  return z && !g.waiting ? zoneBox(d.workArea, z, g.w.getMinimumSize()) : null;
-}
-function place(g: any, p: Point) {
-  g.moved ||= Math.hypot(p.x - g.from.x, p.y - g.from.y) > 3;
-  const t = performance.now();
-  g.w.setBounds({ x: g.b.x + p.x - g.from.x, y: g.b.y + p.y - g.from.y, width: g.b.width, height: g.b.height });
-  g.slow = Math.max(g.slow, performance.now() - t);
-  g.done++;
-  g.due = false;
-}
-function tick(g: any) {
-  if ((!g.due && !g.waiting) || g.w.isDestroyed()) return;
-  const p = screen.getCursorScreenPoint();
-  if (g.due) place(g, p);
-  const box = boxAt(g, p);
-  if (box) g.shown = true;
-  showHint(box);
-}
-let drag: any = null;
-function endDrag() {
-  const g = drag;
-  if (!g) return null;
-  drag = null;
-  clearInterval(g.timer);
-  if (!g.w.isDestroyed()) (g.w.off('closed', g.stop), g.w.webContents.off('did-start-loading', g.stop));
-  showHint(null);
-  hitchLog(g.kind, `drag: ${Date.now() - g.t0} ms, ${g.got} moves received, ${g.done} applied, slowest setBounds ${g.slow.toFixed(1)} ms, snap frame ${g.shown ? 'shown' : 'not shown'}`);
-  return g;
-}
-ipcMain.on('window-drag', (e, phase, color) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !kindOf(w)) return;
-  if (phase === 'start') {
-    endDrag();
-    ensureHint();
-    color = /^#[0-9a-f]{6}$/i.test(color) ? color : VIOLET;
-    if (color !== hintColor && hint) {
-      hintColor = color;
-      hint.webContents.executeJavaScript(`document.body.style.setProperty('--c','${color}');document.body.style.setProperty('--b','${color}24')`).catch(() => {});
-    }
-    const p = screen.getCursorScreenPoint(), all = screen.getAllDisplays().map((d) => d.bounds);
-    const g: any = { w, kind: kindOf(w), from: p, b: w.getBounds(), all, moved: false, due: false, zone: '', since: 0, waiting: false, t0: Date.now(), got: 0, done: 0, slow: 0, shown: false };
-    g.first = zoneOf(p, screen.getDisplayNearestPoint(p).bounds, all).z;
-    g.stop = () => drag === g && endDrag();
-    g.timer = setInterval(() => tick(g), 16);
-    w.once('closed', g.stop);
-    w.webContents.once('did-start-loading', g.stop);
-    drag = g;
-    return;
-  }
-  if (!drag || drag.w !== w || w.isDestroyed()) return;
-  if (phase === 'move') return void (drag.got++, (drag.due = true));
-  const g = endDrag(), p = screen.getCursorScreenPoint();
-  if (g.due) place(g, p);
-  const box = phase === 'end' && boxAt(g, p);
-  if (box) w.setBounds(box);
-  else keepInView(w);
-  w.emit('resized');
-});
-
-const FEED = { provider: 'github' as const, owner: 'devdelion-one', repo: 'Amethyst' };
-const NOTES = `https://github.com/${FEED.owner}/${FEED.repo}/releases/tag/v`;
-const OFTEN = 10 * 60 * 1000, MINUTE = 60 * 1000;
-const DAY = 24 * 60 * 60 * 1000;
-interface Update {
-  status: string;
-  version: string;
-  next: string | null;
-  percent: number;
-  done: number;
-  total: number;
-  speed: number;
-  stage: string;
-  error: string;
-  notes: string;
-  checked: number;
-  look: boolean;
-  auto: boolean;
-  started: string;
-  license: string;
-  looking: boolean;
-}
-const update: Update = { status: app.isPackaged ? 'idle' : 'dev', version: app.getVersion(), next: null, percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', notes: NOTES, checked: state.update?.checked || 0, look: state.update?.look !== false, auto: !!state.update?.auto, started: state.update?.started && state.update.started !== app.getVersion() ? state.update.started : '', license: '', looking: false };
-let updater: AppUpdater | null = null, looking = false, looked = 0, wanted = false, stopDownload: CancellationToken | null = null, installing = false, sent = 0, noonTimer: NodeJS.Timeout | null = null;
-
-function tellUpdate(change: Partial<Update>, tick = false) {
-  Object.assign(update, change);
-  if (tick && Date.now() - sent < 200) return;
-  sent = Date.now();
-  for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send('update', update);
-}
-const keepUpdate = () => ((state.update = { look: update.look, auto: update.auto, checked: update.checked, started: update.started }), save());
-const whyFailed = (e: any) => (/\b404\b/.test(e?.message) ? 'no release found' : /\b40[13]\b|rate limit/i.test(e?.message) ? 'GitHub said no for now · try again later' : /sha512|checksum/i.test(e?.message) ? 'the file came damaged' : 'couldn’t reach the update server');
-
-function feed() {
-  if (!app.isPackaged) return false;
-  if (!updater) {
-    updater = require('electron-updater').autoUpdater as AppUpdater;
-    updater.autoDownload = false;
-    updater.autoInstallOnAppQuit = false;
-    updater.on('download-progress', (p) => tellUpdate({ percent: p.percent, done: p.transferred, total: p.total, speed: p.bytesPerSecond }, true));
-    updater.setFeedURL(FEED);
-  }
-  return true;
-}
-
-async function look(asked = false) {
-  if (looking || update.status === 'downloading' || !feed()) return;
-  looking = true;
-  looked = Date.now();
-  if (asked) tellUpdate(update.status === 'ready' ? { looking: true } : { status: 'checking', stage: '', error: '' });
-  try {
-    const r = await updater!.checkForUpdates();
-    const next = r?.isUpdateAvailable ? r.updateInfo.version : null;
-    const { change, get } = settle(update, next, asked);
-    if (get) Object.assign(update, change);
-    else tellUpdate(change);
-    keepUpdate();
-    if (next) await licenseFor(next);
-    tellUpdate({ license: newLicense()?.version || '' });
-    if (get || wanted) download();
-  } catch (e) {
-    if (update.status === 'checking') tellUpdate({ status: 'failed', stage: 'look', error: whyFailed(e) });
-  } finally {
-    looking = wanted = false;
-    if (update.looking) tellUpdate({ looking: false });
-  }
-}
-
-function getNewest() {
-  if (Date.now() - looked < MINUTE) return download();
-  wanted = true;
-  look(true);
-}
-
-async function download() {
-  if (stopDownload || licensing || !update.next || !(update.status === 'available' || update.status === 'failed')) return;
-  if (!licenses.has(update.next)) {
-    licensing = true;
-    await licenseFor(update.next);
-    licensing = false;
-    if (!licenses.has(update.next)) return void tellUpdate({ status: 'failed', stage: 'download', error: 'couldn’t read the new version’s license' });
-  }
-  const asks = newLicense();
-  if (asks) return void (tellUpdate({ license: asks.version }), tellLicense());
-  const stop = (stopDownload = new (require('builder-util-runtime').CancellationToken)());
-  tellUpdate({ status: 'downloading', percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', started: update.next });
-  keepUpdate();
-  try {
-    await updater!.downloadUpdate(stop);
-    tellUpdate({ status: 'ready', percent: 100, done: update.total });
-  } catch (e) {
-    tellUpdate(stop.cancelled ? { status: 'available', started: '' } : { status: 'failed', stage: 'download', error: whyFailed(e) });
-    if (stop.cancelled) keepUpdate();
-  }
-  stopDownload = null;
-}
-
-function installUpdate() {
-  if (update.status !== 'ready') return;
-  remember();
-  writeState();
-  installing = closingAll = true;
-  for (const w of wins.keys()) if (!w.isDestroyed()) w.close();
-  closeQtermSpare();
-  closeToasts();
-}
-
-function atNoon() {
-  clearTimeout(noonTimer!);
-  const last = new Date();
-  last.setHours(12, 0, 0, 0);
-  if ((last as any) > Date.now()) last.setDate(last.getDate() - 1);
-  if (update.look && update.checked < +last) look();
-  noonTimer = setTimeout(atNoon, +last + DAY - Date.now());
-}
-
-const asks = {
-  state: () => update,
-  seen: () => void (update.look && Date.now() - looked > OFTEN && look()),
-  check: () => void look(true),
-  download: () => void (update.status === 'failed' && update.stage === 'look' ? look(true) : getNewest()),
-  cancel: () => stopDownload?.cancel(),
-  install: installUpdate,
-  set: ({ look: on, auto }: { look?: boolean; auto?: boolean } = {}) => {
-    tellUpdate({ look: !!on, auto: !!auto });
-    keepUpdate();
-    if (update.auto) download();
-  },
+const tellAll = (channel: string, value: unknown) => {
+  for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send(channel, value);
 };
-for (const [name, fn] of Object.entries(asks)) ipcMain.handle('update-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
+const updater = updates({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll, closeAll: quitAll, src: SRC, data: DATA });
+const usage = pings({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll });
+const tray = trays({ app, BrowserWindow, ipcMain, Menu, nativeImage, Tray, icon: ICON, quiet: process.argv.includes('--tray'), ours, state, save, isToast: (w) => notes.isToast(w), comesBack: (w) => !owned.gone(w) && !hiddenAway.has(w), isMain: (w) => wins.has(w) && !isExtra(wins.get(w)!), mains: () => [...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x), lastMain: () => (lastMain && !lastMain.isDestroyed() ? lastMain : null), quitAll });
 
-const PING = 'https://amethyst.run/ping';
-let pinging = false;
-const usageNow = () => {
-  const u: Usage = state.usage || {};
-  return { on: u.on ?? null, asked: !!u.asked, sent: u.sent || null, version: app.getVersion(), dev: !app.isPackaged, to: PING };
-};
-const tellUsage = () => {
-  for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send('usage', usageNow());
-};
-async function ping() {
-  if (!app.isPackaged || pinging) return;
-  const d = due(state.usage || {}, app.getVersion());
-  if (!d) return;
-  pinging = true;
-  try {
-    const r = await fetch(`${PING}?${d.query}`, { method: 'POST', signal: AbortSignal.timeout(10000) });
-    if (r.ok) {
-      state.usage = { ...state.usage, ...d.next, sent: { at: Date.now(), query: d.query } };
-      save();
-      tellUsage();
-    }
-  } catch {
-  } finally {
-    pinging = false;
-  }
-}
-const usageAsks = {
-  state: usageNow,
-  set: ({ on, asked }: { on?: boolean | null; asked?: boolean } = {}) => {
-    const u: Usage = { ...state.usage };
-    if (on === true || on === false) u.on = on;
-    if (on === true || on === false || asked) u.asked = true;
-    state.usage = u;
-    save();
-    tellUsage();
-    if (u.on) ping();
-    return usageNow();
-  },
-};
-for (const [name, fn] of Object.entries(usageAsks)) ipcMain.handle('usage-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
-
-const LICENSE_AT = app.isPackaged ? path.join(SRC, 'LICENSE') : path.join(SRC, 'public-repo', 'LICENSE');
-const RECORD = path.join(path.dirname(DATA), 'license.json');
-const licenses = new Map<string, LicenseText | null>();
-let licensing = false;
-let ownLicense: LicenseText = { version: '', text: '' };
-let record: LicenseRecord = { accepted: [] };
-function readLicense() {
-  const text = fs.readFileSync(LICENSE_AT, 'utf8').replace(/^﻿/, '');
-  ownLicense = { version: versionOf(text), text };
-  if (!ownLicense.version) throw new Error(`${LICENSE_AT} has no version on its second line`);
-  try {
-    record = readRecord(JSON.parse(fs.readFileSync(RECORD, 'utf8')));
-  } catch {}
-  if (app.isPackaged && !record.accepted.length) keepRecord(accept(record, ownLicense.version, new Date(), 'installer'));
-}
-function keepRecord(r: LicenseRecord) {
-  record = r;
-  try {
-    fs.mkdirSync(path.dirname(RECORD), { recursive: true });
-    fs.writeFileSync(RECORD, JSON.stringify(record, null, 2));
-  } catch {}
-}
-async function licenseFor(version: string) {
-  if (licenses.has(version)) return;
-  try {
-    const r = await fetch(`https://github.com/${FEED.owner}/${FEED.repo}/releases/download/v${version}/LICENSE.txt`, { signal: AbortSignal.timeout(15000) });
-    if (r.status === 404) return void licenses.set(version, null);
-    if (!r.ok) return;
-    const text = (await r.text()).replace(/^﻿/, '');
-    licenses.set(version, versionOf(text) ? { version: versionOf(text), text } : null);
-  } catch {}
-}
-const newLicense = () => (update.next ? blocks(licenses.get(update.next), record) : null);
-const licenseNow = () => {
-  const lic = newLicense();
-  return { version: ownLicense.version, text: ownLicense.text, accepted: accepted(record, ownLicense.version), last: last(record, ownLicense.version) || last(record), update: lic ? { next: update.next, version: lic.version, text: lic.text } : null, site: 'https://amethyst.run/license' };
-};
-const tellLicense = () => {
-  for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send('license', licenseNow());
-};
-const licenseAsks = {
-  state: licenseNow,
-  accept: ({ version }: { version?: string } = {}) => {
-    const lic = newLicense();
-    const via = lic && version === lic.version ? 'update' : version === ownLicense.version ? 'app' : null;
-    if (!via) return licenseNow();
-    keepRecord(accept(record, version!, new Date(), via));
-    tellLicense();
-    tellUpdate({ license: newLicense()?.version || '' });
-    if (via === 'update') download();
-    return licenseNow();
-  },
-};
-for (const [name, fn] of Object.entries(licenseAsks)) ipcMain.handle('license-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
-
-const trayPrefs = () => ({ on: true, login: true, told: false, ...state.tray });
-let tray: Tray | null = null;
-let hidden: BrowserWindow[] = [];
-let quiet = process.argv.includes('--tray');
-const inTray = () => quiet || hidden.some((w) => !w.isDestroyed());
-function makeTray() {
-  if (tray) return;
-  tray = new Tray(process.platform === 'win32' ? ICON : nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
-  tray.setToolTip('Amethyst');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Amethyst', click: fromTray }, { type: 'separator' }, { label: 'Quit Amethyst', click: quitAll }]));
-  tray.on('click', fromTray);
-}
-function toTray() {
-  hidden = BrowserWindow.getAllWindows().filter((w) => w.isVisible() && !toasts.includes(w));
-  for (const w of hidden) w.hide();
-  makeTray();
-  if (trayPrefs().told) return;
-  tray!.displayBalloon({ iconType: 'info', title: 'Amethyst', content: 'Amethyst is still running in the tray' });
-  state.tray = { ...trayPrefs(), told: true };
-  save();
-}
-function fromTray() {
-  const back = hidden.filter((w) => !w.isDestroyed() && !owned.gone(w) && !hiddenAway.has(w));
-  hidden = [];
-  quiet = false;
-  if (!back.some((w) => wins.has(w) && !isExtra(wins.get(w)!))) back.push(...[...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x));
-  for (const w of back) w.show();
-  const m = lastMain && !lastMain.isDestroyed() ? lastMain : back.find((w) => wins.has(w) && !isExtra(wins.get(w)!));
-  if (m) (m.isMinimized() && m.restore(), m.focus());
-}
 function quitAll() {
   remember();
   writeState();
   closingAll = true;
   for (const w of wins.keys()) if (!w.isDestroyed()) w.close();
   closeQtermSpare();
-  closeToasts();
+  notes.closeToasts();
 }
-const login = () => app.isPackaged && app.setLoginItemSettings({ openAtLogin: trayPrefs().login, name: 'Amethyst', args: ['--tray'] });
-ipcMain.handle('tray-state', (e) => (ours(e.senderFrame?.url || '') ? { on: trayPrefs().on, login: trayPrefs().login } : null));
-ipcMain.handle('tray-set', (e, c) => {
-  if (!ours(e.senderFrame?.url || '')) return null;
-  state.tray = { ...trayPrefs(), ...(c && 'on' in c ? { on: !!c.on } : {}), ...(c && 'login' in c ? { login: !!c.login } : {}) };
-  save();
-  login();
-  if (trayPrefs().on) makeTray();
-  else if (tray && !inTray()) (tray.destroy(), (tray = null));
-  return { on: trayPrefs().on, login: trayPrefs().login };
-});
-
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', (_e, argv, cwd) => {
     const files = filesIn(argv, cwd);
     app.whenReady().then(() => {
-      const back = inTray();
-      if (back) fromTray();
+      const back = tray.inTray();
+      if (back) tray.fromTray();
       if (files.length) return giveFiles(files);
       if (back) return;
-      const m = lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0];
+      const m = front();
       if (!m) return openWindow('/app');
       if (m.isMinimized()) m.restore();
       m.show();
@@ -1632,7 +915,7 @@ else {
       if (i === 0) wc.once('did-start-loading', () => starting.then((t) => hitchLog('app', t ? `start: server listening after ${t.up - ready} ms (forked at ${t.forked - ready} ms), windows loading at ${Date.now() - ready} ms` : `start: server already running, windows loading at ${Date.now() - ready} ms`)));
     }));
     try {
-      readLicense();
+      updater.readLicense();
       await starting;
     } catch (e) {
       closingAll = true;
@@ -1642,27 +925,18 @@ else {
     await Promise.all(loaded);
     for (const addr of open.filter(isExtra)) openWindow(addr);
     setTimeout(warmQterm, 1500);
-    if (trayPrefs().on || quiet) makeTray();
-    login();
+    tray.start();
     if (!app.isPackaged) return;
-    feed();
-    ping();
-    setInterval(ping, 60 * 60 * 1000);
-    powerMonitor.on('resume', ping);
-    setTimeout(() => {
-      if (update.look) look();
-      atNoon();
-      powerMonitor.on('resume', atNoon);
-    }, 10000);
+    updater.start();
+    usage.start();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (e) => {
     session.defaultSession.flushStorageData();
     if (!server) {
-      if (!installing) return;
-      installing = false;
+      if (!updater.installing()) return;
       e.preventDefault();
-      updater!.quitAndInstall(true, true);
+      updater.finish();
       setTimeout(() => app.exit(0), 5000);
       return;
     }
