@@ -2888,10 +2888,6 @@ span.uw-wake { display: block; background: none; }
 .rail-pic-ro { padding: 10px; border-radius: var(--r-sm); background: var(--bg); overflow: auto hidden; pointer-events: none; user-select: none; }
 .rail-pic-ro .hr-ex { max-width: none; box-shadow: none; }
 .rail-ro { margin-top: auto; padding-top: var(--s3); border-top: 1px solid var(--line); color: var(--text-faint); font-size: var(--fs-xs); line-height: 1.4; }
-.set-subpills { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
-.set-subpill { min-height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 500; }
-.set-subpill:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text-strong); }
-.set-subpill.on { background: var(--flip); color: var(--flip-ink); font-weight: 600; }
 .set-grp { padding: 0; background: none; border-radius: 0; }
 .set-of { display: contents; }
 .set-miss { display: none !important; }
@@ -2915,7 +2911,7 @@ span.uw-wake { display: block; background: none; }
 #set-secs .ss { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; padding: 0 var(--s2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font-size: var(--fs-md); text-align: left; }
 #set-secs .ss:hover { background: var(--hover); color: var(--text-strong); }
 #set-secs .ss svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; color: var(--text-dim); }
-#set-secs .ss.on { color: var(--text-strong); }
+#set-secs .ss:is(.on, .in) { color: var(--text-strong); }
 #set-secs .ss.on svg, #set-secs .ss.in svg { color: var(--accent); }
 #set-secs .ss.sub { min-height: 24px; padding-left: 33px; color: var(--text-dim); font-size: var(--fs-sm); }
 #set-secs .ss.sub.on, #set-secs .ss.sub:hover { color: var(--text-strong); }

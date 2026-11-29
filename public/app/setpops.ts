@@ -44,7 +44,7 @@ function findField() {
 function findHtml() {
   const side = cloneOf('#set-side'), secs = side.querySelector('#set-secs')!;
   side.querySelector('#set-find-at')!.replaceWith(findField());
-  secs.replaceChildren(...[...secs.querySelectorAll('.ss')].slice(0, 3));
+  secs.replaceChildren(...[...secs.querySelectorAll('.ss:not(.sub)')].slice(0, 3));
   for (const b of secs.children) b.classList.remove('on', 'in');
   return side.outerHTML;
 }

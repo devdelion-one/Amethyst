@@ -332,8 +332,9 @@ function renderNav(cur: string, finding: boolean) {
   const n = changesOn() ? changedTokens().length : 0;
   const activeSec = !finding ? secOf(cur)?.id : '';
   secs.innerHTML = SECTIONS.map((s) => {
-    const isOn = activeSec === s.id;
-    return `<button class="ss${isOn ? ' on' : ''}" data-set-tab="${s.id}" role="tab" aria-selected="${isOn}">${SVG(s.icon)}<span class="ss-t">${esc(s.name)}</span></button>`;
+    const isOn = activeSec === s.id, subs = isOn && s.subs ? s.subs() : [];
+    const sec = `<button class="ss${isOn ? (subs.length ? ' in' : ' on') : ''}" data-set-tab="${s.id}" role="tab" aria-selected="${isOn && !subs.length}">${SVG(s.icon)}<span class="ss-t">${esc(s.name)}</span></button>`;
+    return sec + subs.map((p) => `<button class="ss sub${p.id === cur ? ' on' : ''}" data-set-tab="${esc(p.id)}" role="tab" aria-selected="${p.id === cur}"><span class="ss-t">${esc(p.label)}</span></button>`).join('');
   }).join('') +
     `<hr class="set-chg"><button class="ss set-chg${!finding && cur === 'changed' ? ' on' : ''}" data-set-tab="changed" role="tab" aria-selected="${!finding && cur === 'changed'}" title="Changed&#10;Every setting and key that isn't at its default.">${SVG(CHANGED_ICON)}<span class="ss-t">Changed</span><span class="n">${n || ''}</span></button>`;
 }
@@ -455,12 +456,9 @@ function secHead(top: string, sub: string | undefined, lead: string) {
 function head(cur: string, ws: string[]) {
   if (ws.length) return `<div class="set-ph"><div><h3>Found</h3><p class="lead">in every section, keys too; the section's name is over each card</p></div></div>`;
   if (cur === 'changed') return `<div class="set-ph"><div><h3>Changed</h3><p class="lead">Every setting and key that isn't at its default. ↺ puts one back; things kept per project, like hidden folders, are not here.</p></div><button class="set-rsall" data-rs-all ${changedTokens().length ? '' : 'disabled'}>reset all</button></div>`;
-  const p = parts().find((x) => x.id === cur)!, sec = secOf(cur), subs = sec?.subs?.();
+  const p = parts().find((x) => x.id === cur)!;
   const [top, sub] = p.name.split(' › ');
-  const pills = subs && subs.length > 1
-    ? `<div class="set-subpills" role="tablist">${subs.map((s) => `<button class="set-subpill${s.id === cur ? ' on' : ''}" data-set-tab="${esc(s.id)}" role="tab" aria-selected="${s.id === cur}">${esc(s.label)}</button>`).join('')}</div>`
-    : '';
-  return secHead(top, sub, p.lead) + pills +
+  return secHead(top, sub, p.lead) +
     (cur === 'keys' ? `<div class="set-kmsg" aria-live="polite">${esc(keyNote())}</div>` : '');
 }
 const wrap = (p: Sub, named: boolean) => {
@@ -595,7 +593,6 @@ el.addEventListener('click', async (e: MouseEvent) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.setTab) return openTab(d.setTab);
   if (d.setGo) return settingsAt(d.setGo);
   if (d.rs) return resetTokens([d.rs]);
   if ('rsSec' in d) return resetTokens([...el.querySelectorAll('.sr-rs.on[data-rs]')].map((x: HTMLElement) => x.dataset.rs!));
