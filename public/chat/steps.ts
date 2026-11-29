@@ -54,12 +54,11 @@ export function cmdPic(cmd: string, why: string, out: string, run: boolean) {
   const shape = `<details open><summary class="row"><span class="v">${VERB.execute}</span><span class="o"><span>${esc(why)}</span></span><span class="m"></span></summary><div class="more">${execIO(cmd, out, run, put, true)}</div></details>`;
   return `<div class="ch-tool st s-${run ? 'run' : 'done'} k-execute">${filled(shape, fills)}</div>`;
 }
-const BG = /^Command running in background with ID:/;
 function cmdOut(t: Step, u: any) {
   const m = u._meta || {};
-  if (m.terminal_output) Object.assign(t, { out: m.terminal_output.data, bg: BG.test(m.terminal_output.data) });
+  if (m.terminal_output) Object.assign(t, { out: m.terminal_output.data, bg: false });
   if (m.liveOutput) {
-    t.live = m.liveOutput.data;
+    if (m.liveOutput.data != null) t.live = m.liveOutput.data;
     if (m.liveOutput.bg) t.bg = true;
   }
   if (m.terminal_exit) Object.assign(t, { ended: true, exit: m.terminal_exit.exit_code ?? t.exit ?? null });

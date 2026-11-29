@@ -862,8 +862,27 @@ function ownSeen(c: Chat, u: any) {
   if (c.busy || c.replaying || c.ended || c.quiet || !c.sessionId) return false;
   return AGENTS[c.agent].own?.(c, u) || false;
 }
+const CC_BG = /^Command running in background with ID:/;
+const CC_ENTERED = /worktree at [“"']([^”"']+)[”"']/i;
+const ccWorktrees = new WeakMap<Chat, Map<string, { entered: boolean; path: string }>>();
+const ccText = (u: any) => (Array.isArray(u.content) ? u.content : []).map((x: any) => (x?.content?.type === 'text' ? x.content.text : '')).join('\n');
+function claudeMarks(c: Chat, u: any) {
+  if (!u?.toolCallId || !/^tool_call/.test(u.sessionUpdate || '')) return u;
+  const m = u._meta || {}, name = m.claudeCode?.toolName;
+  let out = u;
+  if (typeof m.terminal_output?.data === 'string' && CC_BG.test(m.terminal_output.data)) out = { ...out, _meta: { ...out._meta, liveOutput: { ...m.liveOutput, bg: true } } };
+  if (!ccWorktrees.has(c)) ccWorktrees.set(c, new Map());
+  const calls = ccWorktrees.get(c)!;
+  if ((name === 'EnterWorktree' || name === 'ExitWorktree') && !calls.has(u.toolCallId)) calls.set(u.toolCallId, { entered: name === 'EnterWorktree', path: '' });
+  const w = calls.get(u.toolCallId);
+  if (!w) return out;
+  if (w.entered && typeof u.rawInput?.path === 'string' && u.rawInput.path) w.path = u.rawInput.path;
+  const where = w.entered ? (u.status === 'completed' && CC_ENTERED.exec(ccText(u))?.[1]) || w.path : '';
+  return { ...out, _meta: { ...out._meta, worktree: { entered: w.entered, path: where } } };
+}
+const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
 function claudeSee(c: Chat, raw: any) {
-  const u = subs.claudeSub(chatlog.slim(raw));
+  const u = claudeFix(c, chatlog.slim(raw));
   return limitHeld(c, u) ? [] : [u];
 }
 function agySee(c: Chat, raw: any, put: (update: any) => unknown) {
@@ -1111,7 +1130,7 @@ function hydrate(c: Chat) {
       c.state.set(kind, ev);
     }
   }
-  for (const ev of events) if (ev.type === 'update' && ev.update?._meta?.claudeCode && !ev.update._meta.sub) ev.update = subs.claudeSub(ev.update);
+  for (const ev of events) if (ev.type === 'update' && ev.update) ev.update = claudeFix(c, ev.update);
   const left = [...workflows.leftover(events), ...subend.leftover(c, events)];
   events.push(...left);
   c.events = events.slice(-HISTORY);

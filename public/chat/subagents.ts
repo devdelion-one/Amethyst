@@ -109,7 +109,6 @@ export function subagents() {
   };
 }
 
-const BG = /^Command running in background with ID:/;
 export function cmdRuns() {
   const all = new Map<string, Run>();
   function feed(u: ToolUpdate, at = Date.now()) {
@@ -122,7 +121,7 @@ export function cmdRuns() {
     }
     if (u.rawInput) Object.assign(r.input, u.rawInput);
     if (u.title) r.title = u.title;
-    if (BG.test(m.terminal_output?.data || '') || m.liveOutput?.bg) r.bg = true;
+    if (m.liveOutput?.bg) r.bg = true;
     if (m.terminal_exit) r.exit = m.terminal_exit.exit_code;
     if (m.liveOutput?.exit != null) r.exit = m.liveOutput.exit;
     const over = u.status === 'failed' || (u.status === 'completed' && !r.bg) || (r.bg && (m.terminal_exit || m.liveOutput?.done));
