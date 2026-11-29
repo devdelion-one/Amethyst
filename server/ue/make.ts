@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { guard } from '../base/routes.ts';
+import { guard } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import * as names from './known.ts';
 import * as nameIndex from './nameindex.ts';

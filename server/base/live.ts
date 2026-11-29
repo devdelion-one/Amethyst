@@ -3,15 +3,14 @@ import os from 'os';
 import path from 'path';
 import url from 'url';
 import { execFile } from 'child_process';
-import { guard } from './routes.ts';
 import { dataDir } from './datadir.ts';
 import { sortOf, SAFE_OPEN } from '../../public/base/files.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, Routes, SubSummary } from '../../public/base/types.ts';
-import type { RootMeta } from './routes.ts';
+import type { RootMeta } from './meta.ts';
 import { HttpError, raw } from './http.ts';
 import { CALM } from './util.ts';
-import { samePath, within } from './paths.ts';
+import { guard, samePath, within } from './paths.ts';
 import { CHAT_IMAGES, isImage } from './mime.ts';
 
 type Timer = ReturnType<typeof setTimeout>;

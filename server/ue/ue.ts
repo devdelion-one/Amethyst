@@ -1,8 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { guard } from '../base/routes.ts';
 import { HttpError } from '../base/http.ts';
-import { samePath as sameDir } from '../base/paths.ts';
+import { guard, samePath as sameDir } from '../base/paths.ts';
 import { specDocs, specs } from './specs.ts';
 import * as names from './known.ts';
 import * as nameIndex from './nameindex.ts';

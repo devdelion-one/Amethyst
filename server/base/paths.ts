@@ -1,6 +1,9 @@
 import path from 'node:path';
+import { HttpError } from './http.ts';
 
 export const WIN = process.platform === 'win32';
+
+export const DOT = '.amethyst';
 
 export const pathKey = (p: string): string => (WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
 
@@ -12,3 +15,16 @@ export const within = (child: string, dir: string): boolean => {
 };
 
 export const overlaps = (a: string | null | undefined, b: string | null | undefined): boolean => !!a && !!b && (within(a, b) || within(b, a));
+
+export function guard(rel = '') {
+  if (typeof rel !== 'string') throw new HttpError(400, 'path required');
+  if (/^([\\/]|[a-z]:)/i.test(rel)) throw new HttpError(400, 'path outside root');
+  const out: string[] = [];
+  for (const s of rel.split(/[\\/]/)) {
+    if (!s || s === '.') continue;
+    if (s !== '..') out.push(s);
+    else if (!out.pop()) throw new HttpError(400, 'path outside root');
+  }
+  if (out[0]?.toLowerCase() === DOT && out[1]?.toLowerCase() === 'agents.json') throw new HttpError(400, 'hidden path');
+  return out.join('/');
+}

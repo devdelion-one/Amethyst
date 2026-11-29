@@ -1,47 +1,13 @@
-import type { FileInfo, FileMeta, Pin, TreeNode } from '../../public/base/types.ts';
+import type { FileInfo, TreeNode } from '../../public/base/types.ts';
 import { BOARD_EXT, MAX_PATHS, TEXT_EXT } from '../../public/base/files.ts';
 import { HttpError, ID, limiter, newId } from './http.ts';
+import { DOT, guard } from './paths.ts';
+import type { ArchiveStore, Disk, DiskEntry } from './disk.ts';
+import { BINARY_EXT, CODE_EXT, MAX_TEXT, baseName, extOf, join, kindOf, parentOf, titleOf, treeCache, type CachedFile } from './tree.ts';
+import { gitignore } from './ignore.ts';
+import { cleanForget, cleanForgetList, cleanMarks, cleanName, cleanPins, cleanUe, parseMeta, pickMeta, STYLE_OK, type RootMeta } from './meta.ts';
+import { linesOf, MAX_LINE_FILES, searchIndex } from './search.ts';
 
-interface DiskEntry {
-  name: string;
-  dir: boolean;
-  file: boolean;
-}
-interface DiskStat {
-  dir: boolean;
-  size: number;
-  mtime: number;
-}
-export interface Disk {
-  caseless: boolean;
-  read(rel: string): Promise<string | null>;
-  bytes(rel: string, n: number): Promise<Uint8Array>;
-  write(rel: string, text: string, opts?: { fresh?: boolean; atomic?: boolean }): Promise<unknown>;
-  stat(rel: string): Promise<DiskStat | null>;
-  list(rel: string): Promise<DiskEntry[]>;
-  mkdir(rel: string): Promise<unknown>;
-  move(rel: string, dest: string): Promise<unknown>;
-  remove(rel: string): Promise<unknown>;
-}
-export interface ArchiveStore {
-  abs(rel: string): string;
-  read(rel: string): Promise<string | null>;
-  stat(rel: string): Promise<DiskStat | null>;
-  list(rel: string): Promise<DiskEntry[]>;
-  mkdir(rel: string): Promise<unknown>;
-  remove(rel: string): Promise<unknown>;
-  take(rel: string, dest: string): Promise<{ left?: string }>;
-  give(rel: string, dest: string): Promise<{ left?: string }>;
-}
-export interface RootMeta {
-  v?: number;
-  files: Record<string, FileMeta>;
-  dirs: Record<string, Record<string, unknown>>;
-  layout: Record<string, unknown>;
-  order: string[];
-  archive?: any[];
-  [key: string]: any;
-}
 interface ArchiveEntry {
   id: string;
   type: string;
@@ -52,28 +18,12 @@ interface ArchiveEntry {
   meta?: Record<string, Record<string, unknown>>;
   order?: number;
 }
-type PinLike = Pin & { path?: string; session?: string; id?: string };
 type Rule = (rel: string, dir?: boolean) => boolean;
 type Ignored = ((rel: string, dir: boolean) => boolean) & { listed: Rule; shown: Set<string>; ignored: Rule };
-interface ForgetItem {
-  id: string;
-  text: string;
-  level: string;
-  due: number | null;
-  span: number | null;
-  done: number | null;
-  every: boolean;
-  at: number | null;
-}
 
 const IGNORE = new Set(['desktop.ini', 'Thumbs.db', '.DS_Store']);
-export const DOT = '.amethyst';
 const HIDDEN = new Set(['.git', DOT]);
 const BUILT_IN = new Set(['.git', DOT, 'node_modules']);
-const CODE_EXT = /\.(js|mjs|cjs|jsx|ts|tsx|json|jsonc|css|scss|less|html?|xml|ya?ml|toml|ini|cfg|conf|env|sh|bash|ps1|psm1|bat|cmd|py|rb|go|rs|java|kt|kts|swift|c|h|cc|cpp|hpp|cs|fs|php|lua|sql|r|dart|vue|svelte|astro|gradle|properties|csv|tsv|log|gitignore|gitattributes|editorconfig|dockerfile|makefile|lock|uproject|uplugin|ini)$/i;
-const BINARY_EXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|psd|pdf|zip|7z|rar|gz|tgz|tar|exe|dll|so|dylib|bin|dat|pak|uasset|umap|fbx|obj|blend|wav|mp3|ogg|flac|mp4|mov|avi|mkv|webm|woff2?|ttf|otf|eot|db|sqlite|pdb|lib|a|o|class|jar|wasm)$/i;
-export const MAX_TEXT = 2e6;
-export const knownBinary = (name: string) => BINARY_EXT.test(name);
 const MAX_ENTRIES = 10000;
 const META = 'meta.json';
 const SCRATCH = 'scratch.json';
@@ -82,237 +32,14 @@ const HIDE = 'hide.json';
 const GONE_FOR = 30 * 24 * 3600e3;
 const UE_HIDE = ['Intermediate', 'Binaries', 'Saved', 'DerivedDataCache', '.vs'];
 
-const kindOf = (name: string) => (TEXT_EXT.test(name) ? 'code' : BOARD_EXT.test(name) ? 'board' : 'file');
-const titleOf = (name: string) => name.replace(BOARD_EXT, '');
-
-const baseName = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1);
-const parentOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
-const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
-const extOf = (name: string) => {
-  const i = name.lastIndexOf('.');
-  return i > 0 ? name.slice(i) : '';
-};
 const utf8 = new TextDecoder();
 
-type CachedFile = { title: string; kind: FileInfo['kind']; size: number; mtime: number };
-type CachedDir = { list?: DiskEntry[]; dirs: Map<string, CachedDir>; files: Map<string, CachedFile> };
-const HOLD = 2000, MAX_HOLDS = 200;
-function treeCache(caseless: boolean) {
-  const empty = (): CachedDir => ({ dirs: new Map(), files: new Map() });
-  const key = (rel: string) => (caseless ? rel.toLowerCase() : rel);
-  const holds = new Map<string, number>();
-  let on = false, root = empty(), all = 0;
-  const dirAt = (rel: string, make: boolean): CachedDir | null => {
-    let d = root;
-    if (rel)
-      for (const n of key(rel).split('/')) {
-        let k = d.dirs.get(n);
-        if (!k) {
-          if (!make) return null;
-          d.dirs.set(n, (k = empty()));
-        }
-        d = k;
-      }
-    return d;
-  };
-  const held = (rel: string, listing: boolean) => {
-    const now = Date.now(), k = key(rel);
-    let hit = now - all < HOLD;
-    for (const [h, at] of holds)
-      if (now - at >= HOLD) holds.delete(h);
-      else hit ||= h === k || k.startsWith(h + '/') || (listing && (!k || h.startsWith(k + '/')));
-    return hit;
-  };
-  function changed(rel: string | null) {
-    const now = Date.now();
-    if (!rel) {
-      root = empty();
-      all = now;
-      holds.clear();
-      return;
-    }
-    if (holds.size >= MAX_HOLDS) {
-      holds.clear();
-      all = now;
-    }
-    const parts = key(rel).split('/');
-    holds.set(parts.join('/'), now);
-    let d: CachedDir | undefined = root;
-    for (let i = 0; d && i < parts.length; i++) {
-      d.list = undefined;
-      if (i < parts.length - 1) d = d.dirs.get(parts[i]);
-      else {
-        d.dirs.delete(parts[i]);
-        d.files.delete(parts[i]);
-      }
-    }
-  }
-  return {
-    get on() {
-      return on;
-    },
-    start: () => void (on = true),
-    stop() {
-      on = false;
-      root = empty();
-    },
-    forget: () => void (root = empty()),
-    changed,
-    listed: (rel: string) => (on ? dirAt(rel, false)?.list : undefined),
-    known: (rel: string) => (on ? dirAt(parentOf(rel), false)?.files.get(key(baseName(rel))) : undefined),
-    async list(rel: string, read: () => Promise<DiskEntry[]>): Promise<DiskEntry[]> {
-      if (!on) return read();
-      const got = dirAt(rel, false)?.list;
-      if (got) return got;
-      const list = await read();
-      if (on && !held(rel, true)) dirAt(rel, true)!.list = list;
-      return list;
-    },
-    async file(rel: string, read: () => Promise<CachedFile>): Promise<CachedFile> {
-      if (!on) return read();
-      const name = key(baseName(rel)), dir = parentOf(rel);
-      const got = dirAt(dir, false)?.files.get(name);
-      if (got) return got;
-      const info = await read();
-      if (on && !held(rel, false)) dirAt(dir, true)!.files.set(name, info);
-      return info;
-    },
-  };
-}
 
-export function cleanName(s: unknown, dot = false) {
-  let n = String(s || '')
-    .replace(/[?*"<>|\x00-\x1f]/g, '')
-    .replace(/\s*[:/\\]\s*/g, ' - ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, dot ? '.' : '')
-    .replace(/[. ]+$/, '')
-    .slice(0, 80);
-  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = '_' + n;
-  return n;
-}
 function fileName(s: unknown) {
   const n = cleanName(s, true);
   if (HIDDEN.has(n.toLowerCase())) throw new HttpError(400, `${n} is kept by the app itself`);
   return n;
 }
-
-function cleanPins(list: unknown) {
-  const out: PinLike[] = [], name = (v: unknown) => String(v ?? '').slice(0, 200);
-  for (const p of Array.isArray(list) ? list : []) {
-    const pin: PinLike | null = p?.kind === 'file' && typeof p.path === 'string' && p.path ? { kind: 'file', path: p.path }
-      : p?.kind === 'chat' && typeof p.session === 'string' && p.session ? { kind: 'chat', session: p.session, program: p.program === 'codex' || p.program === 'antigravity' || p.program === 'cursor' || p.program === 'copilot' || p.program === 'grok' ? p.program : 'claude', title: name(p.title) }
-      : p?.kind === 'term' && typeof p.id === 'string' && p.id ? { kind: 'term', id: p.id, title: name(p.title) }
-      : null;
-    if (pin && !out.some((o) => o.kind === pin.kind && (o.path ?? o.session ?? o.id) === (pin.path ?? pin.session ?? pin.id))) out.push(pin);
-  }
-  return out.slice(0, 200);
-}
-
-
-function cleanUe(o: any) {
-  const out: Record<string, string> = {};
-  for (const k of ['target', 'config', 'uproject', 'engine']) {
-    const v = typeof o?.[k] === 'string' ? o[k].trim().slice(0, 400) : '';
-    if (v) out[k] = v;
-  }
-  return out;
-}
-
-function cleanMarks(o: unknown) {
-  const out: Record<string, number> = {};
-  for (const [session, n] of Object.entries<any>(o && typeof o === 'object' ? o : {})) if (session && [1, 2, 3, 4, 5, 6].includes(n)) out[session] = n;
-  return out;
-}
-
-function cleanForget(list: unknown) {
-  const out: ForgetItem[] = [], when = (v: number) => (Number.isFinite(v) && v > 0 ? Math.round(v) : null);
-  for (const n of Array.isArray(list) ? list : []) {
-    const id = String(n?.id || ''), text = String(n?.text ?? '').slice(0, 4000);
-    if (!ID.test(id) || !text.trim() || out.some((o) => o.id === id)) continue;
-    out.push({ id, text, level: ['soon', 'urgent'].includes(n.level) ? n.level : 'general', due: when(n.due), span: when(n.span), done: when(n.done), every: n.every === true, at: Number.isInteger(n.at) && n.at >= 0 && n.at < 1440 ? n.at : null });
-  }
-  return out.slice(-300);
-}
-function cleanForgetList(o: any) {
-  const at = [...new Set<number>((Array.isArray(o?.at) ? o.at : []).filter((m: number) => Number.isInteger(m) && m >= 0 && m < 1440))].sort((a, b) => a - b).slice(0, 96);
-  return { on: o?.on !== false, at: at.length ? at : [720] };
-}
-
-export function guard(rel = '') {
-  if (typeof rel !== 'string') throw new HttpError(400, 'path required');
-  if (/^([\\/]|[a-z]:)/i.test(rel)) throw new HttpError(400, 'path outside root');
-  const out: string[] = [];
-  for (const s of rel.split(/[\\/]/)) {
-    if (!s || s === '.') continue;
-    if (s !== '..') out.push(s);
-    else if (!out.pop()) throw new HttpError(400, 'path outside root');
-  }
-  if (out[0]?.toLowerCase() === DOT && out[1]?.toLowerCase() === 'agents.json') throw new HttpError(400, 'hidden path');
-  return out.join('/');
-}
-
-function charSet(line: string, i: number): [string, number] | null {
-  let j = i + 1, out = '';
-  const not = line[j] === '!' || line[j] === '^';
-  if (not) j++;
-  for (const first = j; j < line.length; j++) {
-    if (line[j] === ']' && j > first) return [`[${not ? '^/' : ''}${out}]`, j];
-    const esc = line[j] === '\\' && j + 1 < line.length;
-    const c = esc ? line[++j] : line[j];
-    out += (esc ? /[\\\]^[-]/ : /[\\\]^[]/).test(c) ? '\\' + c : c;
-  }
-  return null;
-}
-
-function gitignore(text: string | null, caseless: boolean) {
-  const rules: { neg: boolean; dirOnly: boolean; re: RegExp }[] = [];
-  for (let line of String(text).split(/\r?\n/)) {
-    line = line.replace(/\s+$/, '');
-    if (!line || line.startsWith('#')) continue;
-    const neg = line.startsWith('!');
-    if (neg) line = line.slice(1);
-    const dirOnly = line.endsWith('/');
-    if (dirOnly) line = line.slice(0, -1);
-    const anchored = line.includes('/');
-    if (line.startsWith('/')) line = line.slice(1);
-    let re = '', set;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '*' && line[i + 1] === '*') {
-        re += '.*';
-        i += line[i + 2] === '/' ? 2 : 1;
-      } else if (ch === '*') re += '[^/]*';
-      else if (ch === '?') re += '[^/]';
-      else if (ch === '[' && (set = charSet(line, i))) {
-        re += set[0];
-        i = set[1];
-      } else re += (ch === '\\' && i + 1 < line.length ? line[++i] : ch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-    if (re) rules.push({ neg, dirOnly, re: new RegExp((anchored ? '^' : '(^|/)') + re + '$', caseless ? 'i' : '') });
-  }
-  return (rel: string, isDir?: boolean) => {
-    let out = false;
-    for (const r of rules) if ((!r.dirOnly || isDir) && r.re.test(rel)) out = !r.neg;
-    return out;
-  };
-}
-
-const META_KEYS = ['pin', 'ring', 'seen', 'color', 'mark'];
-const STYLE_OK: Record<string, (v: unknown) => boolean> = { color: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), mark: (v) => [1, 2, 3, 4, 5, 6].includes(v as number) };
-const pickMeta = (m: Record<string, any> = {}) =>
-  Object.fromEntries(
-    Object.entries(m)
-      .filter(([k, v]) => META_KEYS.includes(k) && (!STYLE_OK[k] || v === null || STYLE_OK[k](v)))
-      .map(([k, v]) => [k, k === 'color' && v ? v.toLowerCase() : v]),
-  );
-const cleanStyles = (all: unknown): Record<string, any> =>
-  Object.fromEntries(
-    Object.entries(all && typeof all === 'object' ? all : {})
-      .filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x))
-      .map(([k, x]) => [k, Object.fromEntries(Object.entries(x).filter(([f, v]) => !STYLE_OK[f] || STYLE_OK[f](v)))]),
-  );
 
 export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk) {
   const same = (a: string, b: string) => (disk.caseless ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -332,59 +59,15 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   const kept = store;
   store = { ...kept, take: (rel, dest) => wrote(() => kept.take(rel, dest), rel), give: (rel, dest) => wrote(() => kept.give(rel, dest), dest) };
 
-  function parseMeta(text: string | null): RootMeta {
-    const m: any = { files: {}, dirs: {}, layout: {}, order: [], ...(text == null ? {} : JSON.parse(text)) };
-    if (!m.v) {
-      for (const f of Object.values<any>(m.files)) if (f.color === '#7fd962') delete f.color;
-      m.v = 2;
-    }
-    if (m.v < 3) {
-      const L = m.layout;
-      if (L['#core'] && !L['#inbox:main']) L['#inbox:main'] = L['#core'];
-      delete L['#core'];
-      for (const k of Object.keys(L))
-        if (k === '#mind' || k.startsWith('#mind:')) {
-          L['#core' + k.slice(5)] = L[k];
-          delete L[k];
-        }
-      delete m.grid;
-      m.v = 3;
-    }
-    if (m.v < 4) {
-      for (const x of [...Object.values<any>(m.files), ...Object.values<any>(m.dirs)]) {
-        delete x.node;
-        delete x.size;
-      }
-      m.v = 4;
-    }
-    if (m.v < 5) {
-      const archive = Array.isArray(m.archive) ? m.archive : [];
-      for (const files of [m.files, ...archive.map((a: any) => a?.meta?.files)])
-        for (const f of Object.values<any>(files || {})) if (f && typeof f === 'object') for (const k of ['category', 'color', 'done', 'tags']) delete f[k];
-      for (const dirs of [m.dirs, ...archive.map((a: any) => a?.meta?.dirs)]) for (const d of Object.values<any>(dirs || {})) if (d && typeof d === 'object') delete d.category;
-      const stuck = [...(Array.isArray(m.stickies) ? m.stickies : []), ...archive.filter((a: any) => a?.type === 'sticky').map((a: any) => a.sticky)];
-      if (text != null) moved = stuck.map((s) => String(s?.text ?? '').trim()).filter(Boolean);
-      delete m.stickies;
-      if (Array.isArray(m.archive)) m.archive = archive.filter((a: any) => a?.type !== 'sticky');
-      m.v = 5;
-    }
-    if (m.v < 6) {
-      const archive = Array.isArray(m.archive) ? m.archive : [];
-      for (const files of [m.files, ...archive.map((a: any) => a?.meta?.files)]) for (const f of Object.values<any>(files || {})) if (f && typeof f === 'object') delete f.desc;
-      for (const dirs of [m.dirs, ...archive.map((a: any) => a?.meta?.dirs)]) for (const d of Object.values<any>(dirs || {})) if (d && typeof d === 'object') for (const k of ['color', 'desc', 'inboxColor']) delete d[k];
-      m.v = 6;
-    }
-    m.files = cleanStyles(m.files);
-    m.dirs = cleanStyles(m.dirs);
-    return m;
-  }
   let meta: RootMeta, broken: string | null = null, moved: string[] | null = null;
   function load(text: string | null) {
     try {
-      meta = parseMeta(text);
+      const got = parseMeta(text);
+      meta = got.meta;
+      if (got.moved) moved = got.moved;
       broken = null;
     } catch (e) {
-      meta ??= parseMeta(null);
+      meta ??= parseMeta(null).meta;
       broken = (e as Error).message;
     }
   }
@@ -611,114 +294,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       else if (e.file) yield r;
     }
   }
-
-  const MAX_INDEX = 64e6, MAX_DIRTY = 1000;
-  const index: { on: boolean; files: Map<string, string | false | null> | null; kept: number; dirty: Set<string>; waiting: Set<Promise<unknown>>; all: boolean; syncing: Promise<void> | null } = { on: false, files: null, kept: 0, dirty: new Set(), waiting: new Set(), all: true, syncing: null };
-  const searched = (rel: string) => TEXT_EXT.test(rel) || CODE_EXT.test(rel);
-  async function searchText(rel: string, room = Infinity): Promise<string | false | null> {
-    if (!searched(rel)) return false;
-    const st = await disk.stat(rel);
-    if (!st || st.size > MAX_TEXT) return false;
-    if (st.size > room) return null;
-    return (await disk.read(rel))?.toLowerCase() ?? false;
-  }
-  async function keep(rel: string) {
-    const t: string | false | null = await searchText(rel, MAX_INDEX - index.kept).catch(() => false);
-    index.files!.set(rel, t);
-    if (t) index.kept += t.length;
-  }
-  async function redo(rel: string) {
-    for (const [r, t] of index.files!)
-      if (same(r, rel) || (disk.caseless ? r.toLowerCase().startsWith(rel.toLowerCase() + '/') : r.startsWith(rel + '/'))) {
-        index.files!.delete(r);
-        if (t) index.kept -= t.length;
-      }
-    const st = await disk.stat(rel);
-    if (!st || (await skips(rel))) return;
-    if (st.dir) for await (const r of walkFiles(rel)) await keep(r);
-    else await keep(rel);
-  }
-  function sync() {
-    return (index.syncing ||= (async () => {
-      while (index.waiting.size) await Promise.all(index.waiting);
-      while (index.all || index.dirty.size) {
-        if (index.all) {
-          Object.assign(index, { all: false, files: new Map(), kept: 0 });
-          index.dirty.clear();
-          for await (const r of walkFiles('')) await keep(r);
-          continue;
-        }
-        const list = [...index.dirty];
-        index.dirty.clear();
-        for (const r of list) await redo(r);
-      }
-    })()
-      .catch((e) => {
-        index.all = true;
-        throw e;
-      })
-      .finally(() => {
-        index.syncing = null;
-        if (!index.on) drop();
-      }));
-  }
-  const drop = () => index.syncing || Object.assign(index, { files: null, kept: 0 });
-  const search = {
-    start: () => (index.on = true),
-    stop() {
-      Object.assign(index, { on: false, all: true });
-      index.dirty.clear();
-      drop();
-    },
-    touched(rel: string | null, skip?: Promise<boolean>) {
-      if (!index.on) return;
-      if (rel == null || same(rel, '.gitignore')) return void (index.all = true);
-      const p = (skip ?? skips(rel))
-        .then((skip) => skip || (index.dirty.size >= MAX_DIRTY ? (index.all = true) : index.dirty.add(rel)), () => {})
-        .finally(() => index.waiting.delete(p));
-      index.waiting.add(p);
-    },
-    async query(needle: string, inText?: string[]) {
-      const paths: string[] = [];
-      const hit = async (rel: string, t: string | false | null) => {
-        const named = rel.toLowerCase().includes(needle);
-        if (named && !inText) return true;
-        if (t === null) t = await searchText(rel).catch(() => false);
-        const said = !!t && t.includes(needle);
-        if (said) inText?.push(rel);
-        return named || said;
-      };
-      if (index.on && (await sync().then(() => index.on, () => false))) {
-        for (const [rel, t] of index.files!) if (await hit(rel, t)) paths.push(rel);
-      } else for await (const rel of walkFiles('')) if (await hit(rel, null)) paths.push(rel);
-      return paths;
-    },
-  };
-
-  const MAX_LINE_FILES = 40, LINES_PER_FILE = 3;
-  const clipLine = (l: string, at: number, len: number) => {
-    const lead = l.length - l.trimStart().length;
-    const from = at - lead > 50 ? at - 40 : lead;
-    const to = Math.min(l.length, Math.max(from + 120, at + len + 20));
-    const cut = from > lead ? 1 : 0;
-    return { text: (cut ? '…' : '') + l.slice(from, to).trimEnd() + (to < l.length ? '…' : ''), at: at - from + cut };
-  };
-  async function linesOf(rel: string, needle: string) {
-    const text = await disk.read(rel).catch(() => null);
-    if (!text) return null;
-    const re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const lines: { line: number; text: string; at: number }[] = [];
-    let more = 0, next = 0, n = 0;
-    for (const l of text.split(/\r?\n/)) {
-      n++;
-      const m = re.exec(l);
-      if (!m) continue;
-      if (lines.length < LINES_PER_FILE) lines.push({ line: n, ...clipLine(l, m.index, m[0].length) });
-      else if (!more++) next = n;
-    }
-    return lines.length ? { path: rel, lines, more, next } : null;
-  }
-
+  const search = searchIndex(disk, { same, skips, walkFiles });
   const fileEntry = (a: ArchiveEntry) => typeof a.name === 'string' && !/[\\/]/.test(a.name) && !a.name.startsWith('.');
   const archiveList = (): ArchiveEntry[] => (Array.isArray(meta.archive) ? meta.archive.filter((a) => a && ID.test(a.id) && a.type !== 'sticky' && fileEntry(a)) : []);
   const archivedPath = (a: ArchiveEntry) => `${a.type === 'folder' ? 'folders' : 'thoughts'}/${a.name}`;
@@ -1014,7 +590,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const paths = await search.query(needle, inText);
       const hits = [];
       for (const rel of inText.slice(0, MAX_LINE_FILES)) {
-        const h = await linesOf(rel, needle);
+        const h = await linesOf(disk, rel, needle);
         if (h) hits.push(h);
       }
       return { paths, hits };

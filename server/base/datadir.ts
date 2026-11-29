@@ -2,8 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathKey as key } from './paths.ts';
-import { DOT } from './routes.ts';
+import { DOT, pathKey as key } from './paths.ts';
 
 const roam = () => process.env.APPDATA || os.homedir();
 const named = (now: boolean) => (process.env.APPDATA ? (now ? 'Amethyst' : 'ProjectMind') : now ? '.amethyst' : '.projectmind');
