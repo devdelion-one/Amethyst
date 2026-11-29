@@ -614,7 +614,16 @@ body.out-mod .lk:is(a, code, span):not(.miss), body.out-mod .cm-content.pm-mod .
 .sv-from .k { display: block; margin-bottom: 2px; color: var(--text-dim); font: var(--label-weight) var(--label-size) var(--label-font); letter-spacing: var(--label-track); text-transform: uppercase; white-space: normal; }
 .ch-watch { flex: none; display: flex; align-items: center; height: 34px; margin: 0 var(--s3) var(--s3); padding: 0 var(--s3); border-radius: var(--r-lg); background: color-mix(in srgb, var(--raised) 55%, transparent); color: var(--text-dim); font-size: var(--fs-sm); cursor: not-allowed; }
 .sa-res .ch-io { grid-template-columns: 56px minmax(0, 1fr); }
-:is(.sa-body, .sa-res):empty, .sa.shut > :is(.sa-body, .sa-res) { display: none; }
+:is(.sa-body, .sa-res):empty, .sa.shut > :is(.sa-body, .sa-res, .sa-brief) { display: none; }
+.sa-brief { margin: 6px 0 2px; padding: var(--s2) var(--s3); border-radius: var(--r-lg); background: var(--hover); color: var(--text); line-height: 1.5; cursor: auto; }
+.sa-brief .k { display: flex; align-items: baseline; gap: var(--s2); min-height: 18px; margin-bottom: 2px; color: var(--text-dim); font: var(--label-weight) var(--label-size) var(--label-font); letter-spacing: var(--label-track); text-transform: uppercase; }
+.sa-brief .k b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.sa-brief .k button { flex: none; min-height: 18px; margin-left: auto; padding: 0 6px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-dim); font: var(--fs-xs) var(--font); letter-spacing: 0; text-transform: none; }
+.sa-brief .k button:hover, .sa-brief .k button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.sa-brief .t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.sa-brief.open .t { display: block; }
+.no-chpart-brief .sa-brief:not(.hr-keep) { display: none; }
+.ch-note.one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-row { position: relative; display: block; width: 100%; box-sizing: border-box; padding: 4px 30px 4px 22px; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; cursor: pointer; }
 .sub-row:hover { background: var(--hover); }
 .sub-row::before { content: ""; position: absolute; left: 9px; top: -2px; bottom: -2px; border-left: 1px solid var(--line); }

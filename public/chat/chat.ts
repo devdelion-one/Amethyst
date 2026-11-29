@@ -682,7 +682,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     if (atEnd()) pin(true);
   }
 
-  const cards = createCards({ line, state, tools, asks, dock, chat: () => tab.chat, backToEnd, input });
+  const cards = createCards({ line, state, tools, asks, dock, chat: () => tab.chat, backToEnd, input, brief: lanes.brief });
 
   function onUpdate(u: AgentUpdate, at?: number) {
     const kind = u.sessionUpdate;

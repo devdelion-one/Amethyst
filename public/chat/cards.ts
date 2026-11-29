@@ -21,9 +21,10 @@ type CardsCtx = {
   chat: () => string | null | undefined;
   backToEnd: () => void;
   input: { value: string; contains(n: Node | null): boolean };
+  brief: (id: string, text: string) => boolean;
 };
 
-export function createCards({ line, state, tools, asks, dock, chat, backToEnd, input }: CardsCtx) {
+export function createCards({ line, state, tools, asks, dock, chat, backToEnd, input, brief }: CardsCtx) {
   function place(html: string) {
     const mark = line('ch-note', '');
     mark.hidden = true;
@@ -100,10 +101,11 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     if (t) {
       t.row.hidden = false;
       mark?.remove();
-    } else if (mark) {
+    } else if (brief(row.toolId, row.what)) mark?.remove();
+    else if (mark) {
       mark.hidden = false;
-      mark.textContent = `${ev.optionId ? 'answered' : 'cancelled'} · ${row.what}`;
-    }
+      mark.classList.add('one');
+      mark.textContent = `${ev.optionId ? 'Answered' : 'Cancelled'}: ${row.what.split('\n')[0]}`;    }
   }
   const optsOf = (row: Line, from?: Element | null) => {
     if (!row.fields) return [...row.querySelectorAll<HTMLElement>('[data-opt]')];

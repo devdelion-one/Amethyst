@@ -4,6 +4,7 @@ import { chatRowHtml } from './palette.ts';
 import { winHead } from './setheads.ts';
 import { compactHtml, noticeHtml, usageInner } from '../chat/ring.ts';
 import { cmdPic } from '../chat/steps.ts';
+import { briefHtml } from '../chat/subagents.ts';
 import { editsBar } from '../chat/editstrip.ts';
 import { artifactsInner } from '../chat/artbar.ts';
 import { markBtn } from '../base/agentrow.ts';
@@ -36,7 +37,7 @@ const boxRows = (): Row[] => [
   item('chrow:off', 'mode', 'box'),
   one('chat:mic', 'box'),
 ];
-const msgRows = (): Row[] => [one('chat:artifacts', 'art'), one('quote:on', 'sel'), one('liveCmds', 'cmd'), item('chat:off', 'compact', 'comp'), item('chat:off', 'notice', 'notice'), item('chat:off', 'time', 'time'), one('chatMarks', 'scroll'), item('chat:off', 'up', 'up'), one('chat:holdStart', 'hold'), one('edits:strip', 'edits')];
+const msgRows = (): Row[] => [one('chat:artifacts', 'art'), one('quote:on', 'sel'), one('liveCmds', 'cmd'), item('chat:off', 'compact', 'comp'), item('chat:off', 'notice', 'notice'), item('chat:off', 'brief', 'brief'), item('chat:off', 'time', 'time'), one('chatMarks', 'scroll'), item('chat:off', 'up', 'up'), one('chat:holdStart', 'hold'), one('edits:strip', 'edits')];
 const turnRows = (): Row[] => [{ ...one('accentTurnLines', 'turns'), sw: 'onoff', plain: true, noPic: true }];
 const marksRows = (): Row[] => [one('marks:on', 'marks')];
 const ctrlpRows = (): Row[] => [one('palette:chats', 'ctrlp')];
@@ -47,7 +48,7 @@ const effortRows = (): Row[] => {
 };
 const SEL: Record<string, string> = {
   'effort:look': '[data-pick="effort"]', 'chat:hint': '.ch-ta .hr-ph', 'chrow:off:attach': '.ch-attach', 'chrow:off:usage': '.ch-usage', 'chrow:off:mode': '.ch-mode', 'chat:shrinkRow': '[data-ch="shrink"]', 'chat:off:color': '.ch-usage', 'chat:worktree': '.ch-wt', 'chat:mic': '.ch-mic', 'chat:wtStrip': '.ch-wtstrip',
-  'chat:artifacts': '.ch-artifacts', 'quote:on': '.quote-bar', liveCmds: '.ch-io:has(pre.term)', 'chat:off:compact': '.st.compact', 'chat:off:notice': '.st.ch-notice', 'chat:off:time': '.ch-time', chatMarks: '.ch-marks', 'chat:off:up': '.ch-up', 'chat:holdStart': '.hr-hold', 'edits:strip': '.ch-edits',
+  'chat:artifacts': '.ch-artifacts', 'quote:on': '.quote-bar', liveCmds: '.ch-io:has(pre.term)', 'chat:off:compact': '.st.compact', 'chat:off:notice': '.st.ch-notice', 'chat:off:brief': '.sa-brief', 'chat:off:time': '.ch-time', chatMarks: '.ch-marks', 'chat:off:up': '.ch-up', 'chat:holdStart': '.hr-hold', 'edits:strip': '.ch-edits',
   'marks:on': '[data-dk-mark]:not(.mk-sign)', 'palette:chats': '.hr-pal ul',
 };
 const sel = (a: At) => (a.key === 'chrow:chips' ? `[data-pick="${CSS.escape(a.id!)}"]` : SEL[a.id ? `${a.key}:${a.id}` : a.key]);
@@ -92,6 +93,7 @@ const M = {
   cmd: () => cmdPic('npm test', 'Run the tests', '✓ login.test.ts (12)\n✓ form.test.ts (29)', true),
   comp: () => compactHtml('completed', 182000, 41000),
   note: () => noticeHtml('warning', 'You are close to your usage limit'),
+  brief: () => `<div class="ch-steps"><div class="st sa s-run"><div class="row"><span class="v">Agent</span><span class="o">Explore</span><span class="m">12s</span></div><div class="sa-now"><span class="nv">read</span><span class="no">src/login.ts</span></div>${briefHtml('Explore', 'Find where the login form posts and where the token is set. Say which runs first on a phone, and name the files and lines.')}</div></div>`,
   edits: () => `<div class="ch-edits">${editsBar('3 files', counts(24, 6))}</div>`,
   up: () => `<button type="button" class="ch-up">${icon('up')}</button>`,
   hold: () => `<div class="ch-ai hr-hold"><p>Here is the whole plan, from the first step.</p><p>1. Set the token before the form posts.</p><p>2. Test it on a small screen.</p></div>`,
@@ -106,6 +108,7 @@ function msgEx(k: string) {
   if (k === 'liveCmds') return chat('', M.ai('Let me run the tests.') + M.cmd());
   if (k === 'chat:off:compact') return chat('', M.ai('Here is what I found so far.') + M.comp());
   if (k === 'chat:off:notice') return chat('', M.ai('Let me run the tests.') + M.note());
+  if (k === 'chat:off:brief') return chat('', M.ai('I will have an agent look for it.') + M.brief());
   if (k === 'chat:off:time') return chat('', M.you() + M.timed('The form posts before the token is set.'));
   if (k === 'chat:off:up') return chat('', M.you() + M.ai('The form posts before the token is set.') + M.you('Can you fix it?'), M.marks() + M.up());
   if (k === 'chat:holdStart') return chat('', M.hold(), M.more());

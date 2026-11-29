@@ -5,7 +5,7 @@ import { tell } from '../base/notify.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
 import { runTime } from '../base/words.ts';
-import { chipsOf, nameOf as subName } from './subagents.ts';
+import { briefHtml, chipsOf, nameOf as subName } from './subagents.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
 import type { Sizes } from '../base/measure.ts';
@@ -76,6 +76,16 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
       queueMicrotask(() => showSub(s.id));
     }
     return el;
+  }
+  function brief(id: string, text: string) {
+    const s = subs.all.get(id), el = lanes.get(id);
+    if (!s || !el) return false;
+    el.querySelector('.sa-brief')?.remove();
+    el.querySelector('.sa-now')!.insertAdjacentHTML('afterend', briefHtml(subName(s), s.prompt || text));
+    const box = el.querySelector<HTMLElement>('.sa-brief')!, b = box.querySelector<HTMLButtonElement>('[data-sa-brief]')!, t = box.querySelector<HTMLElement>('.t')!;
+    b.addEventListener('click', () => (b.textContent = box.classList.toggle('open') ? 'show less' : 'show all'));
+    requestAnimationFrame(() => t.clientHeight && (b.hidden = t.scrollHeight <= t.clientHeight));
+    return true;
   }
   const lastUnder = new Map<string, Line>();
   function callRow(id: string) {
@@ -214,5 +224,5 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   function clickRow(b: HTMLElement, e: MouseEvent) {
     return sideOn() ? openSub!(b.parentElement!.dataset.sa!, e.detail > 1) : subsChat() ? openLane(b.parentElement!.dataset.sa!) : foldLane(b.parentElement as Line);
   }
-  return { lane, runUpdate, subUpdate, lanesRun, showSub, hideSub, clickRow, seeing: () => !!seeing, want: (id: string) => (lanes.has(id) ? showSub(id) : (wantSub = id)) };
+  return { lane, brief, runUpdate, subUpdate, lanesRun, showSub, hideSub, clickRow, seeing: () => !!seeing, want: (id: string) => (lanes.has(id) ? showSub(id) : (wantSub = id)) };
 }

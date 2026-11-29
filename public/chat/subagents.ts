@@ -1,3 +1,5 @@
+import { esc } from '../base/util.ts';
+
 interface ToolUpdate {
   toolCallId?: string;
   kind?: string;
@@ -150,6 +152,7 @@ export function cdOf(command: unknown) {
 export const runName = (r: Run) => r.input.description || cdOf(r.input.command).cmd || r.title || 'command';
 
 export const nameOf = (s: Sub) => s.name || s.title || 'subagent';
+export const briefHtml = (name: string, text: string) => `<div class="sa-brief"><span class="k"><b>to ${esc(name)}</b><button type="button" data-sa-brief title="The whole brief\nShows or folds everything the chat told this agent when it started it.">show all</button></span><div class="t">${esc(text)}</div></div>`;
 const FAMILY = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/;
 export const modelName = (id: unknown) => {
   const m = typeof id === 'string' && id.match(FAMILY);
