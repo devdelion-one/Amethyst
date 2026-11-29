@@ -3,7 +3,7 @@ import path from 'path';
 import { blobs, g, key, must, nameOfChat, ready, remember, REVIEW_MODES, serial, storeOf, unapply, write, z } from './checkpoints.ts';
 import type { Entry, PointChat, RevFile, Store } from './checkpoints.ts';
 import { lineCount } from '../../public/base/linediff.ts';
-import { replaceSync } from '../base/util.ts';
+import { replaceSync, unBom } from '../base/util.ts';
 import { HttpError } from '../base/routes.ts';
 
 interface Row {
@@ -179,8 +179,8 @@ async function save(c: PointChat, r: string, text: string, mtime: number) {
     if (!st) throw new HttpError(404, `${r} is gone from the disk`);
     if (Number.isFinite(mtime) && Math.abs(st.mtimeMs - mtime) >= 2) throw new HttpError(409, `${r} changed on disk after Review read it, so nothing was rejected. Review now shows the file as it is.`);
     const now = disk(s, r);
-    const bom = now && now[0] === 0xef && now[1] === 0xbb && now[2] === 0xbf ? '﻿' : '';
-    replaceSync(abs, bom + eol(text.replace(/^﻿/, ''), now), { tmp: `${abs}.amethyst-${Date.now().toString(36)}` });
+    const bom = now && now[0] === 0xef && now[1] === 0xbb && now[2] === 0xbf ? '\ufeff' : '';
+    replaceSync(abs, bom + eol(unBom(text), now), { tmp: `${abs}.amethyst-${Date.now().toString(36)}` });
     return { ok: true, mtime: fs.statSync(abs).mtimeMs };
   });
 }

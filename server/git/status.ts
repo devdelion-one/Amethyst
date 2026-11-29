@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { WIN } from '../base/util.ts';
+import { within } from '../base/paths.ts';
 import { HttpError } from '../base/routes.ts';
 import { git, must, why, placeOf, forgetPlace, guardsAt } from '../base/gitcli.ts';
 import type { Place } from '../base/gitcli.ts';
@@ -142,10 +142,8 @@ const drop = (cwd: string) => {
   known.delete(cwd);
   gens.set(cwd, genOf(cwd) + 1);
 };
-const low = (p: string) => (WIN ? p.toLowerCase() : p);
 function dropBelow(cwd: string) {
-  const under = low(cwd + path.sep);
-  for (const k of [...known.keys()]) if (k !== cwd && low(k).startsWith(under)) drop(k);
+  for (const k of [...known.keys()]) if (k !== cwd && within(k, cwd)) drop(k);
 }
 function read(cwd: string, fetch = false) {
   let p = running.get(cwd);

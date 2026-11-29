@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { stripTypeScriptTypes } from 'module';
 import { HttpError } from './routes.ts';
+import { isImage, MIME, mimeOf, VIEW_IMAGES } from './mime.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 const fsp = fs.promises;
@@ -12,8 +13,6 @@ const ENTRY = '/app/main.ts';
 const PAGE_ENTRY: Record<string, string> = { '/app.html': '/app/main.ts', '/qterm.html': '/terminal/qtermpage.ts' };
 const isPackaged = () => process.env.AMETHYST_PACKAGED === '1';
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.ico': 'image/x-icon' };
-const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.svg']);
 export class Raw {
   body: Uint8Array;
   head: Record<string, string>;
@@ -23,7 +22,7 @@ export class Raw {
   }
 }
 export const raw = (body: Uint8Array, file: string, csp: string, { type = 'application/octet-stream', ...head }: Record<string, string> = {}) =>
-  new Raw(body, { 'content-type': (IMAGE.has(path.extname(file).toLowerCase()) && TYPES[path.extname(file).toLowerCase()]) || type, 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', ...head });
+  new Raw(body, { 'content-type': (isImage(file, VIEW_IMAGES) && mimeOf(file)) || type, 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', ...head });
 const SAFE = {
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src http: https: file:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff',
@@ -129,13 +128,13 @@ export async function serveStatic(pathname: string, req: IncomingMessage, res: S
       body = ts ? await stripped(file, s) : await fsp.readFile(file);
       if (!ts) rawCache.set(file, body as Buffer);
     }
-    res.writeHead(200, { ...SAFE, 'content-type': (ts ? 'text/javascript' : TYPES[ext] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': cc, etag });
+    res.writeHead(200, { ...SAFE, 'content-type': (ts ? 'text/javascript' : MIME[ext] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': cc, etag });
     return res.end(body);
   }
   const s = await fsp.stat(file);
   const built = entry ? await entryPage(file, s, entry, page) : null;
   const etag = `W/"${built ? crypto.createHash('sha1').update(built.tag).digest('base64url').slice(0, 20) : tagOf(s)}"`;
-  const head = { ...SAFE, 'content-type': (ts ? 'text/javascript' : TYPES[ext] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache', etag };
+  const head = { ...SAFE, 'content-type': (ts ? 'text/javascript' : MIME[ext] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache', etag };
   if (req.headers['if-none-match'] === etag) {
     res.writeHead(304, { ...SAFE, 'cache-control': 'no-cache', etag });
     return res.end();

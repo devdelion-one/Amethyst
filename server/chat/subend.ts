@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
-import { fileSteps, json, reportOf } from './subfile.ts';
+import { fileSteps, reportOf } from './subfile.ts';
+import { readJson } from '../base/util.ts';
 import type { Tail } from './subfile.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
 
@@ -52,7 +53,7 @@ function find(dirs: (string | null)[], ids: Set<string>) {
   const got = new Map<string, string>();
   for (const d of dirs) {
     for (const m of metasIn(d)) {
-      const id = json(m)?.toolUseId;
+      const id = readJson(m, null)?.toolUseId;
       if (typeof id === 'string' && ids.has(id) && !got.has(id)) got.set(id, m);
     }
     if (got.size === ids.size) break;
@@ -60,7 +61,7 @@ function find(dirs: (string | null)[], ids: Set<string>) {
   return got;
 }
 function ended(meta: string): End | null {
-  const m = json(meta);
+  const m = readJson(meta, null);
   return m?.finished ? 'done' : m?.stoppedByUser ? 'stopped' : null;
 }
 function close(b: Bg, end: End): AgentUpdate {

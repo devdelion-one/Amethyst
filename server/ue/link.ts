@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 interface Node {
   id: number;
@@ -135,7 +136,7 @@ async function find(dir: string, wait = 2500, pid?: number) {
   for (const end = Date.now() + wait; ; ) {
     const n = nodeOf(dir, pid);
     if (n || Date.now() >= end) return n;
-    await new Promise((r) => setTimeout(r, 100));
+    await sleep(100);
   }
 }
 
@@ -239,7 +240,7 @@ async function execConsole(dir: string, logPath: string, cmd: string, { ms = 15e
     const chunk = await readFromOffset(logPath, offset);
     lines = sliceSentinels(chunk, start, end);
     if (lines !== null) break;
-    await new Promise((res) => setTimeout(res, 50));
+    await sleep(50);
   }
   const out = lines || [];
   return { success: r.success, lines: out, raw: out.join('\n'), output: r.output, result: r.result };

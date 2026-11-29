@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
+import { readJson } from '../base/util.ts';
 
 const EVERY = 1000;
 const GIVE_UP = 120000;
@@ -27,13 +28,7 @@ interface SubChat {
 const of = (c: SubChat): Sub => (c.submodel ||= { want: new Map(), seen: new Set(), timer: null });
 const dirOf = (c: SubChat) => (c.cwd && c.sessionId ? path.join(transcriptsDir(c.cwd), c.sessionId, 'subagents') : null);
 
-function json(file: string) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
+const json = (file: string) => readJson(file, null);
 function firstModel(file: string) {
   let fd: number | null = null;
   try {

@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { dataDir } from '../base/datadir.ts';
+import { WIN } from '../base/paths.ts';
+import { readJson } from '../base/util.ts';
 
 export interface Bp {
   file: string;
@@ -12,7 +14,6 @@ export interface Bp {
 }
 
 const FILE = 'breakpoints.json';
-const WIN = process.platform === 'win32';
 export const fold = (p: string) => {
   const s = path.resolve(p).replace(/\\/g, '/');
   return WIN ? s.toLowerCase() : s;
@@ -34,11 +35,8 @@ const clean = (b: any): Bp | null => {
 export function readBps(root: string): Bp[] {
   const k = fold(root);
   if (cache.has(k)) return cache.get(k)!;
-  let list: Bp[] = [];
-  try {
-    const j = JSON.parse(fs.readFileSync(path.join(dataDir(root), FILE), 'utf8'));
-    list = (Array.isArray(j?.list) ? j.list : []).map(clean).filter(Boolean) as Bp[];
-  } catch {}
+  const j = readJson(path.join(dataDir(root), FILE), null);
+  const list = (Array.isArray(j?.list) ? j.list : []).map(clean).filter(Boolean) as Bp[];
   cache.set(k, list);
   return list;
 }

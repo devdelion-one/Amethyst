@@ -1,8 +1,9 @@
 import os from 'os';
 import inspector from 'inspector';
-import { execFile } from 'child_process';
 import { monitorEventLoopDelay } from 'perf_hooks';
 import type { ServerResponse } from 'http';
+import { ps } from './ps.ts';
+import { unBom } from './util.ts';
 
 type Read = { p: number; n: string; c: number; m: number; io: number; ts: number };
 type Row = { pid: number; name: string; cpu: number; mb: number; io: number };
@@ -112,12 +113,12 @@ export function startHitch() {
       next?.();
     };
     if (process.platform !== 'win32') return finish({ t, why, disk: null, rows: [], error: 'not sampled on this system' });
-    execFile('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', ENCODED], { windowsHide: true, timeout: 8000, maxBuffer: 16 << 20 }, (err, out) => {
+    ps(ENCODED, { encoded: true, timeout: 8000, maxBuffer: 16 << 20 }).then((r) => {
       try {
-        const j = JSON.parse(String(out).replace(/^﻿/, ''));
+        const j = JSON.parse(unBom(r.out));
         finish({ t, why, disk: j.idle == null ? null : Math.max(0, Math.round(100 - j.idle)), rows: busiest([].concat(j.a || []), [].concat(j.b || []), os.cpus().length) });
       } catch {
-        finish({ t, why, disk: null, rows: [], error: err ? String(err.message).slice(0, 200) : 'unreadable answer' });
+        finish({ t, why, disk: null, rows: [], error: r.ok ? 'unreadable answer' : r.why.slice(0, 200) });
       }
     });
   }

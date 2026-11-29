@@ -5,7 +5,16 @@ import { spawn } from 'child_process';
 import { HttpError } from '../base/routes.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
-import { inside, projectPlugins } from './make.ts';
+import { projectPlugins } from './make.ts';
+import { samePath, within } from '../base/paths.ts';
+import { killTree } from '../base/proc.ts';
+import type { ChildProcess } from 'child_process';
+
+const running = new Set<ChildProcess>();
+export const stopAll = () => {
+  for (const c of running) killTree(c, { sync: true });
+  running.clear();
+};
 
 type ProjectRef = { id: string; name: string; path: string };
 export type FindProject = (name: string) => ProjectRef | null;
@@ -38,14 +47,11 @@ const ID = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SEG = /^[A-Za-z0-9_.-]+$/;
 const CLS = /^[A-Za-z_][A-Za-z0-9_./]*$/;
 const CTRL = /[\x00-\x1f\x7f]/;
-const WIN = process.platform === 'win32';
 const MAX_PATH_LEN = 260;
 const MAX_TIMEOUT = 600;
 const DEFAULT_LIVE_TIMEOUT = 120;
 const DEFAULT_HEADLESS_TIMEOUT = 300;
 const OPS = new Set<AssetOp>(['deps', 'migrate', 'move', 'props', 'new']);
-
-const sameDir = (a: string, b: string) => (WIN ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b));
 
 function asList(v: unknown): string[] {
   if (Array.isArray(v)) return v.map((x) => String(x ?? '').trim()).filter(Boolean);
@@ -246,11 +252,11 @@ async function runHeadless(uprojectPath: string, engineDir: string, reqPath: str
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, AMETHYST_ASSET_REQ: reqPath, AMETHYST_ASSET_RES: resPath },
     });
+    running.add(child);
+    child.once('exit', () => running.delete(child));
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        child.kill();
-      } catch {}
+      killTree(child);
     }, timeoutMs);
     child.stderr?.on('data', (d) => {
       if (stderr.length < 8000) stderr += String(d);
@@ -321,7 +327,7 @@ async function runMigrate(f: FoundLike, req: ParsedRequest) {
   const srcProjDir = path.dirname(f.path);
   const dest = req.destProject!;
   const destProjDir = path.resolve(dest.path);
-  if (sameDir(srcProjDir, destProjDir)) throw new HttpError(400, 'source and destination projects must be different');
+  if (samePath(srcProjDir, destProjDir)) throw new HttpError(400, 'source and destination projects must be different');
   const destUproject = await findUprojectIn(destProjDir);
   if (!destUproject) throw new HttpError(400, `destination project "${dest.name}" has no .uproject file`);
 
@@ -364,14 +370,14 @@ async function runMigrate(f: FoundLike, req: ParsedRequest) {
   for (const item of files) {
     const pkg = validatePkgPath(item.package);
     const srcFile = path.resolve(String(item.file || ''));
-    if (!inside(srcProjDir, srcFile)) throw new HttpError(400, `refused source file outside project: ${srcFile}`);
+    if (!within(srcFile, srcProjDir)) throw new HttpError(400, `refused source file outside project: ${srcFile}`);
     if (!fs.existsSync(srcFile)) throw new HttpError(404, `source asset file not found on disk: ${srcFile}`);
     const rest = pkg.slice(1).split('/').slice(1);
     const ext = path.extname(srcFile) || '.uasset';
     if (!/^\.(uasset|umap)$/i.test(ext)) throw new HttpError(400, `unexpected asset file extension "${ext}" for ${pkg}`);
     const relSegs = [...destSubSegs, ...rest];
     const destFile = path.resolve(destBaseDir, ...relSegs) + ext;
-    if (!inside(destBaseDir, destFile)) throw new HttpError(400, `refused destination path outside Content/: ${destFile}`);
+    if (!within(destFile, destBaseDir)) throw new HttpError(400, `refused destination path outside Content/: ${destFile}`);
     const destPkg = `${destPkgMount}/${relSegs.join('/')}`;
     plan.push({ pkg, destPkg, srcFile, destFile });
   }

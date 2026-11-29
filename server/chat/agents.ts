@@ -36,11 +36,15 @@ import type { StartFrom } from '../base/worktrees.ts';
 import * as accts from '../base/accounts.ts';
 import type { Account, Share } from '../base/accounts.ts';
 import { memoryFile } from './memoryfiles.ts';
-import type { ChildProcess, ChildProcessWithoutNullStreams } from 'child_process';
+import type { ChildProcessWithoutNullStreams } from 'child_process';
 import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
-import { firstLine, replaceSync, stamp, TAIL, WIN } from '../base/util.ts';
+import { firstLine, readJson, replaceSync, stamp, TAIL } from '../base/util.ts';
+import { overlaps, samePath, within, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/routes.ts';
 import { dataDir } from '../base/datadir.ts';
+import { killTree } from '../base/proc.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
 
 interface AgentDef {
   name: string;
@@ -380,13 +384,7 @@ const METHODS: Record<string, { label: string; login?: string }> = {
   vertex: { label: 'Google Cloud' },
   foundry: { label: 'Microsoft Foundry' },
 };
-const readAuth = (): AuthCfg => {
-  try {
-    return JSON.parse(fs.readFileSync(authFile!, 'utf8'));
-  } catch {
-    return {};
-  }
-};
+const readAuth = (): AuthCfg => readJson(authFile!, {});
 function saveAuth(obj: AuthCfg) {
   modelLists.clear();
   replaceSync(authFile!, JSON.stringify(obj), { mode: 0o600 });
@@ -657,7 +655,7 @@ async function agySeen(c: Chat, s: any) {
   if (typeof tier === 'string' && tier) agyNote(c.agyAcc, () => ({ tier }));
   if (acc ? !AGY_GOOGLE.has(acc.method) : agyWay().method) return;
   for (const ms of [0, 1e3, 5e3, 30e3]) {
-    if (ms) await new Promise((r) => setTimeout(r, ms).unref?.());
+    if (ms) await sleep(ms, undefined, { ref: false });
     const email = await agyEmail(c);
     if (email) return agyNote(c.agyAcc, (x) => (x.email === email ? {} : { email, ...(x.email ? { tokens: 0, tokenLog: [] } : {}) }));
   }
@@ -1004,7 +1002,7 @@ async function entryOf(a: AgentDef) {
   const at = a.adapter.lastIndexOf('@'), name = a.adapter.slice(0, at);
   const pkg = path.join(dir, '_npx', crypto.createHash('sha512').update(a.adapter).digest('hex').slice(0, 16), 'node_modules', ...name.split('/'));
   try {
-    const p = JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8'));
+    const p = readJson(path.join(pkg, 'package.json'), null);
     const bin = typeof p.bin === 'string' ? p.bin : Object.values(p.bin || {})[0];
     const entry = bin && path.join(pkg, bin);
     return p.version === a.adapter.slice(at + 1) && fs.existsSync(entry) ? entry : null;
@@ -1554,11 +1552,6 @@ function stop(c: Chat, why: string) {
     if (c.kept) chatlog.forget(c.id);
   }, KEEP);
 }
-function killTree(p: ChildProcess | null | undefined) {
-  if (!p || p.exitCode != null) return;
-  if (WIN) exec(`taskkill /pid ${p.pid} /T /F`, { windowsHide: true }, () => {});
-  else p.kill('SIGTERM');
-}
 
 async function boot(c: Chat, a: AgentDef, how: How | null) {
   const entry = await entryOf(a);
@@ -1852,13 +1845,13 @@ async function intoWorktree(c: Chat, start: StartFrom = {}) {
   emit(c, { type: 'worktree', wt });
 }
 async function touchedIn(dir: string) {
-  const d = path.resolve(dir), low = (p: string) => (WIN ? p.toLowerCase() : p), under = low(d + path.sep);
+  const d = path.resolve(dir);
   const out: { id: string; title: string; working: boolean; files: string[] }[] = [];
   for (const c of chats.values()) {
     if (c.ended) continue;
     const abs = await review.touched(c).catch(() => null);
-    const files = (abs || []).filter((p) => low(p).startsWith(under)).map((p) => path.relative(d, p).replace(/\\/g, '/'));
-    const mine = !c.wt?.path && (low(path.resolve(c.cwd)) === low(d) || low(path.resolve(c.cwd)).startsWith(under) || under.startsWith(low(path.resolve(c.cwd)) + path.sep));
+    const files = (abs || []).filter((p) => within(p, d) && !samePath(p, d)).map((p) => path.relative(d, p).replace(/\\/g, '/'));
+    const mine = !c.wt?.path && overlaps(c.cwd, d);
     if (!files.length && !(mine && c.busy)) continue;
     out.push({ id: c.id, title: (live.get(c.id) as { title?: string } | undefined)?.title || '', working: mine && c.busy, files });
   }
@@ -1866,8 +1859,8 @@ async function touchedIn(dir: string) {
 }
 
 async function napIn(dir: string) {
-  const d = path.resolve(dir), low = (p: string) => (WIN ? p.toLowerCase() : p);
-  const inside = (p: string) => !!p && (low(path.resolve(p)) === low(d) || low(path.resolve(p)).startsWith(low(d) + path.sep));
+  const d = path.resolve(dir);
+  const inside = (p: string) => !!p && within(p, d);
   const waits: Promise<unknown>[] = [];
   for (const c of chats.values()) {
     if (c.ended || c.asleep || !inside(c.cwd)) continue;
@@ -1992,11 +1985,9 @@ function giveTo(c: Chat, am = 1) {
 const IMAGE_DIR = '.amethyst/images';
 const imageFile = (cwd: string, rel: string) => path.join(dataDir(cwd), 'images', path.basename(rel));
 const handoffFile = (c: Chat, name: string) => path.join(dataDir(home(c)), 'handoffs', name);
-const IMAGE_EXT: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
-const MIME_OF: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 const MAX_IMAGE = 5 * 1024 * 1024, MAX_IMAGES = 6, MAX_ALL = 12 * 1024 * 1024;
 function storeImage(cwd: string, im: any): ChatImage {
-  const ext = IMAGE_EXT[im?.mimeType];
+  const ext = extOfMime(im?.mimeType);
   if (!ext || typeof im.data !== 'string') throw new HttpError(400, 'images: png, jpeg, gif or webp only');
   const buf = Buffer.from(im.data, 'base64');
   if (buf.length > MAX_IMAGE) throw new HttpError(413, 'an image is bigger than 5 MB');
@@ -2015,7 +2006,7 @@ function saveImages(c: Chat, images: any): ChatImage[] {
   const out: ChatImage[] = [];
   for (const im of images) {
     const file = typeof im?.path === 'string' && IMAGE_REL.test(im.path) ? imageFile(home(c), im.path) : null;
-    if (file && fs.existsSync(file)) out.push({ path: im.path, mimeType: MIME_OF[path.extname(file).toLowerCase()], data: fs.readFileSync(file).toString('base64') });
+    if (file && fs.existsSync(file)) out.push({ path: im.path, mimeType: (isImage(file, CHAT_IMAGES) ? mimeOf(file) : undefined) as string, data: fs.readFileSync(file).toString('base64') });
     else if (typeof im?.data === 'string') out.push(storeImage(home(c), im));
   }
   if (out.reduce((n, r) => n + (r.data.length * 3) / 4, 0) > MAX_ALL) throw new HttpError(413, 'these images are more than 12 MB together');
@@ -2454,7 +2445,7 @@ async function pointed<T>(fn: () => Promise<T>) {
   }
 }
 function otherBusy(c: Chat, what: string) {
-  const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && points.overlaps(x.cwd, c.cwd));
+  const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
   if (other) throw new HttpError(409, `${live.get(other.id)?.title || 'Another chat'} is working in this folder. ${what === 'keep' ? 'Keep' : 'Reject'} waits until it's done.`);
 }
 
@@ -2465,8 +2456,7 @@ function askCodex() {
     const said: any = {};
     const done = () => {
       clearTimeout(late);
-      if (WIN) exec(`taskkill /pid ${p.pid} /T /F`, { windowsHide: true }, () => {});
-      else p.kill('SIGTERM');
+      killTree(p);
       resolve(said);
     };
     const late = setTimeout(done, 15e3);
@@ -2536,7 +2526,7 @@ function askClaude(how: How) {
     const p = spawn(script ? process.execPath : file, script ? [file, ...args] : args, { cwd: os.homedir(), env: envFor(how), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     const done = (said: any) => {
       clearTimeout(late);
-      p.kill();
+      killTree(p);
       resolve(said);
     };
     const late = setTimeout(() => done(null), 15e3);
@@ -2716,7 +2706,7 @@ const ROUTES: Routes = {
           const limits = await claudeLimits(id, 0, am);
           if (windowRuns(limits)) return { limits };
           if (Date.now() >= until) return { limits, late: true };
-          await new Promise((r) => setTimeout(r, 2e3));
+          await sleep(2e3);
         }
       })();
       wakes.set(id, run);
@@ -3021,7 +3011,7 @@ const ROUTES: Routes = {
   },
   'POST /api/agent/rewind': async ({ id, messageId }) => {
     const c = chatOf(id);
-    const busy = [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && points.overlaps(x.cwd, c.cwd)).map((x) => live.get(x.id)?.title || 'another chat');
+    const busy = [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd)).map((x) => live.get(x.id)?.title || 'another chat');
     try {
       return { busy, worktree: !!(c.wt && !c.wt.gone), ...(await points.plan(c, typeof messageId === 'string' ? messageId : null)) };
     } catch (e: any) {
@@ -3031,7 +3021,7 @@ const ROUTES: Routes = {
   'POST /api/agent/rewind/files': async ({ id, token, picks }) => {
     const c = chatOf(id);
     if (c.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
-    const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && points.overlaps(x.cwd, c.cwd));
+    const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
     if (other) {
       const who = live.get(other.id)?.title;
       throw new HttpError(409, `${who ? `Another chat (“${who}”)` : 'Another chat'} is working in this folder: the files stay as they are. Wait for it or stop it, then go back.`);

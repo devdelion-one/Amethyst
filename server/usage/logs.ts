@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { claudeDirs, codexDir, copilotDir } from '../base/agentdirs.ts';
-import { replace, WIN } from '../base/util.ts';
+import { readJson, replace } from '../base/util.ts';
+import { WIN } from '../base/paths.ts';
 import type { Sums } from './prices.ts';
 
 export const AGENTS = ['Claude Code', 'Codex', 'Copilot'] as const;
@@ -90,10 +91,7 @@ export function reader(o: Opts) {
   function load() {
     if (loaded) return;
     loaded = true;
-    let s: Saved | null = null;
-    try {
-      s = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    } catch {}
+    const s = readJson<Saved | null>(cacheFile, null);
     if (!s || s.v !== VERSION) return;
     files = s.files || {};
     folders = s.folders || [];

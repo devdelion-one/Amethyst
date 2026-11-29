@@ -5,6 +5,8 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { HttpError } from '../base/routes.ts';
 import type { Routes } from '../../public/base/types.ts';
+import { WIN } from '../base/paths.ts';
+import { readJson } from '../base/util.ts';
 
 interface Source {
   url: string;
@@ -18,7 +20,6 @@ interface Sources {
   live: { bin: Source | null; model: Source; exe?: string; server?: string };
 }
 
-const WIN = process.platform === 'win32';
 const RELEASE = 'b5907';
 const GH = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}`;
 const HF = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
@@ -73,20 +74,10 @@ function sizeOf(dir: string): number {
 }
 
 function programHere(src: Sources) {
-  try {
-    const mark = JSON.parse(fs.readFileSync(path.join(binDir(), MARK), 'utf8'));
-    return mark.sha256 === src.bin?.sha256 && mark.version === PROGRAM_VERSION && fs.existsSync(path.join(binDir(), EXE));
-  } catch {
-    return false;
-  }
+  const mark = readJson(path.join(binDir(), MARK), null);
+  return !!mark && mark.sha256 === src.bin?.sha256 && mark.version === PROGRAM_VERSION && fs.existsSync(path.join(binDir(), EXE));
 }
-const markOk = (file: string, sha?: string) => {
-  try {
-    return !!sha && JSON.parse(fs.readFileSync(file, 'utf8')).sha256 === sha;
-  } catch {
-    return false;
-  }
-};
+const markOk = (file: string, sha?: string) => !!sha && readJson(file, null)?.sha256 === sha;
 const liveProgramHere = (src: Sources) => markOk(path.join(liveDir(), 'bin', MARK), src.live.bin?.sha256) && fs.existsSync(path.join(liveDir(), 'bin', LIVE_EXE));
 const liveModelHere = (src: Sources) => markOk(path.join(liveModelDir(), MARK), src.live.model.sha256);
 

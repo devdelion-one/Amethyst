@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
-import { WIN } from '../base/util.ts';
+import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/routes.ts';
 import os from 'os';
 import { git, gitLong, must, placeOf, forgetPlace } from '../base/gitcli.ts';

@@ -1,7 +1,9 @@
 import { spawn } from 'child_process';
+import { killTree } from '../base/proc.ts';
 import crypto from 'crypto';
 import net from 'net';
 import os from 'os';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export type AgyLimit = { label: string; mins: number; pct: number; resets: number };
 
@@ -41,7 +43,7 @@ function update(cmd: string, pre: string[], env: NodeJS.ProcessEnv) {
   updating = true;
   const p = spawn(cmd, [...pre, 'update'], { cwd: os.homedir(), env, windowsHide: true, stdio: 'ignore' });
   const done = (ok: boolean) => ((updating = false), ok && (updated = Date.now()));
-  setTimeout(() => p.kill(), 120e3).unref();
+  setTimeout(() => killTree(p), 120e3).unref();
   p.once('error', () => done(false));
   p.once('exit', (code) => done(code === 0));
 }
@@ -57,7 +59,7 @@ async function ask(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<
   try {
     const end = Date.now() + GIVE_UP;
     while (!gone && Date.now() < end) {
-      await new Promise((r) => setTimeout(r, EVERY));
+      await sleep(EVERY);
       const r = await fetch(`http://127.0.0.1:${port}${CALL}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'connect-protocol-version': '1', 'x-codeium-csrf-token': token },
@@ -72,6 +74,6 @@ async function ask(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<
     }
     return null;
   } finally {
-    if (!gone) hub.kill();
+    if (!gone) killTree(hub);
   }
 }

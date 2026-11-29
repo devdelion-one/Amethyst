@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { pathKey } from './paths.ts';
 
 type Summary = { id: string; cwd: string; at: number; dir: string };
 
@@ -10,7 +11,6 @@ const MAX_FILES = 300;
 const ID = /^[\w-]{8,80}$/;
 
 const home = () => process.env.MIND_COPILOT_HOME || process.env.COPILOT_HOME || path.join(os.homedir(), '.copilot');
-const key = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const texts = new Map<string, { at: number; text: string }>();
 
 function valueOf(yaml: string, name: string) {
@@ -82,8 +82,8 @@ function snipOf(text: string, words: string[]) {
 }
 
 export async function search(root: string, words: string[]) {
-  const here = key(root);
-  const mine = (await summaries()).filter((s) => key(s.cwd) === here).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
+  const here = pathKey(root);
+  const mine = (await summaries()).filter((s) => pathKey(s.cwd) === here).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
   const hits: { id: string; snip: string }[] = [];
   for (const s of mine) {
     const text = await textOf(s);

@@ -1,9 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
-import { execFile, execSync, spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
+import { killTree } from '../base/proc.ts';
 import { guard, HttpError } from '../base/routes.ts';
-import { replace } from '../base/util.ts';
+import { readJsonAsync, replace, unBom } from '../base/util.ts';
+import { samePath as sameDir, WIN } from '../base/paths.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import { network } from '../base/live.ts';
 import { specDocs, specs } from './specs.ts';
@@ -24,6 +26,7 @@ import { dataBase } from '../base/datadir.ts';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 import type { Routes } from '../../public/base/types.ts';
 import type { Config } from './debug.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 interface Engine {
   id: string;
@@ -79,7 +82,6 @@ interface Run {
 }
 type Out = (e: Record<string, unknown>) => void;
 
-const WIN = process.platform === 'win32';
 const ACTIONS = ['build', 'rebuild', 'clean', 'generate'];
 const MAX_LINES = 50000;
 const MAX_PROBLEMS = 5000;
@@ -128,12 +130,8 @@ const init = ({ dataDir, debugger: d, projects: p, findProject: fp }: { dataDir:
   link.init(path.dirname(dataBase()));
 };
 async function readAdded(): Promise<string[]> {
-  try {
-    const list = JSON.parse((await fs.promises.readFile(addedFile, 'utf8')).replace(/^﻿/, ''));
-    return Array.isArray(list) ? list.filter((d) => typeof d === 'string' && path.isAbsolute(d)) : [];
-  } catch {
-    return [];
-  }
+  const list = await readJsonAsync(addedFile, []);
+  return Array.isArray(list) ? list.filter((d) => typeof d === 'string' && path.isAbsolute(d)) : [];
 }
 async function writeAdded(list: string[]) {
   await fs.promises.mkdir(path.dirname(addedFile), { recursive: true });
@@ -142,12 +140,8 @@ async function writeAdded(list: string[]) {
 }
 type Ok = { project: string; engine: string };
 async function readOk(): Promise<Ok[]> {
-  try {
-    const list = JSON.parse((await fs.promises.readFile(okFile, 'utf8')).replace(/^\uFEFF/, ''));
-    return Array.isArray(list) ? list.filter((x) => typeof x?.project === 'string' && typeof x?.engine === 'string') : [];
-  } catch {
-    return [];
-  }
+  const list = await readJsonAsync(okFile, []);
+  return Array.isArray(list) ? list.filter((x) => typeof x?.project === 'string' && typeof x?.engine === 'string') : [];
 }
 let okWrite: Promise<unknown> = Promise.resolve();
 const changeOk = (change: (list: Ok[]) => Ok[]) => {
@@ -159,14 +153,9 @@ const changeOk = (change: (list: Ok[]) => Ok[]) => {
   return next;
 };
 async function versionOf(dir: string) {
-  try {
-    const v = JSON.parse((await fs.promises.readFile(path.join(dir, 'Engine', 'Build', 'Build.version'), 'utf8')).replace(/^﻿/, ''));
-    return Number.isInteger(v?.MajorVersion) && Number.isInteger(v?.MinorVersion) ? `${v.MajorVersion}.${v.MinorVersion}` : '';
-  } catch {
-    return '';
-  }
+  const v = await readJsonAsync(path.join(dir, 'Engine', 'Build', 'Build.version'), null);
+  return Number.isInteger(v?.MajorVersion) && Number.isInteger(v?.MinorVersion) ? `${v.MajorVersion}.${v.MinorVersion}` : '';
 }
-const sameDir = (a: string, b: string) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
 
 let known: Engine[] | null = null;
 async function engines(again = false): Promise<Engine[]> {
@@ -196,13 +185,12 @@ async function engines(again = false): Promise<Engine[]> {
     const m = /^\s+InstalledDirectory\s+REG_\w+\s+(.+)$/.exec(l);
     if (m && /^5\.\d+$/.test(key)) add(key, m[1], 'launcher');
   }
-  try {
-    const dat = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat');
-    for (const it of JSON.parse(await fs.promises.readFile(dat, 'utf8')).InstallationList || []) {
-      const v = /^UE_(5\.\d+)$/.exec(it.AppName || '')?.[1];
-      if (v) add(v, it.InstallLocation, 'launcher');
-    }
-  } catch {}
+  const dat = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat');
+  const installed = (await readJsonAsync(dat, null))?.InstallationList;
+  for (const it of Array.isArray(installed) ? installed : []) {
+    const v = /^UE_(5\.\d+)$/.exec(it?.AppName || '')?.[1];
+    if (v) add(v, it.InstallLocation, 'launcher');
+  }
   for (const l of (await regQuery(['HKCU\\Software\\Epic Games\\Unreal Engine\\Builds'])).split(/\r?\n/)) {
     const m = /^\s+(\S+)\s+REG_\w+\s+(.+)$/.exec(l);
     if (m) add(m[1], m[2], 'source');
@@ -243,7 +231,7 @@ async function find(root: string | null, { uproject = '', engine = '' }: { uproj
   Object.assign(r, { uproject: rel.replace(/\\/g, '/'), path: full, name: path.basename(rel).replace(/\.uproject$/i, '') });
   let json: any;
   try {
-    json = JSON.parse((await fs.promises.readFile(full, 'utf8')).replace(/^\uFEFF/, ''));
+    json = JSON.parse(unBom(await fs.promises.readFile(full, 'utf8')));
   } catch (e) {
     return { ...r, why: (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'bad-json', detail: (e as NodeJS.ErrnoException).code === 'ENOENT' ? '' : (e as Error).message };
   }
@@ -542,7 +530,6 @@ async function liveCoding(root: string | null, body: any = {}) {
   return { ok: run.state === 'ok', run: pub(run), problems: run.problems };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function restart(root: string | null, body: any = {}) {
   if (!root) throw new HttpError(400, 'a restart runs inside a project');
@@ -613,22 +600,6 @@ async function restart(root: string | null, body: any = {}) {
   return { ok: run.state === 'ok', run: pub(run), problems: run.problems };
 }
 
-function killTree(child: ChildProcessWithoutNullStreams | null, sync = false) {
-  if (!child?.pid) return;
-  if (!WIN) {
-    try {
-      child.kill();
-    } catch {}
-    return;
-  }
-  const cmd = `taskkill /pid ${child.pid} /T /F`;
-  if (sync) {
-    try {
-      execSync(cmd, { stdio: 'ignore', windowsHide: true });
-    } catch {}
-  } else execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
-}
-
 function cancel(root: string | null) {
   const k = keyOf(root || ''), run = runs.get(k);
   reopen.delete(k);
@@ -640,9 +611,10 @@ function cancel(root: string | null) {
 }
 
 function stopAll() {
-  for (const run of runs.values()) if (run.child) killTree(run.child, true);
+  for (const run of runs.values()) if (run.child) killTree(run.child, { sync: true });
   editor.stopAll();
   stopUht();
+  assets.stopAll();
 }
 
 async function headerTool(root: string | null, body: any = {}) {
@@ -797,7 +769,7 @@ async function readLog(root: string | null, { which, uproject, engine, category,
     const { size, mtimeMs } = await fh.stat();
     const from = Math.max(0, size - LOG_TAIL), buf = Buffer.alloc(size - from);
     await fh.read(buf, 0, buf.length, from);
-    return { path: file, text: buf.toString('utf8').replace(/^﻿/, ''), cut: from > 0, mtime: mtimeMs };
+    return { path: file, text: unBom(buf.toString('utf8')), cut: from > 0, mtime: mtimeMs };
   } finally {
     await fh.close();
   }

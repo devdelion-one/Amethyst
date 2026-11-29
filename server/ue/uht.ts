@@ -3,6 +3,7 @@ import path from 'path';
 import readline from 'readline';
 import { spawn } from 'child_process';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
+import { killTree } from '../base/proc.ts';
 import { checkUnreal } from '../../public/ue/check.ts';
 
 type Msg = { sev: string; file: string; line: number; col: number; code: string; text: string };
@@ -12,6 +13,7 @@ type Ctx = { key: string; root: string; uproject: string; engine: string; busy: 
 
 const SOON = 2000;
 const states = new Map<string, St>();
+const probes = new Set<ChildProcessWithoutNullStreams>();
 const ready = new Map<string, Promise<boolean>>();
 
 const stOf = (k: string) => {
@@ -60,8 +62,9 @@ function supported(engine: string, root: string) {
       child.stdout.on('data', (b) => (out += b));
       child.stderr.on('data', (b) => (out += b));
       child.on('error', () => done(false));
-      child.on('close', () => done(/-NoOutput\b/.test(out)));
-      setTimeout(() => child.kill(), 60000);
+      probes.add(child);
+      child.on('close', () => (probes.delete(child), done(/-NoOutput\b/.test(out))));
+      setTimeout(() => killTree(child), 60000);
     });
     ready.set(k, p);
   }
@@ -159,8 +162,10 @@ function uht(c: Ctx, { run: now = false, soon: later = false }: { run?: boolean;
 function stopUht() {
   for (const s of states.values()) {
     if (s.timer) clearTimeout(s.timer);
-    s.child?.kill();
+    killTree(s.child, { sync: true });
   }
+  for (const c of probes) killTree(c, { sync: true });
+  probes.clear();
 }
 
 export { uht, stopUht };

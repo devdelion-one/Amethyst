@@ -235,7 +235,7 @@ for (const f of files.filter((f) => !f.startsWith('public/'))) {
 }
 
 const OLD_NAME = /projectm[i]nd/i;
-const KEEP_OLD_NAME: Record<string, number> = { 'server.ts': 1, 'desktop/main.ts': 1 };
+const KEEP_OLD_NAME: Record<string, number> = { 'server/base/datadir.ts': 1, 'desktop/main.ts': 1, 'test/1202-server.test.ts': 2 };
 const ownText = ['package.json', 'desktop/package.json', ...files, ...fs.readdirSync(here('public')).filter((f) => /\.(html|css|svg)$/.test(f)).map((f) => 'public/' + f), ...(fs.existsSync(here('test')) ? fs.readdirSync(here('test')).map((f) => 'test/' + f) : [])];
 for (const f of ownText) {
   const lines = fs.readFileSync(here(f), 'utf8').split('\n').filter((l) => OLD_NAME.test(l)).length;

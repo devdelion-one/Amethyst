@@ -5,6 +5,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'worker_threads';
 import { declarations } from '../../public/ue/check.ts';
 import { members as readMembers } from '../../public/ue/members.ts';
 import type { Cls, Member, Read as Parsed, Val } from '../../public/ue/members.ts';
+import { readJsonAsync } from '../base/util.ts';
 
 const SKIP = new Set(['thirdparty', 'intermediate', 'binaries', 'saved', 'content', 'deriveddatacache', '.git', '.vs', 'node_modules']);
 const HEADER = /\.(h|hpp|hh|hxx|inl)$/i;
@@ -97,12 +98,8 @@ if (!isMainThread && workerData?.known) {
 }
 
 async function versionOf(dir: string) {
-  try {
-    const v = JSON.parse((await fs.promises.readFile(path.join(dir, 'Engine', 'Build', 'Build.version'), 'utf8')).replace(/^﻿/, ''));
-    return [v.MajorVersion, v.MinorVersion, v.PatchVersion].filter((x) => x != null).join('.') + (v.Changelist ? `-${v.Changelist}` : '');
-  } catch {
-    return '';
-  }
+  const v = await readJsonAsync(path.join(dir, 'Engine', 'Build', 'Build.version'), null);
+  return v ? [v.MajorVersion, v.MinorVersion, v.PatchVersion].filter((x) => x != null).join('.') + (v.Changelist ? `-${v.Changelist}` : '') : '';
 }
 
 function bucketsOf(names: Iterable<string>) {
@@ -142,7 +139,7 @@ async function engineOf(dir: string, rebuild = false): Promise<Engine> {
   const file = path.join(indexDir(), key + '.json');
   if (!rebuild) {
     try {
-      const saved = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+      const saved = await readJsonAsync(file, null);
       if (saved.format === FORMAT && saved.dir === dir) {
         e.built = saved.built;
         useList(e, saved.list);

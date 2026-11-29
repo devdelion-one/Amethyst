@@ -2,7 +2,7 @@ import path from 'path';
 import { placeOf } from '../base/gitcli.ts';
 import { tagOf } from '../base/worktrees.ts';
 import { HttpError } from '../base/routes.ts';
-import { WIN } from '../base/util.ts';
+import { within as inside, WIN } from '../base/paths.ts';
 import { AGENTS, reader } from './logs.ts';
 import { commitsOf } from './commits.ts';
 import { costOf } from './prices.ts';
@@ -27,10 +27,6 @@ export function init(o: Init) {
 }
 
 const keyOf = (p: string) => (WIN ? p.toLowerCase() : p);
-const inside = (a: string, b: string) => {
-  const r = path.relative(b, a);
-  return !r || (!r.startsWith('..') && !path.isAbsolute(r));
-};
 
 async function matcher(projects: string[], worktrees: string) {
   const roots = projects.map((p) => path.resolve(p));

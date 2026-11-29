@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
-import { WIN } from './util.ts';
+import { samePath, WIN } from './paths.ts';
 import { HttpError } from './routes.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug } from './branchnames.ts';
@@ -24,7 +24,6 @@ export type StartFrom = { from?: string; carry?: boolean };
 
 let worktreesHome = () => path.join(os.tmpdir(), 'amethyst-worktrees');
 const setHome = (fn: () => string) => (worktreesHome = fn);
-const samePath = (a: string, b: string) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
 const tagOf = (top: string) => crypto.createHash('sha1').update(WIN ? top.toLowerCase() : top).digest('hex').slice(0, 4);
 const countLines = (s: string) => s.split(/\r?\n/).filter(Boolean).length;
 

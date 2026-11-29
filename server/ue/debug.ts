@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
-import { within } from '../base/live.ts';
+import { within } from '../base/paths.ts';
+import { ps } from '../base/ps.ts';
+import { readJson } from '../base/util.ts';
 
 export interface Config {
   name: string;
@@ -79,10 +80,10 @@ const dbgName = (dll: string) => dll.replace(/\.(dll|exe)$/i, '').replace(/[-.]/
 function readTarget(projDir: string, target: string, config: string) {
   const bin = path.join(projDir, 'Binaries', 'Win64');
   const names = config === 'Development' ? [`${target}.target`] : [`${target}-Win64-${config}.target`];
-  for (const n of names)
-    try {
-      return JSON.parse(fs.readFileSync(path.join(bin, n), 'utf8').replace(/^﻿/, ''));
-    } catch {}
+  for (const n of names) {
+    const j = readJson(path.join(bin, n), null);
+    if (j) return j;
+  }
   return null;
 }
 
@@ -95,7 +96,7 @@ const expand = (s: string, engineDir: string, projDir: string) => path.resolve(s
 
 export function exeOf(pid: number): Promise<string> {
   if (process.platform !== 'win32' || !pid) return Promise.resolve('');
-  return new Promise((res) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue).Path`], { windowsHide: true, timeout: 10e3 }, (_e, out) => res(String(out || '').trim())));
+  return ps(`(Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue).Path`, { timeout: 10e3 }).then((r) => r.out.trim());
 }
 
 interface Want {

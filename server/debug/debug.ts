@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
 import { HttpError } from '../base/routes.ts';
 import { isUser } from '../base/user.ts';
 import * as runs from '../base/runs.ts';
@@ -11,6 +10,8 @@ import { adapterCommand, engineState, install, uninstall } from './engine.ts';
 import { absOf, fold, readBps, relOf, setFile, writeBps } from './store.ts';
 import type { Bp } from './store.ts';
 import { placeOf, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.ts';
+import { ps } from '../base/ps.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 type Ev = Record<string, unknown>;
 type Out = (e: Ev) => void;
@@ -419,9 +420,9 @@ function end(s: Session, code: number | null, why: string) {
 
 function findChild(s: Session) {
   if (process.platform !== 'win32' || !s.dap.pid() || process.env.MIND_FAKE_DAP) return;
-  const ps = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${s.dap.pid()}" | Where-Object { $_.Name -ne 'conhost.exe' } | Select-Object -First 1).ProcessId`;
-  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15e3 }, (_e, out) => {
-    const pid = Number(String(out || '').trim());
+  const script = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${s.dap.pid()}" | Where-Object { $_.Name -ne 'conhost.exe' } | Select-Object -First 1).ProcessId`;
+  ps(script, { timeout: 15e3 }).then(({ out }) => {
+    const pid = Number(out.trim());
     if (pid > 0 && !s.pid && s.state !== 'ended') {
       s.pid = pid;
       tellState(s);
@@ -430,7 +431,7 @@ function findChild(s: Session) {
 }
 
 async function settleAttach(s: Session) {
-  for (let i = 0; i < 40 && s.state === 'starting'; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 40 && s.state === 'starting'; i++) await sleep(50);
   if (s.state !== 'stopped' || !s.stop || s.stop.reason !== 'pause' || !/attach/i.test(s.stop.text)) return;
   const was = s.stop;
   await s.dap.req('continue', { threadId: was.threadId || s.thread }, 15e3).catch(() => {});
@@ -639,7 +640,7 @@ async function leave(root: string | null, endIt = false) {
 export async function detachAll(ms = 2000) {
   const live = [...sessions.values()].filter(alive);
   if (!live.length) return;
-  await Promise.race([Promise.all(live.map((s) => leave(s.root).catch(() => {}))), new Promise((r) => setTimeout(r, ms))]);
+  await Promise.race([Promise.all(live.map((s) => leave(s.root).catch(() => {}))), sleep(ms)]);
   for (const s of live) s.dap.kill();
 }
 

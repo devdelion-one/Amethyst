@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { guard, HttpError } from '../base/routes.ts';
 import * as names from './known.ts';
+import { within } from '../base/paths.ts';
+import { unBom } from '../base/util.ts';
 
 type Found = { path: string; name: string; engine: { dir: string } | null; targets: { name: string; type: string }[] };
 type Edit = { path: string; before: string; after: string };
@@ -30,15 +32,11 @@ const pluginBrowser = (engine: string) => path.join(engine, 'Engine', 'Plugins',
 const slash = (p: string) => p.replace(/\\/g, '/');
 const exists = (p: string) => fs.existsSync(p);
 const isDir = (p: string) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() || false;
-const inside = (dir: string, p: string) => {
-  const a = path.normalize(dir).toLowerCase(), b = path.normalize(p).toLowerCase();
-  return b === a || b.startsWith(a + path.sep);
-};
 const eolOf = (t: string) => (t.includes('\r\n') ? '\r\n' : '\n');
 
 async function template(file: string) {
   try {
-    return (await fs.promises.readFile(file, 'utf8')).replace(/^﻿/, '');
+    return unBom(await fs.promises.readFile(file, 'utf8'));
   } catch {
     throw new HttpError(404, `the engine has no ${path.basename(file)}`);
   }
@@ -131,7 +129,7 @@ function scan(text: string, from: number, each: (c: string, i: number, depth: nu
 const indentAt = (text: string, i: number) => /^[ \t]*/.exec(text.slice(text.lastIndexOf('\n', i) + 1))![0];
 
 function addToList(text: string, key: string, item: Record<string, unknown>) {
-  const json = JSON.parse(text.replace(/^﻿/, ''));
+  const json = JSON.parse(unBom(text));
   const eol = eolOf(text);
   const want = (o: any) => Array.isArray(o?.[key]) && o[key].some((x: any) => JSON.stringify(x) === JSON.stringify(item));
   const m = new RegExp(`"${key}"\\s*:\\s*\\[`).exec(text);
@@ -147,7 +145,7 @@ function addToList(text: string, key: string, item: Record<string, unknown>) {
       const body = JSON.stringify(item, null, '\t').split('\n').map((l) => ind + l).join(eol);
       const out = text.slice(0, last + 1) + ',' + eol + body + text.slice(last + 1);
       try {
-        if (want(JSON.parse(out.replace(/^﻿/, '')))) return out;
+        if (want(JSON.parse(unBom(out)))) return out;
       } catch {}
     }
   }
@@ -280,11 +278,11 @@ async function pluginEdit(engine: string, f: Found, rel: string | undefined, roo
   const dir = path.join(engine, rel);
   const file = (await fs.promises.readdir(dir).catch(() => [])).find((x) => /\.uplugin$/i.test(x));
   if (!file) return null;
-  const desc = JSON.parse((await fs.promises.readFile(path.join(dir, file), 'utf8')).replace(/^﻿/, '') || '{}');
+  const desc = JSON.parse(unBom(await fs.promises.readFile(path.join(dir, file), 'utf8')) || '{}');
   if (desc.EnabledByDefault) return null;
   const name = file.replace(/\.uplugin$/i, '');
   return readEdit(f.path, (t) => {
-    const u = JSON.parse(t.replace(/^﻿/, ''));
+    const u = JSON.parse(unBom(t));
     return (u.Plugins || []).some((p: any) => p.Name === name && p.Enabled) ? null : addToList(t, 'Plugins', { Name: name, Enabled: true });
   }, root);
 }
@@ -294,20 +292,20 @@ async function newClass(f: Found, root: string, b: any) {
   const name = String(b.name || '').trim(), dir = guard(String(b.dir || '')), abs = path.join(root, dir);
   if (!name) throw new HttpError(400, 'type a name');
   if (!ID.test(name)) throw new HttpError(400, `"${name}" isn't a C++ name: letters, digits and _, not starting with a digit`);
-  if (!inside(projDir, abs)) throw new HttpError(400, 'this folder is outside the Unreal project');
+  if (!within(abs, projDir)) throw new HttpError(400, 'this folder is outside the Unreal project');
   const mod = await names.moduleOfDir(projDir, abs);
   if (!mod) throw new HttpError(400, "this folder isn't inside a module: pick one under Source/ or a plugin's Source/");
   const parent = await names.parentOf(engine, projDir, String(b.parent || ''), path.relative(projDir, abs));
   if (!parent) throw new HttpError(400, `${b.parent} can't be a parent here: it isn't a class another module can subclass, or the list of classes isn't ready yet`);
   const kind = parent.kind, cls = kind === 'plain' ? name : (kind === 'interface' ? 'U' : parent.cls[0]) + name;
   const M = mod.dir, pub = path.join(M, 'Public'), priv = path.join(M, 'Private');
-  const split = inside(pub, abs) || inside(priv, abs) || (path.normalize(abs).toLowerCase() === path.normalize(M).toLowerCase() && (isDir(pub) || isDir(priv)));
-  const sub = inside(pub, abs) ? path.relative(pub, abs) : inside(priv, abs) ? path.relative(priv, abs) : '';
-  const isPublic = split && (b.public == null ? !inside(priv, abs) : !!b.public);
+  const split = within(abs, pub) || within(abs, priv) || (path.normalize(abs).toLowerCase() === path.normalize(M).toLowerCase() && (isDir(pub) || isDir(priv)));
+  const sub = within(abs, pub) ? path.relative(pub, abs) : within(abs, priv) ? path.relative(priv, abs) : '';
+  const isPublic = split && (b.public == null ? !within(abs, priv) : !!b.public);
   const hdir = split ? path.join(isPublic ? pub : priv, sub) : abs, cdir = split ? path.join(priv, sub) : abs;
   const hfile = path.join(hdir, name + '.h'), cfile = path.join(cdir, name + '.cpp');
   const cppAsH = path.join(cdir, name + '.h');
-  const own = slash(inside(priv, cppAsH) ? path.relative(priv, cppAsH) : inside(pub, cppAsH) ? path.relative(pub, cppAsH) : path.relative(M, cppAsH));
+  const own = slash(within(cppAsH, priv) ? path.relative(priv, cppAsH) : within(cppAsH, pub) ? path.relative(pub, cppAsH) : path.relative(M, cppAsH));
   const taken = [hfile, cfile].find(exists);
   const why = taken ? `${path.basename(taken)} is already there: nothing is overwritten` : '';
   const buildFile = path.join(M, mod.name + '.Build.cs');
@@ -368,10 +366,10 @@ async function newModule(f: Found, root: string, b: any) {
   const plugin = b.plugin ? plugins.find((p) => p.name === b.plugin) : null;
   if (b.plugin && !plugin) throw new HttpError(404, `no plugin ${b.plugin} in this project`);
   const base = path.join(plugin ? plugin.dir : projDir, 'Source', name);
-  if (!inside(projDir, base) || !inside(root, base)) throw new HttpError(400, 'module folder is outside the Unreal project');
+  if (!within(base, projDir) || !within(base, root)) throw new HttpError(400, 'module folder is outside the Unreal project');
   const owner = plugin ? plugin.file : f.path;
   const targets = plugin ? [] : (Array.isArray(b.targets) ? b.targets.map(String) : []).filter((t: string) => f.targets.some((x) => x.name === t));
-  const ownerJson = JSON.parse((await fs.promises.readFile(owner, 'utf8')).replace(/^﻿/, '') || '{}');
+  const ownerJson = JSON.parse(unBom(await fs.promises.readFile(owner, 'utf8')) || '{}');
   const why = exists(base) ? `Source/${name} is already there: nothing is overwritten` : (ownerJson.Modules || []).some((m: any) => m.Name === name) ? `${path.basename(owner)} already has a module named ${name}` : '';
   const rel = (p: string) => slash(path.relative(root, p));
   const files = [path.join(base, name + '.Build.cs'), path.join(base, 'Public', name + '.h'), path.join(base, 'Private', name + '.cpp')];
@@ -435,7 +433,7 @@ async function newPlugin(f: Found, root: string, b: any) {
   const all = await pluginTemplates(engine), t = all.find((x) => x.id === id);
   if (!t) throw new HttpError(404, `the engine has no plugin template ${id}`);
   const src = path.join(pluginBrowser(engine), 'Templates', id), dest = path.join(projDir, 'Plugins', name);
-  if (!inside(projDir, dest) || !inside(root, dest)) throw new HttpError(400, 'plugin folder is outside the Unreal project');
+  if (!within(dest, projDir) || !within(dest, root)) throw new HttpError(400, 'plugin folder is outside the Unreal project');
   const why = exists(dest) ? `Plugins/${name} is already there: nothing is overwritten` : '';
   const rel = (p: string) => slash(path.relative(root, p));
   const copies = (await filesOf(src)).filter((x) => !PLUGIN_SKIP.has(path.extname(x).slice(1).toLowerCase())).map((x) => {
@@ -468,7 +466,7 @@ async function newPlugin(f: Found, root: string, b: any) {
       let text = (await fs.promises.readFile(c.from, 'utf8')).split('PLUGIN_NAME').join(name);
       text = text.split(name + '_API').join(name.toUpperCase() + '_API');
       if (ext === 'uplugin') {
-        const parsed = JSON.parse(text.replace(/^﻿/, ''));
+        const parsed = JSON.parse(unBom(text));
         if (friendlyName) parsed.FriendlyName = friendlyName;
         if (category) parsed.Category = category;
         if (b.description != null && String(b.description) !== '') parsed.Description = String(b.description);
@@ -519,7 +517,7 @@ async function addModuleDeps(f: Found, root: string, b: any) {
     }
   }
   if (!buildFile) throw new HttpError(404, `no module ${modName} in this project`);
-  if (!inside(projDir, buildFile) || !inside(root, buildFile)) throw new HttpError(400, 'module is outside the Unreal project');
+  if (!within(buildFile, projDir) || !within(buildFile, root)) throw new HttpError(400, 'module is outside the Unreal project');
   const rel = slash(guard(path.relative(root, buildFile)));
   let text = await fs.promises.readFile(buildFile, 'utf8');
   const before = text;
@@ -617,4 +615,4 @@ async function newProject(root: string, b: { name?: string; engine: { id: string
   return { name, engine: b.engine.id, made: [...files.map(([f]) => slash(path.relative(root, f))), 'Content/'] };
 }
 
-export { checkProjectName, newProject, create, addModuleDeps, pluginTemplates, projectPlugins, inside, TYPES, PHASES };
+export { checkProjectName, newProject, create, addModuleDeps, pluginTemplates, projectPlugins, TYPES, PHASES };

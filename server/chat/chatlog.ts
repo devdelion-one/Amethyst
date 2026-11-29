@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { CALM, exists, replace, replaceSync } from '../base/util.ts';
+import { CALM, exists, readJson, replace, replaceSync } from '../base/util.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 
 type Ev = Record<string, any>;
@@ -24,10 +24,7 @@ const writeList = () => (listing = replace(listFile!, listText()).catch(() => {}
 function init(dataDir: string) {
   listFile = path.join(dataDir, 'chats.json');
   dir = path.join(dataDir, 'chats');
-  let all: any = [];
-  try {
-    all = JSON.parse(fs.readFileSync(listFile, 'utf8'));
-  } catch {}
+  const all = readJson(listFile, []);
   for (const e of Array.isArray(all) ? all : []) {
     if (e?.session && e.id) entries.set(e.id, e);
     else if (e?.id) fs.rmSync(fileOf(e.id), { force: true });

@@ -5,7 +5,7 @@ import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/routes.ts';
 import { gate, isUser } from '../../base/user.ts';
-import { WIN } from '../../base/util.ts';
+import { samePath, WIN } from '../../base/paths.ts';
 import { CODE, crystalOf } from '../../../public/base/codes.ts';
 import { runTime } from '../../../public/base/words.ts';
 import type { Live } from '../../base/live.ts';
@@ -33,10 +33,6 @@ export function dropAliases(id: string) {
   for (const [k, v] of aliases) if (k === id || v === id) aliases.delete(k);
 }
 
-const sameDir = (a: string, b: string) => {
-  const x = path.resolve(a || ''), y = path.resolve(b || '');
-  return WIN ? x.toLowerCase() === y.toLowerCase() : x === y;
-};
 export const codeOf = (id: string) => crystalOf(id).code;
 export const askerOf = (a: Args) => {
   const who = knownCaller(a), c = who ? (live.get(who.id) as Live | undefined) : undefined;
@@ -106,7 +102,7 @@ export const mayAnswer = (who: Caller) => byUser(who) || cfg.settings().asks;
 export const nameFor = (who: Caller, by: unknown) => who?.id || (by || !byUser(who) ? 'cli' : '');
 
 export const scopeOf = (who: Caller, root?: string, pid?: string): Scope => (who ? { pid: who.pid, root: who.root } : { pid: pid || '', root: root || '' });
-export const inScope = (s: Scope) => (a: Live) => a.kind === 'chat' && !a.under && (a.pid ? a.pid === s.pid : !s.pid && sameDir(a.cwd, s.root));
+export const inScope = (s: Scope) => (a: Live) => a.kind === 'chat' && !a.under && (a.pid ? a.pid === s.pid : !s.pid && samePath(a.cwd || '', s.root || ''));
 
 export function find(word: unknown, s: Scope): Live {
   const w = String(word ?? '').trim();

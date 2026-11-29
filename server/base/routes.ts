@@ -505,7 +505,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     } catch {
       throw new HttpError(415, 'not saved as UTF-8: Amethyst does not open it, saving would rewrite its letters');
     }
-    const bom = raw.startsWith('﻿'), text = bom ? raw.slice(1) : raw;
+    const bom = raw.startsWith('\ufeff'), text = bom ? raw.slice(1) : raw;
     const crlf = (text.match(/\r\n/g) || []).length;
     return { text: text.replace(/\r\n/g, '\n'), bom, crlf: crlf > 0 && crlf >= (text.match(/\n/g) || []).length - crlf };
   }
@@ -848,7 +848,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       if (kindOf(r) === 'file' && !(await isText(r, st.size))) throw new HttpError(415, 'not a text file: it can not be saved from Amethyst');
       const old = await textOf(r, st.size);
       const text = old.crlf ? String(content ?? '').replace(/\r?\n/g, '\r\n') : String(content ?? '');
-      await disk.write(r, (old.bom ? '﻿' : '') + text);
+      await disk.write(r, (old.bom ? '\ufeff' : '') + text);
       return { ok: true, mtime: (await disk.stat(r))!.mtime };
     },
 

@@ -1,4 +1,5 @@
 import path from 'path';
+import { WIN as win } from '../base/paths.ts';
 import { acts, caller, Failed, run, where } from './call.ts';
 import type { Act, Arg } from './call.ts';
 
@@ -95,7 +96,6 @@ function parse(a: Act, words: string[]) {
 }
 
 function mcpAdd() {
-  const win = process.platform === 'win32';
   return [
     'Claude Code:',
     `  claude mcp add amethyst -- ${win ? 'cmd /c ' : ''}amethyst mcp`,

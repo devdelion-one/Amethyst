@@ -3,9 +3,11 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
+import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/routes.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { ENGINE, modelOf, onRemove } from './voice.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 type Proc = { p: ChildProcess; port: number; ready: Promise<void>; dead: boolean };
 type Sentence = { text: string; tidy: boolean; from: number; to: number; seg: number };
@@ -62,7 +64,7 @@ function launch(exe: string, fake: string | undefined, args: string[], cwd: stri
     const poll = async () => {
       if (polling || proc.dead) return;
       polling = true;
-      while (!proc.dead && !(await check().catch(() => false))) await new Promise((r) => setTimeout(r, 150));
+      while (!proc.dead && !(await check().catch(() => false))) await sleep(150);
     };
     poll();
   });
@@ -71,7 +73,7 @@ function launch(exe: string, fake: string | undefined, args: string[], cwd: stri
 }
 
 const kill = (x: Proc | null) => {
-  if (x && !x.dead) x.p.kill();
+  if (x && !x.dead) killTree(x.p);
 };
 
 async function stopAll() {
@@ -306,14 +308,14 @@ async function stop(id: unknown) {
   if (s.ws.readyState === WebSocket.OPEN) {
     s.ws.send(new Float32Array(RATE * 0.2).buffer);
     s.ws.send('Done');
-    await Promise.race([s.done, new Promise((r) => setTimeout(r, 3000))]);
+    await Promise.race([s.done, sleep(3000)]);
   }
   try {
     s.ws.close();
   } catch {}
   const last = s.sentences.at(-1);
   if (last) close(s, last);
-  await Promise.race([Promise.allSettled(s.jobs), new Promise((r) => setTimeout(r, 20e3))]);
+  await Promise.race([Promise.allSettled(s.jobs), sleep(20e3)]);
   touch();
   return view(s);
 }

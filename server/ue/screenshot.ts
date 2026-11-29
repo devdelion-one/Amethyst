@@ -1,11 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
 import { guard, HttpError } from '../base/routes.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
+import { WIN } from '../base/paths.ts';
+import { ps } from '../base/ps.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
 
-const WIN = process.platform === 'win32';
 const FAKE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64',
@@ -40,7 +41,7 @@ async function waitForFile(file: string, timeoutMs: number) {
         lastMtime = st.mtimeMs;
       }
     } catch {}
-    await new Promise((r) => setTimeout(r, Math.min(80, Math.max(10, deadline - Date.now()))));
+    await sleep(Math.min(80, Math.max(10, deadline - Date.now())));
   }
   return false;
 }
@@ -158,21 +159,9 @@ export async function captureWindow(uprojectPath: string, outFile: string) {
     return { path: outFile, width: 1, height: 1, mode: 'window' as const };
   }
   if (!WIN) throw new HttpError(400, 'window screenshots work on Windows only for now');
-  const out = await new Promise<string>((res, rej) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', PRINT_WINDOW_PS],
-      {
-        windowsHide: true,
-        timeout: 20e3,
-        env: { ...process.env, AMETHYST_SHOT_PID: String(Math.trunc(proc.pid)), AMETHYST_SHOT_OUT: outFile },
-      },
-      (err, stdout, stderr) => {
-        if (err) return rej(new HttpError(500, `window screenshot failed: ${String(stderr || err.message).trim()}`));
-        res(String(stdout || '').trim());
-      },
-    );
-  });
+  const r = await ps(PRINT_WINDOW_PS, { timeout: 20e3, env: { ...process.env, AMETHYST_SHOT_PID: String(Math.trunc(proc.pid)), AMETHYST_SHOT_OUT: outFile } });
+  if (!r.ok) throw new HttpError(500, `window screenshot failed: ${(r.err || r.why).trim()}`);
+  const out = r.out.trim();
   const line = out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).pop() || '';
   if (line === 'ERR:minimized') throw new HttpError(409, 'Unreal Editor window is minimized; restore it before taking a window screenshot');
   if (line === 'ERR:nowindow') throw new HttpError(409, 'Unreal Editor has no visible main window yet');

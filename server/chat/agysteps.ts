@@ -4,10 +4,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { agyHome } from '../base/agystore.ts';
 import { configDir } from '../base/agentdirs.ts';
-import { WIN } from '../base/util.ts';
+import { WIN } from '../base/paths.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import type { Artifact } from '../../public/base/types.ts';
 import { clean } from './tails.ts';
+import { readJson } from '../base/util.ts';
 
 type U = Record<string, any>;
 type Out = (u: any) => void;
@@ -78,12 +79,8 @@ const expand = (s: string) => s.replace(/\$\{(\w+)(?::-([^}]*))?\}/g, (_m, k, d)
 const pairs = (o: unknown): Pair[] => (o && typeof o === 'object' ? Object.entries(o as Record<string, unknown>).filter(([, v]) => v != null && typeof v !== 'object').map(([name, v]) => ({ name, value: expand(String(v)) })) : []);
 function claudeServers(): Record<string, any> {
   const file = process.env.CLAUDE_CONFIG_DIR ? path.join(configDir(), '.claude.json') : path.join(os.homedir(), '.claude.json');
-  try {
-    const m = JSON.parse(fs.readFileSync(file, 'utf8'))?.mcpServers;
-    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
-  } catch {
-    return {};
-  }
+  const m = readJson(file, null)?.mcpServers;
+  return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
 }
 function mcpServers(shell: Shell, init: any): any[] {
   const caps = init?.agentCapabilities?.mcpCapabilities || {};

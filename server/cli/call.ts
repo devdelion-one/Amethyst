@@ -1,7 +1,6 @@
-import fs from 'fs';
 import http from 'http';
-import os from 'os';
-import path from 'path';
+import { serverFile } from '../base/datadir.ts';
+import { readJson } from '../base/util.ts';
 
 type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
 export type Arg = { name: string; type: ArgType; about: string; required?: boolean; pos?: boolean; rest?: boolean };
@@ -20,16 +19,10 @@ export class Failed {
   }
 }
 
-const serverFile = () => path.join(process.env.APPDATA || os.homedir(), process.env.APPDATA ? 'Amethyst' : '.amethyst', '.amethyst', 'server.json');
-
 function serverUrl(): string | null {
   if (process.env.AMETHYST_URL) return process.env.AMETHYST_URL.replace(/\/+$/, '');
-  try {
-    const s = JSON.parse(fs.readFileSync(serverFile(), 'utf8'));
-    return Number.isInteger(s.port) ? `http://127.0.0.1:${s.port}` : null;
-  } catch {
-    return null;
-  }
+  const s = readJson<{ port?: number } | null>(serverFile(), null);
+  return Number.isInteger(s?.port) ? `http://127.0.0.1:${s!.port}` : null;
 }
 
 function request(method: string, route: string, body: unknown = null, headers: Record<string, string> = {}): Promise<Reply> {

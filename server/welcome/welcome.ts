@@ -3,13 +3,14 @@ import os from 'os';
 import path from 'path';
 import { HttpError } from '../base/routes.ts';
 import { MAX_PATHS } from '../../public/base/files.ts';
-import { network, within } from '../base/live.ts';
+import { network } from '../base/live.ts';
 import { claudeDirs, codexDir } from '../base/agentdirs.ts';
 import { folders as agyFolders } from '../base/agystore.ts';
 import { folders as copilotFolders } from '../base/copilotstore.ts';
 import { folders as grokFolders } from '../base/grokstore.ts';
 import type { Routes } from '../../public/base/types.ts';
-import { isDir, WIN } from '../base/util.ts';
+import { isDir } from '../base/util.ts';
+import { pathKey as key, within } from '../base/paths.ts';
 
 type Found = { path: string; agents: string[]; last: number };
 type Deps = {
@@ -23,7 +24,6 @@ type Deps = {
 const CODEX_FILES = 500;
 const HEAD = 64 * 1024;
 const LISTED = 60;
-const key = (p: string) => (WIN ? p.toLowerCase() : p);
 let deps: Deps;
 
 export const init = (d: Deps) => (deps = d);

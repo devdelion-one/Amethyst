@@ -7,6 +7,7 @@ import { HttpError } from '../base/routes.ts';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'http';
 import type { Socket } from 'net';
 import type { Routes } from '../../public/base/types.ts';
+import { readJson } from '../base/util.ts';
 
 type Phone = { id: string; name: string; hash: string; paired: number; seen: number };
 type Store = { on: boolean; port: number; alerts: boolean; phones: Phone[] };
@@ -251,10 +252,8 @@ export const ROUTES: Routes = {
 export function init(dir: string, serve: Serve) {
   file = path.join(dir, 'remote.json');
   serveIt = serve;
-  try {
-    const got = JSON.parse(fs.readFileSync(file, 'utf8'));
-    st = { on: !!got.on, port: Number(got.port) || PORT, alerts: got.alerts !== false, phones: Array.isArray(got.phones) ? got.phones : [] };
-  } catch {}
+  const got = readJson(file, null);
+  if (got) st = { on: !!got.on, port: Number(got.port) || PORT, alerts: got.alerts !== false, phones: Array.isArray(got.phones) ? got.phones : [] };
   if (process.env.MIND_REMOTE_PORT) st.port = Number(process.env.MIND_REMOTE_PORT);
   if (st.on) start().catch((e) => console.error(`Phone remote control: ${e.message}`));
 }

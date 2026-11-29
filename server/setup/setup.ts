@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import { accountInUse, homeOf, items, shareOf, tagOf } from '../base/accounts.ts';
 import type { Routes } from '../../public/base/types.ts';
-import { stamp } from '../base/util.ts';
+import { readJsonAsync, stamp } from '../base/util.ts';
 import { HttpError } from '../base/routes.ts';
 
 type Skill = { name: string; abs: string; description: string };
@@ -159,12 +159,10 @@ async function pluginsIn(dirs: string[]) {
       if (!abs || seen.has(abs)) continue;
       seen.add(abs);
       let name = id, disabled = false, description = '';
-      try {
-        const raw = JSON.parse(await fsp.readFile(abs, 'utf8'));
-        if (typeof raw?.name === 'string' && raw.name.trim()) name = raw.name.trim();
-        if (raw?.disabled === true) disabled = true;
-        if (typeof raw?.description === 'string' && raw.description.trim()) description = raw.description.trim();
-      } catch {}
+      const raw = await readJsonAsync(abs, null);
+      if (typeof raw?.name === 'string' && raw.name.trim()) name = raw.name.trim();
+      if (raw?.disabled === true) disabled = true;
+      if (typeof raw?.description === 'string' && raw.description.trim()) description = raw.description.trim();
       out.push({ id, name, abs, disabled, description });
     }
   }

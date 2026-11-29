@@ -2,9 +2,10 @@ import fs from 'fs';
 const fsp = fs.promises;
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
-import { replace, stamp } from '../base/util.ts';
+import { readJsonAsync, replace, stamp } from '../base/util.ts';
 import { HttpError } from '../base/routes.ts';
 import { raw } from '../base/page.ts';
+import { extOfMime } from '../base/mime.ts';
 
 interface Clip {
   id: string;
@@ -17,19 +18,14 @@ let DIR: string | null = null;
 const init = (o: { dataDir: string }) => (DIR = path.join(o.dataDir, 'clips'));
 const INDEX = () => path.join(DIR!, 'clips.json');
 
-const IMAGE_EXT: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
 const MAX_IMAGE = 14 * 1024 * 1024, MAX_TEXT = 1e6, PEEK = 300;
 const ID = /^[a-z0-9]{1,24}$/;
 const FILE = /^[\w\- ]+\.(png|jpe?g|gif|webp|md)$/i;
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 async function readIndex(): Promise<Clip[]> {
-  try {
-    const list = JSON.parse(await fsp.readFile(INDEX(), 'utf8'));
-    return (Array.isArray(list) ? list : []).filter((c: any) => ID.test(c?.id) && FILE.test(c?.file) && (c.kind === 'image' || c.kind === 'text') && Number.isFinite(c.at));
-  } catch {
-    return [];
-  }
+  const list = await readJsonAsync(INDEX(), []);
+  return (Array.isArray(list) ? list : []).filter((c: any) => ID.test(c?.id) && FILE.test(c?.file) && (c.kind === 'image' || c.kind === 'text') && Number.isFinite(c.at));
 }
 async function writeIndex(list: Clip[]) {
   await replace(INDEX(), JSON.stringify(list, null, 1) + '\n');
@@ -81,7 +77,7 @@ const ROUTES: Routes = {
       file = freeName(DIR!, 'text-' + stamp(), '.md');
       await fsp.writeFile(path.join(DIR!, file), text, { flag: 'wx' });
     } else {
-      const ext = IMAGE_EXT[mimeType];
+      const ext = extOfMime(mimeType);
       if (!ext || typeof data !== 'string') throw new HttpError(400, 'clips keep pictures and text: png, jpeg, gif, webp');
       const buf = Buffer.from(data, 'base64');
       if (buf.length > MAX_IMAGE) throw new HttpError(413, 'a picture bigger than 14 MB');

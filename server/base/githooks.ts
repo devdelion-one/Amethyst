@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { git } from './gitcli.ts';
 import * as runs from './runs.ts';
-import { WIN } from './util.ts';
+import { WIN } from './paths.ts';
 
 const NAMES = new Set([
   'applypatch-msg', 'pre-applypatch', 'post-applypatch', 'pre-commit', 'pre-merge-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit',

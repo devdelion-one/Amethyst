@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import * as live from '../../base/live.ts';
+import { within } from '../../base/paths.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/routes.ts';
 import { ago, byUser, chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';
@@ -9,6 +10,7 @@ import { asksIn, heldQids, heldText } from './modes.ts';
 import type { Live } from '../../base/live.ts';
 import type { Chat } from '../agents.ts';
 import type { Caller } from './caller.ts';
+import { CHAT_IMAGES, isImage, mimeOf } from '../../base/mime.ts';
 
 type State = 'queued' | 'working' | 'asks' | 'done' | 'ended';
 type Tool = 'chat' | 'agent';
@@ -39,7 +41,6 @@ type Result = { status: string; text: string; [k: string]: unknown };
 
 const MAX_TURN = 50;
 const TELL_AFTER = 1500;
-const IMAGES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
 const sent = new Map<string, Sent>();
 const current = new Map<string, string>();
@@ -223,17 +224,17 @@ export async function attachOf(list: unknown, base: string, guard?: AttachGuard)
     if (roots) {
       const real = await fs.promises.realpath(abs).catch(() => null);
       if (!real) {
-        if (!roots.some((r) => live.within(abs, r)) && !rawRoots!.some((r) => live.within(abs, r))) {
+        if (!roots.some((r) => within(abs, r)) && !rawRoots!.some((r) => within(abs, r))) {
           throw new HttpError(400, 'only files inside the project can be attached');
         }
         throw new HttpError(404, `not a file: ${abs}`);
       }
-      if (!roots.some((r) => live.within(real, r))) throw new HttpError(400, 'only files inside the project can be attached');
+      if (!roots.some((r) => within(real, r))) throw new HttpError(400, 'only files inside the project can be attached');
       file = real;
     }
     const st = await fs.promises.stat(file).catch(() => null);
     if (!st?.isFile()) throw new HttpError(404, `not a file: ${abs}`);
-    const mime = IMAGES[path.extname(file).toLowerCase()];
+    const mime = isImage(file, CHAT_IMAGES) && mimeOf(file);
     if (mime) images.push({ name: path.basename(file), mimeType: mime, data: (await fs.promises.readFile(file)).toString('base64') });
     else refs.push('@' + (/\s/.test(abs) ? `"${abs}"` : abs));
   }

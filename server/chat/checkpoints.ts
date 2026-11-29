@@ -3,7 +3,8 @@ import path from 'path';
 import crypto from 'crypto';
 import { execFile } from 'child_process';
 import os from 'os';
-import { replaceSync, WIN } from '../base/util.ts';
+import { readJson, replaceSync } from '../base/util.ts';
+import { overlaps, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/routes.ts';
 
 interface Meta {
@@ -133,11 +134,6 @@ function init(o: { home?: () => string; nameOf?: (id: string) => string | null; 
 
 const key = (p: string) => (WIN ? p.toLowerCase() : p);
 const tagOf = (top: string) => crypto.createHash('sha1').update(key(top)).digest('hex').slice(0, 4);
-const overlaps = (a: string | null | undefined, b: string | null | undefined) => {
-  if (!a || !b) return false;
-  const x = key(path.resolve(a)), y = key(path.resolve(b));
-  return x === y || x.startsWith(y + path.sep) || y.startsWith(x + path.sep);
-};
 const stores = new Map<string, Store>();
 let tidying: Promise<unknown> = Promise.resolve();
 async function storeOf(cwd: string) {
@@ -195,11 +191,7 @@ function ready(s: Store) {
     fs.writeFileSync(path.join(s.dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tlogallrefupdates = false\n');
   }
   fs.writeFileSync(path.join(s.dir, 'info', 'attributes'), '* -text -eol -filter -ident -working-tree-encoding\n');
-  try {
-    s.meta = JSON.parse(fs.readFileSync(metaFile(s), 'utf8'));
-  } catch {
-    s.meta = { off: null, big: [] };
-  }
+  s.meta = readJson(metaFile(s), { off: null, big: [] });
   return s.meta;
 }
 function excludes(s: Store) {
@@ -602,5 +594,5 @@ async function tidyNow(alive: Set<string>) {
 }
 
 const nameOfChat = (id: string) => nameOf(id);
-export { init, busy, see, begin, end, cut, plan, apply, unapply, carry, tidy, overlaps, REVIEW_MODES, storeOf, serial, ready, g, must, z, blobs, write, remember, key, nameOfChat };
+export { init, busy, see, begin, end, cut, plan, apply, unapply, carry, tidy, REVIEW_MODES, storeOf, serial, ready, g, must, z, blobs, write, remember, key, nameOfChat };
 export type { Store, Entry, PointChat, Review, RevFile };

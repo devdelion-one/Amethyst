@@ -3,6 +3,10 @@ import path from 'path';
 import { execFile } from 'child_process';
 import * as link from './link.ts';
 import * as guard from './guard.ts';
+import { WIN } from '../base/paths.ts';
+import { ps } from '../base/ps.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { unBom } from '../base/util.ts';
 
 interface Row {
   n: number;
@@ -43,7 +47,6 @@ interface Watch {
   stopGuard: (() => void) | null;
 }
 
-const WIN = process.platform === 'win32';
 const KEEP = 20000;
 const SEND = 5000;
 const TAIL = 2 * 1024 * 1024;
@@ -59,7 +62,7 @@ function parseLines(text: string, prev: Row | null, n: number) {
   const out: Row[] = [];
   let last = prev;
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\uFEFF/, '').replace(/\r+$/, '');
+    const line = unBom(raw).replace(/\r+$/, '');
     if (!line.trim()) continue;
     const m = LINE.exec(line);
     if (m && (m[1] || /^Log|^PIE$/.test(m[8]) || VERB.includes(m[8]))) {
@@ -136,14 +139,12 @@ function editorProc(full: string): Promise<Proc> {
   if (process.env.MIND_FAKE_UE_EDITOR) return Promise.resolve(fakeOpen() ? { open: true, started: 0, pid: fakePid() } : { open: false, started: 0, pid: 0 });
   if (!WIN) return Promise.resolve({ open: false, started: 0, pid: 0 });
   const norm = (s: string) => String(s).replace(/\//g, '\\').toLowerCase();
-  const ps = "Get-CimInstance Win32_Process -Filter \"Name LIKE 'UnrealEditor%'\" | ForEach-Object { [string]$_.ProcessId + ' ' + [string]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + ' ' + $_.CommandLine }";
-  return new Promise<Proc>((res) =>
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15e3 }, (_err, out) => {
-      const hit = String(out || '').split(/\r?\n/).find((l) => norm(l).includes(norm(full)));
-      const [pid, started] = hit ? hit.split(' ').map(Number) : [0, 0];
-      res(hit ? { open: true, started: started || 0, pid: pid || 0 } : { open: false, started: 0, pid: 0 });
-    }),
-  );
+  const script = "Get-CimInstance Win32_Process -Filter \"Name LIKE 'UnrealEditor%'\" | ForEach-Object { [string]$_.ProcessId + ' ' + [string]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + ' ' + $_.CommandLine }";
+  return ps(script, { timeout: 15e3 }).then(({ out }) => {
+    const hit = out.split(/\r?\n/).find((l) => norm(l).includes(norm(full)));
+    const [pid, started] = hit ? hit.split(' ').map(Number) : [0, 0];
+    return hit ? { open: true, started: started || 0, pid: pid || 0 } : { open: false, started: 0, pid: 0 };
+  });
 }
 const editorOpen = async (full: string) => (await editorProc(full)).open;
 
@@ -167,14 +168,11 @@ function requestClose(pid: number): Promise<CloseReq> {
   }
   if (!WIN) return Promise.resolve('gone');
   const id = Math.trunc(pid);
-  const ps = `$p = Get-Process -Id ${id} -ErrorAction SilentlyContinue; if (-not $p -or $p.ProcessName -notlike 'UnrealEditor*') { 'gone' } elseif ($p.CloseMainWindow()) { 'sent' } else { 'nowindow' }`;
-  return new Promise<CloseReq>((res) =>
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15e3 }, (err, out) => {
-      if (err) return res('error');
-      const v = String(out || '').trim();
-      res(v === 'sent' || v === 'nowindow' || v === 'gone' ? v : 'error');
-    }),
-  );
+  const script = `$p = Get-Process -Id ${id} -ErrorAction SilentlyContinue; if (-not $p -or $p.ProcessName -notlike 'UnrealEditor*') { 'gone' } elseif ($p.CloseMainWindow()) { 'sent' } else { 'nowindow' }`;
+  return ps(script, { timeout: 15e3 }).then(({ ok, out }) => {
+    const v = out.trim();
+    return ok && (v === 'sent' || v === 'nowindow' || v === 'gone') ? v : 'error';
+  });
 }
 
 async function closeEditor(full: string, timeoutSec = 15): Promise<CloseResult> {
@@ -194,7 +192,7 @@ async function closeEditor(full: string, timeoutSec = 15): Promise<CloseResult> 
     const cur = await editorProc(full);
     if (!cur.open || (cur.pid && cur.pid !== p.pid)) return { closed: true, open: false, pid: p.pid };
     if (Date.now() >= deadline) return { closed: false, open: true, pid: p.pid, why: req === 'nowindow' ? 'nowindow' : 'timeout' };
-    await new Promise((r) => setTimeout(r, Math.min(pollMs, Math.max(10, deadline - Date.now()))));
+    await sleep(Math.min(pollMs, Math.max(10, deadline - Date.now())));
   }
 }
 

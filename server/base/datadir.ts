@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { pathKey as key } from './paths.ts';
 import { DOT } from './routes.ts';
 
-const WIN = process.platform === 'win32';
-const key = (p: string) => (WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
+const roam = () => process.env.APPDATA || os.homedir();
+const named = (now: boolean) => (process.env.APPDATA ? (now ? 'Amethyst' : 'ProjectMind') : now ? '.amethyst' : '.projectmind');
+export const roamDir = () => path.join(roam(), named(true));
+export function appDir() {
+  const now = roamDir(), old = path.join(roam(), named(false));
+  return fs.existsSync(path.join(now, 'workspace')) || !fs.existsSync(path.join(old, 'workspace')) ? now : old;
+}
+export const localDir = () => (process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Amethyst') : path.join(os.homedir(), '.amethyst'));
+export const serverFile = () => path.join(roamDir(), DOT, 'server.json');
 let base = '', home = '';
 
 export function initDataDir(o: { base: string; home: string }) {

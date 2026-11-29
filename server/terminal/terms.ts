@@ -6,8 +6,10 @@ import path from 'path';
 import * as live from '../base/live.ts';
 import { createRequire } from 'module';
 import type { Routes } from '../../public/base/types.ts';
-import { firstLine, replaceSync, TAIL, WIN } from '../base/util.ts';
+import { firstLine, readJson, replaceSync, TAIL } from '../base/util.ts';
+import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/routes.ts';
+import { killTree } from '../base/proc.ts';
 const require = createRequire(import.meta.url);
 
 interface Program {
@@ -153,9 +155,11 @@ function init({ dataDir, port, claudeAccount: account, hookPath }: { dataDir: st
 function settingsFor(acc: ReturnType<ClaudeAccount> | null, root: string) {
   const extra = acc?.settings?.(root);
   if (!extra) return hookFile!;
+  const hooks = readJson(hookFile!, null);
+  if (!hooks) return hookFile!;
   try {
     const file = path.join(path.dirname(hookFile!), `claude-hooks-${acc!.id}-${crypto.createHash('sha1').update(root).digest('hex').slice(0, 10)}.json`);
-    replaceSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(hookFile!, 'utf8')), ...extra }, null, 2));
+    replaceSync(file, JSON.stringify({ ...hooks, ...extra }, null, 2));
     return file;
   } catch {
     return hookFile!;
@@ -285,13 +289,7 @@ function ended(t: Term, code: number) {
 }
 
 function kill(t: Term) {
-  if (t.ended) return;
-  if (WIN) exec(`taskkill /pid ${t.p.pid} /T /F`, { windowsHide: true }, () => {});
-  else {
-    try {
-      t.p.kill();
-    } catch {}
-  }
+  if (!t.ended) killTree(t.p);
 }
 
 const size = (v: string | number, d: number) => (Number.isInteger(+v) && +v >= 2 && +v <= 1000 ? +v : d);

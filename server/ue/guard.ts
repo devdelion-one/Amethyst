@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { readJsonAsync } from '../base/util.ts';
 
 interface Entry {
   sig: string;
@@ -41,7 +42,7 @@ async function save(key: string, base: Base) {
 async function load(key: string, pid: number): Promise<Base | null> {
   if (!store || !pid) return null;
   try {
-    const j = JSON.parse(await fs.promises.readFile(fileOf(key), 'utf8'));
+    const j = await readJsonAsync(fileOf(key), null);
     return j?.pid === pid && Array.isArray(j.snap) ? { pid, snap: new Map(j.snap) } : null;
   } catch {
     return null;

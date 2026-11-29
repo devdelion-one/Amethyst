@@ -10,7 +10,9 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, Routes, SubSummary } from '../../public/base/types.ts';
 import type { RootMeta } from './routes.ts';
 import { raw } from './page.ts';
-import { CALM, WIN } from './util.ts';
+import { CALM } from './util.ts';
+import { samePath, within } from './paths.ts';
+import { CHAT_IMAGES, isImage } from './mime.ts';
 
 type Timer = ReturnType<typeof setTimeout>;
 interface Live {
@@ -236,11 +238,6 @@ async function outside(t: string | null | undefined, root: string | null) {
   return st.isDirectory() || sortOf(full) === 'other' ? show(full) : openInBrowser(full);
 }
 
-const within = (a: string, b: string) => {
-  const r = path.relative(b, a);
-  return !r || (!r.startsWith('..') && !path.isAbsolute(r));
-};
-
 const network = (p: unknown) => /^[\\/]{2}/.test(String(p || ''));
 
 function cleanPath(p: string | null | undefined, root: string | null) {
@@ -262,10 +259,6 @@ const realPath = async (p: string | null | undefined, root: string | null) => {
   }
 };
 
-const sameDir = (a: string, b: string) => {
-  const x = path.resolve(a || ''), y = path.resolve(b || '');
-  return WIN ? x.toLowerCase() === y.toLowerCase() : x === y;
-};
 const ROUTES: Routes = {
   'GET /api/raw': async (_, q, _root, _pid, R: RootMeta) => {
     const p = await R.disk.real(guard(q!.get('path')!));
@@ -273,7 +266,7 @@ const ROUTES: Routes = {
   },
   'GET /api/img': async (_, q, root: string) => {
     const name = String(q!.get('name') || '');
-    if (!/^[\w\- ]+\.(png|jpe?g|gif|webp)$/i.test(name)) throw new HttpError(400, 'bad image name');
+    if (!/^[\w\- ]+\.\w+$/.test(name) || !isImage(name, CHAT_IMAGES)) throw new HttpError(400, 'bad image name');
     const dir = path.join(dataDir(root), 'images');
     let p = path.join(dir, name);
     if (!fs.existsSync(p)) p = path.join(dir, 'unused', name);
@@ -289,7 +282,7 @@ const ROUTES: Routes = {
   },
   'POST /api/open-outside': async ({ target }, _, root: string | null) => outside(target, root),
   'POST /api/agents/seen': async ({ id, ids, all }, _q, root: string, pid?: string) => {
-    const these = all ? [...list.values()].filter((a) => !a.under && (a.pid ? a.pid === pid : !!root && sameDir(a.cwd, root))) : (Array.isArray(ids) ? ids : [id]).map((x: unknown) => list.get(String(x || '')));
+    const these = all ? [...list.values()].filter((a) => !a.under && (a.pid ? a.pid === pid : !!root && samePath(a.cwd || '', root))) : (Array.isArray(ids) ? ids : [id]).map((x: unknown) => list.get(String(x || '')));
     let cleared = 0;
     for (const a of these) if (a?.status === 'done') (set(a.id, { status: 'idle' }), onSeen(a.id), cleared++);
     return { ok: true, cleared };
@@ -303,4 +296,4 @@ const setSeen = (fn: (id?: string) => void) => {
   onSeen = fn;
 };
 export type { Live };
-export { set, drop, get, all, stream, follow, ROUTES, lastLine, within, network, setBrowser, browserFound, setSeen };
+export { set, drop, get, all, stream, follow, ROUTES, lastLine, network, setBrowser, browserFound, setSeen };

@@ -20,13 +20,6 @@ export const sizeOf = (file: string) => {
     return 0;
   }
 };
-export function json(file: string) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
 export function linesFrom(file: string, from: number): { got: any[]; at: number } {
   let fd: number | null = null;
   try {

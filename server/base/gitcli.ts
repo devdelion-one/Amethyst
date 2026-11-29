@@ -1,7 +1,8 @@
 import { execFile, spawn } from 'child_process';
 import type { ChildProcess } from 'child_process';
 import path from 'path';
-import { WIN } from './util.ts';
+import { pathKey, WIN } from './paths.ts';
+import { killTree } from './proc.ts';
 import { HttpError } from './routes.ts';
 import { NONE, cachedGuards, withFlags } from './gitconfig.ts';
 import type { Guards } from './gitconfig.ts';
@@ -63,17 +64,7 @@ async function git(cwd: string, args: string[], o?: RunOpts) {
 
 const MAX_KEPT = 4 * 1024 * 1024;
 const longs = new Map<string, { p: ChildProcess; what: string; line: string; stopped: boolean }>();
-const keyOf = (cwd: string) => (WIN ? path.resolve(cwd).toLowerCase() : path.resolve(cwd));
-function killTree(p: ChildProcess) {
-  if (!p.pid) return;
-  if (WIN) execFile('taskkill', ['/T', '/F', '/pid', String(p.pid)], { windowsHide: true }, () => {});
-  else
-    try {
-      process.kill(-p.pid, 'SIGTERM');
-    } catch {
-      p.kill();
-    }
-}
+const keyOf = pathKey;
 function runLong(cmd: string, args: string[], cwd: string, { what, idle = 120e3, quiet = false, env = {}, key: at }: LongOpts, g: Guards = NONE) {
   const key = keyOf(at || cwd), busy = longs.get(key);
   if (busy) throw new HttpError(409, `Git is busy here (${busy.what}): wait for it, or stop it.`);
@@ -86,7 +77,7 @@ function runLong(cmd: string, args: string[], cwd: string, { what, idle = 120e3,
       clearTimeout(timer);
       timer = setTimeout(() => {
         timedOut = true;
-        killTree(p);
+        killTree(p, { group: true });
       }, idle);
     };
     const take = (chunk: string, to: 'out' | 'err') => {
@@ -123,7 +114,7 @@ function stopIn(cwd: string) {
   const job = longs.get(keyOf(cwd));
   if (!job) return false;
   job.stopped = true;
-  killTree(job.p);
+  killTree(job.p, { group: true });
   return true;
 }
 

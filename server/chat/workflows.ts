@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
-import { WIN } from '../base/util.ts';
-import { fileSteps, json, linesFrom, sizeOf } from './subfile.ts';
+import { pathKey as keyOf } from '../base/paths.ts';
+import { readJson } from '../base/util.ts';
+import { fileSteps, linesFrom, sizeOf } from './subfile.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
 
 type U = Record<string, any>;
@@ -45,7 +46,6 @@ interface FlowChat {
 }
 
 const of = (c: FlowChat): Flows => (c.workflows ||= { before: new Map(), runs: [], seen: new Set(), timer: null, out: null });
-const keyOf = (p: string) => (WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
 const flowsDir = (c: FlowChat) => (c.cwd && c.sessionId ? path.join(transcriptsDir(c.cwd), c.sessionId, 'subagents', 'workflows') : null);
 const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
 const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false));
@@ -54,7 +54,7 @@ const resultText = (r: unknown) => (typeof r === 'string' ? r : r == null ? '' :
 
 function typeOf(k: Kid): Record<string, unknown> | null {
   if (k.typed) return null;
-  const m = json(k.meta);
+  const m = readJson(k.meta, null);
   if (!m) return null;
   k.typed = true;
   const ran = str(m.pickedEffortModel) || (/^claude-/.test(m.model || '') ? m.model : undefined);
@@ -79,7 +79,7 @@ function drop(F: Flows, r: Run, how: End) {
 }
 function over(r: Run): End | null {
   if (!r.task) return null;
-  const j = json(path.join(path.dirname(path.dirname(path.dirname(r.dir))), 'workflows', path.basename(r.dir) + '.json'));
+  const j = readJson(path.join(path.dirname(path.dirname(path.dirname(r.dir))), 'workflows', path.basename(r.dir) + '.json'), null);
   return j && j.taskId === r.task ? ENDS[j.status] || 'stopped' : null;
 }
 function step(F: Flows, r: Run): AgentUpdate[] {

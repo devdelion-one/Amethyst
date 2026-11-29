@@ -2,7 +2,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { configDir } from './agentdirs.ts';
-import { replaceSync, stamp, WIN } from './util.ts';
+import { readJson, replaceSync, stamp } from './util.ts';
+import { WIN } from './paths.ts';
 
 export type Share = 'all' | 'own';
 export interface Account {
@@ -243,10 +244,11 @@ function fileItem(a: Account, n: string, from: string, to: string, r: Ready) {
 function syncMcp(a: Account) {
   const mainJson = process.env.CLAUDE_CONFIG_DIR ? path.join(configDir(), '.claude.json') : path.join(os.homedir(), '.claude.json');
   const own = path.join(a.dir!, '.claude.json');
+  const m = readJson(mainJson, null), o = readJson(own, null);
+  if (!m || !o) return;
+  const want = { ...o.mcpServers, ...m.mcpServers };
+  if (!m.mcpServers || JSON.stringify(want) === JSON.stringify(o.mcpServers || {})) return;
   try {
-    const m = JSON.parse(fs.readFileSync(mainJson, 'utf8')), o = JSON.parse(fs.readFileSync(own, 'utf8'));
-    const want = { ...o.mcpServers, ...m.mcpServers };
-    if (!m.mcpServers || JSON.stringify(want) === JSON.stringify(o.mcpServers || {})) return;
     replaceSync(own, JSON.stringify({ ...o, mcpServers: want }, null, 2), { tmp: own + '.amethyst.tmp' });
   } catch {}
 }

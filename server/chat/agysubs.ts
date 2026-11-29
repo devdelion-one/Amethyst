@@ -3,6 +3,7 @@ import path from 'path';
 import { agyHome } from '../base/agystore.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import { mcpTitle, native } from './agysteps.ts';
+import { readJson } from '../base/util.ts';
 
 type U = Record<string, any>;
 type Out = (u: any) => void;
@@ -93,13 +94,7 @@ function span(secs: number) {
   return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
 }
 
-function json(file: string) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
+const json = (file: string) => readJson(file, null);
 function list(dir: string) {
   try {
     return fs.readdirSync(dir).filter((n) => n.endsWith('.json'));

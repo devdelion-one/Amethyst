@@ -5,7 +5,7 @@ const fsp = fs.promises;
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
-import { execSync } from 'child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as agents from './server/chat/agents.ts';
 import * as terms from './server/terminal/terms.ts';
 import * as live from './server/base/live.ts';
@@ -34,14 +34,17 @@ import { checkActs } from './server/base/acts.ts';
 import { installCli, removeCli } from './server/cli/install.ts';
 import { inFlight, startHitch } from './server/base/hitch.ts';
 import { Raw, raw, serveStatic } from './server/base/page.ts';
-import { dataDir, initDataDir, sweepUnused } from './server/base/datadir.ts';
+import { appDir, dataDir, initDataDir, localDir, serverFile, sweepUnused } from './server/base/datadir.ts';
 import { DOT, HttpError, HEX, ID, MAX_TEXT, cleanName, knownBinary, newId, openRoot } from './server/base/routes.ts';
 import { MAX_PATHS } from './public/base/files.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Disk, ArchiveStore } from './server/base/routes.ts';
 import type { Project, RouteHandler, Routes } from './public/base/types.ts';
 import type { Live } from './server/base/live.ts';
-import { exists, isDir, replace, WIN } from './server/base/util.ts';
+import { exists, isDir, readJson, replace, unBom } from './server/base/util.ts';
+import { pathKey, samePath, within, WIN } from './server/base/paths.ts';
+import { killPids } from './server/base/proc.ts';
+import { isImage, PICTURES } from './server/base/mime.ts';
 import { asUser, gate, isUser } from './server/base/user.ts';
 import * as runs from './server/base/runs.ts';
 import * as remote from './server/remote/remote.ts';
@@ -74,24 +77,19 @@ const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const ROOT_ARG = args.find((a) => !a.startsWith('--')) || process.env.MIND_ROOT;
 const FIRST = ROOT_ARG ? path.resolve(ROOT_ARG) : null;
-const APP_DATA = (() => {
-  const [now, old] = process.env.APPDATA ? ['Amethyst', 'ProjectMind'] : ['.amethyst', '.projectmind'];
-  const base = process.env.APPDATA || os.homedir();
-  return fs.existsSync(path.join(base, now, 'workspace')) || !fs.existsSync(path.join(base, old, 'workspace')) ? path.join(base, now) : path.join(base, old);
-})();
+const APP_DATA = appDir();
 const WS_DIR = path.resolve(flag('workspace') || process.env.MIND_WORKSPACE || path.join(APP_DATA, 'workspace'));
 initDataDir({ base: flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'projects') : path.join(APP_DATA, 'projects'), home: WS_DIR });
 const PORT = Number(process.env.PORT) || 4777;
 delete process.env.PORT;
 const ARCHIVE = path.resolve(flag('archive') || (flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'archive') : path.join(APP_DATA, 'archive')));
-const WORKTREES = path.resolve(flag('worktrees') || (flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'worktrees') : process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Amethyst', 'worktrees') : path.join(os.homedir(), '.amethyst', 'worktrees')));
-const CHECKPOINTS = path.resolve(flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'checkpoints') : process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Amethyst', 'checkpoints') : path.join(os.homedir(), '.amethyst', 'checkpoints'));
-const same = (a: string, b: string) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
+const WORKTREES = path.resolve(flag('worktrees') || (flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'worktrees') : path.join(localDir(), 'worktrees')));
+const CHECKPOINTS = path.resolve(flag('workspace') || process.env.MIND_WORKSPACE ? path.join(WS_DIR, DOT, 'checkpoints') : path.join(localDir(), 'checkpoints'));
 
 const touched = new Map<string, number>();
-const touch = (p: string) => (touched.set(WIN ? p.toLowerCase() : p, Date.now()), dropCached(p), p);
+const touch = (p: string) => (touched.set(pathKey(p), Date.now()), dropCached(p), p);
 function ownChange(p: string) {
-  const now = Date.now(), k = WIN ? p.toLowerCase() : p;
+  const now = Date.now(), k = pathKey(p);
   let own = false;
   for (const [q, when] of touched) {
     if (now - when > 2000) touched.delete(q);
@@ -121,7 +119,7 @@ async function realOf(p: string): Promise<string> {
 }
 async function realInside(root: string, p: string, own = false) {
   const base = await realOf(root);
-  const real = own && !same(p, root) ? path.join(await realOf(path.dirname(p)), path.basename(p)) : await realOf(p);
+  const real = own && !samePath(p, root) ? path.join(await realOf(path.dirname(p)), path.basename(p)) : await realOf(p);
   if (!within(real, base)) throw new HttpError(400, 'path outside root');
   return { real, base };
 }
@@ -245,7 +243,7 @@ function dropCached(p: string) {
   }
 }
 function rootAt(dir: string): Root {
-  const key = WIN ? dir.toLowerCase() : dir;
+  const key = pathKey(dir);
   if (!roots.has(key)) {
     const data = dataDir(dir);
     let saved: string | null = null;
@@ -317,7 +315,7 @@ git.init({ napIn: agents.napIn, touchedIn: agents.touchedIn, ask: agents.ask, bi
 }, unbin: (from, to) => moveAcross(from, to), addProject: async (dir, name, from) => {
   const who = from.by ? drive.callerOf(from) : null, pid = who ? who.pid : from.pid || '', at = who ? who.root : typeof from.cwd === 'string' ? from.cwd : '';
   const live = wsList().filter((x) => x.id !== HOME || homeListed()).filter((x) => fs.existsSync(x.path));
-  const w = (pid && live.find((x) => (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid))) || (at && live.find((x) => same(path.resolve(x.path), path.resolve(at))));
+  const w = (pid && live.find((x) => (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid))) || (at && live.find((x) => samePath(path.resolve(x.path), path.resolve(at))));
   return w ? ((await WS_ROUTES['POST /api/project']({ path: dir, name }, new URLSearchParams(), wsById(w.id))) as { id: string; name: string }) : null;
 }, show: gitShow, chatRoot: (a) => {
   const c = drive.callerOf(a);
@@ -364,7 +362,7 @@ const ELECTRON = !!process.versions.electron;
 const NODE_ENV: Record<string, string> = ELECTRON ? { ELECTRON_RUN_AS_NODE: '1', NODE_NO_WARNINGS: '1' } : { NODE_NO_WARNINGS: '1' };
 const CLI = path.join(import.meta.dirname, 'server', 'cli', 'cli.ts');
 const OWN_DATA = !flag('workspace') && !process.env.MIND_WORKSPACE;
-const SERVER_FILE = path.join(process.env.APPDATA || os.homedir(), process.env.APPDATA ? 'Amethyst' : '.amethyst', DOT, 'server.json');
+const SERVER_FILE = serverFile();
 const toolsNow = () => {
   const t = HOME_ROOT.meta.tools || {};
   return { chats: t.chats !== false, asks: t.asks === true, path: t.path !== false, debug: t.debug !== false };
@@ -398,7 +396,7 @@ drive.init({
   },
   workspaceOf: (pid, cwd) => {
     const all: WsEntry[] = homeListed() ? wsList() : [...wsList(), { id: HOME, name: '', path: WS_DIR, color: null }];
-    const w = all.find((x) => fs.existsSync(x.path) && (pid ? (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid) : same(path.resolve(wsRoot(x).ROOT), path.resolve(cwd || ''))));
+    const w = all.find((x) => fs.existsSync(x.path) && (pid ? (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid) : samePath(path.resolve(wsRoot(x).ROOT), path.resolve(cwd || ''))));
     return w?.id || '';
   },
 });
@@ -425,20 +423,19 @@ function cleanWorkspaces(list: any): WsEntry[] {
     const id = String(w?.id || '');
     if (!ID.test(id) || out.some((o) => o.id === id) || typeof w.path !== 'string' || !path.isAbsolute(w.path)) continue;
     const p = id === HOME ? WS_DIR : path.resolve(w.path);
-    if (out.some((o) => same(o.path, p)) || (id !== HOME && same(p, WS_DIR))) continue;
+    if (out.some((o) => samePath(o.path, p)) || (id !== HOME && samePath(p, WS_DIR))) continue;
     out.push({ id, name: cleanName(w.name) || path.basename(p) || 'Workspace', path: p, desc: String(w.desc ?? '').slice(0, 2000), color: HEX.test(w.color) ? w.color : null, pin: Number.isInteger(w.pin) && w.pin > 0 ? w.pin : null });
   }
   return out.slice(0, 100);
 }
 
-const { within } = live;
 
 {
   const m = HOME_ROOT.meta;
   const fresh = !Array.isArray(m.workspaces);
   m.workspaces = cleanWorkspaces(m.workspaces);
   if (!Array.isArray(m.projects)) m.projects = [];
-  const add = FIRST && !m.projects.some((p: Project) => same(path.resolve(p.path), FIRST));
+  const add = FIRST && !m.projects.some((p: Project) => samePath(path.resolve(p.path), FIRST));
   if (add) m.projects.push({ id: newId(), name: path.basename(FIRST), path: FIRST });
   m.projects = cleanProjects(m.projects);
   const first = typeof m.welcomed !== 'boolean';
@@ -479,7 +476,7 @@ function projectRoot(W: Ws, id: string) {
 }
 
 function scopeOf(W: Ws, pid: string) {
-  const at = (a: Live, dir: string) => same(path.resolve(dir), path.resolve(a.cwd || ''));
+  const at = (a: Live, dir: string) => samePath(path.resolve(dir), path.resolve(a.cwd || ''));
   return (a: Live) => {
     if (!a.pid && at(a, W.root.ROOT)) return pid ? null : { pid: '', project: '' };
     const list = W.root.meta.projects;
@@ -524,7 +521,7 @@ function watchFiles(R: Root, out: Out) {
         const rel = name.split(path.sep).join('/');
         if (!rel.includes('/') || !R.hiddenTop(rel)) R.tree.changed(rel);
         if (rel.startsWith('.git/') && gitState(rel.slice(5))) return;
-        const rules = same(rel, '.gitignore');
+        const rules = samePath(rel, '.gitignore');
         if (rules) R.rulesChanged();
         else if (R.hiddenTop(rel)) return;
         const skip = R.skips(rel).catch(() => true);
@@ -644,8 +641,8 @@ async function validateProjectDir(dir: string, W: Ws | null, { nonUser }: { nonU
   if (nonUser) {
     const home = await realOf(path.resolve(os.homedir())).catch(() => path.resolve(os.homedir()));
     const tmp = await realOf(path.resolve(os.tmpdir())).catch(() => path.resolve(os.tmpdir()));
-    const inTmp = within(real, tmp) && !same(real, tmp);
-    if (same(real, home) || within(home, real)) throw new HttpError(400, 'that system or home folder cannot be added as a project');
+    const inTmp = within(real, tmp) && !samePath(real, tmp);
+    if (samePath(real, home) || within(home, real)) throw new HttpError(400, 'that system or home folder cannot be added as a project');
     for (const c of CRED_DIRS) {
       const cd = await realOf(path.join(home, c)).catch(() => path.join(home, c));
       if (within(real, cd) || within(cd, real)) throw new HttpError(400, 'that credential or agent config folder cannot be added as a project');
@@ -668,11 +665,11 @@ async function validateProjectDir(dir: string, W: Ws | null, { nonUser }: { nonU
     if (W.home && within(real, WS_DIR)) throw new HttpError(400, 'that folder overlaps the workspace');
     for (const w of wsList()) {
       const wr = await realOf(w.path).catch(() => path.resolve(w.path));
-      if (same(wr, real)) throw new HttpError(400, `that folder is the workspace "${w.name}"`);
+      if (samePath(wr, real)) throw new HttpError(400, `that folder is the workspace "${w.name}"`);
     }
     for (const x of W.root.meta.projects as Project[]) {
       const xr = await realOf(x.path).catch(() => path.resolve(x.path));
-      if (same(xr, real) || same(x.path, abs)) throw new HttpError(409, `that folder is already registered as the project "${x.name}"`);
+      if (samePath(xr, real) || samePath(x.path, abs)) throw new HttpError(409, `that folder is already registered as the project "${x.name}"`);
       if (within(real, xr) || within(xr, real)) throw new HttpError(409, `that folder overlaps the project "${x.name}"`);
     }
   }
@@ -688,7 +685,6 @@ async function registerProject(dir: string, opts: { W: Ws; name?: unknown; creat
   return proj;
 }
 
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|ico)$/i;
 
 async function extFile(p: unknown) {
   if (live.network(p)) throw new HttpError(400, 'network paths are not opened');
@@ -725,7 +721,7 @@ function watchExt(p: unknown, out: Out) {
     timer = setTimeout(() => fsp.stat(abs).then((s) => s.mtimeMs, () => null).then((mtime) => out({ type: 'ext', mtime })), 300);
   };
   try {
-    w = fs.watch(path.dirname(abs), (_, n) => (!n || same(n, name)) && ring());
+    w = fs.watch(path.dirname(abs), (_, n) => (!n || samePath(n, name)) && ring());
   } catch {
     return null;
   }
@@ -740,7 +736,7 @@ const KEYS = path.join(WS_DIR, DOT, 'keys.json');
 async function readKeys() {
   await fsp.mkdir(path.dirname(KEYS), { recursive: true });
   try {
-    const keys = JSON.parse((await fsp.readFile(KEYS, 'utf8')).replace(/^\ufeff/, ''));
+    const keys = JSON.parse(unBom(await fsp.readFile(KEYS, 'utf8')));
     if (!keys || typeof keys !== 'object' || Array.isArray(keys)) throw new Error('not an object');
     return { keys, path: KEYS, exists: true };
   } catch (e) {
@@ -751,14 +747,14 @@ async function readKeys() {
 const APP_ROUTES: Routes = {
   'GET /api/ext/raw': async (_, q) => {
     const { abs } = await extFile(q!.get('path'));
-    if (!IMAGE_EXT.test(abs)) throw new HttpError(415, 'not an image');
+    if (!isImage(abs, PICTURES)) throw new HttpError(415, 'not an image');
     return raw(await fsp.readFile(abs), abs, "default-src 'none'", { 'cross-origin-resource-policy': 'same-origin' });
   },
   'GET /api/ext': async (_, q) => {
     const { abs, st } = await extFile(q!.get('path'));
     const r = { path: abs, name: path.basename(abs), size: st.size, mtime: st.mtimeMs };
     if (q!.get('peek')) return r;
-    if (IMAGE_EXT.test(abs)) return { ...r, kind: 'image' };
+    if (isImage(abs, PICTURES)) return { ...r, kind: 'image' };
     const { text, why } = await extText(abs, st.size);
     return text == null ? { ...r, kind: 'file', why } : { ...r, kind: 'text', content: text };
   },
@@ -803,14 +799,14 @@ const APP_ROUTES: Routes = {
 
   'POST /api/workspace': async ({ name, path: dir }) => {
     const p = folderArg(dir);
-    const twin = wsList().find((w) => same(w.path, p));
+    const twin = wsList().find((w) => samePath(w.path, p));
     if (twin) throw new HttpError(409, `that folder already is the workspace “${twin.name}”`);
     if (within(WS_DIR, p) || within(p, WS_DIR)) throw new HttpError(400, `that folder is Amethyst's own (${WS_DIR}): pick another`);
-    const own = HOME_ROOT.meta.projects.find((x: Project) => same(x.path, p));
+    const own = HOME_ROOT.meta.projects.find((x: Project) => samePath(x.path, p));
     if (own) throw new HttpError(409, `that folder is the project “${own.name}”`);
     for (const w of wsList()) {
       if (!(await isDir(w.path))) continue;
-      const pj = wsRoot(w).meta.projects.find((x: Project) => same(x.path, p));
+      const pj = wsRoot(w).meta.projects.find((x: Project) => samePath(x.path, p));
       if (pj) throw new HttpError(409, `that folder is the project “${pj.name}”`);
     }
     await makeFolder(p);
@@ -819,7 +815,7 @@ const APP_ROUTES: Routes = {
     if (!R.meta.projects.length) {
       for (const d of await fsp.readdir(p, { withFileTypes: true }).catch(() => [])) {
         const sub = path.join(p, d.name);
-        if (d.isDirectory() && !d.name.startsWith('.') && !wsList().some((x) => same(x.path, sub)) && (await isDir(dataDir(sub)))) R.meta.projects.push({ id: newId(), name: d.name, path: sub, desc: '', color: null });
+        if (d.isDirectory() && !d.name.startsWith('.') && !wsList().some((x) => samePath(x.path, sub)) && (await isDir(dataDir(sub)))) R.meta.projects.push({ id: newId(), name: d.name, path: sub, desc: '', color: null });
       }
       R.meta.projects = cleanProjects(R.meta.projects);
       if (R.meta.projects.length) await R.saveMeta();
@@ -901,14 +897,14 @@ const APP_ROUTES: Routes = {
     }
     if (worktrees != null) {
       const to = String(worktrees).trim() ? folderArg(worktrees) : WORKTREES;
-      if (!same(to, WORKTREES))
+      if (!samePath(to, WORKTREES))
         for (const w of wsList()) {
           if (within(to, w.path)) throw new HttpError(400, `that folder is inside the workspace “${w.name}”: worktrees go outside every project`);
           if (!(await isDir(w.path))) continue;
           const pj = wsRoot(w).meta.projects.find((p: Project) => within(to, p.path) || within(p.path, to));
           if (pj) throw new HttpError(400, `that folder ${within(to, pj.path) ? 'is inside' : 'holds'} the project “${pj.name}”: worktrees go outside every project`);
         }
-      if (same(to, WORKTREES)) delete HOME_ROOT.meta.worktrees;
+      if (samePath(to, WORKTREES)) delete HOME_ROOT.meta.worktrees;
       else HOME_ROOT.meta.worktrees = to;
       await HOME_ROOT.saveMeta();
       return { worktrees: worktreesDir() };
@@ -925,10 +921,10 @@ const APP_ROUTES: Routes = {
     const from = archiveDir();
     const to = archive ? folderArg(archive) : ARCHIVE;
     const stopped = archiveTo();
-    if (stopped && !same(to, stopped)) throw new HttpError(409, `moving the archive folder to ${stopped} stopped halfway: pick that folder again to finish it`);
-    if (same(to, from)) return { archive: from };
+    if (stopped && !samePath(to, stopped)) throw new HttpError(409, `moving the archive folder to ${stopped} stopped halfway: pick that folder again to finish it`);
+    if (samePath(to, from)) return { archive: from };
     if (within(to, from) || within(from, to)) throw new HttpError(400, 'that folder overlaps the archive folder');
-    if (!same(to, ARCHIVE))
+    if (!samePath(to, ARCHIVE))
       for (const w of wsList()) {
         if (within(to, w.path)) throw new HttpError(400, `that folder is inside the workspace “${w.name}”`);
         if (!(await isDir(w.path))) continue;
@@ -936,7 +932,7 @@ const APP_ROUTES: Routes = {
         if (pj) throw new HttpError(400, `that folder is inside the project “${pj.name}”`);
       }
     const names = await fsp.readdir(from).catch(() => []), there = await fsp.readdir(to).catch(() => []);
-    const both = there.find((n) => names.some((m) => same(m, n)));
+    const both = there.find((n) => names.some((m) => samePath(m, n)));
     if (both) throw new HttpError(409, `“${both}” is in both ${from} and ${to}: keep one of them, then try again`);
     if (!there.every((n) => ARCHIVE_SUB.test(n))) throw new HttpError(409, 'pick an empty folder, or a new one');
     await makeFolder(to);
@@ -953,13 +949,13 @@ const APP_ROUTES: Routes = {
       await HOME_ROOT.saveMeta();
       for (const name of names) {
         const base = /^(.*)\.moving\d*$/.exec(name)?.[1];
-        if (base && there.some((n) => same(n, base))) left.push(path.join(from, name));
+        if (base && there.some((n) => samePath(n, base))) left.push(path.join(from, name));
         else {
           const r = await moveAcross(path.join(from, name), path.join(to, name));
           if (r.left) left.push(r.left);
         }
       }
-      if (same(to, ARCHIVE)) delete HOME_ROOT.meta.archive;
+      if (samePath(to, ARCHIVE)) delete HOME_ROOT.meta.archive;
       else HOME_ROOT.meta.archive = to as unknown as any[];
       delete HOME_ROOT.meta.archiveTo;
       await HOME_ROOT.saveMeta();
@@ -1085,11 +1081,11 @@ const WS_ROUTES: Routes = {
     const hidden = path.relative(p, W.path).split(path.sep).some((s) => s.startsWith('.') && s !== '..');
     if (within(W.path, p) && !hidden) throw new HttpError(400, 'that folder holds the workspace');
     if (W.home && within(p, WS_DIR)) throw new HttpError(400, 'that folder overlaps the workspace');
-    const ws = wsList().find((w) => same(w.path, p));
+    const ws = wsList().find((w) => samePath(w.path, p));
     if (ws) throw new HttpError(400, `that folder is the workspace “${ws.name}”`);
-    const dup = W.root.meta.projects.find((x: Project) => same(x.path, p));
+    const dup = W.root.meta.projects.find((x: Project) => samePath(x.path, p));
     if (dup) throw new HttpError(409, `that folder is already registered as the project “${dup.name}”`);
-    const clash = W.root.meta.projects.find((x: Project) => !same(x.path, p) && (within(p, x.path) || within(x.path, p)));
+    const clash = W.root.meta.projects.find((x: Project) => !samePath(x.path, p) && (within(p, x.path) || within(x.path, p)));
     if (clash) throw new HttpError(409, `that folder overlaps the project “${clash.name}”`);
     await makeFolder(p);
     const proj = { id: newId(), name: cleanName(name) || path.basename(p), path: p, desc: '', color: null };
@@ -1226,14 +1222,10 @@ server.on('error', inUse);
 
 process.on('exit', () => {
   try {
-    if (OWN_DATA && JSON.parse(fs.readFileSync(SERVER_FILE, 'utf8')).pid === process.pid) fs.rmSync(SERVER_FILE, { force: true });
+    if (OWN_DATA && readJson<{ pid?: number } | null>(SERVER_FILE, null)?.pid === process.pid) fs.rmSync(SERVER_FILE, { force: true });
   } catch {}
   ue.stopAll();
-  const pids = [...agents.stopAll(), ...terms.stopAll()];
-  if (WIN && pids.length)
-    try {
-      execSync('taskkill /T /F ' + pids.map((p) => '/pid ' + p).join(' '), { stdio: 'ignore', windowsHide: true });
-    } catch {}
+  killPids([...agents.stopAll(), ...terms.stopAll()]);
 });
 process.on('uncaughtException', (e) => console.error(e));
 process.on('unhandledRejection', (e) => console.error(e));
@@ -1241,7 +1233,7 @@ let leaving = false;
 const quit = () => {
   if (leaving) return;
   leaving = true;
-  Promise.allSettled([debug.detachAll(2000), Promise.race([agents.leave(), new Promise((ok) => setTimeout(ok, 2000))])]).finally(() => process.exit(0));
+  Promise.allSettled([debug.detachAll(2000), Promise.race([agents.leave(), sleep(2000)])]).finally(() => process.exit(0));
 };
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, quit);
 let listening = false;

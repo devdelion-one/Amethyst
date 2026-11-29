@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { pathKey } from './paths.ts';
 
 type Summary = { id: string; title: string; preview: string; at: number; folders: string[] };
 
@@ -12,7 +13,6 @@ const ID = /^[\s\W]*[\w$"!:(-]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 
 export const agyHome = () => process.env.MIND_AGY_HOME || path.join(os.homedir(), '.gemini', 'antigravity-cli');
 const home = agyHome;
-const key = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const texts = new Map<string, { at: number; text: string }>();
 let sqlite: any = null;
 
@@ -87,8 +87,8 @@ function snipOf(text: string, words: string[]) {
 }
 
 export async function search(root: string, words: string[]) {
-  const here = key(root);
-  const mine = (await summaries()).filter((s) => s.folders.some((f) => key(f) === here)).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
+  const here = pathKey(root);
+  const mine = (await summaries()).filter((s) => s.folders.some((f) => pathKey(f) === here)).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
   const hits: { id: string; snip: string; title: string; at: number }[] = [];
   for (const s of mine) {
     const text = await textOf(s.id);
