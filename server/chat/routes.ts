@@ -16,7 +16,8 @@ import { forgetModels, helperDef, helperModels } from './helpers.ts';
 import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
-import { ADAPTER, AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, closeChat, contextOf, emit, hydrate, installed, mcpFor, nap, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, wake, whyOf } from './agents.ts';
+import { ADAPTER } from './claude.ts';
+import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, closeChat, contextOf, emit, hydrate, installed, mcpFor, nap, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, wake, whyOf } from './agents.ts';
 import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
 

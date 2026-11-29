@@ -4,7 +4,6 @@ import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import * as chatlog from './chatlog.ts';
-import { transcriptsDir, firstAsked, search } from './transcripts.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
 import * as tails from './tails.ts';
@@ -13,7 +12,6 @@ import * as subend from './subend.ts';
 import * as agysubs from './agysubs.ts';
 import * as agysteps from './agysteps.ts';
 import * as workflows from './workflows.ts';
-import * as subs from './subs.ts';
 import * as auth from './auth.ts';
 import * as spares from './spares.ts';
 import * as holds from './holds.ts';
@@ -22,11 +20,10 @@ import { imageFile } from './images.ts';
 import * as shrink from './shrink.ts';
 import * as context from './context.ts';
 import * as worktree from './worktree.ts';
+import * as reports from './report.ts';
+import { claudeAgent, claudeFix } from './claude.ts';
 import { codexAgent, CLIENT, elicitReply } from './codex.ts';
 import { heldText } from './statusline.ts';
-import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
-import { askCard } from '../../public/base/asks.ts';
-import { crystalOf } from '../../public/base/codes.ts';
 import './cachewarn.ts';
 import { placeOf } from '../base/gitcli.ts';
 import * as accts from '../base/accounts.ts';
@@ -43,7 +40,6 @@ import { antigravityAgent, SANDBOX, SKIP } from './agy.ts';
 import type { AgentDef, Chat, Core, Ctx, Ev, How, Queued, RpcMsg } from './chat.ts';
 
 const PROTOCOL = 1;
-const ADAPTER = '@agentclientprotocol/claude-agent-acp@0.97.0';
 const kit: Core = {
   auth: () => auth.readAuth(),
   saveAuth: (a) => auth.saveAuth(a),
@@ -55,7 +51,7 @@ const kit: Core = {
   emit: (c, ev, o) => emit(c, ev, o),
   setNow: (c) => setNow(c),
   mcpFor: (c) => mcpFor(c),
-  toolOf: (c, id) => toolOf(c, id),
+  toolOf: (c, id) => reports.toolOf(c, id),
   home: (c) => home(c),
   nap: (c) => nap(c),
   wake: (c) => wake(c),
@@ -75,22 +71,11 @@ const kit: Core = {
   optionsOf: (c, list) => optionsOf(c, list),
   compactCodex: (c) => codex.compact(c),
 };
-for (const m of [auth, spares, holds, images, shrink, context, worktree]) m.wire(kit);
+for (const m of [auth, spares, holds, images, shrink, context, worktree, reports]) m.wire(kit);
 const agyAuth = antigravityAgent(kit);
 const codex = codexAgent(kit);
 const AGENTS: Record<string, AgentDef> = {
-  claude: {
-    name: 'Claude Agent', word: 'Claude', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
-    probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.',
-    protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], plans: ['exit-plan-default'],
-    store: { search: (root, words) => search(transcriptsDir(root), words), title: (root, id) => firstAsked(path.join(transcriptsDir(root), id + '.jsonl')), root: true, dir: transcriptsDir },
-    how: (am) => auth.auth(am),
-    meta: (c) => claudeMeta(c),
-    spareKey: (how) => (how?.method ? spares.keyOf(how) : null),
-    see: (c, raw) => claudeSee(c, raw),
-    own: (c, u) => holds.claudeOwn(c, u),
-    watch: (c, u, id) => claudeWatch(c, u, id),
-  },
+  claude: claudeAgent(kit),
   codex: codex.def,
   antigravity: { ...agyAuth.def, meta: (c) => agyMeta(c), see: (c, raw, put) => agySee(c, raw, put), own: (c, u) => !!holds.agyOwn(c, u), mcp: (c) => agyMcp(c) },
   cursor: cursorAgent(kit),
@@ -101,12 +86,6 @@ const AGENT_IDS = Object.keys(AGENTS);
 const agentOf = (id: string): AgentDef | undefined => AGENTS[id];
 points.init({ agentOf: (id) => ({ rewind: AGENTS[id]?.rewind || 'cut', word: AGENTS[id]?.word || 'Claude' }) });
 const sessionMeta = (c: Chat) => AGENTS[c.agent].meta?.(c);
-function claudeMeta(c: Chat) {
-  const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options };
-  options.additionalDirectories = [...new Set([...(c.meta?.claudeCode?.options?.additionalDirectories || []), dataDir(home(c))])];
-  if (c.memory) options.settings = { ...c.memory, ...c.meta?.claudeCode?.options?.settings };
-  return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
-}
 const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellOf(c)) } } });
 const home = (c: Chat) => c.wt?.root || c.cwd;
 if (process.env.MIND_FAKE_AGENT) Object.assign(AGENTS.claude, { cmd: 'node', args: [process.env.MIND_FAKE_AGENT], adapter: null, probe: 'node --version' });
@@ -209,112 +188,6 @@ function warmUp() {
 }
 const recheck = () => Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
 
-const { lastLine } = live;
-function modelOf(configs: any[]) {
-  const pick = (cat: string) => {
-    const c = (configs || []).find((o) => o.category === cat && o.type === 'select');
-    const name = c?.options?.flatMap((o: any) => o.options || o).find((o: any) => o.value === c.currentValue)?.name;
-    return name && (cat === 'model' || c.currentValue !== 'default') ? name.replace(/\s*\([^)]*\)/g, '') : '';
-  };
-  return [pick('model'), pick('thought_level')].filter(Boolean).join(' · ');
-}
-function report(c: Chat, ev: Ev) {
-  const t = ev.type;
-  const configs = t === 'status' ? ev.configOptions : ev.update?.sessionUpdate === 'config_option_update' ? ev.update.configOptions : null;
-  if (configs) live.set(c.id, { model: modelOf(configs) });
-  if (t === 'status') return live.set(c.id, ev.state === 'ready' ? { status: c.busy || c.own ? 'working' : 'idle', line: lastLine(c.said) || 'ready' } : { line: firstLine(ev.text) });
-  if (t === 'you') {
-    c.said = '';
-    unring(c);
-    if (!c.named) c.auto = firstLine(ev.text, 80);
-    return live.set(c.id, { status: 'working', line: firstLine(ev.text), ...(c.named || c.mine ? {} : { title: c.auto }) });
-  }
-  if (t === 'update') {
-    const u = ev.update || {}, kind = u.sessionUpdate, text = u.content?.type === 'text' ? u.content.text : '';
-    if (kind === 'agent_message_chunk' && text) {
-      c.said = (c.said + text).slice(-TAIL);
-      return live.set(c.id, { line: lastLine(c.said) });
-    }
-    if (/^tool_call/.test(kind) && (c.subs ||= subagents()).feed(u)) return live.set(c.id, { subs: subsNow(c.subs) });
-    if (kind === 'tool_call' && u.title) return live.set(c.id, { line: firstLine(u.title) });
-    if (kind === 'compaction_update' && u.status === 'in_progress') return live.set(c.id, { line: 'compacting the chat…' });
-    if (kind === 'user_message_chunk' && text && !c.named && !c.auto && !live.get(c.id)?.title) {
-      c.auto = firstLine(text, 80);
-      return c.mine ? undefined : live.set(c.id, { title: c.auto });
-    }
-    if (kind === 'session_info_update' && u.title && !c.named) {
-      c.named = true;
-      c.auto = firstLine(u.title, 80);
-      return c.mine ? undefined : live.set(c.id, { title: c.auto });
-    }
-    return;
-  }
-  if (t === 'ask') {
-    (c.cards ||= new Map()).set(ev.ask, askCard(ev, toolOf(c, ev.toolCall?.toolCallId)));
-    live.set(c.id, { status: 'asks', line: firstLine(ev.toolCall?.title) || 'asks to go on', ask: firstCard(c) });
-    return ring(c, 'asks', live.get(c.id).line);
-  }
-  if (t === 'answered') {
-    c.cards?.delete(ev.ask);
-    if (!c.asks.size) unring(c);
-    return live.set(c.id, c.asks.size ? { ask: firstCard(c) } : { status: c.busy || c.own ? 'working' : 'idle', ask: null });
-  }
-  if (t === 'own') {
-    c.said = '';
-    unring(c);
-    return live.set(c.id, { status: 'working', line: ev.line || 'working on its own' });
-  }
-  if (t === 'turn') {
-    const r = ev.stopReason;
-    const wait = r === 'end_turn' && !ev.own ? AGENTS[c.agent].waiting?.(c) || '' : '';
-    if (wait) return live.set(c.id, { status: 'working', line: wait });
-    if (r === 'cancelled') return live.set(c.id, { status: 'idle', line: 'stopped' });
-    if (c.asks.size) {
-      live.set(c.id, { status: 'asks', line: firstLine(c.asks.values().next().value?.toolCall?.title) || 'asks to go on', ask: firstCard(c) });
-      return ring(c, 'asks', live.get(c.id).line);
-    }
-    const line = r === 'end_turn' ? lastLine(c.said) || 'finished' : r === 'error' ? firstLine(ev.text) || 'something went wrong' : r === 'refusal' ? 'declined to go on' : r.replace(/_/g, ' ');
-    live.set(c.id, { status: 'done', line });
-    if (r === 'error' || !c.queue.length) ring(c, r === 'error' ? 'error' : 'done', line);
-    return;
-  }
-  if (t === 'shrink') return live.set(c.id, ev.state === 'start' ? { status: 'working', line: `summarizing the chat on ${ev.from || 'the old model'}…` } : { status: 'idle', line: ev.state === 'done' ? `summarized the chat on ${ev.from}, now on ${ev.to}` : ev.state === 'failed' ? `couldn't summarize the chat on ${ev.from}, so ${ev.to} got the whole chat` : `stopped summarizing, so ${ev.to} got the whole chat` });
-  if (t === 'end') {
-    c.subs?.stopAll();
-    c.cards?.clear();
-    live.set(c.id, { status: 'ended', line: firstLine(ev.why), ask: null, ...(c.subs ? { subs: subsNow(c.subs) } : {}) });
-  }
-}
-const firstCard = (c: Chat) => c.cards?.values().next().value || null;
-const parentPort = () => (process as unknown as { parentPort?: { postMessage(m: unknown): void } }).parentPort;
-function ring(c: Chat, why: 'done' | 'error' | 'asks', line: string) {
-  const a = live.get(c.id);
-  if (!a?.report) return;
-  const k = why === 'asks' ? firstCard(c) : null;
-  live.set(c.id, { rang: { at: Date.now(), why } });
-  const ask = k ? { q: k.form ? String(k.form.message || '') : [k.q, k.what].filter(Boolean).join(' '), options: k.form ? [] : (k.options || []).map((o: { name: string }) => o.name) } : null;
-  const text = why === 'done' ? tailOf(String(c.said || '')) : '';
-  parentPort()?.postMessage({ report: { id: c.id, code: crystalOf(c.id).code, title: a.title || '', line, text, why, am: a.am || 1, pid: a.pid || '', ask } });
-}
-function unring(c: Chat) {
-  if (live.get(c.id)?.rang) parentPort()?.postMessage({ unring: c.id });
-}
-function tailOf(said: string, n = 700) {
-  const parts = said.trim().split(/\n\s*\n/);
-  let out = parts.pop() || '';
-  while (parts.length && out.length + parts.at(-1)!.length < n) out = parts.pop() + '\n\n' + out;
-  return out.length > n ? '…' + out.slice(-n) : out;
-}
-function toolOf(c: Chat, id: string) {
-  if (!id) return null;
-  let tool = null as Record<string, any> | null;
-  for (const ev of c.events) {
-    const u = ev.type === 'update' && ev.update;
-    if (u && /^tool_call/.test(u.sessionUpdate) && u.toolCallId === id) tool = { ...tool, ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
-  }
-  return tool;
-}
-const subsNow = (m: ReturnType<typeof subagents>) => [...m.all.values()].slice(-20).map((s) => ({ id: s.id, name: subName(s), type: s.type, status: s.status, now: s.steps.at(-1)?.title || '', start: s.start, end: s.end, ...(s.status === 'failed' ? { why: String(s.result || '').replace(/\s+/g, ' ').trim().slice(0, 1000) } : {}) }));
 
 const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
 function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
@@ -325,7 +198,7 @@ function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
     for (const out of c.clients) out(ev);
     return;
   }
-  if (!c.quiet) report(c, ev);
+  if (!c.quiet) reports.report(c, ev);
   points.see(c, ev);
   ev.at = Date.now();
   if (c.kept) chatlog.add(c.id, ev, /_chunk$/.test(ev.update?.sessionUpdate) ? null : () => entryNow(c));
@@ -419,29 +292,6 @@ function onMessage(c: Chat, m: RpcMsg) {
   if (m.id != null) send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
 }
 
-const CC_BG = /^Command running in background with ID:/;
-const CC_ENTERED = /worktree at [“"']([^”"']+)[”"']/i;
-const ccWorktrees = new WeakMap<Chat, Map<string, { entered: boolean; path: string }>>();
-const ccText = (u: any) => (Array.isArray(u.content) ? u.content : []).map((x: any) => (x?.content?.type === 'text' ? x.content.text : '')).join('\n');
-function claudeMarks(c: Chat, u: any) {
-  if (!u?.toolCallId || !/^tool_call/.test(u.sessionUpdate || '')) return u;
-  const m = u._meta || {}, name = m.claudeCode?.toolName;
-  let out = u;
-  if (typeof m.terminal_output?.data === 'string' && CC_BG.test(m.terminal_output.data)) out = { ...out, _meta: { ...out._meta, liveOutput: { ...m.liveOutput, bg: true } } };
-  if (!ccWorktrees.has(c)) ccWorktrees.set(c, new Map());
-  const calls = ccWorktrees.get(c)!;
-  if ((name === 'EnterWorktree' || name === 'ExitWorktree') && !calls.has(u.toolCallId)) calls.set(u.toolCallId, { entered: name === 'EnterWorktree', path: '' });
-  const w = calls.get(u.toolCallId);
-  if (!w) return out;
-  if (w.entered && typeof u.rawInput?.path === 'string' && u.rawInput.path) w.path = u.rawInput.path;
-  const where = w.entered ? (u.status === 'completed' && CC_ENTERED.exec(ccText(u))?.[1]) || w.path : '';
-  return { ...out, _meta: { ...out._meta, worktree: { entered: w.entered, path: where } } };
-}
-const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
-function claudeSee(c: Chat, raw: any) {
-  const u = claudeFix(c, chatlog.slim(raw));
-  return holds.limitHeld(c, u) ? [] : [u];
-}
 function agySee(c: Chat, raw: any, put: (update: any) => unknown) {
   const u = chatlog.slim(agysteps.fix(raw));
   return holds.agyQuotaHeld(c, u) ? [] : [agysteps.see(c, agysubs.map(c, u, put), put)];
@@ -458,12 +308,6 @@ function liveOut(c: Chat, u: any) {
     if (r && !c.ended) emit(c, tails.liveEv(id, parent, { data: r.data, exit: r.exit, done: true }));
   }, 800);
   if ((u.status === 'completed' || u.status === 'failed') && !tails.isBg(c, id)) tails.end(c, id);
-}
-function claudeWatch(c: Chat, u: any, id: string) {
-  const m = u._meta;
-  if (m.claudeCode?.toolName === 'Agent' && u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, (us) => !c.ended && us.forEach((update) => emit(c, { type: 'update', update })));
-  if (m.claudeCode?.toolName === 'Agent' && u.status !== 'completed' && u.status !== 'failed') submodel.watch(c, id, (ranOn: string) => !c.ended && emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
-  if (m.claudeCode?.toolName === 'Workflow') workflows.see(c, u, (us) => us.forEach((update) => emit(c, { type: 'update', update })));
 }
 
 function stop(c: Chat, why: string) {
@@ -1008,4 +852,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, ADAPTER, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };

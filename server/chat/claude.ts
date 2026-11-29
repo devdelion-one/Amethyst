@@ -1,0 +1,64 @@
+import path from 'path';
+import * as chatlog from './chatlog.ts';
+import * as submodel from './submodel.ts';
+import * as subend from './subend.ts';
+import * as workflows from './workflows.ts';
+import * as subs from './subs.ts';
+import { auth } from './auth.ts';
+import { keyOf } from './spares.ts';
+import { claudeOwn, limitHeld } from './holds.ts';
+import { transcriptsDir, firstAsked, search } from './transcripts.ts';
+import { dataDir } from '../base/datadir.ts';
+import type { AgentDef, Chat, Kit } from './chat.ts';
+
+export const ADAPTER = '@agentclientprotocol/claude-agent-acp@0.97.0';
+const CC_BG = /^Command running in background with ID:/;
+const CC_ENTERED = /worktree at [“"']([^”"']+)[”"']/i;
+const ccWorktrees = new WeakMap<Chat, Map<string, { entered: boolean; path: string }>>();
+const ccText = (u: any) => (Array.isArray(u.content) ? u.content : []).map((x: any) => (x?.content?.type === 'text' ? x.content.text : '')).join('\n');
+function claudeMarks(c: Chat, u: any) {
+  if (!u?.toolCallId || !/^tool_call/.test(u.sessionUpdate || '')) return u;
+  const m = u._meta || {}, name = m.claudeCode?.toolName;
+  let out = u;
+  if (typeof m.terminal_output?.data === 'string' && CC_BG.test(m.terminal_output.data)) out = { ...out, _meta: { ...out._meta, liveOutput: { ...m.liveOutput, bg: true } } };
+  if (!ccWorktrees.has(c)) ccWorktrees.set(c, new Map());
+  const calls = ccWorktrees.get(c)!;
+  if ((name === 'EnterWorktree' || name === 'ExitWorktree') && !calls.has(u.toolCallId)) calls.set(u.toolCallId, { entered: name === 'EnterWorktree', path: '' });
+  const w = calls.get(u.toolCallId);
+  if (!w) return out;
+  if (w.entered && typeof u.rawInput?.path === 'string' && u.rawInput.path) w.path = u.rawInput.path;
+  const where = w.entered ? (u.status === 'completed' && CC_ENTERED.exec(ccText(u))?.[1]) || w.path : '';
+  return { ...out, _meta: { ...out._meta, worktree: { entered: w.entered, path: where } } };
+}
+export const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
+
+export function claudeAgent(k: Kit): AgentDef {
+  function meta(c: Chat) {
+    const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options };
+    options.additionalDirectories = [...new Set([...(c.meta?.claudeCode?.options?.additionalDirectories || []), dataDir(k.home(c))])];
+    if (c.memory) options.settings = { ...c.memory, ...c.meta?.claudeCode?.options?.settings };
+    return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
+  }
+  function see(c: Chat, raw: any) {
+    const u = claudeFix(c, chatlog.slim(raw));
+    return limitHeld(c, u) ? [] : [u];
+  }
+  function watch(c: Chat, u: any, id: string) {
+    const m = u._meta;
+    if (m.claudeCode?.toolName === 'Agent' && u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, (us) => !c.ended && us.forEach((update) => k.emit(c, { type: 'update', update })));
+    if (m.claudeCode?.toolName === 'Agent' && u.status !== 'completed' && u.status !== 'failed') submodel.watch(c, id, (ranOn: string) => !c.ended && k.emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
+    if (m.claudeCode?.toolName === 'Workflow') workflows.see(c, u, (us) => us.forEach((update) => k.emit(c, { type: 'update', update })));
+  }
+  return {
+    name: 'Claude Agent', word: 'Claude', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
+    probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.',
+    protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], plans: ['exit-plan-default'],
+    store: { search: (root, words) => search(transcriptsDir(root), words), title: (root, id) => firstAsked(path.join(transcriptsDir(root), id + '.jsonl')), root: true, dir: transcriptsDir },
+    how: (am) => auth(am),
+    meta,
+    spareKey: (how) => (how?.method ? keyOf(how) : null),
+    see,
+    own: (c, u) => claudeOwn(c, u),
+    watch,
+  };
+}
