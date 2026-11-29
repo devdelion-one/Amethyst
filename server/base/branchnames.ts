@@ -1,6 +1,7 @@
 import os from 'os';
 import { HttpError } from './http.ts';
 import { git } from './gitcli.ts';
+import { badBranch } from './gitrepo.ts';
 
 type Kind = 'chat' | 'issue' | 'pr' | 'new';
 type Names = Record<Kind, string>;
@@ -83,7 +84,7 @@ async function whyNot(kind: Kind, pattern: string, cwd: string) {
   const made = await fillAt(kind, pattern, cwd, SAMPLE);
   if (!made) return kind === 'new' ? '' : 'it makes an empty name';
   const test = kind === 'new' ? made + 'x' : made;
-  if (test.startsWith('-') || (await git(cwd, ['check-ref-format', '--branch', test])).code) return `git can't use “${made}” as a branch name`;
+  if (test.startsWith('-') || (await badBranch(cwd, test))) return `git can't use “${made}” as a branch name`;
   return '';
 }
 

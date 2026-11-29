@@ -3,7 +3,8 @@ import type { Routes } from '../../public/base/types.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { commitOf, filesOf, bothSides } from '../base/gitdiff.ts';
-import { hands, inRepo, said, but, relArg, repoStatus, forget } from './status.ts';
+import { NO_WINDOW, said } from '../base/gitrepo.ts';
+import { hands, inRepo, but, relArg, repoStatus, forget } from './status.ts';
 import { plural } from './sync.ts';
 
 const PAGE = 50, MAX_REFLOG = 60;
@@ -86,7 +87,7 @@ function showInApp(what: string, { path: p, ref, base, a, b, cwd: from }: any, r
   if (a) ev.a = String(a);
   if (b) ev.b = String(b);
   if ((what === 'diff' || what === 'blame') && !ev.path) throw new HttpError(400, 'Name the file.');
-  if (!hands.show(cwd, ev)) throw new HttpError(409, 'No Amethyst window shows this project: open it, then try again.');
+  if (!hands.show(cwd, ev)) throw new HttpError(409, NO_WINDOW);
   return said(`shown in Amethyst: ${what === 'blame' ? 'who changed each line' : what}${ev.path ? ' of ' + ev.path : ev.ref ? ' of ' + ev.ref : ''}`);
 }
 

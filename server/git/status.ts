@@ -6,6 +6,7 @@ import { git, must, why, placeOf, forgetPlace, guardsAt } from '../base/gitcli.t
 import type { Place } from '../base/gitcli.ts';
 import { ghSeen, ghState } from '../base/ghcli.ts';
 import { forgetWorktrees } from '../base/worktrees.ts';
+import { needsRepo, remotes } from '../base/gitrepo.ts';
 
 type Who = { id: string; title: string; working: boolean; files: string[] };
 type Hands = {
@@ -81,10 +82,7 @@ function relArg(cwd: string, p: unknown) {
   return s;
 }
 const leaveOut = (cwd: string, skip: unknown) => (Array.isArray(skip) ? skip.slice(0, MAX_FILES) : []).map((p) => ':(exclude,literal)' + relArg(cwd, p));
-const inRepo = (root: string | null): string => {
-  if (!root) throw new HttpError(400, 'Source control works inside a project.');
-  return root;
-};
+const inRepo = needsRepo('Source control works inside a project.');
 
 const SECRET = /^(\.env(\.[\w-]+)*|.+\.(pem|key|p12|pfx)|id_(rsa|dsa|ecdsa|ed25519)|\.?credentials\.json)$/i;
 const NOT_SECRET = /^\.env\.(example|sample|template|defaults)$/i;
@@ -92,21 +90,6 @@ const secret = (p: string) => {
   const n = p.split('/').pop()!;
   return (SECRET.test(n) && !NOT_SECRET.test(n)) || p.endsWith('.amethyst/agents.json');
 };
-
-function remoteOf(name: string, url: string) {
-  const clean = url.replace(/^(https?:\/\/)[^/@]*@/i, '$1');
-  const m = /^https?:\/\/([^/]+)\/(.+?)(\.git)?\/?$/i.exec(clean) || /^(?:ssh:\/\/)?[\w.-]+@([^:/]+)[:/](.+?)(\.git)?\/?$/i.exec(clean);
-  const web = m ? `https://${m[1].replace(/:\d+$/, '')}/${m[2]}` : null;
-  return { name, url: clean, web, label: web ? web.replace(/^https:\/\//, '') : clean, github: !!m && /(^|\.)github\.com$/i.test(m[1]) };
-}
-async function remotes(cwd: string) {
-  const r = await git(cwd, ['config', '--get-regexp', '^remote\\..*\\.url$']);
-  return r.out
-    .split(/\r?\n/)
-    .map((l) => /^remote\.(.+)\.url (.+)$/.exec(l.trim()))
-    .filter(Boolean)
-    .map((m) => remoteOf(m![1], m![2]));
-}
 
 const fetched = new Map<string, number>(), fetchErrors = new Map<string, string>();
 const fetchSaid = (place: Place, error: string) => (error ? fetchErrors.set(place.top, error) : fetchErrors.delete(place.top));
@@ -340,9 +323,8 @@ async function readStatus(cwd: string, fetch: boolean): Promise<any> {
 }
 
 const mineIsTheirs = (state: string) => state === 'rebase' || state === 'unstash';
-const said = <T extends object>(line: string, more?: T) => ({ ok: true, line, text: line, ...(more as T) });
 const but = <T extends object>(error: string, more?: T) => ({ ok: true, error, text: error, ...(more as T) });
 
 const dirOf = (cwd: string) => placeOf(cwd).then((p) => (p ? { dir: p.dir, common: p.common } : null), () => null);
 
-export { hands, said, but, stateOf, mineIsTheirs, lfsOf, untrackedIn, fileRow, forgetLocks, MAX_FILES, relArg, leaveOut, inRepo, remoteOf, remotes, fetchSaid, status, repoStatus, touched, forget, done, dirOf };
+export { hands, but, stateOf, mineIsTheirs, lfsOf, untrackedIn, fileRow, forgetLocks, MAX_FILES, relArg, leaveOut, inRepo, fetchSaid, status, repoStatus, touched, forget, done, dirOf };

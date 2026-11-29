@@ -4,14 +4,15 @@ import { git, gitLong, must, placeOf } from '../base/gitcli.ts';
 import { filesOf } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { shown, setNames } from '../base/branchnames.ts';
-import { inRepo, said, but, repoStatus, forget, stateOf } from './status.ts';
+import { inRepo, but, repoStatus, forget, stateOf } from './status.ts';
+import { badBranch, badTag, hasRef, said } from '../base/gitrepo.ts';
 import { submodules, plural } from './sync.ts';
 import { keepOut } from '../base/agentfiles.ts';
 
 const KEPT = 'amethyst:';
 const branchName = async (cwd: string, name: unknown) => {
   const n = String(name ?? '').trim();
-  if (!n || n.startsWith('-') || (await git(cwd, ['check-ref-format', '--branch', n])).code) throw new HttpError(400, `“${n}” can't be a branch name`);
+  if (await badBranch(cwd, n)) throw new HttpError(400, `“${n}” can't be a branch name`);
   return n;
 };
 const commitAt = async (cwd: string, ref: unknown) => {
@@ -19,7 +20,7 @@ const commitAt = async (cwd: string, ref: unknown) => {
   if (!r || r.startsWith('-') || (await git(cwd, ['rev-parse', '--verify', '-q', '--end-of-options', `${r}^{commit}`])).code) throw new HttpError(400, `“${r}” is not a branch, a tag or a commit here`);
   return r;
 };
-const isLocal = async (cwd: string, n: string) => !(await git(cwd, ['show-ref', '--verify', '-q', `refs/heads/${n}`])).code;
+const isLocal = (cwd: string, n: string) => hasRef(cwd, `refs/heads/${n}`);
 const switchTarget = async (cwd: string, n: string) => {
   if (await isLocal(cwd, n)) return `refs/heads/${n}`;
   const all = (await git(cwd, ['for-each-ref', '--format=%(refname)', `refs/remotes/*/${n}`])).out.split(/\r?\n/).filter(Boolean);
@@ -65,7 +66,7 @@ async function switchTo(cwd: string, st: any, n: string, changes: unknown, body:
 
 const tagName = async (cwd: string, name: unknown) => {
   const n = String(name ?? '').trim();
-  if (!n || n.startsWith('-') || (await git(cwd, ['check-ref-format', `refs/tags/${n}`])).code) throw new HttpError(400, `“${n}” can't be a tag name`);
+  if (await badTag(cwd, n)) throw new HttpError(400, `“${n}” can't be a tag name`);
   return n;
 };
 

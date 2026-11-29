@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { git } from './gitcli.ts';
 import { HttpError } from './http.ts';
+import { branchOf } from './gitrepo.ts';
 import * as runs from './runs.ts';
 
 type Body = Record<string, unknown> | null | undefined;
@@ -65,7 +66,7 @@ function urlFrom(base: string, rel: string) {
   return b.endsWith(':') ? b + r : `${b}/${r}`;
 }
 async function remoteOf(cwd: string) {
-  const branch = (await out(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']))?.trim();
+  const branch = await branchOf(cwd);
   const name = (branch && (await out(cwd, ['config', '--get', `branch.${branch}.remote`]))?.trim()) || 'origin';
   return (await out(cwd, ['remote', 'get-url', name]))?.trim() || cwd;
 }

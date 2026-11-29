@@ -3,6 +3,7 @@ import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
+import { badBranch, branchOf, githubOf, hasRef, needsRepo, NO_WINDOW, remoteUrls, said } from '../base/gitrepo.ts';
 import { gh, ghState } from '../base/ghcli.ts';
 import { filesOf, bothSides } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';
@@ -19,11 +20,7 @@ const hands: Hands = {
   napIn: async () => {},
 };
 
-const inRepo = (root: string | null): string => {
-  if (!root) throw new HttpError(400, 'Pull requests work inside a project.');
-  return root;
-};
-const said = <T extends object>(line: string, more?: T) => ({ ok: true, line, text: line, ...(more as T) });
+const inRepo = needsRepo('Pull requests work inside a project.');
 const num = (n: unknown) => {
   const k = Number(n);
   if (!Number.isInteger(k) || k < 1) throw new HttpError(400, 'Name a pull request by its number.');
@@ -31,16 +28,11 @@ const num = (n: unknown) => {
 };
 
 type Target = { repo: string; remote: string; own: string; fork: boolean; web: string };
-const GH = /^(?:https?:\/\/(?:[^@/]+@)?github\.com\/|(?:ssh:\/\/)?git@github\.com[:/])([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i;
 async function target(cwd: string): Promise<Target> {
-  const r = await git(cwd, ['config', '--get-regexp', '^remote\\..*\\.url$']);
-  const all = r.out
-    .split(/\r?\n/)
-    .map((l) => /^remote\.(.+)\.url (.+)$/.exec(l.trim()))
-    .filter(Boolean)
-    .map((m) => ({ name: m![1], m: GH.exec(m![2]) }))
-    .filter((x) => x.m)
-    .map((x) => ({ name: x.name, owner: x.m![1], repo: `${x.m![1]}/${x.m![2]}` }));
+  const all = (await remoteUrls(cwd)).flatMap((r) => {
+    const g = githubOf(r.url);
+    return g ? [{ name: r.name, ...g }] : [];
+  });
   if (!all.length) throw new HttpError(409, 'This repository is not on GitHub: pull requests need a GitHub remote.');
   const up = all.find((x) => x.name === 'upstream'), origin = all.find((x) => x.name === 'origin') || all[0];
   const t = up && up.repo !== origin.repo ? up : origin;
@@ -198,7 +190,6 @@ async function threadsOf(cwd: string, t: Target, n: number) {
 }
 
 const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
-const branchOf = async (cwd: string) => (await git(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim();
 const names = (v: unknown) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => String(x).trim()).filter((x) => x && !x.startsWith('-') && x.length < 100);
 const listArg = (flag: string, v: unknown) => (names(v).length ? [flag, names(v).join(',')] : []);
 const issueOf = (branch: string) => /(?:^|\/)(\d{1,7})(?:[-_]|$)/.exec(branch)?.[1] || '';
@@ -346,7 +337,7 @@ const ROUTES: Routes = {
   },
   'POST /api/gh/pr/show': async ({ n }, _q, root: string | null) => {
     const cwd = inRepo(root), k = num(n);
-    if (!hands.show(cwd, { what: 'pr', n: k })) throw new HttpError(409, 'No Amethyst window shows this project: open it, then try again.');
+    if (!hands.show(cwd, { what: 'pr', n: k })) throw new HttpError(409, NO_WINDOW);
     return said(`shown in Amethyst: #${k}`);
   },
   'POST /api/gh/pr/checkout': async (body, _q, root: string | null) => {
@@ -368,8 +359,8 @@ const ROUTES: Routes = {
       return said(`#${k} is open in its own folder: ${w.path}`, w);
     }
     const name = String(p?.headRefName || '');
-    if (!name || name.startsWith('-') || (await git(cwd, ['check-ref-format', '--branch', name])).code) throw new HttpError(409, `#${k} has no branch name Amethyst can use.`);
-    if ((await git(cwd, ['show-ref', '--verify', '-q', `refs/heads/${name}`])).code) must(await git(cwd, ['switch', '-q', '-c', name, sha]));
+    if (await badBranch(cwd, name)) throw new HttpError(409, `#${k} has no branch name Amethyst can use.`);
+    if (!(await hasRef(cwd, `refs/heads/${name}`))) must(await git(cwd, ['switch', '-q', '-c', name, sha]));
     else {
       if ((await git(cwd, ['merge-base', '--is-ancestor', `refs/heads/${name}`, sha])).code) throw new HttpError(409, `Your branch ${name} has commits that #${k} doesn't: it stays as it is.`);
       if ((await branchOf(cwd)) === name) must(await git(cwd, ['merge', '-q', '--ff-only', sha]));

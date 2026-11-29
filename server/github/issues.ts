@@ -4,7 +4,8 @@ import { git, gitLong, must } from '../base/gitcli.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { nameFor } from '../base/branchnames.ts';
 import { keepOut } from '../base/agentfiles.ts';
-import { target, ready, ghRun, ghJson, gh, num, said, inRepo, login, repoInfo, names, listArg, hands } from './prs.ts';
+import { hasRef, NO_WINDOW, said } from '../base/gitrepo.ts';
+import { target, ready, ghRun, ghJson, gh, num, inRepo, login, repoInfo, names, listArg, hands } from './prs.ts';
 import type { Target } from './prs.ts';
 
 const LIST = 'number,title,labels,comments,author,updatedAt,state,assignees';
@@ -23,7 +24,7 @@ async function defaultBranch(cwd: string, t: Target) {
 async function makeBranch(cwd: string, t: Target, n: number, title: string, check: (ref: string) => Promise<void>) {
   const name = await branchOf(cwd, n, title);
   const base = await defaultBranch(cwd, t);
-  if (!(await git(cwd, ['show-ref', '--verify', '-q', `refs/heads/${name}`])).code) {
+  if (await hasRef(cwd, `refs/heads/${name}`)) {
     await check(`refs/heads/${name}`);
     return { name, linked: false, had: true };
   }
@@ -143,7 +144,7 @@ const ROUTES: Routes = {
   },
   'POST /api/gh/issue/show': async ({ n }, _q, root: string | null) => {
     const cwd = inRepo(root), k = num(n);
-    if (!hands.show(cwd, { what: 'issue', n: k })) throw new HttpError(409, 'No Amethyst window shows this project: open it, then try again.');
+    if (!hands.show(cwd, { what: 'issue', n: k })) throw new HttpError(409, NO_WINDOW);
     return said(`shown in Amethyst: issue #${k}`);
   },
 };

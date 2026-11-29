@@ -5,7 +5,8 @@ import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, why, reason, placeOf, doingIn, stopIn } from '../base/gitcli.ts';
 import type { Ran } from '../base/gitcli.ts';
 import { keepOut } from '../base/agentfiles.ts';
-import { inRepo, said, but, status, repoStatus, forget, fetchSaid, relArg, mineIsTheirs } from './status.ts';
+import { said } from '../base/gitrepo.ts';
+import { inRepo, but, status, repoStatus, forget, fetchSaid, relArg, mineIsTheirs } from './status.ts';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sha = async (cwd: string, ref: string) => (await git(cwd, ['rev-parse', '--verify', '-q', ref])).out.trim();

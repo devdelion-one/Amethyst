@@ -6,6 +6,7 @@ import { samePath, WIN } from './paths.ts';
 import { HttpError } from './http.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug } from './branchnames.ts';
+import { branchOf } from './gitrepo.ts';
 
 interface Worktree {
   path: string;
@@ -119,7 +120,7 @@ async function makeWorktree(root: string, id: string, start: StartFrom = {}) {
   if (!place) throw new HttpError(409, 'Worktrees need git: start git here in Source Control first.');
   const head = (await git(root, ['rev-parse', '-q', '--verify', 'HEAD'])).out.trim();
   if (!head) throw new HttpError(409, 'Worktrees need a first commit: commit once in Source Control first.');
-  const own = (await git(root, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim();
+  const own = await branchOf(root);
   const pick = typeof start.from === 'string' && start.from && start.from !== own ? start.from : '';
   if (!own && !pick) throw new HttpError(409, "The project's folder isn't on a branch: switch to one in Source Control first.");
   let from = head, base = own;

@@ -5,7 +5,8 @@ import type { Routes } from '../../public/base/types.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
-import { target, ready, ghRun, ghJson, gh, num, said, inRepo, listed, names, listArg, hands } from './prs.ts';
+import { badTag, branchOf, hasRef, said } from '../base/gitrepo.ts';
+import { target, ready, ghRun, ghJson, gh, num, inRepo, listed, names, listArg, hands } from './prs.ts';
 
 const EVENTS: Record<string, string> = { approve: 'APPROVE', changes: 'REQUEST_CHANGES', comment: 'COMMENT' };
 const WORDS: Record<string, string> = { approve: 'approved', changes: 'asked for changes on', comment: 'reviewed' };
@@ -134,17 +135,17 @@ const ROUTES: Routes = {
       await removeWorktree(cwd, wt.path, (w) => hands.napIn(w.path));
       done.push('removed its folder');
     }
-    const cur = (await git(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim();
+    const cur = await branchOf(cwd);
     if (cur === head) {
       must(await gitLong(cwd, ['switch', '--progress', base], { what: 'switching' }));
       done.push(`on ${base}`);
     }
-    const on = (await git(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim();
+    const on = await branchOf(cwd);
     if (on === base) {
       const r = await gitLong(cwd, ['pull', '--ff-only', '--quiet'], { what: 'pulling' });
       done.push(r.code ? `${base} not pulled: ${r.err.trim().split('\n').pop()}` : `${base} pulled`);
     } else await git(cwd, ['fetch', '--quiet', t.remote, `${base}:${base}`]);
-    if (!(await git(cwd, ['show-ref', '--verify', '-q', `refs/heads/${head}`])).code && head !== base) {
+    if ((await hasRef(cwd, `refs/heads/${head}`)) && head !== base) {
       must(await git(cwd, ['branch', '-D', head]));
       done.push(`deleted ${head} here`);
     }
@@ -153,7 +154,7 @@ const ROUTES: Routes = {
   'POST /api/gh/fork': async (_b, _q, root: string | null) => {
     const cwd = inRepo(root);
     await ready();
-    const branch = (await git(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])).out.trim();
+    const branch = await branchOf(cwd);
     await ghRun(cwd, ['repo', 'fork', '--remote', '--remote-name', 'origin'], 180e3);
     if (branch) must(await gitLong(cwd, ['push', '--progress', '-u', 'origin', `${branch}:refs/heads/${branch}`], { what: 'pushing' }));
     const t = await target(cwd);
@@ -170,8 +171,8 @@ const ROUTES: Routes = {
   },
   'POST /api/gh/release': async ({ tag, title, notes }, _q, root: string | null) => {
     const cwd = inRepo(root), t = await target(cwd), name = String(tag ?? '').trim();
-    if (!name || name.startsWith('-') || (await git(cwd, ['check-ref-format', `refs/tags/${name}`])).code) throw new HttpError(400, 'Name the tag.');
-    if ((await git(cwd, ['show-ref', '--verify', '-q', `refs/tags/${name}`])).code) throw new HttpError(404, `There is no tag ${name} here.`);
+    if (await badTag(cwd, name)) throw new HttpError(400, 'Name the tag.');
+    if (!(await hasRef(cwd, `refs/tags/${name}`))) throw new HttpError(404, `There is no tag ${name} here.`);
     await ready();
     const origin = (await git(cwd, ['remote'])).out.split(/\r?\n/).includes('origin') ? 'origin' : t.remote;
     must(await gitLong(cwd, ['push', '--progress', origin, `refs/tags/${name}`], { what: 'pushing the tag' }));
