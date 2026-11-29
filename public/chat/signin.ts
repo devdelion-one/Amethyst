@@ -2,6 +2,7 @@ import { api } from '../base/model.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
+import { agentPrograms } from '../base/stream.ts';
 
 type SignInCtx = {
   el: HTMLElement;
@@ -143,7 +144,7 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
   async function showSignIn(why = '') {
     let info: any = null;
     try {
-      const all = await api('GET', '/api/agents');
+      const all = await agentPrograms({ fresh: true }).p;
       info = infoOf(all);
     } catch {}
     if (!why && tab().chat && !ended()) {

@@ -452,7 +452,7 @@ for (const f of modules.filter((m) => m !== 'base/util.ts' && !m.startsWith('sit
     if (/\blocalStorage\b/.test(l)) problems.push(`public/${f}:${i + 1} reads or writes localStorage itself: go through store in base/util.ts (pref for what the user sets)`);
   });
 }
-const SILENT_DEBT: Record<string, number> = { 'app/keys.ts': 1, 'app/palette.ts': 3, 'app/views.ts': 1, 'base/reviewmarks.ts': 1, 'chat/chat.ts': 1, 'chat/rewind.ts': 1, 'chat/signin.ts': 1, 'chat/wtchip.ts': 1, 'dash/dash.ts': 1, 'debug/column.ts': 1, 'debug/debug.ts': 1, 'debug/gutter.ts': 2, 'git/gitbranches.ts': 1, 'git/githead.ts': 1, 'report/report.ts': 1, 'ue/checks.ts': 4, 'ue/ue.ts': 1, 'usage/usage.ts': 1, 'welcome/welcome.ts': 1 };
+const SILENT_DEBT: Record<string, number> = { 'app/keys.ts': 1, 'app/palette.ts': 3, 'app/views.ts': 1, 'base/reviewmarks.ts': 1, 'chat/chat.ts': 1, 'chat/rewind.ts': 1, 'chat/wtchip.ts': 1, 'dash/dash.ts': 1, 'debug/column.ts': 1, 'debug/debug.ts': 1, 'debug/gutter.ts': 2, 'git/gitbranches.ts': 1, 'git/githead.ts': 1, 'report/report.ts': 1, 'ue/checks.ts': 4, 'ue/ue.ts': 1, 'usage/usage.ts': 1, 'welcome/welcome.ts': 1 };
 const pastQuote = (src: string, at: number): number => {
   const q = src[at];
   let i = at + 1;
