@@ -1689,12 +1689,10 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     },
     draft: () => input.value,
     clear: () => newChat(),
-    said: () => ({ modes, configs }),
     key: (e: KeyboardEvent) => composer.takeKey(e) || escKey(e),
     find,
     attach: (rel: string) => (pid() === S.pid ? composer.link(rel) : null),
     take: (e: Event) => composer.take(e),
-    showSub: (id: string) => lanes.want(id),
     bar,
     home: () => head.append(bar),
     detach() {

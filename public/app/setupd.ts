@@ -78,7 +78,7 @@ const licenseRow = (): Row => ({
     (licenseNow() && !licenseNow()!.accepted ? `<button class="chip on" data-lic-open title="I agree&#10;Opens the license to read and accept it.">I agree…</button>` : ''),
 });
 const updRows = (): Row[] => [...(hasUpdate() ? [lookRow(), autoRow(), noticeRow()] : []), ...(hasCount() && countNow() ? [countRow()] : []), licenseRow()];
-addPart({ rows: updRows, sel: () => '', look: () => '', example: () => '', home: 'update' });
+addPart({ rows: updRows, example: () => '', home: 'update' });
 
 export function updHtml() {
   if (!hasUpdate()) return box('upd', 'License', countHtml() + rowHtml(licenseRow()));
@@ -110,6 +110,6 @@ const docRow = ([name, file, desc]: [string, string, string]): Row => ({
   state: () => 'Opens the guide on GitHub in your browser.', note: () => desc,
   btn: { label: 'open on GitHub', tip: `${name}\nOpens ${file} on GitHub in your browser.`, run: () => void window.open(`${DOCS_URL}/${file}`, '_blank') },
 });
-addPart({ rows: () => DOCS.flatMap(([, , items]) => items.map(docRow)), sel: () => '', look: () => '', example: () => '', home: 'docs' });
+addPart({ rows: () => DOCS.flatMap(([, , items]) => items.map(docRow)), example: () => '', home: 'docs' });
 
 export const docsHtml = () => DOCS.map(([id, title, items]) => box(id, title, items.map((d) => rowHtml(docRow(d))).join(''), 'Each guide opens on GitHub in your browser.')).join('');

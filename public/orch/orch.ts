@@ -22,7 +22,7 @@ import { place as putIn } from '../base/place.ts';
 import type { Agent } from '../base/stream.ts';
 import type { Tab } from '../base/types.ts';
 
-type View = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop?: () => void; bar?: HTMLElement; home?: () => void; attach?: (rel: string) => unknown; showSub?: (id: string) => unknown; find?: () => unknown; take?: (e: DragEvent) => unknown };
+type View = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop?: () => void; bar?: HTMLElement; home?: () => void; attach?: (rel: string) => unknown; find?: () => unknown; take?: (e: DragEvent) => unknown };
 type More = { html: string; pick: (b: HTMLElement) => unknown };
 type TermView = { el: HTMLElement; focus(): void; detach(): void };
 type Earlier = { session: string; program?: string; title?: string; pid: string };

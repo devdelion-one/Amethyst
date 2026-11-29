@@ -71,10 +71,6 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
       fits().observe(el.res!.querySelector('pre')!);
     }
     if (seeing?.id === s.id) seeDraw();
-    if (wantSub === s.id) {
-      wantSub = null;
-      queueMicrotask(() => showSub(s.id));
-    }
     return el;
   }
   function brief(id: string, text: string) {
@@ -147,7 +143,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   }
   onShut(() => laneTick?.());
 
-  let seeing: { id: string; view: HTMLElement; top: number } | null = null, wantSub: string | null = null;
+  let seeing: { id: string; view: HTMLElement; top: number } | null = null;
   const watch = Object.assign(document.createElement('div'), { className: 'ch-watch', hidden: true, title: 'Subagent\nA subagent only answers the main chat. Write there to steer it.', textContent: 'watching: a subagent takes no messages · write in the main chat' });
   form.before(watch);
   watch.addEventListener('click', () => tell(watch, { title: 'A subagent takes no messages', line: 'Write in the main chat: ← or Esc goes back to it', ms: 2500 }));
@@ -224,5 +220,5 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   function clickRow(b: HTMLElement, e: MouseEvent) {
     return sideOn() ? openSub!(b.parentElement!.dataset.sa!, e.detail > 1) : subsChat() ? openLane(b.parentElement!.dataset.sa!) : foldLane(b.parentElement as Line);
   }
-  return { lane, brief, runUpdate, subUpdate, lanesRun, showSub, hideSub, clickRow, seeing: () => !!seeing, want: (id: string) => (lanes.has(id) ? showSub(id) : (wantSub = id)) };
+  return { lane, brief, runUpdate, subUpdate, lanesRun, showSub, hideSub, clickRow, seeing: () => !!seeing };
 }

@@ -115,31 +115,8 @@ function example(a: At) {
   if (a.place === 'archive') return p(arHtml(), [a]);
   return p(suHtml(), atsIn(suRows(), 'setup'));
 }
-const pickEl = (html: string, s: string) => {
-  const el = s ? frag(html).querySelector<HTMLElement>(s) : null;
-  if (!el) return null;
-  el.hidden = false;
-  el.classList.remove('off', 'hr-area');
-  return el;
-};
-const WRAP: Record<string, string> = { wsx: 'wx-head', tabbar: 'tbar', txbar: 'tx-bar', ibwin: 'fwi-list', archive: 'arc-top', diff: 'hr-diff' };
-function lookOf(r: Row) {
-  const a = r.at[0];
-  if (a.key === 'explorer:guides') return `<span class="hr-lkic">${ICONS.guides}</span>`;
-  if (a.key === 'git:worktrees') return `<span class="hr-lkic">${ICONS.git}</span>`;
-  if (a.key === 'gh:notify') return `<span class="hr-lkic">${ICONS.bell}</span>`;
-  const src = a.place === 'explorer' ? sideHtml() : a.place === 'wsx' ? wsxHtml() : a.place === 'tabbar' || a.place === 'txbar' ? edHtml() : a.place === 'scm' ? scmPic() : a.place === 'diff' ? DIFF : a.place === 'ibwin' ? ibHtml() : a.place === 'archive' ? arHtml() : suHtml();
-  const el = pickEl(src, sel(a));
-  if (!el) return '';
-  const w = a.key === 'tabdirty:on' ? 'tbar hr-lktab' : WRAP[a.place];
-  const html = a.place === 'explorer' ? `<div id="side" class="hr-lkside"><div id="tree">${a.key === 'agentMarks' || a.key === 'filestyle:on' || a.key === 'inboxShortcut' ? `<div class="ti">${el.outerHTML}</div>` : ''}</div>${a.key === 'focusBtn' || a.key === 'foldAll' ? el.outerHTML : ''}</div>`
-    : a.place === 'scm' ? `<div id="scm" data-state="repo" class="hr-lkscm"><div class="sc-repo">${el.outerHTML}</div></div>`
-    : a.place === 'setup' ? `<div id="setup" class="hr-lksu"><div class="su-h">${el.outerHTML}</div></div>`
-    : `<div class="${w}">${el.outerHTML}</div>`;
-  return html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-}
 
-addPart({ rows: () => [...exRows(), ...tabRows(), ...scmRows(), ...ibRows(), ...arRows(), ...suRows(), ...wxRows()], sel, look: lookOf, example, home: 'show/files', each: true });
+addPart({ rows: () => [...exRows(), ...tabRows(), ...scmRows(), ...ibRows(), ...arRows(), ...suRows(), ...wxRows()], example, home: 'show/files' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function filesPartHtml(dirs: string) {

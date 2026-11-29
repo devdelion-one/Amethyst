@@ -184,7 +184,7 @@ const accRows = (): Row[] => (accsNow().length && chatOn('claude') ? [{
 }] : []);
 
 const parts = [agentsRow, ringsRows, writerRow, workRows, cacheRows, noticeRows, moveRows, subRows, clearRows, longRows, marksRow, worktreesRow, accRows, toolRows];
-addPart({ rows: () => parts.flatMap((f) => f()), sel: () => '', look: () => '', example: () => '', home: 'agents' });
+addPart({ rows: () => parts.flatMap((f) => f()), example: () => '', home: 'agents' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 const boxOf = (id: string, title: string, list: Row[], sub: string, pre = '', post = '') => (list.length || pre ? box(id, title, pre + rows(list) + post, sub) : '');

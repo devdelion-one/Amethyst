@@ -1,4 +1,4 @@
-import { md, pathChip } from '../base/chattext.ts';
+import { md } from '../base/chattext.ts';
 import { imgTag } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { addPart, box, markAll, pic, rowHtml } from './setstd.ts';
@@ -24,18 +24,8 @@ function example(a: At) {
   const ats = (a.place === 'chatlk' ? linkRows() : chipRows()).map((r) => r.at[0]);
   return pic(markAll(a.place === 'chatlk' ? chatHtml() : textHtml(), ats, sel, a), a.place, ' hr-dk');
 }
-function lookOf(r: Row) {
-  const a = r.at[0];
-  const html = a.key === 'linkCopy' ? `<span class="ch-ai hr-lkl">${pathChip('docs/notes.md', CTX)}</span>`
-    : a.key === 'linkMarks' ? `<span class="ch-ai hr-lkl">${marked(md('[the guide](https://example.com/guide)', CTX)).replace(/<\/?p>/g, '')}</span>`
-    : `<span class="hr-tx hr-lkl">${chip()}</span>`;
-  const t = document.createElement('template');
-  t.innerHTML = html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-  for (const el of t.content.querySelectorAll(sel(a))) el.classList.add('hr-keep');
-  return t.innerHTML;
-}
 
-addPart({ rows: () => [...linkRows(), ...chipRows()], sel, look: lookOf, example, home: 'show/links', each: true });
+addPart({ rows: () => [...linkRows(), ...chipRows()], example, home: 'show/links' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function linksPartHtml() {

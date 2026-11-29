@@ -137,7 +137,7 @@ function example(a: At) {
   return '';
 }
 
-addPart({ rows: () => [...closeRows(), ...forgetRowsOf(), timerRow(), ...welcomeRows(), ...phoneRows()], sel, look: () => '', example, home: 'general' });
+addPart({ rows: () => [...closeRows(), ...forgetRowsOf(), timerRow(), ...welcomeRows(), ...phoneRows()], example, home: 'general' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function genHtml() {

@@ -7,17 +7,14 @@ import type { LicenseNow } from '../base/types.ts';
 const LIC = window.amethyst?.license || null;
 const HOUR = 60 * 60 * 1000;
 let now: LicenseNow | null = null;
-const subs = new Set<() => void>();
 
 const use = (s: LicenseNow) => {
   now = s;
   page.renderSettings?.();
-  for (const fn of subs) fn();
   nag();
 };
 
 export const licenseNow = () => now;
-export const onLicense = (fn: () => void) => void subs.add(fn);
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const HEAD = /^(\d+)\. ([A-Z][A-Z ;,-]+)$/;
@@ -72,12 +69,6 @@ export function openLicense(forUpdate = !!now?.update) {
     use(await LIC.accept(lic.version));
   });
   (veil.querySelector<HTMLElement>('[data-lic-agree]') || veil.querySelector<HTMLElement>('[data-lic-later]'))!.focus();
-}
-
-export function licenseState() {
-  if (!now) return '';
-  if (!now.accepted) return `<span class="lic-st warn">${esc(now.version.split(',')[0])} · not accepted yet</span><button class="chip on" data-lic-open>I agree…</button>`;
-  return `<span class="lic-st">accepted ${now.last ? esc(day(now.last.at)) : ''}</span>`;
 }
 
 export const licenseClick = (d: DOMStringMap) => ('licOpen' in d ? (openLicense(false), true) : false);

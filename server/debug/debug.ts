@@ -1000,13 +1000,6 @@ const ROUTES: Routes = {
     await s.dap.req('setExceptionBreakpoints', { filters: s.config.exceptions }).catch(() => {});
     return { ok: true, filters: s.config.exceptions };
   },
-  'POST /api/debug/output': async (body, _, root: string | null) => {
-    const from = body?.from;
-    root = whoOf(body, root).root;
-    const s = root ? sessions.get(keyOf(root)) : undefined;
-    const all = s?.output || [];
-    return { lines: all.slice(Math.max(0, Number(from) || all.length - SEND_OUT)), total: all.length };
-  },
 };
 
 export { ROUTES, follow, relOf };

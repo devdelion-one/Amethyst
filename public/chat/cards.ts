@@ -180,5 +180,5 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     }
     return false;
   }
-  return { ask, answered, key, click, toQuestion, waiting: () => !!waiting() };
+  return { ask, answered, key, click, toQuestion };
 }

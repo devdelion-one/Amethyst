@@ -224,7 +224,7 @@ const PIC: Record<string, () => string> = {
   'lk-corners': () => `<span class="seg"><button class="chip on" tabindex="-1">Rounded</button></span> <span class="seg" style="--r-xs:0px;--r-sm:1px;--r-md:1px;--r-lg:2px;--r-pill:1px"><button class="chip on" tabindex="-1">Square</button></span>`,
 };
 const example = (a: At) => (PIC[a.place] ? pic(PIC[a.place](), a.place, ' hr-ex') : '');
-addPart({ rows: () => [...themeRows(), ...accentRows(), ...rest(), ...scRows()], sel: () => '', look: () => '', example, home: 'look' });
+addPart({ rows: () => [...themeRows(), ...accentRows(), ...rest(), ...scRows()], example, home: 'look' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function lookHtml() {

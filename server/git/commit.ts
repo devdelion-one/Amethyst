@@ -214,13 +214,6 @@ const ROUTES: Routes = {
       forget(cwd);
     }
   },
-  'POST /api/git/unstage': async (_b, _q, root: string | null) => {
-    const cwd = inRepo(root), st = await repoStatus(cwd);
-    if (st.state) throw new HttpError(409, `A ${st.state} is under way: finish it or abort it first.`);
-    forget(cwd);
-    must(await git(cwd, st.commits ? ['reset', '-q', '--', '.'] : ['rm', '-r', '-q', '--cached', '--', '.']));
-    return done(cwd, said('nothing is staged now'));
-  },
   'POST /api/git/discard': async ({ paths, path: p, part, sig }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd);
     if (st.state) throw new HttpError(409, `A ${st.state} is under way: finish it or abort it first.`);

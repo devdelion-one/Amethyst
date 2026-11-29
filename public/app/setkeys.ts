@@ -102,7 +102,7 @@ const BOXES: Box[] = [
   { id: 'kdebug', title: 'Debug', caption: 'Keys for the debugger in Unreal projects. They show while Unreal Engine 5 support and the debugger are on.', rows: () => (debugOn() ? DEBUG.map(keyRow) : []) },
 ];
 
-addPart({ rows: () => [agentRow(), ...BOXES.flatMap((b) => b.rows())], sel: () => '', look: () => '', example: () => '', home: 'keys' });
+addPart({ rows: () => [agentRow(), ...BOXES.flatMap((b) => b.rows())], example: () => '', home: 'keys' });
 
 const html = (list: Row[]) => list.map(rowHtml).join('');
 export function keysHtml(all: boolean) {

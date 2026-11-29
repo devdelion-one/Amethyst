@@ -764,18 +764,6 @@ function sayStart(r: Record<string, any>, mode: string) {
   return `started ${what} under the debugger (${r.target} ${r.config}). debug wait returns at the first stop.`;
 }
 
-async function editorState(root: string | null, body: any = {}) {
-  const f = await find(root, body);
-  if (!f.path || f.why === 'os') return { why: f.why || 'none', open: false, linked: false, playing: false, guard: [] };
-  const k = keyOf(root!), dir = path.dirname(f.path), seen = editor.now(k);
-  if (seen && !body.again) return { why: null, ...seen };
-  const linked = (await link.state(dir)).linked;
-  const p = await editor.editorProc(f.path);
-  if (linked) p.open = true;
-  if (p.open) await lcGuard.ensure(k, dir, p.started, p.pid);
-  return { why: null, open: p.open, linked, playing: linked ? await link.isPlaying(dir).catch(() => false) : false, guard: p.open ? await lcGuard.risks(k, dir) : [] };
-}
-
 async function play(root: string | null, body: any = {}) {
   const f = await find(root, body);
   if (!f.path || f.why === 'os') return { why: f.why || 'none' };
@@ -1280,7 +1268,6 @@ const ROUTES: Routes = {
   'POST /api/ue/run': async (body, _, root: string | null) => start(root, body),
   'POST /api/ue/cancel': async (_, __, root: string | null) => cancel(root),
   'POST /api/ue/editor': async (body, _, root: string | null) => openEditor(root, body),
-  'POST /api/ue/link': async (body, _, root: string | null) => editorState(root, body),
   'POST /api/ue/livecoding': async (body, _, root: string | null) => liveCoding(root, body),
   'POST /api/ue/restart': async (body, _, root: string | null) => restart(root, body),
   'POST /api/ue/debug': async (body, _, root: string | null) => {
@@ -1300,10 +1287,6 @@ const ROUTES: Routes = {
   },
   'POST /api/ue/play': async (body, _, root: string | null) => play(root, body),
   'POST /api/ue/log': async (body, _, root: string | null) => readLog(root, body),
-  'POST /api/ue/problems': async (_, __, root: string | null) => {
-    const run = root ? runs.get(keyOf(root)) : undefined;
-    return { run: pub(run) || null, problems: run ? run.problems : [] };
-  },
   'POST /api/ue/specs': async ({ uproject, engine, again }, _, root: string | null) => {
     const r = await find(root, { uproject, engine }, !!again);
     if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', engine: '', tables: null, docs: {} };

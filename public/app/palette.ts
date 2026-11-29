@@ -130,7 +130,6 @@ const MAKE = {
 const creates = (): Row[] => missing.map((k) => ({ name: 'create CLAUDE.md', rest: `${k} claude.md`, html: () => rowHtml('create CLAUDE.md', MAKE[k as keyof typeof MAKE].where), run: MAKE[k as keyof typeof MAKE].run }));
 const chatsOn = () => pref('palette:chats') !== false;
 const openChats = () => [...agents.all.values()].filter((a) => a.kind === 'chat' && (a.pid || '') === S.pid && a.status !== 'ended').sort((x, y) => y.at - x.at);
-const STATUS: Record<string, string> = { asks: 'asks', working: 'working', starting: 'starting', done: 'done', idle: 'idle' };
 const codeHtml = (code: string, color: string) => `<span class="pc-code" style="--gem-c:${esc(color)}">${marked(code, q && code.toLowerCase().startsWith(q) ? 0 : -1, q.length)}</span>`;
 function goChat(a: Agent) {
   const now = agents.all.get(a.id);
@@ -140,7 +139,7 @@ function goChat(a: Agent) {
 }
 export function chatRowHtml(a: Agent) {
   const c = crystalOf(a.id), title = a.title || 'untitled chat';
-  return `${codeHtml(c.code, c.color)}<span class="nm">${marked(title, q ? title.toLowerCase().indexOf(q) : -1, q.length)}</span><span class="pa">${esc(STATUS[a.status] || a.status)}</span>`;
+  return `${codeHtml(c.code, c.color)}<span class="nm">${marked(title, q ? title.toLowerCase().indexOf(q) : -1, q.length)}</span><span class="pa">${esc(a.status)}</span>`;
 }
 function chatRows(): Row[] {
   if (!chatsOn()) return [];
@@ -164,7 +163,7 @@ function saidRows(h: ChatHit): Row[] {
   const go = () => (a ? goChat(a) : h.session ? resumeChat({ session: h.session, program: h.program }) : undefined);
   const title = (a ? a.title : h.title) || 'untitled chat';
   const head = a ? codeHtml(crystalOf(a.id).code, crystalOf(a.id).color) : `<i class="gl pc-old">${icon('history')}</i>`;
-  const where = a ? STATUS[a.status] || a.status : ['earlier', h.program, 'chat'].filter(Boolean).join(' ');
+  const where = a ? a.status : ['earlier', h.program, 'chat'].filter(Boolean).join(' ');
   return [
     { name: title, rest: '', chat: a?.id, cls: 'fh pc', html: () => `${head}<span class="nm">${esc(title)}</span><span class="pa">${esc(where)}</span>`, run: go },
     { name: title, rest: '', cls: 'ln pc-ln', html: () => `<code>${marked(h.snip, at, ws[0]?.length || 0)}</code>`, run: go },

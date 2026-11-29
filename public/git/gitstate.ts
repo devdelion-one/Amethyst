@@ -13,7 +13,6 @@ export type Repo = { path: string; name: string; kind: 'own' | 'sub' | 'below' }
 export const G = {
   key: null as string | null,
   info: null as any,
-  at: 0,
   busy: '',
   long: false,
   progress: '',
@@ -74,10 +73,6 @@ export function rows(): GitFile[] {
 }
 export const chats = (): Chat[] => G.info?.chats || [];
 export const chatCode = (id: string) => crystalOf(id).code;
-export const chatName = (id: string) => {
-  const c = chats().find((x) => x.id === id);
-  return `${crystalOf(id).code}${c?.title ? ' · ' + c.title : ''}`;
-};
 export async function okWhileWorking(what: string) {
   const at = chats().filter((c) => c.working);
   if (!at.length) return true;
@@ -161,7 +156,6 @@ export async function load(all = false) {
   if (n !== seq || key !== G.key || repo !== G.repo || G.staging) return;
   if (!info.repo) G.wts = null;
   G.info = info;
-  G.at = Date.now();
   if (c === cseq) G.count = null;
   const dirs = files().filter((f) => f.dir).map((f) => f.path);
   for (const d of [...G.open]) if (!dirs.includes(d)) G.open.delete(d), G.kids.delete(d);

@@ -11,7 +11,6 @@ import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, Routes, SubS
 import type { RootMeta } from './routes.ts';
 import { raw } from './page.ts';
 import { CALM, WIN } from './util.ts';
-import { queue } from '../../public/base/queue.ts';
 
 type Timer = ReturnType<typeof setTimeout>;
 interface Live {
@@ -268,11 +267,6 @@ const sameDir = (a: string, b: string) => {
   return WIN ? x.toLowerCase() === y.toLowerCase() : x === y;
 };
 const ROUTES: Routes = {
-  'GET /api/orch/queue': async (_, _q, root: string, pid?: string) => {
-    const mine = [...list.values()].filter((a) => a.kind === 'chat' && !a.under && (a.pid ? a.pid === pid : sameDir(a.cwd, root))).map((a) => ({ ...a, pid: pid || '' }));
-    const now = Date.now();
-    return { queue: queue(mine, pid || '').map((a) => ({ id: a.id, title: a.title, status: a.status, line: a.line, waiting: Math.max(0, now - a.at), am: a.am || 1, ask: a.ask || null })) };
-  },
   'GET /api/raw': async (_, q, _root, _pid, R: RootMeta) => {
     const p = await R.disk.real(guard(q!.get('path')!));
     return raw(await fs.promises.readFile(p), p, "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox", { type: 'text/plain; charset=utf-8' });

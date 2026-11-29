@@ -35,12 +35,9 @@ export interface GNode extends Pt {
   label: string;
   path: string;
   color: string;
-  touched: number;
   fade: number;
-  mtime: number;
   parent: GNode;
   board: boolean;
-  file: boolean;
   pin: Park | null;
   ring: number;
   hx: number;
@@ -50,7 +47,6 @@ export interface GNode extends Pt {
   k: number;
   lw: number;
   i: number;
-  inbox?: string;
   stack: boolean;
   dir: string;
   lkey: string;
@@ -113,7 +109,7 @@ export interface View {
   ctx: string;
   match: ((path: string) => unknown) | null;
 }
-export type Theme = { strong: string; bg: string; fg: string; dim: string; line: string; hi: string; sel: string; card: string; card2: string; light: boolean };
+export type Theme = { strong: string; bg: string; fg: string; dim: string; hi: string; sel: string; card: string; card2: string; light: boolean };
 export interface Cb {
   onOpen(path: string): unknown;
   onSelect(dir: string): unknown;
@@ -130,7 +126,6 @@ export interface St {
   g: CanvasRenderingContext2D;
   nodes: Map<string, GNode>;
   cam: Cam;
-  cb: Cb;
   C: Theme;
   links: Link[];
   anchors: GNode[];
@@ -332,51 +327,16 @@ export function painter(st: St) {
   const PULSE = 2400;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const breath = (t: number, phase = 0) => (still.matches ? 0.5 : 0.5 + 0.5 * st.calm * Math.sin((t / PULSE) * TAU + phase));
-  function mark(n: Pick<GNode, 'x' | 'y' | 'kind'>, R: number, path: (r: number) => unknown, col: string, on: boolean, t: number) {
+  function mark(R: number, path: (r: number) => unknown, col: string, t: number) {
     const k = breath(t);
-    const d = 3 * k;
     g.save();
     g.shadowBlur = 0;
-    g.strokeStyle = g.fillStyle = col;
+    g.strokeStyle = col;
     g.globalAlpha *= 0.4 + 0.6 * k;
-    if (on) {
-      g.lineWidth = 2;
-      path(R + d);
-      g.stroke();
-    } else {
-      const f = (R + d) / R;
-      g.beginPath();
-      for (const p of ringDots(n, R)) {
-        g.moveTo(n.x + p.x * f + 1.2, n.y + p.y * f);
-        g.arc(n.x + p.x * f, n.y + p.y * f, 1.2, 0, TAU);
-      }
-      g.fill();
-    }
+    g.lineWidth = 2;
+    path(R + 3 * k);
+    g.stroke();
     g.restore();
-  }
-  function ringDots(n: Pick<GNode, 'kind'>, R: number) {
-    const round = n.kind !== 'inbox';
-    const corners = Array.from({ length: 6 }, (_, k) => ({ x: Math.cos((k / 6) * TAU + Math.PI / 6) * R, y: Math.sin((k / 6) * TAU + Math.PI / 6) * R }));
-    const len = round ? TAU * R : corners.reduce((s, c, i) => s + Math.hypot(corners[(i + 1) % corners.length].x - c.x, corners[(i + 1) % corners.length].y - c.y), 0);
-    const N = Math.max(12, Math.round(len / 9));
-    const out: Pt[] = [];
-    for (let i = 0; i < N; i++) {
-      if (round) {
-        const a = (i / N) * TAU;
-        out.push({ x: Math.cos(a) * R, y: Math.sin(a) * R });
-        continue;
-      }
-      let left = (i / N) * len;
-      for (let e = 0; e < corners.length; e++) {
-        const a = corners[e], b = corners[(e + 1) % corners.length], el = Math.hypot(b.x - a.x, b.y - a.y);
-        if (left <= el) {
-          out.push({ x: a.x + ((b.x - a.x) * left) / el, y: a.y + ((b.y - a.y) * left) / el });
-          break;
-        }
-        left -= el;
-      }
-    }
-    return out;
   }
 
   function drawGem(kind: string, x: number, y: number, r: number, color: string) {
@@ -442,7 +402,7 @@ export function painter(st: St) {
       g.fill();
       outline = gemHub(n, 'inbox', hot, null, INBOX_R);
     }
-    if (active) mark(n, 5, (r: number) => trace(g, offset(outline, r)), col, true, t);
+    if (active) mark(5, (r: number) => trace(g, offset(outline, r)), col, t);
     g.restore();
     if (!n.fold) drawLabel(n, n.y + (n.nbot ?? n.bot), n.kind === 'vein' && n.count ? String(n.count) : '');
   }
@@ -538,7 +498,7 @@ export function painter(st: St) {
     g.lineWidth = 1.6;
     drawGem(gemOfNode(n), n.x, n.y, s * 1.3, n.color);
     g.globalAlpha = alphaOf(n);
-    if (!named && open) mark({ x: n.x, y: n.y, kind: 'folder' }, s + 8, (r: number) => (g.beginPath(), g.arc(n.x, n.y, r, 0, TAU)), n.color, true, t);
+    if (!named && open) mark(s + 8, (r: number) => (g.beginPath(), g.arc(n.x, n.y, r, 0, TAU)), n.color, t);
     g.restore();
   }
 

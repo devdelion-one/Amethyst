@@ -63,19 +63,8 @@ function example(a: At) {
   const on = tileRows().filter((r) => r.at[0].id === a.id || !isOff(TILES, r.at[0].id!)), ids = on.map((r) => r.at[0].id!);
   return p(tilesHtml(ids.filter((id) => id !== 'more'), ids.includes('more')), on);
 }
-const LOOK: Record<string, string> = { note: '#st-note .st-sec', head: '.pjr.head > :nth-child(2)' };
-function lookOf(r: Row) {
-  const a = r.at[0], place = a.place;
-  const f = frag(place === 'wspage' ? startHtml() : place === 'launch' ? launchHtml() : place === 'web' ? webHtml() : tilesHtml(a.id === 'more' ? [] : [a.id!], a.id === 'more'));
-  const el = f.querySelector<HTMLElement>((place === 'wspage' && LOOK[a.id!]) || sel(a));
-  if (!el) return '';
-  if (a.id === 'note') el.querySelector('.grow')?.remove();
-  el.classList.add('hr-keep');
-  const html = place === 'wspage' ? `<section id="start" class="hr-lkst">${el.outerHTML}</section>` : place === 'web' ? `<div class="web-tools hr-lkbar">${el.outerHTML}</div>` : `<span class="hr-lkbtn">${el.outerHTML}</span>`;
-  return html.replace(/<button /g, '<button tabindex="-1" ');
-}
 
-addPart({ rows: () => [...wsRows(), ...launchRows(), ...tileRows(), farRow(), ...webRows()], sel, look: lookOf, example, home: 'show/pages', each: true });
+addPart({ rows: () => [...wsRows(), ...launchRows(), ...tileRows(), farRow(), ...webRows()], example, home: 'show/pages' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function pagesPartHtml() {

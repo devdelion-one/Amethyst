@@ -22,7 +22,6 @@ const SEL: Record<string, string> = {
   'deck:rowCode': '.dk-row .dk-r1 > .dk-code', 'deck:title2': '.dk-row.hr-long .dk-topic', 'deck:rowInfo': '.dk-row .dk-r2',
 };
 const sel = (a: At) => SEL[shortOf(a.key)] || '';
-const LOOK_SEL: Record<string, string> = { look: '.oc-gh[data-st="done"] + .oc-row', sort: '.oc-gh[data-st="done"]', folders: '.cf-box > .cf-h', answer: '.dk-ask .dk-aopt', subs: '.oc-subs > .oc-sub', 'rail:showBtn': '.hr-edge' };
 
 const ago = (s: number) => Date.now() - s * 1000;
 const sub = (id: string, name: string, status: string, s: number) => ({ id, name, status, start: ago(s) });
@@ -85,30 +84,14 @@ function picOf(a: At) {
 }
 const example = (a: At) => pic(mark(picOf(a), atsIn([...chatRows(), ...termRows()], a.place), sel, a), a.place, ' hr-ex hr-exlist');
 
-let looks: Record<string, string> = {};
-function lookOf(r: Row) {
-  if (looks[r.id] != null) return looks[r.id];
-  const a = r.at[0], k = shortOf(a.key), t = document.createElement('template');
-  t.innerHTML = picOf(a);
-  const el = t.content.querySelector<HTMLElement>(LOOK_SEL[k] || sel(a));
-  let html = '';
-  if (el) {
-    el.hidden = false;
-    for (const x of el.querySelectorAll<HTMLElement>('[hidden]')) x.hidden = false;
-    html = a.place === 'terms' && k !== 'rail:hideBtn' ? `<span class="dk-row hr-lkrow">${el.outerHTML}</span>` : `<span class="oc-list dk-list hr-lk">${el.outerHTML}</span>`;
-  }
-  html = html.replace(/<button /g, '<button tabindex="-1" ').replace(/ tabindex="0"/g, ' tabindex="-1"').replace(/ title="[^"]*"/g, '');
-  return (looks[r.id] = html);
-}
 
-addPart({ rows: () => [...chatRows(), ...termRows()], sel, look: lookOf, example, home: 'show/list' });
+addPart({ rows: () => [...chatRows(), ...termRows()], example, home: 'show/list' });
 
 const atsIn = (rows: Row[], place: string) => rows.filter((r) => !r.choice).flatMap((r) => r.at).filter((a) => a.place === place && sel(a));
 const termBig = () => bigPic(`<div class="hr-pair"><figure><figcaption><b>Terminals mode</b></figcaption>${pic(mark(termPic(), atsIn(termRows(), 'terms'), sel), 'terms', ' hr-lpic')}</figure></div>`, 'Three terminals as Terminals mode lists them. Click the code, the line under a title, or the long title to change them.', false, true);
 
 export const LIST_LEAD = 'The list of chats in Orchestration, and of terminals in Terminals mode. Click a switch, or a thing in a picture, to hide or show it.';
 export function listHtml() {
-  looks = {};
   return box('clist', 'Chat list', chatRows().map(rowHtml).join(''), 'The list of chats in Orchestration. Each chat is a row under Live or All. A chat at work or waiting for you is a card.') +
     box('tlist', 'Terminals list', termBig() + termRows().map(rowHtml).join(''), 'Each terminal is a row: its sign, its code and title, and how long ago it last changed.');
 }

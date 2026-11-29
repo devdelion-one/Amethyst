@@ -19,6 +19,6 @@ const orchRows = (): Row[] => [
   row('orch:list', 'list of chats in Orchestration'),
 ];
 
-addPart({ rows: orchRows, sel: () => '', look: () => '', example: () => '', home: 'show/orch' });
+addPart({ rows: orchRows, example: () => '', home: 'show/orch' });
 
 export const orchHtml = () => box('orch', 'Orchestration', orchRows().map(rowHtml).join(''), "The files and the list beside the chat in Orchestration. Right-clicking the chat's header or the files' tab bar there changes the same things.");

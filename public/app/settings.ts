@@ -108,12 +108,10 @@ function prefRow(key: string) {
   }
   if (!Array.isArray(e.def)) return row(esc(name), tg(v, `${at} data-pref-v="${!v}" aria-label="${esc(name)}"`), o);
   const items = e.items!;
-  const last = key === 'agents:off' && items.filter(([id]) => !v.includes(id)).length === 1;
-  const one = (label: string) => (typeof e.label === 'function' ? e.label(label) : label);
   const pills = items.map(([id, label]) => {
-    const hid = v.includes(id), lock = last && !hid;
-    const tip = lock ? `${one(label)}: in use\nAt least one agent stays on.` : e.pill ? e.pill(label, hid) : pillTip(e, label, hid);
-    return `<button class="pill${hid ? ' off' : ''}" ${at} data-pref-item="${esc(id)}" aria-pressed="${!hid}" title="${esc(tip)}"${lock ? ' aria-disabled="true"' : ''}>${esc(label)}</button>`;
+    const hid = v.includes(id);
+    const tip = e.pill ? e.pill(label, hid) : pillTip(e, label, hid);
+    return `<button class="pill${hid ? ' off' : ''}" ${at} data-pref-item="${esc(id)}" aria-pressed="${!hid}" title="${esc(tip)}">${esc(label)}</button>`;
   }).join('');
   return row(esc(name), `<span class="pills">${pills}${e.all ? chip(false, `${at} data-pref-all ${v.length ? '' : 'disabled'}`, 'show all') : ''}</span>`, { ...o, cls: o.cls + ' set-pills' });
 }
@@ -182,7 +180,7 @@ const SHOW_PARTS: { id: string; name: string; lead: string; html: () => string }
 
 headsInit(el, { rsBtn, redraw: () => renderSettings() });
 stdInit({ rsBtn, redraw: () => renderSettings(), fold: foldAdv });
-popsInit({ rsBtn, head: secHead });
+popsInit({ head: secHead });
 agentsInit(el);
 genInit(el);
 gitInit(el);
@@ -625,7 +623,6 @@ el.addEventListener('click', async (e: MouseEvent) => {
   if (d.pref) {
     const k = d.pref, e = PREFS[k], lbl = b.getAttribute('aria-label') || b.closest('.set-row')!.querySelector('.lbl')!.textContent;
     if ('prefAll' in d) (prefStep(`${e.name || (typeof e.label === 'string' ? e.label : k)}: show all`, [k], () => setPref(k, [])), setSave(e.all!));
-    else if (b.ariaDisabled === 'true') tell(b, { title: 'At least one agent stays on', line: 'turn another one on first', ms: 2500 });
     else if (d.prefV == null) {
       const off = !isOff(k, d.prefItem!);
       setOff(k, d.prefItem!, off);

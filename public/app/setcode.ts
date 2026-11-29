@@ -131,7 +131,7 @@ function forHtml(name: string) {
 }
 
 const allRows = (): Row[] => [sizeRow(), setRow(), rolesRow(), saveRow(), loadRow(), backRow()];
-addPart({ rows: allRows, sel: () => '', look: () => '', example: () => '', home: 'code' });
+addPart({ rows: allRows, example: () => '', home: 'code' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function codeHtml() {

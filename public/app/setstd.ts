@@ -16,17 +16,14 @@ export type Item = {
   field?: { get: () => string; set: (v: string) => Told | void; label?: string; ph?: string };
   btn?: Btn; remove?: Btn; grip?: boolean;
 };
-export type Row = { id: string; key: string; at: At[]; name?: string; linked?: boolean; choice?: boolean; blocked?: () => string; pick?: Pick; prep?: string; tail?: string; note?: () => string; here?: (a: At) => string; keep?: boolean; adv?: boolean; own?: Own; state?: () => string; alt?: () => string; ctl?: () => string; sw?: 'onoff' | 'none'; plain?: boolean; reset?: () => void; changed?: () => boolean; noReset?: boolean; noPic?: boolean; wide?: boolean; value?: () => string; btn?: Btn; list?: () => Item[]; add?: Btn; move?: (id: string, to: number) => void };
+export type Row = { id: string; key: string; at: At[]; name?: string; linked?: boolean; choice?: boolean; blocked?: () => string; pick?: Pick; prep?: string; tail?: string; note?: () => string; keep?: boolean; adv?: boolean; own?: Own; state?: () => string; alt?: () => string; ctl?: () => string; sw?: 'onoff' | 'none'; plain?: boolean; reset?: () => void; changed?: () => boolean; noReset?: boolean; noPic?: boolean; wide?: boolean; value?: () => string; btn?: Btn; list?: () => Item[]; add?: Btn; move?: (id: string, to: number) => void };
 export type Kit = { rsBtn: (tok: string, on: boolean) => string; redraw: () => void };
 export type StdKit = Kit & { fold: (key: string, rows: string) => { cls: string; more: string } };
 export type Part = {
   rows: () => Row[];
-  sel: (a: At) => string;
-  look: (r: Row) => string;
   example: (a: At) => string;
   extra?: (a: At) => string;
   home: string;
-  each?: boolean;
 };
 
 const PARTS: Part[] = [];
@@ -405,7 +402,7 @@ export function stdClick(t: Element): boolean {
     kit!.redraw();
     return true;
   }
-  return !!t.closest('.hr-pic, .hr-look');
+  return !!t.closest('.hr-pic');
 }
 export function stdHover(root: HTMLElement, t: Element) {
   const b = t.closest<HTMLElement>('.hr-pic [data-hr-at]');
@@ -416,38 +413,7 @@ export function stdHover(root: HTMLElement, t: Element) {
 }
 export const stdInit = (k: StdKit) => (kit = k);
 
-const LOOK_H = 36;
 const BAR_MIN = 0.6;
-const rgba = (color: string): number[] => {
-  const n = (color.match(/[\d.]+(?:e-?\d+)?/g) || []).map(Number), [r, g, b] = color.startsWith('color(') ? n.map((x) => x * 255) : n;
-  return [r, g, b, n[3] ?? 1];
-};
-export function drawnLeft(cell: Element, it: Element): number {
-  let left = Infinity;
-  const under = rgba(getComputedStyle(cell.closest('.hr-grp') || cell).backgroundColor);
-  const seen = (color: string) => {
-    const c = rgba(color);
-    return c[3] > 0 && c.slice(0, 3).some((x, i) => Math.abs(x - under[i]) > 2);
-  };
-  for (const n of [it, ...it.querySelectorAll<HTMLElement>('*')]) {
-    const q = n.getBoundingClientRect();
-    if ((!q.width && !q.height) || n.parentElement?.closest('svg')) continue;
-    const c = getComputedStyle(n), lined = (side: string) => c.getPropertyValue(`${side}-style`) !== 'none' && parseFloat(c.getPropertyValue(`${side}-width`)) > 0 && seen(c.getPropertyValue(`${side}-color`));
-    if (n.matches('svg, img, canvas, input') || seen(c.backgroundColor) || c.backgroundImage !== 'none' || c.boxShadow !== 'none' || ['border-left', 'border-top', 'border-bottom', 'outline'].some(lined)) left = Math.min(left, c.animationName === 'none' ? q.left : q.left + q.width / 2 - (parseFloat(c.width) || q.width) / 2);
-    for (const t of n.childNodes) {
-      if (t.nodeType !== 3 || !t.nodeValue?.trim()) continue;
-      const r = new Range();
-      r.selectNodeContents(t);
-      left = Math.min(left, r.getBoundingClientRect().left);
-    }
-    for (const part of ['::before', '::after']) {
-      const p = getComputedStyle(n, part);
-      if (p.content === 'none' || p.content === 'normal' || p.display === 'none') continue;
-      left = Math.min(left, q.left + (p.position === 'absolute' && c.position !== 'static' ? parseFloat(p.left) || 0 : parseFloat(c.paddingLeft) || 0));
-    }
-  }
-  return left;
-}
 const NAME_MIN = 200;
 function fitRows(root: ParentNode) {
   const rows = [...root.querySelectorAll<HTMLElement>('.hr-row:not(.hr-wide):has(> .set-opts > .hr-seg)')].filter((r) => r.getClientRects().length);
@@ -460,26 +426,6 @@ function fitRows(root: ParentNode) {
 }
 export function fitLooks(root: ParentNode) {
   fitRows(root);
-  const cells = [...root.querySelectorAll<HTMLElement>('.hr-look')].map((cell) => ({ cell, it: cell.firstElementChild as HTMLElement | null })).filter((c) => c.it && c.cell.getClientRects().length);
-  for (const { it } of cells) it!.style.transform = '';
-  const plans = cells.map(({ cell, it }) => {
-    const box = cell.getBoundingClientRect();
-    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-    for (const n of [it!, ...it!.querySelectorAll('*')]) {
-      const q = n.getBoundingClientRect();
-      if (!q.width && !q.height) continue;
-      l = Math.min(l, q.left);
-      t = Math.min(t, q.top);
-      r = Math.max(r, q.right);
-      b = Math.max(b, q.bottom);
-    }
-    const w = r - l, h = b - t, o = it!.getBoundingClientRect();
-    if (!(w > 0 && h > 0) || !box.width) return null;
-    const at = drawnLeft(cell, it!);
-    const sc = Math.min(LOOK_H / h, box.width / w, 1), ox = o.left + o.width / 2, oy = o.top + o.height / 2;
-    return { it: it!, sc, tx: box.left - ox - sc * ((at < r ? at : l) - ox), ty: box.top + box.height / 2 - oy - sc * ((t + b) / 2 - oy) };
-  });
-  for (const p of plans) if (p) p.it.style.transform = `translate(${p.tx.toFixed(2)}px, ${p.ty.toFixed(2)}px) scale(${p.sc.toFixed(4)})`;
   for (const f of root.querySelectorAll<HTMLElement>('.hr-tbar')) {
     const bar = f.firstElementChild as HTMLElement | null;
     if (!bar || !f.getClientRects().length) continue;

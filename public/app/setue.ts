@@ -125,7 +125,7 @@ const startRows = () => (on() ? [sw('debug:on'), ...(dbg() ? [filesRow(), sw('de
 const stopRows = () => (dbg() ? ['debug:ensure', 'debug:cpp', 'debug:front', 'debug:giveback', 'debug:readonly', 'debug:pathbar', 'debug:dots'].filter(shown).map((k) => sw(k)) : []);
 const valueRows = () => (dbg() ? ['debug:inline', 'debug:hover', 'debug:types', 'debug:fold'].map((k) => sw(k)) : []);
 
-addPart({ rows: () => [...ueRows(), ...buildRows(), ...cppRows(), ...newRows(), ...startRows(), ...stopRows(), ...valueRows()], sel: () => '', look: () => '', example: () => '', home: 'unreal' });
+addPart({ rows: () => [...ueRows(), ...buildRows(), ...cppRows(), ...newRows(), ...startRows(), ...stopRows(), ...valueRows()], example: () => '', home: 'unreal' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 const part = (id: string, title: string, list: Row[], sub: string, end = '') => (list.length ? box(id, title, rows(list) + end, sub) : '');

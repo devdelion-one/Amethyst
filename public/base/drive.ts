@@ -17,13 +17,12 @@ export function toolsNow(): Tools {
 }
 export const setToolsNow = (t: Tools) => void (tools = t);
 
-const STATUS: Record<string, string> = { starting: 'starting', working: 'working', asks: 'asks', done: 'done', idle: 'idle', ended: 'ended' };
 export function chatsHere(self: string | null, word: string) {
   if (!toolsNow().chats) return [];
   const q = word.toLowerCase();
   return [...agents.all.values()]
     .filter((a) => a.kind === 'chat' && a.id !== self && (a.pid || '') === S.pid && a.status !== 'ended')
-    .map((a) => ({ id: a.id, title: a.title || '', status: STATUS[a.status] || a.status, ...crystalOf(a.id) }))
+    .map((a) => ({ id: a.id, title: a.title || '', status: a.status, ...crystalOf(a.id) }))
     .map((c) => ({ c, at: !q ? 1 : c.code.toLowerCase().startsWith(q) ? 0 : c.title.toLowerCase().includes(q) ? 1 : -1 }))
     .filter((x) => x.at >= 0)
     .sort((x, y) => x.at - y.at)

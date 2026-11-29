@@ -30,7 +30,6 @@ const METER: [string, string, string][] = [
 const meterPick: Pick = { get: () => (pref('usage:meter') ? 'ubars' : 'ugauge'), set: (v) => setPref('usage:meter', v === 'ubars'), def: 'ugauge', reset: 'p:usage:meter', choices: () => METER };
 const meterRow = (): Row => ({
   id: 'usage:meter', key: 'usage:meter', pick: meterPick, keep: true,
-  here: (a) => (isOn(a) ? 'picked' : 'click it to pick it'),
   at: [{ key: 'usage:meter', place: 'ugauge', on: () => !pref('usage:meter') }, { key: 'usage:meter', place: 'ubars', on: () => !!pref('usage:meter') }],
 });
 const onlyBars = () => (pref('usage:meter') ? '' : 'Only shows with two bars.');
@@ -122,31 +121,8 @@ function example(a: At) {
   return p(forgetHtml(), [...bellRows(), ...fgwinRows()].map((r) => r.at[0]));
 }
 export const dockPic = (id: string) => example(barAt(id));
-const pick = (html: string, s: string) => {
-  const el = s ? frag(html).querySelector<HTMLElement>(s) : null;
-  if (!el) return null;
-  el.hidden = false;
-  el.classList.remove('off');
-  return el;
-};
-function lookOf(r: Row) {
-  const a = r.at[0];
-  let html = '';
-  if (r.id === 'usage:meter') html = usageBar({ meter: !!pref('usage:meter'), left: !!pref('usage:left'), name: !!pref('usage:name') });
-  else if (a.key === 'usage:left' || a.key === 'usage:name') html = usageBar({ meter: true, left: a.key === 'usage:left', name: a.key === 'usage:name' });
-  else if (a.place === 'dock') {
-    const el = pick(dockHtml(), sel(a));
-    html = el ? `<footer id="status" class="hr-lk">${el.outerHTML}</footer>` : '';
-  } else {
-    const src = a.place === 'uwin' || a.place === 'uacct' ? win(usageHeadPic() + usageAcctPic() + usageWakePic()) : a.place === 'clips' ? clipsHtml() : a.place === 'hitch' ? hitchHtml() : forgetHtml();
-    const el = pick(src, sel(a));
-    const wrap = a.place === 'hitch' ? 'hg-bar hr-lkbar' : a.place === 'uacct' ? 'uw-pfoot' : 'float-head hr-lkbar';
-    html = el ? (a.key === 'forget:addLine' ? `<div id="forget" class="hr-lkfg">${el.outerHTML}</div>` : `<div class="${wrap}">${el.outerHTML}</div>`) : '';
-  }
-  return html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-}
 
-addPart({ rows: () => [...dockRows(), ...uwinRows(), ...clipsRows(), ...hitchRows(), ...forgetRows(), ...fgwinRows()], sel, look: lookOf, example, home: 'show/dock', each: true });
+addPart({ rows: () => [...dockRows(), ...uwinRows(), ...clipsRows(), ...hitchRows(), ...forgetRows(), ...fgwinRows()], example, home: 'show/dock' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function dockPartHtml() {

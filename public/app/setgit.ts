@@ -264,7 +264,7 @@ const exRows = (): Row[] => [followRow(), linkRow(), pickRow('explorer:ext'), ex
 const archRows = (): Row[] => [openArchRow(), archDirRow()];
 const bnRows = (): Row[] => (S.pid ? BN.map(bnRow) : []);
 
-addPart({ rows: () => [...newRows(), ...exRows(), ...archRows(), ...bnRows(), ...outsideRows(), ...fileRows()], sel: () => '', look: () => '', example: () => '', home: 'files' });
+addPart({ rows: () => [...newRows(), ...exRows(), ...archRows(), ...bnRows(), ...outsideRows(), ...fileRows()], example: () => '', home: 'files' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function gitHtml() {

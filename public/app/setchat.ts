@@ -141,25 +141,7 @@ function example(a: At) {
   if (a.place === 'ctrlp') return m(ctrlp(), 'hr-expal');
   return m(msgEx(k), 'hr-exmsg');
 }
-let looks: Record<string, string> = {};
-function lookOf(r: Row) {
-  if (looks[r.id] != null) return looks[r.id];
-  if (r.id === 'chat:holdStart') return (looks[r.id] = `<span class="chat hr-lkmsg"><i class="tb-ic">${icon('toStart')}</i></span>`);
-  const a = r.at[0], p = a.place, t = document.createElement('template');
-  t.innerHTML = p === 'box' ? chatBox(r.id === 'chat:off:color') : p === 'marks' ? marksEx() : p === 'ctrlp' ? ctrlp() : allMsgs();
-  const el = t.content.querySelector<HTMLElement>(sel(a));
-  let html = '';
-  if (el) {
-    el.hidden = false;
-    el.classList.add('hr-keep');
-    const wrap = p === 'box' ? 'ch-row' : p === 'marks' ? 'dk-ch hr-mini' : p === 'ctrlp' ? 'hr-pal' : 'chat hr-lkmsg';
-    html = `<span class="${wrap}">${el.outerHTML}</span>`;
-  }
-  html = html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-  return (looks[r.id] = html);
-}
-
-const part = (rows: () => Row[], home: string) => addPart({ rows, sel, look: lookOf, example, home });
+const part = (rows: () => Row[], home: string) => addPart({ rows, example, home });
 part(boxRows, 'show/chat');
 part(effortRows, 'show/chat');
 part(msgRows, 'show/chat');
@@ -170,9 +152,8 @@ part(ctrlpRows, 'show/all');
 const bigOf = (html: string, rows: Row[], place: string, cap: string, flat = false) => bigPic(pic(mark(html, rows.flatMap((r) => r.at).filter((a) => a.key !== 'chat:off' || a.id !== 'color'), sel, null, true), place), cap, flat);
 export const CHAT_LEAD = 'What shows in every chat, wherever it is: in a chat window, in orchestration and in the Quick Agent. Click a switch, or a thing in a picture, to hide or show it.';
 export function chatPartsHtml() {
-  looks = {};
   return box('cbox', 'Chat box', bigOf(chatBox(), boxRows(), 'box', 'The box under every chat, as it looks in the app. Point at a part to find its row, click it to hide or show it. Dashed and struck through: hidden.') + [...boxRows(), ...effortRows()].map(rowHtml).join(''), 'Where you type, under the messages of every chat. Right-clicking its bar in the app hides and shows the same things.') +
     box('msgs', 'In the messages', bigOf(allMsgs(), msgRows(), 'msgs', "A chat's messages, with every part that has a switch. Point at a part to find its row, click it to hide or show it. Dashed and struck through: hidden.", true) + [...msgRows(), ...turnRows()].map(rowHtml).join(''), "What shows among a chat's messages, and just above its box.");
 }
-export const marksRowHtml = () => ((looks = {}), marksRows().map(rowHtml).join(''));
-export const ctrlpHtml = () => ((looks = {}), box('ctrlp', 'Ctrl p', ctrlpRows().map(rowHtml).join(''), 'The box that finds files, commands and chats, from ctrl p.'));
+export const marksRowHtml = () => marksRows().map(rowHtml).join('');
+export const ctrlpHtml = () => box('ctrlp', 'Ctrl p', ctrlpRows().map(rowHtml).join(''), 'The box that finds files, commands and chats, from ctrl p.');

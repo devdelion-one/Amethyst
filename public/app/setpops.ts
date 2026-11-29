@@ -6,7 +6,7 @@ import { launchRows } from './setpages.ts';
 import { addPart, box, markAll, pic, rowHtml, wordsOf } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 
-type Draw = { rsBtn: (tok: string, on: boolean) => string; head: (top: string, sub: string | undefined, lead: string) => string };
+type Draw = { head: (top: string, sub: string | undefined, lead: string) => string };
 
 export const POPS_LEAD = "Ctrl p, the right-click menus and color menus, the menu a right-click on text opens, the notice when a drop or a click can't work, and this settings window. Click a switch, or the ringed part in the picture a row opens, to hide or show it.";
 
@@ -50,7 +50,6 @@ function findHtml() {
 }
 function changedHtml() {
   const row = frag(rowHtml(launchRows()[0])).firstElementChild as HTMLElement;
-  row.querySelector('.hr-look')!.remove();
   row.querySelector('.hr-detail')?.remove();
   row.classList.remove('open', 'lit');
   row.classList.add('hid');
@@ -68,16 +67,8 @@ function example(a: At) {
   const html = a.key === 'editmenu:on' ? editHtml() : a.key === 'tell:on' ? tellHtml() : a.key === 'settings:find' ? findHtml() : changedHtml();
   return pic(markAll(html, [a], sel, a), a.place, ' hr-dk');
 }
-function lookOf(r: Row) {
-  const a = r.at[0];
-  const html = a.key === 'editmenu:on' ? `<span class="hr-cm hr-lkem">${frag(editHtml()).querySelector('[data-em="1"]')!.outerHTML}</span>`
-    : a.key === 'tell:on' ? `<div class="hr-tell hr-lktell">${tellInner(FAR_TAB.title)}</div>`
-    : a.key === 'settings:find' ? `<div class="hr-lkfind">${findField().outerHTML}</div>`
-    : `<span class="hr-lkbtn">${(still(frag(draw!.rsBtn('', true)).firstElementChild as HTMLElement)).outerHTML.replace('class="', 'class="hr-keep ')}</span>`;
-  return html.replace(/<button /g, '<button tabindex="-1" ');
-}
 
-addPart({ rows: () => [...editRow(), ...tellRow(), ...setRows()], sel, look: lookOf, example, home: 'show/all', each: true });
+addPart({ rows: () => [...editRow(), ...tellRow(), ...setRows()], example, home: 'show/all' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function popsHtml() {

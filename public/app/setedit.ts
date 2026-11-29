@@ -6,7 +6,7 @@ import { esc } from '../base/text.ts';
 import { brBarPic } from '../browser/browser.ts';
 import { styleRows } from '../editor/filestyle.ts';
 import { padBarPic } from '../editor/pad.ts';
-import { addPart, box, isOn, mark, pic, rowHtml, subh } from './setstd.ts';
+import { addPart, box, mark, pic, rowHtml, subh } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 
 export const EDIT_LEAD = 'The sketch board, the scratch pad, the bars over selected text, a browser tab and the debug column. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.';
@@ -21,12 +21,11 @@ const sel = (a: At) => SEL[a.id ? `${a.key}:${a.id}` : a.key] || BTN_OF[`${a.key
 const item = (key: string, id: string, place: string, o: Partial<Row> = {}): Row => ({ id: `${key}:${id}`, key, at: [{ key, place, id }], ...o });
 const one = (key: string, place: string): Row => ({ id: key, key, at: [{ key, place }] });
 const barNote = () => (isOff('fmt:off', 'bar') ? 'Only shows while the formatting bar shows.' : '');
-const footHere = (a: At) => (a.place === 'kfoot' ? 'follows the same switch' : isOn(a) ? 'shown here: click the ringed part to hide it' : 'hidden here: click it to show it');
 
 const sketchRows = (): Row[] => ['move', 'paint', 'bg'].map((id) => item('pad:off', id, 'board'));
 const scratchRows = (): Row[] => ['file', 'chat'].map((id) => item('fmt:off', id, 'ssel'));
 const footRows = (): Row[] => [
-  { id: 'edfoot:off:tab', key: 'edfoot:off', linked: true, here: footHere, at: [{ key: 'edfoot:off', place: 'sfoot', id: 'tab' }, { key: 'edfoot:off', place: 'kfoot', id: 'tab' }] },
+  { id: 'edfoot:off:tab', key: 'edfoot:off', linked: true, at: [{ key: 'edfoot:off', place: 'sfoot', id: 'tab' }, { key: 'edfoot:off', place: 'kfoot', id: 'tab' }] },
   item('edfoot:off', 'wide', 'wfoot'),
 ];
 const fmtBtnRows = (): Row[] => ['bold', 'italic', 'strike', 'code', 'link'].map((id) => item('fmt:off', id, 'fmtsel', { note: barNote }));
@@ -124,30 +123,9 @@ function example(a: At) {
   if (a.place === 'bmenu') return p(menuHtml(), [a]);
   return p(colorHtml(), [a]);
 }
-const pickEl = (html: string, s: string) => {
-  const el = s ? frag(html).querySelector<HTMLElement>(s) : null;
-  if (!el) return null;
-  el.hidden = false;
-  return el;
-};
-function lookOf(r: Row) {
-  const a = r.at[0], k = a.id ? `${a.key}:${a.id}` : a.key;
-  let html = '';
-  if (k === 'fmt:off:bar') html = fmtBar();
-  else if (a.key === 'fmt:off' && (a.id === 'file' || a.id === 'chat')) html = `<span class="pn-edsel">${pickEl(edSel(), sel(a))?.outerHTML || ''}</span>`;
-  else if (a.key === 'fmt:off') html = `<div class="hr-fmt">${pickEl(fmtBar(), sel(a))?.outerHTML || ''}</div>`;
-  else if (a.key === 'pad:off') html = `<div class="pd-bar hr-lkbar">${pickEl(padBarPic(), sel(a))?.outerHTML || ''}</div>`;
-  else if (a.key === 'edfoot:off') html = `<div class="panel hr-lkfoot"><div class="foot">${pickEl(footHtml('wfoot'), sel(a))?.outerHTML || ''}</div></div>`;
-  else if (k === 'tochat:on') html = `<div class="pn-sel">${selBarHtml('＋ add to chat')}</div>`;
-  else if (k === 'tochat:pick') html = `<div class="pn-sel">${pickEl(selBarHtml(), '.sb-to')?.outerHTML || ''}</div>`;
-  else if (a.key === 'br:off') html = `<div class="br-bar hr-lkbar">${pickEl(brHtml(), sel(a))?.outerHTML || ''}</div>`;
-  else if (k === 'barmenu:open') html = `<span class="hr-cm hr-lkopen">${openBtn('br:off', 'paint', BTN_OF['br:off:paint'], 'paint')}</span>`;
-  else html = `<span class="hr-cm"><span class="pk-grid">${SW_ADD}</span></span>`;
-  return html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-}
 
-addPart({ rows: () => [...sketchRows(), ...scratchRows(), ...footRows(), ...fmtRows(), ...selRows(), ...brRows()], sel, look: lookOf, example, home: 'show/edit', each: true });
-addPart({ rows: menuRows, sel, look: lookOf, example, home: 'show/all', each: true });
+addPart({ rows: () => [...sketchRows(), ...scratchRows(), ...footRows(), ...fmtRows(), ...selRows(), ...brRows()], example, home: 'show/edit' });
+addPart({ rows: menuRows, example, home: 'show/all' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function editPartHtml() {

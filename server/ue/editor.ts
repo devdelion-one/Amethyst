@@ -337,7 +337,6 @@ function stopWatch(w: Watch) {
   if (watches.get(w.key) === w) watches.delete(w.key);
 }
 
-const now = (key: string) => watches.get(key)?.ed || null;
 async function recheck(key: string) {
   const w = watches.get(key);
   if (w?.ed.open) setEd(w, { guard: await guard.risks(key, path.dirname(w.proj.path)).catch(() => w.ed.guard) });
@@ -352,5 +351,5 @@ function stopAll() {
   link.shut();
 }
 
-export { watch, now, recheck, opened, readRows, filter, parseLines, editorOpen, editorProc, closeEditor, fakePid, logFile, stopAll, PIE_ON, PIE_OFF };
+export { watch, recheck, opened, readRows, filter, parseLines, editorOpen, editorProc, closeEditor, fakePid, logFile, stopAll, PIE_ON, PIE_OFF };
 export type { Row, Proj, Ed };

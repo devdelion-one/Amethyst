@@ -23,7 +23,6 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     g,
     nodes,
     cam,
-    cb,
     C: null as unknown as Theme,
     links: [],
     anchors: [],
@@ -41,7 +40,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   const { draw, farSide, band } = painter(st);
   function readTheme() {
     const t = theme();
-    st.C = { strong: t['text-strong'], bg: t.bg, fg: t.text, dim: t['text-dim'], line: t.line, hi: t.accent, sel: t.raised, card: mix(t.bg, t.text, 0.1), card2: mix(t.bg, t.text, 0.16), light: document.documentElement.hasAttribute('data-light') };
+    st.C = { strong: t['text-strong'], bg: t.bg, fg: t.text, dim: t['text-dim'], hi: t.accent, sel: t.raised, card: mix(t.bg, t.text, 0.1), card2: mix(t.bg, t.text, 0.16), light: document.documentElement.hasAttribute('data-light') };
   }
   readTheme();
 
@@ -85,7 +84,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   }
 
   function addThought(t: Note, parent: GNode) {
-    const n = upsert('f:' + t.path, { kind: 'thought', label: t.title, path: t.path, color: col(t.color) as string, touched: t.touched, fade: fadeOf(t.touched), parent, board: !!t.board, file: !!(t.file || t.code), mtime: t.mtime });
+    const n = upsert('f:' + t.path, { kind: 'thought', label: t.title, path: t.path, color: col(t.color) as string, fade: fadeOf(t.touched), parent, board: !!t.board });
     if (st.drag?.n !== n) {
       n.pin = (t.meta.pin as Park | null) || null;
       n.ring = t.meta.ring === 2 ? 2 : 1;
@@ -184,7 +183,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     const keyOf = (c: Folder) => (c.kind === 'inbox' ? '#inbox:' + c.id : c.path);
     const hubOf = (c: Folder) => {
       const id = c.kind === 'inbox' ? 'i:' + c.id : 'd:' + c.path;
-      return upsert(id, { kind: c.kind, inbox: c.kind === 'inbox' ? c.id : undefined, stack: c.kind === 'folder' && c.parent === '', label: c.name, dir: c.loc, lkey: keyOf(c), color: col(DEFAULT[c.kind]), lv: 0, count: c.thoughts.length + c.kids.length });
+      return upsert(id, { kind: c.kind, stack: c.kind === 'folder' && c.parent === '', label: c.name, dir: c.loc, lkey: keyOf(c), color: col(DEFAULT[c.kind]), lv: 0, count: c.thoughts.length + c.kids.length });
     };
     const main = roots[0];
     const mn = hubOf(main);

@@ -228,18 +228,10 @@ export function setSolid(name: string): string {
   return solid;
 }
 
-export const FONTS: Record<string, { label: string; css: string | null }> = {
-  app: { label: 'Segoe UI', css: null },
-};
-export const MONOS: Record<string, { label: string; css: string | null }> = {
-  cascadia: { label: 'Cascadia Mono', css: null },
-};
 export const CODE_SIZES = [12, 13, 14, 16];
 export const CHAT_SIZES = [70, 80, 90, 100, 110, 120, 130, 140, 150, 160];
 export const BRIGHTS = [70, 75, 80, 85, 90, 95, 100];
 export interface Look {
-  font: string;
-  mono: string;
   size: number;
   chat: number;
   bright: number;
@@ -247,18 +239,19 @@ export interface Look {
   strength: number;
   winbar: string;
 }
-export const LOOK: Look = { font: 'app', mono: 'cascadia', size: 13, chat: 100, bright: 100, accent: '', strength: 100, winbar: '' };
+export const LOOK: Look = { size: 13, chat: 100, bright: 100, accent: '', strength: 100, winbar: '' };
 let look = { ...LOOK };
 export const lookOf = (): Look => look;
 export function setLook(key: string, value: unknown, keep = true): Look {
-  const ok = ({ font: (v) => FONTS[v], mono: (v) => MONOS[v], size: (v) => CODE_SIZES.includes(v), chat: (v) => CHAT_SIZES.includes(v), bright: (v) => BRIGHTS.includes(v), accent: (v) => v === '' || HEX.test(v), strength: (v) => STRENGTHS.includes(v), winbar: (v) => v === '' || v === 'accent' || HEX.test(v) } as Record<string, (v: any) => unknown>)[key];
+  const ok = ({ size: (v) => CODE_SIZES.includes(v), chat: (v) => CHAT_SIZES.includes(v), bright: (v) => BRIGHTS.includes(v), accent: (v) => v === '' || HEX.test(v), strength: (v) => STRENGTHS.includes(v), winbar: (v) => v === '' || v === 'accent' || HEX.test(v) } as Record<string, (v: any) => unknown>)[key];
   if (!ok?.(value)) return look;
   const was = (look as unknown as Record<string, unknown>)[key];
   look = { ...look, [key]: value };
   if ((key === 'accent' || key === 'strength' || key === 'winbar') && was !== value) setTheme(current);
-  const root = document.documentElement.style, font = FONTS[look.font].css, mono = MONOS[look.mono].css;
-  for (const [k, v] of [['--font', font], ['--font-display', font], ['--mono', mono], ['--code-size', look.size === LOOK.size ? null : look.size + 'px']] as [string, string | null][]) v ? root.setProperty(k, v) : root.removeProperty(k);
-  document.documentElement.dataset.look = `${look.font} ${look.mono} ${look.size} ${look.accent || 'own'} ${look.strength}`;
+  const root = document.documentElement.style;
+  if (look.size === LOOK.size) root.removeProperty('--code-size');
+  else root.setProperty('--code-size', look.size + 'px');
+  document.documentElement.dataset.look = `${look.size} ${look.accent || 'own'} ${look.strength}`;
   root.filter = look.bright === 100 ? '' : `brightness(${look.bright / 100})`;
   if (keep)
     try {

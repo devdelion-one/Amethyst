@@ -7,7 +7,7 @@ import { ueHead } from '../ue/ue.ts';
 import { qaPlus } from '../chat/qagent.ts';
 import { ORCH_CAN } from './modes.ts';
 import { TYPES } from './tabs.ts';
-import { chatHead, chatMenu, chatTools, doneInner, markSign, noteSign, swapRow } from '../base/agentrow.ts';
+import { chatHead, chatMenu, chatTools, doneInner, swapRow } from '../base/agentrow.ts';
 import { barOrder, fwHead, maxBtn, setBarOrder, sizeButtons, sortable } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { BTN_OF, pillAt, PLACES, pref, PREFS, setPillAt, setPref } from '../base/prefs.ts';
@@ -143,51 +143,11 @@ function example(a: At) {
 }
 const extra = (a: At) => (a.key === 'deck:benchBtn' ? `<span class="hr-here hr-more">A project's chats have no bench (they go to Orchestration), so this is a workspace's chat window; terminal windows have it too.</span>` : '');
 
-let looks: Record<string, string> = {};
-function pillLook(id: string, v: string) {
-  const t = document.createElement('template');
-  t.innerHTML = v === 'head' ? winHead() : chatMenu(swapRow());
-  const el = t.content.querySelector<HTMLElement>(selOf('chpill:off', v === 'head' ? 'head' : 'menu', id));
-  if (!el) return '';
-  el.classList.add('hr-keep');
-  el.classList.toggle('hr-off', v === 'hid');
-  return v === 'head' ? `<span class="dk-ch hr-mini"><span class="dk-tools">${el.outerHTML}</span></span>` : `<span class="ch-menu hr-mini3">${el.outerHTML}</span>`;
-}
-function lookOf(r: Row) {
-  const lk = r.pick ? `${r.id}|${r.pick.get()}` : r.id;
-  if (looks[lk] != null) return looks[lk];
-  const k = r.key;
-  let html = '';
-  if (r.pick) html = pillLook(r.at[0].id!, r.pick.get());
-  else if (k === 'deck:markShow') html = `<span class="dk-ch hr-mini">${markSign(sample(), 1)}</span>`;
-  else if (k === 'deck:noteShow') html = `<span class="dk-ch hr-mini">${noteSign({ ...sample(), note: 'Check the login form on mobile' } as Agent)}</span>`;
-  else if (k === 'deck:doneBadge') html = `<span class="dk-done hr-done">${doneInner(sample('done'), 'tabindex="-1"')}</span>`;
-  else if (k === 'winSize') html = `<span class="wbar hr-mini2"><span class="xw-acts"><span class="szs">${sizeButtons(false)}</span></span></span>`;
-  else if (k === 'qagent:new' || k === 'win:every') {
-    const t = document.createElement('template');
-    t.innerHTML = barOf(k === 'qagent:new' ? 'qagent' : 'win2');
-    const el = t.content.querySelector<HTMLElement>(selOf(k, k === 'qagent:new' ? 'qagent' : 'win2'));
-    if (el) el.hidden = false;
-    html = `<span class="wbar hr-mini2"><span class="xw-acts">${el?.outerHTML || ''}</span></span>`;
-  } else {
-    const t = document.createElement('template');
-    t.innerHTML = k.startsWith('orch:') ? ocHead({ all: true }) : winHead({ all: true, free: true, bench: k === 'deck:benchBtn' });
-    const el = t.content.querySelector<HTMLElement>(selOf(k, 'win'));
-    if (el) {
-      el.hidden = false;
-      el.classList.add('hr-keep');
-      if (k === 'deck:model' && !el.textContent) el.textContent = sample().model || '';
-      html = `<span class="dk-ch hr-mini${k.startsWith('orch:') ? ' oc-bar' : ''}">${el.closest('.dk-tools') ? `<span class="dk-tools">${el.outerHTML}</span>` : el.outerHTML}</span>`;
-    }
-  }
-  html = html.replace(/<button /g, '<button tabindex="-1" ').replace(/ title="[^"]*"/g, '');
-  return (looks[lk] = html);
-}
 
 const headRows = () => [...btnRows(), ...partRows(), ...pillRows(), doneRow()];
-addPart({ rows: headRows, sel, look: lookOf, example, extra, home: 'show/chat' });
-addPart({ rows: smallRows, sel, look: lookOf, example, extra, home: 'show/quick' });
-addPart({ rows: win2Rows, sel, look: lookOf, example, extra, home: 'show/win2' });
+addPart({ rows: headRows, example, extra, home: 'show/chat' });
+addPart({ rows: smallRows, example, extra, home: 'show/quick' });
+addPart({ rows: win2Rows, example, extra, home: 'show/win2' });
 function headPic() {
   const keys = [...btnRows(), ...partRows()].flatMap((r) => r.at).filter((a) => a.place === 'win').map((a) => a.key);
   return bigPic(pic(mk(winHead({ all: true }), 'win', keys, '', true), 'win', ' hr-cell'), "A chat window's header, as it looks in the app. Point at a button to find its row. Click anything to hide or show it everywhere, like its row's switch; open its row to choose per place. Dashed and struck through: hidden in chat windows.");
@@ -210,17 +170,14 @@ function orderBox() {
 }
 
 export function chatHeadHtml() {
-  looks = {};
   return box('head', 'Header', headPic() + btnRows().map(rowHtml).join('') + subh('Also in the header') + partRows().map(rowHtml).join('') + subh('In the header or the ⋯ menu') + pillRows().map(rowHtml).join('') + subh('On the chat, above its message box') + rowHtml(doneRow()), 'The bar at the top of every chat: its code, title and model, then its buttons.') +
     orderBox();
 }
 const QUICK_CAP = `Small windows that each open on their own, with a bar: the name, size buttons, minimize and ×. The Quick Window opens a file you pick "open in the Quick Window" for, in its right-click menu. The Quick Agent, the scratch pad, the sketch board, the inbox, the quick terminal and quick PowerShell open from their buttons in the rail. The freeze log opens from its button in the dock. Agent activity and Review open from their buttons in a chat's header. The Unreal build window opens from its button in the rail, while Unreal Engine 5 support is on.`;
 export function quickHtml() {
-  looks = {};
   return box('small', 'Quick windows', smallRows().map(rowHtml).join(''), QUICK_CAP);
 }
 export function win2Html() {
-  looks = {};
   return box('win2', 'Window 2, 3…', win2Rows().map(rowHtml).join(''), `${PLACES.win2[2][0].toUpperCase()}${PLACES.win2[2].slice(1)}.`);
 }
 

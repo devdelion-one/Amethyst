@@ -982,10 +982,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
         } else b.title = on ? 'Unpin\nThis terminal no longer stays at the top of the list.' : 'Pin\nKeeps this terminal at the top of the list.';
       }
     },
-    letGo(id: string) {
-      const i = cells.indexOf(id);
-      if (i >= 0) out(i);
-    },
     take(id: string) {
       const at = firstEmpty();
       cells[at] = id;

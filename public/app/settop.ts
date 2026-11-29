@@ -173,9 +173,9 @@ function example(a: At) {
   return pic(mark(dbgBar(), dbgRows().map((r) => r.at[0]), sel, a), 'dbg', ' hr-ex');
 }
 
-addPart({ rows: () => [sideRow(), ...barRows(), ...pinRows(), ...alsoRows(), dashRow(), ...nbRows()], sel, look: () => '', example, home: 'show/top' });
-addPart({ rows: ueRows, sel, look: () => '', example, home: 'show/quick' });
-addPart({ rows: dbgRows, sel, look: () => '', example, home: 'show/edit' });
+addPart({ rows: () => [sideRow(), ...barRows(), ...pinRows(), ...alsoRows(), dashRow(), ...nbRows()], example, home: 'show/top' });
+addPart({ rows: ueRows, example, home: 'show/quick' });
+addPart({ rows: dbgRows, example, home: 'show/edit' });
 
 const sub = (t: string) => (t ? `<div class="hr-sub">${esc(t)}</div>` : '');
 export function topHtml() {
