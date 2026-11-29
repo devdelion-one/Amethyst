@@ -1,17 +1,12 @@
-import { spawn, exec, execFile } from 'child_process';
+import { spawn, exec } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import * as chatlog from './chatlog.ts';
-import { WRITERS } from '../../public/base/writers.ts';
-import { configDir, transcriptsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet, claudeTokens } from './transcripts.ts';
+import { transcriptsDir, firstAsked, search } from './transcripts.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
-import * as review from './review.ts';
-import { handoff, lastSpoke } from './handoff.ts';
-import { AGENT_FILES, OUT_MAX } from '../../public/base/text.ts';
 import * as tails from './tails.ts';
 import * as submodel from './submodel.ts';
 import * as subend from './subend.ts';
@@ -19,50 +14,45 @@ import * as agysubs from './agysubs.ts';
 import * as agysteps from './agysteps.ts';
 import * as workflows from './workflows.ts';
 import * as subs from './subs.ts';
+import * as auth from './auth.ts';
+import * as spares from './spares.ts';
+import * as holds from './holds.ts';
+import * as images from './images.ts';
+import { imageFile } from './images.ts';
+import * as shrink from './shrink.ts';
+import * as context from './context.ts';
+import * as worktree from './worktree.ts';
+import { codexAgent, CLIENT, elicitReply } from './codex.ts';
 import { heldText } from './statusline.ts';
-import { chatUse, shrinkSkip } from './shrink.ts';
 import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
 import { askCard } from '../../public/base/asks.ts';
 import { crystalOf } from '../../public/base/codes.ts';
 import './cachewarn.ts';
 import { placeOf } from '../base/gitcli.ts';
-import { makeWorktree, removeWorktree } from '../base/worktrees.ts';
-import type { StartFrom } from '../base/worktrees.ts';
 import * as accts from '../base/accounts.ts';
-import type { Account, Share } from '../base/accounts.ts';
-import { memoryFile } from './memoryfiles.ts';
-import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
-import { firstLine, readJson, replaceSync, stamp, TAIL } from '../base/util.ts';
-import { overlaps, samePath, within, WIN } from '../base/paths.ts';
+import type { ChatEvent } from '../../public/base/types.ts';
+import { firstLine, readJson, TAIL } from '../base/util.ts';
+import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
-import { killTree, quoteCommand } from '../base/proc.ts';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
-import { need, tail, text } from './keyed.ts';
+import { killTree } from '../base/proc.ts';
 import { cursorAgent, FORCE } from './cursor.ts';
 import { copilotAgent } from './copilot.ts';
 import { grokAgent, GROK_MODES } from './grok.ts';
-import { antigravityAgent, recordAgyUsage, SANDBOX, SKIP } from './agy.ts';
-import type { AgentDef, AuthCfg, Chat, ChatImage, CodexModel, Ctx, Ev, How, Kit, Limit, Queued, RpcMsg } from './chat.ts';
+import { antigravityAgent, SANDBOX, SKIP } from './agy.ts';
+import type { AgentDef, Chat, Core, Ctx, Ev, How, Queued, RpcMsg } from './chat.ts';
 
 const PROTOCOL = 1;
-const CODEX_CMD = (() => {
-  if (!WIN) return 'codex';
-  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  const installed = path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
-  return fs.existsSync(installed) ? installed : 'codex';
-})();
 const ADAPTER = '@agentclientprotocol/claude-agent-acp@0.97.0';
-const kit: Kit = {
-  auth: () => readAuth(),
-  saveAuth: (a) => saveAuth(a),
-  dropSpares: (agent) => dropSpares(agent),
-  signIn: (key, check) => cachedSignIn(key, check),
-  forgetSignIn: (key) => void signedCache.delete(key),
+const kit: Core = {
+  auth: () => auth.readAuth(),
+  saveAuth: (a) => auth.saveAuth(a),
+  dropSpares: (agent) => spares.dropSpares(agent),
+  signIn: (key, check) => auth.signIn(key, check),
+  forgetSignIn: (key) => auth.forgetSignIn(key),
   rpc: (c, method, params) => rpc(c, method, params),
   send: (c, msg) => send(c, msg),
-  emit: (c, ev) => emit(c, ev),
+  emit: (c, ev, o) => emit(c, ev, o),
   setNow: (c) => setNow(c),
   mcpFor: (c) => mcpFor(c),
   toolOf: (c, id) => toolOf(c, id),
@@ -70,34 +60,39 @@ const kit: Kit = {
   nap: (c) => nap(c),
   wake: (c) => wake(c),
   chats: () => chats.values(),
+  agentOf: (id) => AGENTS[id],
+  names: () => NAMES,
+  stop: (c, why) => stop(c, why),
+  newChat: (more) => newChat(more),
+  boot: (c, a, how) => boot(c, a, how),
+  installed: (a) => installed(a),
+  updateOut: (c, u) => updateOut(c, u),
+  setOption: (c, config) => setOption(c, config),
+  prompt: (c, msg) => prompt(c, msg),
+  whyOf: (e) => whyOf(e),
+  sessionMeta: (c) => sessionMeta(c),
+  setAsBefore: (c, s, was) => setAsBefore(c, s, was),
+  optionsOf: (c, list) => optionsOf(c, list),
+  compactCodex: (c) => codex.compact(c),
 };
+for (const m of [auth, spares, holds, images, shrink, context, worktree]) m.wire(kit);
 const agyAuth = antigravityAgent(kit);
+const codex = codexAgent(kit);
 const AGENTS: Record<string, AgentDef> = {
   claude: {
     name: 'Claude Agent', word: 'Claude', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
     probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.',
     protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], plans: ['exit-plan-default'],
     store: { search: (root, words) => search(transcriptsDir(root), words), title: (root, id) => firstAsked(path.join(transcriptsDir(root), id + '.jsonl')), root: true, dir: transcriptsDir },
-    how: (am) => auth(am),
+    how: (am) => auth.auth(am),
     meta: (c) => claudeMeta(c),
-    spareKey: (how) => (how?.method ? keyOf(how) : null),
+    spareKey: (how) => (how?.method ? spares.keyOf(how) : null),
     see: (c, raw) => claudeSee(c, raw),
-    own: (c, u) => claudeOwn(c, u),
+    own: (c, u) => holds.claudeOwn(c, u),
     watch: (c, u, id) => claudeWatch(c, u, id),
   },
-  codex: {
-    name: 'Codex Agent', word: 'Codex', program: 'codex', cmd: CODEX_CMD, args: ['app-server', '--listen', 'stdio://'],
-    probe: `${quoteCommand(CODEX_CMD)} --version`, hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
-    protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], plans: [],
-    spareKey: () => 'codex',
-    signedIn: () => codexSignedIn(),
-    signInError: /auth|login|signed out/i,
-    login: { cmd: () => `${quoteCommand(AGENTS.codex.cmd)} login`, fresh: true },
-    mode: (c) => c.codexMode || null,
-    setMode: (c, mode) => (typeof mode === 'string' ? codexMode(c, mode) : undefined),
-    setOption: (c, config) => codexOption(c, config),
-  },
-  antigravity: { ...agyAuth.def, meta: (c) => agyMeta(c), see: (c, raw, put) => agySee(c, raw, put), own: (c, u) => !!agyOwn(c, u), mcp: (c) => agyMcp(c) },
+  codex: codex.def,
+  antigravity: { ...agyAuth.def, meta: (c) => agyMeta(c), see: (c, raw, put) => agySee(c, raw, put), own: (c, u) => !!holds.agyOwn(c, u), mcp: (c) => agyMcp(c) },
   cursor: cursorAgent(kit),
   copilot: copilotAgent(kit),
   grok: grokAgent(kit),
@@ -135,7 +130,7 @@ const tellSeen = (c: Chat, ev: Ev) => seen.forEach((fn) => fn(c, ev));
 const setShell = (fn: typeof shellOf) => void (shellOf = fn);
 const setAlias = (fn: typeof aliasOf) => void (aliasOf = fn);
 function withShell(c: Chat, env: NodeJS.ProcessEnv) {
-  const s = c.quiet && !spares.some((x) => x.c === c) ? null : shellOf(c);
+  const s = c.quiet && !spares.isSpare(c) ? null : shellOf(c);
   if (!s) return env;
   const out = { ...env, ...s.env };
   if (s.bin) {
@@ -156,228 +151,20 @@ async function agyMcp(c: Chat) {
   }
 }
 const HISTORY = 10000;
-const KEY = /^sk-ant-[\w-]{20,}$/;
 
 const tooOld = (e: any) => /unknown option/i.test(e.data?.details || '');
 const whyOf = (e: any) => (tooOld(e) ? 'Claude Code needs an update: run "claude update" in a terminal, then start a new chat.' : (e.code === -32603 && e.data?.details) || e.message);
 
-let authFile: string | null = null, claudeTermsOff: (id?: string, am?: number) => number = () => 0, claudeTermsOn: (id: string) => number = () => 0;
-type Init = { dataDir: string; claudeTerms?: (id?: string, am?: number) => number; claudeTermsOn?: (id: string) => number; archive?: (from: string, label: string) => Promise<unknown>; checkpoints?: string };
-function init({ dataDir, claudeTerms, claudeTermsOn: on, archive, checkpoints }: Init) {
-  authFile = path.join(dataDir, 'agents.json');
-  if (claudeTerms) claudeTermsOff = claudeTerms;
-  if (on) claudeTermsOn = on;
-  accts.init({ archive, inUse: (am) => accountNow(readAuth(), am) });
-  for (const e of chatlog.init(dataDir)) sleeper(e);
+type Init = Parameters<typeof auth.init>[0] & { checkpoints?: string };
+function init({ checkpoints, ...rest }: Init) {
+  auth.init(rest);
+  for (const e of chatlog.init(rest.dataDir)) sleeper(e);
   points.init({ ...(checkpoints ? { home: () => checkpoints } : {}), placeOf, nameOf: (id: string) => live.get(id)?.title || null });
   setTimeout(() => points.tidy(new Set(chats.keys())), 5000).unref?.();
   live.setSeen((id?: string) => {
     const c = chats.get(id!);
     if (c?.kept) chatlog.add(id!, null, () => entryNow(c));
   });
-}
-const METHODS: Record<string, { label: string; login?: string }> = {
-  claude: { label: 'Claude Code' },
-  console: { label: 'Anthropic Console account', login: '--console' },
-  key: { label: 'Anthropic API key' },
-  bedrock: { label: 'Amazon Bedrock' },
-  aws: { label: 'Claude Platform on AWS' },
-  vertex: { label: 'Google Cloud' },
-  foundry: { label: 'Microsoft Foundry' },
-};
-const readAuth = (): AuthCfg => readJson(authFile!, {});
-function saveAuth(obj: AuthCfg) {
-  modelLists.clear();
-  replaceSync(authFile!, JSON.stringify(obj), { mode: 0o600 });
-}
-function writeAuth(patch: AuthCfg) {
-  saveAuth({ ...readAuth(), ...patch });
-}
-
-const accountsOf = (a = readAuth()): Account[] => [{ id: 'default' }, ...(a.accounts || [])];
-const accountNow = (a = readAuth(), am = 1) => accountsOf(a).find((x) => x.id === ((am > 1 && a.ams?.[am]) || a.account)) || accountsOf(a)[0];
-function pinAm(am: number) {
-  const a = readAuth();
-  if (am > 1 && !a.ams?.[am]) writeAuth({ ams: { ...a.ams, [am]: accountNow(a).id } });
-}
-const amOf = (c: Chat): number => live.get(c.id)?.am || 1;
-const accountDirs = () => accountsOf().flatMap((a) => (a.dir ? [a.dir] : []));
-const accountEnv = (acc: Account) => (acc.dir ? { CLAUDE_CONFIG_DIR: acc.dir } : {});
-const repairs = new Map<string, accts.Ready>();
-const runsOn = (id: string) => [...chats.values()].filter((c) => c.acct === id && !c.ended && c.proc && c.proc.exitCode == null).length + claudeTermsOn(id);
-function tidy(acc: Account) {
-  if (!acc.dir) return null;
-  const r = accts.ready(acc, !runsOn(acc.id));
-  const was = repairs.get(acc.id);
-  if (r.fixed.length || r.kept.length || r.waits.length) repairs.set(acc.id, { fixed: [...new Set([...(was?.fixed || []), ...r.fixed])], kept: [...new Set([...(was?.kept || []), ...r.kept])], waits: r.waits });
-  else if (was) repairs.set(acc.id, { ...was, waits: [] });
-  return r;
-}
-const tidyLater = (id: string) => setTimeout(() => {
-  const acc = accountsOf().find((x) => x.id === id);
-  if (acc && repairs.get(id)?.waits.length) tidy(acc);
-}, 1500).unref?.();
-const claudeAccount = (am = 1) => {
-  pinAm(am);
-  const acc = accountNow(readAuth(), am);
-  tidy(acc);
-  return { id: acc.id, env: accountEnv(acc), settings: (root: string) => accts.memorySetting(acc, root) };
-};
-const tilde = (p: string) => (p.toLowerCase().startsWith(os.homedir().toLowerCase() + path.sep) ? '~' + p.slice(os.homedir().length).split(path.sep).join('/') : p);
-function accountSetup(acc: Account) {
-  const r = repairs.get(acc.id);
-  return { id: acc.id, dir: acc.dir || configDir(), where: tilde(acc.dir || configDir()), share: accts.shareOf(acc), items: accts.items(acc), fixed: r?.fixed || [], kept: r?.kept || [], waits: r?.waits || [], running: runsOn(acc.id) };
-}
-const FAKE_CC = process.env.MIND_CLAUDE_CODE;
-let claudeCode: { path: string | null; signedIn: boolean; accounts: Partial<Record<string, { signedIn: boolean; email: string; plan: string }>>; at: number } = { path: null, signedIn: false, accounts: {}, at: 0 }, ccReading: Promise<void> | null = null;
-const ccRun = (file: string, args: string[], env: NodeJS.ProcessEnv) => new Promise<string>((res) => execFile(FAKE_CC ? process.execPath : file, FAKE_CC ? [FAKE_CC, ...args] : args, { timeout: 15e3, windowsHide: true, env }, (_err, out) => res(String(out || ''))));
-function ccProgram(found: string[]) {
-  const real = found.find((p) => !WIN || /\.exe$/i.test(p));
-  if (real) return real;
-  for (const p of found) {
-    const pkg = path.join(path.dirname(p), 'node_modules', '@anthropic-ai', 'claude-code');
-    const hit = [path.join(pkg, 'bin', 'claude.exe'), path.join(pkg, 'cli.js')].find((x) => fs.existsSync(x));
-    if (hit) return hit;
-  }
-  return null;
-}
-async function ccLocate() {
-  if (FAKE_CC !== undefined) return FAKE_CC || null;
-  const out = await new Promise<string>((res) => exec(WIN ? 'where claude' : 'command -v claude', { timeout: 15e3, windowsHide: true }, (_e, o) => res(String(o || ''))));
-  const usual = path.join(os.homedir(), '.local', 'bin', WIN ? 'claude.exe' : 'claude');
-  return ccProgram([...out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean), ...(fs.existsSync(usual) ? [usual] : [])]);
-}
-function readClaudeCode() {
-  return (ccReading ||= (async () => {
-    const file = await ccLocate();
-    const accounts: typeof claudeCode.accounts = {};
-    if (file) {
-      await Promise.all(accountsOf().map(async (acc) => {
-        tidy(acc);
-        let s: any = {};
-        try {
-          s = JSON.parse(await ccRun(file, ['auth', 'status'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) }));
-        } catch {}
-        accounts[acc.id] = { signedIn: s.loggedIn === true, email: String(s.email || ''), plan: String(s.subscriptionType || '') };
-      }));
-    }
-    claudeCode = { path: file, signedIn: !!accounts[accountNow().id]?.signedIn, accounts, at: Date.now() };
-    ccReading = null;
-  })());
-}
-async function claudeCodeNow() {
-  const p = readClaudeCode();
-  if (!claudeCode.signedIn) await p;
-}
-
-function auth(am = 1) {
-  const a = readAuth(), acc = accountNow(a, am).id;
-  let method = a.method || (a.anthropicApiKey ? 'key' : null);
-  if (!method && process.env.ANTHROPIC_API_KEY) method = 'env';
-  if (!method && !a.off) method = 'claude';
-  if (method === 'claude' && !claudeCode.accounts[acc]?.signedIn) method = null;
-  return { method, cfg: { ...a, account: acc } };
-}
-function authInfo(am = 1) {
-  const { method, cfg } = auth(am);
-  const b = cfg.bedrock || {}, w = cfg.aws || {}, v = cfg.vertex || {}, f = cfg.foundry || {};
-  const who: { plan?: string; email?: string } = claudeCode.accounts[accountNow(cfg).id] || {};
-  const line = ({
-    claude: `your Claude Code sign-in${who.plan || who.email ? ` (${[who.plan && who.plan[0].toUpperCase() + who.plan.slice(1), who.email].filter(Boolean).join(' · ')})` : ''}`,
-    console: 'your Anthropic Console account',
-    key: `API key ${tail(cfg.anthropicApiKey)}`,
-    env: `API key ${tail(process.env.ANTHROPIC_API_KEY)} (from the environment)`,
-    bedrock: `Amazon Bedrock · ${b.region || 'your AWS region'}${b.apiKey ? ' · key ' + tail(b.apiKey) : b.profile ? ' · profile ' + b.profile : ''}`,
-    aws: `Claude Platform on AWS · ${w.workspaceId || ''}`,
-    vertex: `Google Cloud · ${v.project || ''} · ${v.region || 'global'}`,
-    foundry: `Microsoft Foundry · ${f.resource || ''}${f.apiKey ? ' · key ' + tail(f.apiKey) : ''}`,
-  } as Record<string, string>)[method as string];
-  const accounts = accountsOf(cfg).map((x) => ({ id: x.id, signedIn: false, email: '', plan: '', ...claudeCode.accounts[x.id], dir: tilde(x.dir || configDir()), share: accts.shareOf(x), running: runsOn(x.id), repair: repairs.get(x.id) || null }));
-  return { method, line: line || null, methods: Object.keys(METHODS), claudeCode: { installed: !!claudeCode.path, signedIn: !!claudeCode.accounts[cfg.account]?.signedIn }, accounts, account: cfg.account };
-}
-
-const ROUTING = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_WORKSPACE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_VERTEX_PROJECT_ID'];
-function envFor({ method, cfg }: How) {
-  const env = { ...process.env };
-  for (const k of ROUTING) if (!(method === 'env' && k === 'ANTHROPIC_API_KEY')) delete env[k];
-  const set = (k: string, v: unknown) => v && (env[k] = String(v));
-  if (method === 'key') set('ANTHROPIC_API_KEY', cfg.anthropicApiKey);
-  if (method === 'claude') {
-    set('CLAUDE_CODE_EXECUTABLE', claudeCode.path);
-    const acc = accountNow(cfg);
-    tidy(acc);
-    Object.assign(env, accountEnv(acc));
-  }
-  if (method === 'bedrock') {
-    const b = cfg.bedrock || {};
-    env.CLAUDE_CODE_USE_BEDROCK = '1';
-    set('AWS_REGION', b.region);
-    set('AWS_PROFILE', b.profile);
-    set('AWS_BEARER_TOKEN_BEDROCK', b.apiKey);
-  }
-  if (method === 'aws') {
-    const w = cfg.aws || {};
-    env.CLAUDE_CODE_USE_ANTHROPIC_AWS = '1';
-    set('ANTHROPIC_AWS_WORKSPACE_ID', w.workspaceId);
-    set('AWS_REGION', w.region);
-    set('AWS_PROFILE', w.profile);
-    set('ANTHROPIC_AWS_API_KEY', w.apiKey);
-  }
-  if (method === 'vertex') {
-    const v = cfg.vertex || {};
-    env.CLAUDE_CODE_USE_VERTEX = '1';
-    set('ANTHROPIC_VERTEX_PROJECT_ID', v.project);
-    env.CLOUD_ML_REGION = v.region || 'global';
-  }
-  if (method === 'foundry') {
-    const f = cfg.foundry || {};
-    env.CLAUDE_CODE_USE_FOUNDRY = '1';
-    set('ANTHROPIC_FOUNDRY_RESOURCE', f.resource);
-    set('ANTHROPIC_FOUNDRY_API_KEY', f.apiKey);
-  }
-  return env;
-}
-
-const REGION = /^[a-z]{2}(-gov)?-[a-z]+-\d$/;
-function settingsFor(method: string, body: any): AuthCfg {
-  if (method === 'key') return { anthropicApiKey: need(text(body.apiKey, KEY, 'API key (they start with sk-ant-)'), 'API key') };
-  if (method === 'bedrock') return { bedrock: { region: text(body.region, REGION, 'AWS region'), profile: text(body.profile, /^[\w.@-]{1,64}$/, 'AWS profile'), apiKey: text(body.apiKey, /^\S{20,4000}$/, 'Bedrock API key') } };
-  if (method === 'aws') return { aws: { workspaceId: need(text(body.workspaceId, /^wrkspc_\w{6,}$/, 'workspace ID'), 'workspace ID'), region: text(body.region, REGION, 'AWS region'), profile: text(body.profile, /^[\w.@-]{1,64}$/, 'AWS profile'), apiKey: text(body.apiKey, KEY, 'workspace API key') } };
-  if (method === 'vertex') return { vertex: { project: need(text(body.project, /^[a-z][a-z0-9-]{4,61}[a-z0-9]$/, 'project ID'), 'project ID'), region: text(body.region, /^[a-z0-9-]{2,30}$/, 'region') } };
-  if (method === 'foundry') return { foundry: { resource: need(text(body.resource, /^[A-Za-z0-9-]{2,64}$/, 'resource name (the name alone, not a URL)'), 'resource name'), apiKey: text(body.apiKey, /^\S{16,4000}$/, 'Foundry API key') } };
-  return {};
-}
-
-function openLogin(method: string | null, agent = 'claude') {
-  const cmd = AGENTS[agent].login?.cmd() || `npx -y ${ADAPTER} --cli auth login ${METHODS[method!]?.login}`;
-  return openWindow(`Sign in to ${AGENTS[agent].name}`, cmd);
-}
-function openWindow(title: string, cmd: string, env: Record<string, string | undefined> = {}) {
-  if (process.env.MIND_FAKE_AGENT || process.env.MIND_FAKE_CODEX) return { cmd, opened: false };
-  const line = Object.entries(env).map(([k, v]) => `${k}='${v}' `).join('') + cmd;
-  try {
-    if (WIN) spawn('cmd.exe', ['/c', `start "${title}" cmd /k ${cmd}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true, env: { ...process.env, ...env } }).unref();
-    else if (process.platform === 'darwin') spawn('osascript', ['-e', `tell application "Terminal" to do script "${line}"`], { detached: true, stdio: 'ignore' }).unref();
-    else spawn('x-terminal-emulator', ['-e', cmd], { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
-    return { cmd, opened: true };
-  } catch {
-    return { cmd, opened: false };
-  }
-}
-
-const signedCache = new Map<string, { at: number; ok: boolean; p: Promise<boolean> }>();
-function cachedSignIn(key: string, check: () => Promise<boolean>) {
-  const hit = signedCache.get(key), age = hit ? Date.now() - hit.at : Infinity;
-  if (hit && age < (hit.ok ? 60e3 : 5e3)) return hit.p;
-  const p = check().catch(() => false);
-  const e = { at: Date.now(), ok: false, p };
-  signedCache.set(key, e);
-  p.then((v) => (e.ok = v));
-  return p;
-}
-function codexSignedIn() {
-  if (process.env.OPENAI_API_KEY || process.env.CODEX_ACCESS_TOKEN) return Promise.resolve(true);
-  return cachedSignIn('codex', () => new Promise((resolve) => exec(`${quoteCommand(AGENTS.codex.cmd)} login status`, { timeout: 10e3, windowsHide: true }, (err) => resolve(!err))));
 }
 
 const probes = new Map<string, { at: number; p: Promise<string | null>; ok: boolean }>();
@@ -417,9 +204,10 @@ async function entryOf(a: AgentDef) {
 }
 function warmUp() {
   for (const a of Object.values(AGENTS)) installed(a);
-  readClaudeCode();
+  auth.readClaudeCode();
   if (AGENTS.claude.adapter) cacheDir();
 }
+const recheck = () => Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
 
 const { lastLine } = live;
 function modelOf(configs: any[]) {
@@ -564,31 +352,6 @@ function rpc(c: Chat, method: string, params: any) {
   return new Promise<any>((resolve, reject) => c.waiting.set(id, { resolve, reject, method }));
 }
 
-const decisionName: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Always allow this session', decline: 'Decline', cancel: 'Cancel' };
-function codexTool(item: any, status: string = item.status) {
-  if (!item) return null;
-  const kinds: Record<string, string> = { commandExecution: 'execute', fileChange: 'edit', mcpToolCall: 'other', dynamicToolCall: 'other', webSearch: 'fetch' };
-  const kind = kinds[item.type];
-  if (!kind) return null;
-  const command = item.command || '';
-  const changes = item.changes || [];
-  const title = command || changes.map((x: any) => x.path).join(', ') || item.toolName || item.query || item.type;
-  const state = ({ inProgress: 'in_progress', completed: 'completed', failed: 'failed', declined: 'failed' } as Record<string, string>)[status] || 'pending';
-  const output = item.aggregatedOutput || item.output || '';
-  return {
-    toolCallId: item.id,
-    kind,
-    title,
-    status: state,
-    ...(command ? { rawInput: { command } } : { rawInput: item.arguments || { changes } }),
-    ...(output ? { content: [{ type: 'content', content: { type: 'text', text: String(output).slice(0, OUT_MAX) } }] } : {}),
-    ...(changes.length ? { locations: changes.map((x: any) => ({ path: x.path })) } : {}),
-  };
-}
-const kidSays = (c: Chat, p: any, text: string) => {
-  const k = subs.kidOf(c.codexSubs, p?.threadId);
-  return k ? `${k.name}: ${text}` : text;
-};
 const emitSub = (c: Chat, update: any) => emit(c, { type: 'update', update });
 function addAsk(c: Chat, ask: string, ev: any, onAnswer: (optionId: string | null, content?: any) => void) {
   c.asks.set(ask, { ...ev, onAnswer });
@@ -597,170 +360,6 @@ function addAsk(c: Chat, ask: string, ev: any, onAnswer: (optionId: string | nul
 function dropAsk(c: Chat, ask: string) {
   if (!c.asks.delete(ask)) return;
   emit(c, { type: 'answered', ask, optionId: null });
-}
-const codexEmit = (c: Chat, us: any[]) => us.forEach((update) => emitSub(c, update));
-function codexKidMessage(c: Chat, m: RpcMsg) {
-  const p = m.params || {}, k = subs.kidOf(c.codexSubs, p.threadId);
-  if (!k) return;
-  if (m.method === 'item/completed') c.codexOut?.delete(p.item?.id);
-  if (m.method === 'item/commandExecution/outputDelta' && p.delta) {
-    const runs = (c.codexOut ||= new Map()), data = ((runs.get(p.itemId) || '') + p.delta).slice(-tails.TAIL);
-    runs.set(p.itemId, data);
-    return emit(c, liveEv(p.itemId, k.id, { data: tails.clean(data) }), { pass: true });
-  }
-  codexEmit(c, subs.codexKid(c.codexSubs!, m, codexTool));
-}
-function codexAsk(c: Chat, m: RpcMsg) {
-  const p = m.params || {}, isCommand = m.method === 'item/commandExecution/requestApproval';
-  const decisionSet = Array.isArray(p.availableDecisions) ? p.availableDecisions : ['accept', 'acceptForSession', 'decline', 'cancel'];
-  const options = decisionSet.filter((d: unknown) => typeof d === 'string' && decisionName[d]).map((d: string) => ({ optionId: d, name: decisionName[d], kind: d === 'accept' ? 'allow_once' : undefined }));
-  const toolCall = {
-    toolCallId: p.itemId,
-    kind: isCommand ? 'execute' : 'edit',
-    title: kidSays(c, p, isCommand ? p.command || p.reason || 'Run command' : p.reason || 'Apply file changes'),
-    ...(isCommand && p.command ? { rawInput: { command: p.command, description: p.reason } } : {}),
-  };
-  c.asks.set(m.id, { codex: true, method: m.method, toolCall });
-  emit(c, { type: 'ask', ask: m.id, toolCall, options });
-}
-function codexQuestions(c: Chat, m: RpcMsg) {
-  const { questions = [], itemId: toolCallId } = m.params || {};
-  const properties: Record<string, any> = {};
-  for (const q of questions) {
-    properties[q.id] = { type: 'string', title: q.header, description: q.question, ...(q.options?.length ? { oneOf: q.options.map((o: any) => ({ const: o.label, title: o.label, description: o.description })) } : {}) };
-    if (q.isOther) properties[`${q.id}_custom`] = { type: 'string', title: 'Other' };
-  }
-  c.asks.set(m.id, { codex: true, questions, toolCall: { toolCallId } });
-  emit(c, { type: 'ask', ask: m.id, form: { message: kidSays(c, m.params, 'Codex asks'), schema: { type: 'object', properties, required: questions.map((q: any) => q.id) } }, toolCall: { toolCallId, title: kidSays(c, m.params, 'Codex asks') }, options: [] });
-}
-const persistName: Record<string, string> = { session: 'Always allow this session' };
-function codexElicit(c: Chat, m: RpcMsg) {
-  const p = m.params || {}, meta = p._meta || {}, toolCallId = c.codexMcpCall?.get(p.threadId) || `elicit-${m.id}`;
-  if (meta.codex_approval_kind === 'mcp_tool_call') {
-    const tool = /tool "([^"]+)"/.exec(p.message || '')?.[1];
-    const params = meta.tool_params && typeof meta.tool_params === 'object' && Object.keys(meta.tool_params).length ? meta.tool_params : null;
-    const toolCall = { toolCallId, kind: 'other', title: kidSays(c, p, tool ? `${p.serverName}: ${tool}${params ? ' ' + JSON.stringify(params).slice(0, 300) : ''}` : p.message || 'Run an MCP tool') };
-    const persist = (Array.isArray(meta.persist) ? meta.persist : []).filter((x: unknown) => typeof x === 'string' && persistName[x]);
-    const options = [{ optionId: 'accept', name: 'Allow once', kind: 'allow_once' }, ...persist.map((x: string) => ({ optionId: x, name: persistName[x], kind: 'allow_always' })), { optionId: 'decline', name: 'Decline', kind: 'reject_once' }];
-    c.asks.set(m.id, { codexElicit: true, toolCall });
-    return emit(c, { type: 'ask', ask: m.id, toolCall, options });
-  }
-  if (p.mode === 'url') {
-    const toolCall = { toolCallId, kind: 'fetch', title: kidSays(c, p, `${p.message || `${p.serverName} asks you to open a page`} ${p.url || ''}`.trim()) };
-    c.asks.set(m.id, { codexElicit: true, toolCall });
-    return emit(c, { type: 'ask', ask: m.id, toolCall, options: [{ optionId: 'accept', name: 'Opened it', kind: 'allow_once' }, { optionId: 'decline', name: 'Decline', kind: 'reject_once' }] });
-  }
-  const message = kidSays(c, p, p.message || `${p.serverName} asks`);
-  c.asks.set(m.id, { codexElicit: true, form: true });
-  emit(c, { type: 'ask', ask: m.id, form: { message, schema: p.requestedSchema || { type: 'object', properties: {} } }, toolCall: { toolCallId, title: message }, options: [] });
-}
-function codexElicitReply(optionId: string | null, content: any) {
-  if (content) return { action: 'accept', content, _meta: null };
-  if (optionId === 'accept') return { action: 'accept', content: {}, _meta: null };
-  if (optionId && persistName[optionId]) return { action: 'accept', content: {}, _meta: { persist: optionId } };
-  return { action: optionId === 'decline' ? 'decline' : 'cancel', content: null, _meta: null };
-}
-function codexPermissions(c: Chat, m: RpcMsg) {
-  const p = m.params || {}, want = p.permissions || {}, fs = want.fileSystem || {}, asked: string[] = [];
-  if (want.network?.enabled) asked.push('use the network');
-  if (fs.read?.length) asked.push(`read ${fs.read.join(', ')}`);
-  if (fs.write?.length) asked.push(`write ${fs.write.join(', ')}`);
-  if (fs.entries?.length && !fs.read?.length && !fs.write?.length) asked.push(`reach ${fs.entries.length} more path${fs.entries.length === 1 ? '' : 's'}`);
-  const granted = Object.fromEntries(Object.entries(want).filter(([, v]) => v != null));
-  const toolCall = { toolCallId: p.itemId, kind: 'other', title: kidSays(c, p, `More permissions: ${asked.join('; ') || 'more than the sandbox allows'}`), ...(p.reason ? { rawInput: { description: p.reason } } : {}) };
-  c.asks.set(m.id, { codexPermissions: granted, toolCall });
-  emit(c, { type: 'ask', ask: m.id, toolCall, options: [{ optionId: 'turn', name: 'Allow for this turn', kind: 'allow_once' }, { optionId: 'session', name: 'Always allow this session', kind: 'allow_always' }, { optionId: 'decline', name: 'Decline', kind: 'reject_once' }] });
-}
-function codexPlan(c: Chat, id: string, text: string) {
-  const first = c.codexPlanId !== id;
-  c.codexPlanId = id;
-  emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: id, content: { type: 'text', text: (first ? '\n\n' : '') + text } } });
-}
-function codexTurn(c: Chat, id: string) {
-  if (!id) return;
-  c.turnId = id;
-  if (!c.stopped) return;
-  c.stopped = false;
-  rpc(c, 'turn/interrupt', { threadId: c.sessionId, turnId: id }).catch(() => {});
-}
-function onCodexMessage(c: Chat, m: RpcMsg) {
-  if (m.id != null && !m.method) {
-    const w = c.waiting.get(m.id);
-    if (!w) return;
-    c.waiting.delete(m.id);
-    return m.error ? w.reject(Object.assign(new Error(m.error.message || 'Codex app-server error'), { code: m.error.code, data: m.error.data })) : w.resolve(m.result);
-  }
-  if (m.method === 'item/commandExecution/requestApproval' || m.method === 'item/fileChange/requestApproval') return codexAsk(c, m);
-  if (m.method === 'item/tool/requestUserInput') return codexQuestions(c, m);
-  if (m.method === 'mcpServer/elicitation/request') return codexElicit(c, m);
-  if (m.method === 'item/permissions/requestApproval') return codexPermissions(c, m);
-  if (m.id != null) return send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
-  const p = m.params || {};
-  if (m.method === 'item/started' && p.item?.type === 'mcpToolCall' && typeof p.threadId === 'string') (c.codexMcpCall ||= new Map()).set(p.threadId, p.item.id);
-  if (m.method === 'serverRequest/resolved') return void (c.asks.delete(p.requestId) && emit(c, { type: 'answered', ask: p.requestId, optionId: 'accept' }));
-  if (typeof p.threadId === 'string' && c.sessionId && p.threadId !== c.sessionId) return codexKidMessage(c, m);
-  if (m.method === 'thread/tokenUsage/updated') {
-    const n = p.tokenUsage?.last?.inputTokens, thread = String(p.threadId || c.sessionId || '');
-    if (typeof n === 'number' && n > 0) c.codexUse = { used: n, base: c.codexUse?.thread === thread ? c.codexUse.base : n, thread };
-    return;
-  }
-  if ((m.method === 'item/started' || m.method === 'item/completed') && p.item) {
-    const us = subs.codexMainItem((c.codexSubs ||= subs.codexSubs()), p.item);
-    if (us) return codexEmit(c, us);
-  }
-  if (m.method === 'turn/started') return codexTurn(c, p.turn?.id);
-  if (m.method === 'item/agentMessage/delta' && p.delta) return emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: p.itemId, content: { type: 'text', text: p.delta } } });
-  if (m.method === 'item/plan/delta' && p.delta) return codexPlan(c, p.itemId, p.delta);
-  if (m.method === 'item/completed' && p.item?.type === 'plan' && p.item.text && c.codexPlanId !== p.item.id) return codexPlan(c, p.item.id, p.item.text);
-  if (m.method === 'item/reasoning/summaryTextDelta' && p.delta) return emit(c, { type: 'update', update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: p.delta } } });
-  if (m.method === 'item/started' || m.method === 'item/completed') {
-    if (m.method === 'item/completed') c.codexOut?.delete(p.item?.id);
-    const u = codexTool(p.item, m.method === 'item/started' ? 'inProgress' : p.item?.status);
-    if (u) return emit(c, { type: 'update', update: { sessionUpdate: m.method === 'item/started' ? 'tool_call' : 'tool_call_update', ...u } });
-  }
-  if (m.method === 'item/commandExecution/outputDelta' && p.delta) {
-    const runs = (c.codexOut ||= new Map()), data = ((runs.get(p.itemId) || '') + p.delta).slice(-tails.TAIL);
-    runs.set(p.itemId, data);
-    return emit(c, liveEv(p.itemId, null, { data: tails.clean(data) }), { pass: true });
-  }
-  if (m.method === 'turn/plan/updated') return emit(c, { type: 'update', update: { sessionUpdate: 'plan', entries: (p.plan || []).map((x: any) => ({ content: x.step, status: ({ pending: 'pending', inProgress: 'in_progress', completed: 'completed' } as Record<string, string>)[x.status] || 'pending' })) } });
-  if (m.method === 'thread/name/updated' && p.name) return emit(c, { type: 'update', update: { sessionUpdate: 'session_info_update', title: p.name } });
-  if (m.method === 'turn/completed') {
-    const turn = p.turn || {};
-    c.turnId = null;
-    codexEmit(c, subs.behind(c.codexSubs));
-    c.turnDone?.(turn);
-  }
-}
-
-const CODEX_MODE_TEXT: Record<string, string> = { plan: 'Reads and plans, changes nothing', default: 'Follows your Codex approvals' };
-const codexModelNow = (c: Chat) => c.codexModels.find((m) => m.model === c.codexModel);
-const codexEfforts = (m: CodexModel | undefined) => (m?.supportedReasoningEfforts || []).map((e) => e.reasoningEffort);
-function codexConfigs(c: Chat) {
-  const models: Partial<CodexModel>[] = !c.codexModels.length || codexModelNow(c) ? c.codexModels : [...c.codexModels, { model: c.codexModel, displayName: c.codexModel }];
-  const efforts = codexModelNow(c)?.supportedReasoningEfforts || [];
-  return [
-    { id: 'codex:model', name: 'Model', category: 'model', type: 'select', currentValue: c.codexModel, options: models.map((m) => ({ value: m.model, name: m.displayName || m.model, description: m.description })) },
-    { id: 'codex:effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: c.codexEffort, options: efforts.map((e) => ({ value: e.reasoningEffort, name: e.reasoningEffort[0].toUpperCase() + e.reasoningEffort.slice(1), description: e.description })) },
-  ].filter((x) => x.options.length);
-}
-const codexModes = (c: Chat) => (c.codexModePresets.length ? { currentModeId: c.codexMode, availableModes: c.codexModePresets.map((m) => ({ id: m.mode, name: m.name, description: CODEX_MODE_TEXT[m.mode] })) } : null);
-const codexConfigEvent = (c: Chat) => emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: codexConfigs(c) } });
-function replayCodex(c: Chat, thread: any) {
-  const S = subs.codexSubs();
-  for (const turn of thread?.turns || []) for (const item of turn.items || []) {
-    const us = subs.codexMainItem(S, item);
-    if (us) codexEmit(c, us);
-    else if (item.type === 'userMessage') {
-      for (const part of item.content || []) if (part.type === 'text' && part.text) emit(c, { type: 'update', update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: part.text } } });
-    } else if ((item.type === 'agentMessage' || item.type === 'plan') && item.text) emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: item.id, content: { type: 'text', text: (item.type === 'plan' ? '\n\n' : '') + item.text } } });
-    else if (item.type === 'reasoning' && item.summary?.length) emit(c, { type: 'update', update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: item.summary.map((x: any) => x.text || '').join('') } } });
-    else {
-      const u = codexTool(item);
-      if (u) emit(c, { type: 'update', update: { sessionUpdate: 'tool_call_update', ...u } });
-    }
-  }
-  codexEmit(c, subs.leftover(S));
 }
 
 function updateOut(c: Chat, u: any) {
@@ -779,17 +378,17 @@ function updateOut(c: Chat, u: any) {
   }
   const rl = u?.sessionUpdate === 'usage_update' && u._meta?.['_claude/rateLimit'];
   if (rl && c.acct) rl.account = c.acct;
-  const ends = ownSeen(c, u);
+  const ends = holds.ownSeen(c, u);
   const a = AGENTS[c.agent];
   emit(c, { type: 'update', update: a.options && u?.configOptions ? { ...u, configOptions: a.options(c, u.configOptions) } : a.modeUpdate && u?.sessionUpdate === 'current_mode_update' ? a.modeUpdate(c, u) : u });
   const out = liveOut(c, u);
-  if (ends) ownEnd(c);
+  if (ends) holds.ownEnd(c);
   return out;
 }
 
 function onMessage(c: Chat, m: RpcMsg) {
   const a = AGENTS[c.agent];
-  if (a.protocol === 'codex') return onCodexMessage(c, m);
+  if (a.protocol === 'codex') return codex.message(c, m);
   if (m.id != null && !m.method) {
     const w = c.waiting.get(m.id);
     if (!w) return;
@@ -820,48 +419,6 @@ function onMessage(c: Chat, m: RpcMsg) {
   if (m.id != null) send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
 }
 
-const AGY_QUIET = 1500, AGY_WAKE = 45000;
-const AGY_QUOTA = /^\s*⚠\s*([^\n]*quota[^\n]*?)\s*$/i;
-function agyQuotaHeld(c: Chat, u: any) {
-  const t = u?.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' ? String(u.content.text || '') : '';
-  const m = t.match(AGY_QUOTA);
-  if (!m) return false;
-  const h = m[1].match(/Resets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/), ms = h ? ((+h[1] || 0) * 3600 + (+h[2] || 0) * 60 + (+h[3] || 0)) * 1000 : 0;
-  const when = ms ? new Date(Date.now() + ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  c.agyQuota = `${when ? `Out of quota until ${when}.` : 'Out of quota.'} Antigravity said: ${m[1].replace(/\s*Resets in [\dhms]+\.?$/, '').trim()}`;
-  if (!c.busy && !c.ended && !c.replaying) {
-    ownStart(c);
-    agySettle(c);
-  }
-  return true;
-}
-const CLAUDE_LIMIT = /^You['’]ve hit your (?:.{1,40} )?limit · .{1,80}$/;
-function limitHeld(c: Chat, u: any) {
-  if (u?.sessionUpdate !== 'agent_message_chunk' || u.content?.type !== 'text' || u._meta?.claudeCode?.parentToolUseId || u._meta?.sub) return false;
-  const text = String(u.content.text || '').trim();
-  if (!CLAUDE_LIMIT.test(text) || c.quiet || c.peek || c.shrinking || c.ended) return false;
-  if ([...c.waiting.values()].some((w) => w.method === 'session/load')) {
-    emit(c, { type: 'update', update: { sessionUpdate: 'notice', severity: 'error', title: text } });
-    return true;
-  }
-  c.limitHit = text;
-  if (!c.busy) {
-    ownStart(c);
-    ownEnd(c);
-  }
-  return true;
-}
-function heldTurn(c: Chat, ev: any) {
-  const text = c.agyQuota || c.limitHit;
-  if (!text) return ev;
-  c.agyQuota = c.limitHit = '';
-  return { ...ev, stopReason: 'error', text };
-}
-const OWN_OUTPUT = /^(agent_message_chunk|agent_thought_chunk|tool_call|tool_call_update|plan)$/;
-function ownSeen(c: Chat, u: any) {
-  if (c.busy || c.replaying || c.ended || c.quiet || !c.sessionId) return false;
-  return AGENTS[c.agent].own?.(c, u) || false;
-}
 const CC_BG = /^Command running in background with ID:/;
 const CC_ENTERED = /worktree at [“"']([^”"']+)[”"']/i;
 const ccWorktrees = new WeakMap<Chat, Map<string, { entered: boolean; path: string }>>();
@@ -883,77 +440,22 @@ function claudeMarks(c: Chat, u: any) {
 const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
 function claudeSee(c: Chat, raw: any) {
   const u = claudeFix(c, chatlog.slim(raw));
-  return limitHeld(c, u) ? [] : [u];
+  return holds.limitHeld(c, u) ? [] : [u];
 }
 function agySee(c: Chat, raw: any, put: (update: any) => unknown) {
   const u = chatlog.slim(agysteps.fix(raw));
-  return agyQuotaHeld(c, u) ? [] : [agysteps.see(c, agysubs.map(c, u, put), put)];
+  return holds.agyQuotaHeld(c, u) ? [] : [agysteps.see(c, agysubs.map(c, u, put), put)];
 }
-function agyOwn(c: Chat, u: any) {
-  const k = u?.sessionUpdate || '';
-  if (k === 'usage_update') return void (c.own && agyLater(c, AGY_QUIET));
-  if (!OWN_OUTPUT.test(k)) return false;
-  ownStart(c);
-  agyLater(c, k === 'tool_call_update' && /^(completed|failed)$/.test(u.status || '') ? AGY_WAKE : null);
-  return false;
-}
-function claudeOwn(c: Chat, u: any) {
-  const k = u?.sessionUpdate || '';
-  if (k === 'usage_update') return !!(c.own && u.cost);
-  if (!OWN_OUTPUT.test(k) || u._meta?.claudeCode?.parentToolUseId || u._meta?.sub) return false;
-  ownStart(c);
-  return false;
-}
-function ownEnd(c: Chat) {
-  const o = c.own;
-  if (!o) return;
-  ownQuiet(c);
-  emit(c, heldTurn(c, { type: 'turn', stopReason: 'end_turn', own: true, since: o.at }));
-}
-function ownStart(c: Chat, line = '') {
-  if (c.own) return;
-  c.own = { at: Date.now(), timer: null };
-  emit(c, { type: 'own', line: line || 'working on its own' });
-}
-function agyLater(c: Chat, ms: number | null) {
-  const o = c.own;
-  if (!o) return;
-  clearTimeout(o.timer!);
-  o.timer = ms == null ? null : setTimeout(() => agySettle(c), ms);
-}
-function agySettle(c: Chat) {
-  const o = c.own;
-  if (!o || c.busy || c.ended) return;
-  const wait = c.agyQuota ? '' : agysubs.waiting(c);
-  if (wait) {
-    clearTimeout(o.timer!);
-    o.timer = null;
-    return void live.set(c.id, { status: 'working', line: wait });
-  }
-  ownQuiet(c);
-  emit(c, heldTurn(c, { type: 'turn', stopReason: 'end_turn', own: true, since: o.at }));
-}
-function ownQuiet(c: Chat) {
-  if (c.own) clearTimeout(c.own.timer!);
-  c.own = null;
-}
-function afterTurn(c: Chat) {
-  if (c.ended) return;
-  const wait = AGENTS[c.agent].waiting?.(c);
-  if (wait) ownStart(c, wait);
-}
-
-const liveEv = (id: string, parent: string | null, liveOutput: Record<string, unknown>): ChatEvent => ({ type: 'update', update: { sessionUpdate: 'tool_call_update', toolCallId: id, _meta: { ...(parent ? { sub: { parent } } : {}), liveOutput } } });
 function liveOut(c: Chat, u: any) {
   const id = u?.toolCallId, m = u?._meta;
   if (!id || !m || !/^tool_call/.test(u.sessionUpdate)) return;
   const parent = m.sub?.parent || null;
   AGENTS[c.agent].watch?.(c, u, id);
-  if (m.terminal_info && !m.terminal_output && !tails.has(c, id)) tails.watch(c, id, (data: string) => emit(c, liveEv(id, parent, { data }), { pass: true }));
+  if (m.terminal_info && !m.terminal_output && !tails.has(c, id)) tails.watch(c, id, (data: string) => emit(c, tails.liveEv(id, parent, { data }), { pass: true }));
   if (m.terminal_output && !tails.named(c, id, m.terminal_output.data)) tails.end(c, id);
   if (m.terminal_exit && tails.isBg(c, id)) setTimeout(() => {
     const r = tails.end(c, id);
-    if (r && !c.ended) emit(c, liveEv(id, parent, { data: r.data, exit: r.exit, done: true }));
+    if (r && !c.ended) emit(c, tails.liveEv(id, parent, { data: r.data, exit: r.exit, done: true }));
   }, 800);
   if ((u.status === 'completed' || u.status === 'failed') && !tails.isBg(c, id)) tails.end(c, id);
 }
@@ -972,7 +474,7 @@ function stop(c: Chat, why: string) {
   subend.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
   agysubs.stopAll(c);
   agysteps.stopAll(c);
-  ownQuiet(c);
+  holds.ownQuiet(c);
   workflows.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
   for (const w of c.waiting.values()) w.reject(new Error('the agent stopped'));
   c.waiting.clear();
@@ -987,10 +489,10 @@ function stop(c: Chat, why: string) {
 
 async function boot(c: Chat, a: AgentDef, how: How | null) {
   const entry = await entryOf(a);
-  const env = withShell(c, a.env ? a.env() : how ? envFor(how) : { ...process.env });
+  const env = withShell(c, a.env ? a.env() : how ? auth.envFor(how) : { ...process.env });
   c.key = a.keyNow?.();
   a.boot?.(c);
-  const acc = c.agent === 'claude' && how?.method === 'claude' ? accountNow(how.cfg) : null;
+  const acc = c.agent === 'claude' && how?.method === 'claude' ? auth.accountNow(how.cfg) : null;
   c.acct = acc?.id || null;
   c.memory = acc ? accts.memorySetting(acc, home(c)) : null;
   try { fs.mkdirSync(dataDir(home(c)), { recursive: true }); } catch {}
@@ -1025,13 +527,13 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
     else stop(c, why);
   };
   c.proc.on('error', (e) => gone(e.message));
-  c.proc.on('exit', () => c.acct && tidyLater(c.acct));
+  c.proc.on('exit', () => c.acct && auth.tidyLater(c.acct));
   c.proc.on('exit', (code) => gone(code ? `the agent exited (${code})${c.stderr ? ': ' + c.stderr.trim().split('\n').pop() : ''}` : 'the agent exited'));
   c.init = rpc(
     c,
     'initialize',
     a.protocol === 'codex'
-      ? { clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1.3' }, capabilities: { experimentalApi: true } }
+      ? CLIENT
       : { protocolVersion: PROTOCOL, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { compaction: {}, notices: {} }, _meta: { terminal_output: true } }, clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1' } },
   );
   c.init.then(() => (c.inited = true), () => {});
@@ -1042,34 +544,7 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
   try {
     await (c.booting ||= boot(c, a, how));
     const init = await c.init;
-    if (a.protocol === 'codex') {
-      send(c, { method: 'initialized', params: {} });
-      let r;
-      if (resume) r = await rpc(c, 'thread/resume', { threadId: resume, cwd: c.cwd });
-      else r = await rpc(c, 'thread/start', { cwd: c.cwd, ...(c.helper ? { sandbox: 'read-only', approvalPolicy: 'on-request', ephemeral: true } : {}) });
-      if (c.helper && r?.sandbox?.type !== 'readOnly') throw new Error('it could not be started read-only.');
-      const was = c.rousing && { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode };
-      c.sessionId = r?.thread?.id;
-      if (!c.sessionId) throw new HttpError(502, 'Codex did not return a thread ID.');
-      c.codexModels = [];
-      c.codexModePresets = [];
-      const [models, modes] = await Promise.all([rpc(c, 'model/list', {}).catch(() => null), rpc(c, 'collaborationMode/list', {}).catch(() => null)]);
-      c.codexModels = (models?.data || []).filter((m: CodexModel) => m.model);
-      c.codexModePresets = (modes?.data || []).filter((m: { mode: string }) => m.mode);
-      c.codexModel = r.model || (c.codexModels.find((m) => m.isDefault) || c.codexModels[0])?.model || '';
-      c.codexEffort = r.reasoningEffort || codexModelNow(c)?.defaultReasoningEffort || '';
-      c.codexMode = r.collaborationMode?.mode || 'default';
-      if (was) {
-        if (c.codexModels.some((m) => m.model === was.model)) c.codexModel = was.model;
-        c.codexEffort = was.effort || c.codexEffort;
-        c.codexMode = was.mode || c.codexMode;
-      }
-      c.canList = true;
-      live.set(c.id, { session: c.sessionId });
-      if (resume && !c.rousing) replayCodex(c, r?.thread);
-      emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: { name: a.name }, modes: codexModes(c), configOptions: codexConfigs(c), can: { list: true, load: false, steer: false, fork: false, rewind: false, search: false }, auth: { line: 'your Codex CLI sign-in' } });
-      return;
-    }
+    if (a.protocol === 'codex') return await codex.open(c, a, resume);
     await a.authenticate?.(c, init);
     const caps = init?.agentCapabilities || {};
     c.canList = !!caps.sessionCapabilities?.list;
@@ -1089,11 +564,11 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
     live.set(c.id, { session: c.sessionId });
     const configOptions = (a.options ? a.options(c, s?.configOptions) : s?.configOptions) || null;
     const can = { list: !!c.canList, load: !!caps.loadSession, steer: !!c.canSteer, fork: a.rewind === 'cut', rewind: a.rewind !== 'none', search: !!a.store };
-    emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: init?.agentInfo || null, modes: (a.modes ? a.modes(c, s?.modes) : s?.modes) || null, configOptions, can, auth: await (a.info ? a.info() : authInfo(amOf(c))), ahead: !!c.ahead });
+    emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: init?.agentInfo || null, modes: (a.modes ? a.modes(c, s?.modes) : s?.modes) || null, configOptions, can, auth: await (a.info ? a.info() : auth.authInfo(auth.amOf(c))), ahead: !!c.ahead });
   } catch (e: any) {
     if (c.rousing) throw e;
     const signIn = signedOut(c, e);
-    if (signIn) signedCache.delete(c.agent);
+    if (signIn) auth.forgetSignIn(c.agent);
     emit(c, { type: 'status', state: 'error', text: signIn ? 'Not signed in yet.' : whyOf(e), signIn, update: tooOld(e) });
     stop(c, 'could not start');
   }
@@ -1159,7 +634,7 @@ async function setAsBefore(c: Chat, s: any, was: ReturnType<typeof setNow>) {
 function wake(c: Chat) {
   if (!c.asleep) return c;
   hydrate(c);
-  const spare = spares.length && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? take(c.agent, AGENTS[c.agent].how?.(amOf(c)) || null) : null;
+  const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
     const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps } = c;
@@ -1177,7 +652,7 @@ function wake(c: Chat) {
 async function canStart(agent: string, am: number) {
   const a = AGENTS[agent];
   if (!a) throw new HttpError(400, 'no such agent');
-  if (agent === 'claude' && !claudeCode.at) await readClaudeCode();
+  if (agent === 'claude' && !auth.claudeCode.at) await auth.readClaudeCode();
   const how = a.how?.(am) || null;
   if (how && !how.method) throw new HttpError(401, 'Choose how to sign in first.');
   if (!(await installed(a))) throw new HttpError(424, a.hint);
@@ -1187,14 +662,14 @@ async function canStart(agent: string, am: number) {
 async function rouse(c: Chat) {
   c.rousing = true;
   try {
-    const { a, how } = await canStart(c.agent, amOf(c));
+    const { a, how } = await canStart(c.agent, auth.amOf(c));
     if (c.wt && !c.wt.gone && !fs.existsSync(c.cwd)) {
       c.cwd = c.wt.root;
       c.wt = { ...c.wt, gone: true };
       live.set(c.id, { wt: null, wtBranch: null });
       emit(c, { type: 'worktree', wt: c.wt });
     }
-    want(c.agent);
+    spares.want(c.agent);
     await start(c, a, how, c.spoke ? c.sessionId : null);
   } catch (e: any) {
     nap(c);
@@ -1214,247 +689,65 @@ function nap(c: Chat) {
   subend.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
   agysubs.stopAll(c);
   agysteps.stopAll(c);
-  ownQuiet(c);
+  holds.ownQuiet(c);
   workflows.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
   live.set(c.id, { status: live.get(c.id)?.status === 'done' ? 'done' : 'idle' });
 }
 
-async function intoWorktree(c: Chat, start: StartFrom = {}) {
-  const root = c.cwd;
-  const step = (s: 'making' | 'starting') => (emit(c, { type: 'wtstep', step: s }, { pass: true }), live.set(c.id, { step: s }));
-  step('making');
-  let wt;
-  try {
-    wt = { ...(await makeWorktree(root, c.id, start)), root };
-  } catch (e) {
-    live.set(c.id, { step: '' });
-    throw e;
+async function openChat({ id, agent, resume, from, under, shrink }: any, root: string, pid: string | undefined, am = 1) {
+  if (!root) throw new HttpError(400, 'AI agents work inside a project');
+  auth.pinAm(am);
+  const { a, how } = await canStart(agent, am);
+  const parent = typeof under === 'string' && under ? chats.get(under) : null;
+  if (under && !parent) throw new HttpError(404, 'the chat to start it under has ended');
+  const wantId = typeof id === 'string' && /^[a-z0-9]{6,24}$/i.test(id) && !chats.has(id) ? id : null;
+  const c = (parent ? null : spares.take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
+  if (wantId && c.id !== wantId) {
+    aliasOf(c.id, wantId);
+    c.id = wantId;
   }
-  step('starting');
-  const old = { cwd: c.cwd, sessionId: c.sessionId }, was = setNow(c);
-  c.cwd = wt.cwd;
-  c.wt = wt;
-  const a = AGENTS[c.agent];
-  try {
-    if (a.protocol === 'codex') {
-      const r = await rpc(c, 'thread/start', { cwd: c.cwd });
-      if (!r?.thread?.id) throw new HttpError(502, 'Codex did not return a thread ID.');
-      c.sessionId = r.thread.id;
-    } else {
-      let s = await rpc(c, 'session/new', { cwd: c.cwd, mcpServers: await mcpFor(c), _meta: sessionMeta(c) });
-      c.sessionId = s.sessionId;
-      a.opened?.(c, s, false);
-      s = await setAsBefore(c, s, was);
-      if (s?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: optionsOf(c, s.configOptions) } });
-    }
-  } catch (e: any) {
-    Object.assign(c, old, { wt: null });
-    live.set(c.id, { step: '' });
-    await removeWorktree(root, wt.path).catch(() => {});
-    throw new HttpError(502, `${AGENTS[c.agent].name} couldn't start in the worktree: ${whyOf(e)}`);
+  c.cwd = root;
+  const named = typeof from === 'string' ? chats.get(from) : null;
+  const copy = named?.forked?.copy && !resume && named.agent === agent ? named : null;
+  const was = resume || copy ? named : null;
+  if (was?.wt && !was.wt.gone && was.wt.root === root && fs.existsSync(was.cwd)) {
+    c.wt = was.wt;
+    c.cwd = was.cwd;
   }
-  live.set(c.id, { session: c.sessionId, wt: wt.path, wtBranch: wt.branch || null, step: '' });
-  emit(c, { type: 'worktree', wt });
+  if (copy) {
+    const key = copy.forked!.key;
+    copy.forked = undefined;
+    c.events = eventsBefore(copy.events, key);
+    if (c.events.some((e) => e.type === 'you')) c.carry = { from: copy.agent, since: 0 };
+    chatlog.write(c.id, c.events);
+    points.carry(copy, c, key);
+  } else if (was && was.forked?.session === resume) points.carry(was, c, was.forked!.key);
+  else if (was && was.sessionId === resume) points.carry(was, c);
+  c.kept = !parent;
+  c.spoke = !!resume;
+  spares.want(agent);
+  chats.set(c.id, c);
+  live.set(c.id, { kind: 'chat', program: a.program, cwd: root, pid, status: 'starting', am, ...(c.wt ? { wt: c.wt.path } : {}), ...(parent ? { under: parent.id } : {}) });
+  if (c.wt) emit(c, { type: 'worktree', wt: c.wt });
+  if (named?.mine && named !== c) renameChat(c, named.mine);
+  if (shrink === true) emit(c, { type: 'shrinkMode', on: true });
+  const going = start(c, a, how, typeof resume === 'string' && resume ? resume : null);
+  c.woken = going;
+  going.finally(() => c.woken === going && (c.woken = null)).catch(() => {});
+  return { id: c.id, name: a.name };
 }
-async function touchedIn(dir: string) {
-  const d = path.resolve(dir);
-  const out: { id: string; title: string; working: boolean; files: string[] }[] = [];
-  for (const c of chats.values()) {
-    if (c.ended) continue;
-    const abs = await review.touched(c).catch(() => null);
-    const files = (abs || []).filter((p) => within(p, d) && !samePath(p, d)).map((p) => path.relative(d, p).replace(/\\/g, '/'));
-    const mine = !c.wt?.path && overlaps(c.cwd, d);
-    if (!files.length && !(mine && c.busy)) continue;
-    out.push({ id: c.id, title: (live.get(c.id) as { title?: string } | undefined)?.title || '', working: mine && c.busy, files });
+function closeChat(id: string) {
+  const c = chats.get(id);
+  if (c) {
+    c.kept = false;
+    chatlog.forget(c.id);
+    stop(c, 'closed');
+    images.dropImages(c);
+    images.dropHandoffs(c);
   }
-  return out;
+  live.drop(id);
 }
 
-async function napIn(dir: string) {
-  const d = path.resolve(dir);
-  const inside = (p: string) => !!p && within(p, d);
-  const waits: Promise<unknown>[] = [];
-  for (const c of chats.values()) {
-    if (c.ended || c.asleep || !inside(c.cwd)) continue;
-    const p = c.proc;
-    if (p && p.exitCode == null) waits.push(new Promise((ok) => (p.once('exit', ok), setTimeout(ok, 5000))));
-    c.hydrated = true;
-    nap(c);
-  }
-  await Promise.all(waits);
-}
-
-const SPARES = 1, IDLE = 15 * 60e3;
-const spares: { c: Chat; agent: string; key: string; at: number }[] = [];
-const wanted = new Set<string>(['claude']);
-let idle: NodeJS.Timeout | null = null, filling = false;
-const stalled = new Set<string>();
-const keyOf = (how: How) => JSON.stringify({ ...how, cfg: { ...how.cfg, ams: undefined } });
-const spareKey = (agent: string, how: How | null) => AGENTS[agent]?.spareKey(how) ?? null;
-const howNow = (agent: string) => AGENTS[agent].how?.(1) || null;
-function want(agent?: string) {
-  if (agent && spareKey(agent, howNow(agent))) wanted.add(agent);
-  clearTimeout(idle!);
-  idle = setTimeout(() => ((idle = null), clearSpares()), IDLE);
-  idle!.unref();
-  stalled.clear();
-  fill();
-}
-async function fill() {
-  if (filling || !idle) return;
-  const agent = [...wanted].find((x) => !stalled.has(x) && spares.filter((s) => s.agent === x).length < SPARES);
-  if (!agent) return;
-  const a = AGENTS[agent], how = howNow(agent), key = spareKey(agent, how);
-  if (!key) return void (stalled.add(agent), fill());
-  filling = true;
-  try {
-    if (!(await installed(a))) return void stalled.add(agent);
-    const s = { c: newChat({ agent, quiet: true, cwd: os.tmpdir() }), agent, key, at: Date.now() };
-    spares.push(s);
-    s.c.clients.add((ev) => {
-      if (ev.type !== 'end' || !spares.includes(s)) return;
-      spares.splice(spares.indexOf(s), 1);
-      if (Date.now() - s.at < 10e3) stalled.add(agent);
-      else fill();
-    });
-    s.c.booting = boot(s.c, a, how);
-    await s.c.booting.then(() => s.c.init).catch(() => {});
-  } finally {
-    filling = false;
-  }
-  fill();
-}
-function take(agent: string, how: How | null) {
-  const key = spareKey(agent, how);
-  if (!key || (AGENTS[agent].how && key !== spareKey(agent, howNow(agent)))) return null;
-  for (const s of spares.filter((x) => x.agent === agent)) {
-    spares.splice(spares.indexOf(s), 1);
-    if (s.key === key && !s.c.ended) {
-      s.c.clients.clear();
-      s.c.quiet = false;
-      s.c.ahead = true;
-      return s.c;
-    }
-    stop(s.c, 'not needed');
-  }
-  return null;
-}
-function clearSpares() {
-  for (const s of spares.splice(0)) stop(s.c, 'not needed');
-}
-function dropSpares(agent: string) {
-  for (const sp of spares.filter((x) => x.agent === agent)) spares.splice(spares.indexOf(sp), 1), stop(sp.c, 'not needed');
-}
-const awake = (c: Chat) => c.agent === 'claude' && !c.quiet && c.kept && !c.asleep && !c.ended;
-const answering = (c: Chat) => awake(c) && (c.busy || c.queue.length);
-function switched(am = 1) {
-  if (am === 1) {
-    clearSpares();
-    fill();
-  }
-  if (auth(am).method !== 'claude') return 0;
-  let busy = 0;
-  for (const c of chats.values()) if (amOf(c) === am) busy += moveOver(c);
-  return busy;
-}
-function moveOver(c: Chat) {
-  if (!awake(c)) return 0;
-  if (answering(c)) return (c.napAfter = true), 1;
-  if (c.inited && c.sessionId && !c.rousing) {
-    c.hydrated = true;
-    nap(c);
-  }
-  return 0;
-}
-function setShare(id: string, share: string | null, am: number) {
-  const a = readAuth(), acc = (a.accounts || []).find((x) => x.id === id);
-  if (!acc) throw new HttpError(id === 'default' ? 400 : 404, id === 'default' ? 'The main account is the main setup; pick an added account.' : 'no such account');
-  if (share != null && share !== 'all' && share !== 'own') throw new HttpError(400, 'share: all or own');
-  let busy = 0;
-  const done: accts.Ready = { fixed: [], kept: [], waits: [] };
-  const next = { ...acc, ...(share ? { share: share as Share } : {}) };
-  if (share && accts.shareOf(acc) !== share) {
-    writeAuth({ accounts: (a.accounts || []).map((x) => (x.id === id ? next : x)) });
-    if (share === 'own') accts.memoryOut(next);
-    else accts.memoryBack(next, done);
-    for (const c of chats.values()) if (c.acct === id) busy += moveOver(c);
-  }
-  const r = tidy(next);
-  if (r) for (const k of ['fixed', 'kept', 'waits'] as const) done[k].push(...r[k]);
-  if (done.waits.length) tidyLater(id);
-  return { ...authInfo(am), busy, terms: claudeTermsOn(id), done, setup: accountSetup(next) };
-}
-function placeIn(p: any, go: boolean, from: number): ChatPlace {
-  const name = (v: unknown) => (typeof v === 'string' && v.length <= 60 && /^[\w+-]*$/.test(v) ? v : null);
-  const o = p && typeof p === 'object' ? p : {}, set = 'set' in o ? name(o.set) : null, ed = 'ed' in o ? name(o.ed) : null, near = 'near' in o ? name(o.near) : null;
-  if (o.orch === true) return { orch: true, go, from, at: Date.now() };
-  if (set == null && ed == null && near == null) throw new HttpError(400, 'place: { set }, { ed } or { orch: true }, an id or + for a new one');
-  return { ...(set != null ? { set } : ed != null ? { ed } : {}), ...(near ? { near } : {}), go, from, at: Date.now() };
-}
-function giveTo(c: Chat, am = 1) {
-  const was = accountNow(readAuth(), amOf(c)).id;
-  live.set(c.id, { am });
-  if (c.kept) chatlog.add(c.id, null, () => entryNow(c));
-  if (c.agent === 'claude' && accountNow(readAuth(), am).id !== was) moveOver(c);
-}
-
-const IMAGE_DIR = '.amethyst/images';
-const imageFile = (cwd: string, rel: string) => path.join(dataDir(cwd), 'images', path.basename(rel));
-const handoffFile = (c: Chat, name: string) => path.join(dataDir(home(c)), 'handoffs', name);
-const MAX_IMAGE = 5 * 1024 * 1024, MAX_IMAGES = 6, MAX_ALL = 12 * 1024 * 1024;
-function storeImage(cwd: string, im: any): ChatImage {
-  const ext = extOfMime(im?.mimeType);
-  if (!ext || typeof im.data !== 'string') throw new HttpError(400, 'images: png, jpeg, gif or webp only');
-  const buf = Buffer.from(im.data, 'base64');
-  if (buf.length > MAX_IMAGE) throw new HttpError(413, 'an image is bigger than 5 MB');
-  const dir = path.join(dataDir(cwd), 'images');
-  fs.mkdirSync(dir, { recursive: true });
-  const base = String(im.name || '').replace(/\.[^.]*$/, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'paste-' + stamp();
-  let name = base + ext;
-  for (let n = 2; fs.existsSync(path.join(dir, name)); n++) name = `${base}-${n}${ext}`;
-  fs.writeFileSync(path.join(dir, name), buf, { flag: 'wx' });
-  return { path: IMAGE_DIR + '/' + name, mimeType: im.mimeType, data: im.data };
-}
-const IMAGE_REL = /^\.amethyst\/images\/[\w\- ]+\.(png|jpe?g|gif|webp)$/i;
-function saveImages(c: Chat, images: any): ChatImage[] {
-  if (!Array.isArray(images) || !images.length) return [];
-  if (images.length > MAX_IMAGES) throw new HttpError(400, `at most ${MAX_IMAGES} images a message`);
-  const out: ChatImage[] = [];
-  for (const im of images) {
-    const file = typeof im?.path === 'string' && IMAGE_REL.test(im.path) ? imageFile(home(c), im.path) : null;
-    if (file && fs.existsSync(file)) out.push({ path: im.path, mimeType: (isImage(file, CHAT_IMAGES) ? mimeOf(file) : undefined) as string, data: fs.readFileSync(file).toString('base64') });
-    else if (typeof im?.data === 'string') out.push(storeImage(home(c), im));
-  }
-  if (out.reduce((n, r) => n + (r.data.length * 3) / 4, 0) > MAX_ALL) throw new HttpError(413, 'these images are more than 12 MB together');
-  for (const r of out) c.images.add(r.path);
-  return out;
-}
-function unuseImage(cwd: string, rel: string) {
-  const from = imageFile(cwd, rel), dir = path.join(dataDir(cwd), 'images', 'unused');
-  if (!fs.existsSync(from)) return;
-  fs.mkdirSync(dir, { recursive: true });
-  const ext = path.extname(rel), base = path.basename(rel, ext);
-  let name = base + ext;
-  for (let n = 2; fs.existsSync(path.join(dir, name)); n++) name = `${base}-${n}${ext}`;
-  fs.renameSync(from, path.join(dir, name));
-  const now = new Date();
-  fs.utimesSync(path.join(dir, name), now, now);
-}
-function dropImages(c: Chat) {
-  if (!c.images?.size || !c.cwd) return;
-  const kept = new Set<string>();
-  for (const other of chats.values()) if (other !== c && home(other) === home(c)) for (const p of other.images) kept.add(p);
-  for (const rel of c.images) {
-    if (kept.has(rel)) continue;
-    try { unuseImage(home(c), rel); } catch {}
-  }
-  c.images.clear();
-}
-function dropHandoffs(c: Chat) {
-  if (!c.cwd) return;
-  const dir = path.dirname(handoffFile(c, 'x'));
-  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (f.startsWith(c.id + '-') && f.endsWith('.md')) fs.rmSync(path.join(dir, f), { force: true });
-}
 function contextOf(c: Chat, ctx: any): Ctx | null {
   if (!ctx || typeof ctx.path !== 'string') return null;
   const p = path.resolve(c.cwd, ctx.path);
@@ -1463,33 +756,6 @@ function contextOf(c: Chat, ctx: any): Ctx | null {
   return { path: ctx.path.replace(/\\/g, '/'), abs: p, sel, lines: sel ? sel.split('\n').length : 0 };
 }
 const NAMES = Object.fromEntries(Object.entries(AGENTS).map(([k, a]) => [k, a.name]));
-const rulesFiles = (agent: string) => {
-  const main = AGENT_FILES[agent]?.find((f) => !f.endsWith('/'));
-  if (!main) return [];
-  return agent === 'claude' ? [main, `.claude/${main}`] : [main];
-};
-function rulesFor(c: Chat, from: string, to: string) {
-  const mine = rulesFiles(from), yours = rulesFiles(to);
-  if (!mine.length || !yours.length || mine[0] === yours[0]) return null;
-  const has = (f: string) => [home(c), c.cwd].some((d) => fs.existsSync(path.join(d, f)));
-  if (yours.some(has)) return null;
-  return mine.find(has) || null;
-}
-function handoffOf(c: Chat, to: string, o: { from?: string; since?: number; before?: number; all?: boolean; write?: boolean } = {}) {
-  const from = o.from || c.agent;
-  const since = o.since ?? lastSpoke(c.events, to, c.agent);
-  const events = o.before ? c.events.filter((e) => (e.at || 0) < o.before!) : c.events;
-  const k = events.filter((e) => e.type === 'switch').length;
-  const at = handoffFile(c, `${c.id}-${k}.md`);
-  const made = handoff(events, { from, to, since: o.all ? 0 : since, cwd: c.cwd, wt: c.wt && !c.wt.gone ? c.wt : null, files: Object.keys(c.review?.files || {}), rules: rulesFor(c, from, to), saved: o.all ? null : at, imageAt: (rel) => imageFile(home(c), rel), budget: o.all ? Infinity : undefined, names: NAMES });
-  if (o.write) {
-    try {
-      fs.mkdirSync(path.dirname(at), { recursive: true });
-      fs.writeFileSync(at, made.full + '\n');
-    } catch {}
-  }
-  return { ...made, from, since, k };
-}
 function eventsBefore(events: Ev[], key: string | null) {
   if (!key) return [];
   const last = events.findLastIndex((e) => e.update?.messageId === key);
@@ -1509,10 +775,10 @@ function blocksOf(c: Chat, { text, images, ctx }: Queued, carried?: string | nul
 
 async function prompt(c: Chat, msg: Queued) {
   c.busy = true;
-  ownQuiet(c);
+  holds.ownQuiet(c);
   const spoke = c.spoke;
   c.spoke = true;
-  const carry = c.carry, carried = carry ? handoffOf(c, c.agent, { from: carry.from, since: carry.since, write: true }) : null;
+  const carry = c.carry, carried = carry ? images.handoffOf(c, c.agent, { from: carry.from, since: carry.since, write: true }) : null;
   emit(c, { type: 'you', text: msg.text, qid: msg.qid, images: msg.images.map((i) => ({ path: i.path })), ctx: msg.ctx && { path: msg.ctx.path, lines: msg.ctx.lines }, ...(msg.from ? { from: msg.from } : {}), ...(carried ? { handoff: { from: carried.from, to: c.agent, since: carried.since, turns: carried.turns } } : {}) });
   let failed = false;
   c.sending = msg;
@@ -1521,7 +787,7 @@ async function prompt(c: Chat, msg: Queued) {
     const want = c.wantWt;
     c.wantWt = null;
     if (want && !c.wt && !c.stopped) {
-      const h: Promise<void> = (c.homing = intoWorktree(c, want).finally(() => c.homing === h && (c.homing = null)));
+      const h: Promise<void> = (c.homing = worktree.intoWorktree(c, want).finally(() => c.homing === h && (c.homing = null)));
       try {
         await h;
       } catch (e) {
@@ -1545,32 +811,8 @@ async function prompt(c: Chat, msg: Queued) {
       emit(c, { type: 'unsent', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })) });
       emit(c, { type: 'turn', stopReason: 'cancelled' });
     }
-    else if (AGENTS[c.agent].protocol === 'codex') {
-      points.busy(c, true);
-      const context = msg.ctx ? `\n\nCurrent file: ${msg.ctx.path}${msg.ctx.sel ? `\nSelected text:\n${msg.ctx.sel}` : ''}` : '';
-      const input: any[] = [];
-      if (msg.text || context || carried) input.push({ type: 'text', text: (carried ? carried.text + '\n\n' : '') + (msg.text || '') + context });
-      for (const im of msg.images) input.push({ type: 'localImage', path: imageFile(home(c), im.path) });
-      const done = new Promise<any>((resolve) => (c.turnDone = resolve));
-      const mode = c.codexModePresets.find((m) => m.mode === c.codexMode);
-      const params: any = { threadId: c.sessionId, input };
-      if (c.codexModel) params.model = c.codexModel;
-      if (c.codexEffort) params.effort = c.codexEffort;
-      if (mode && c.codexModel) params.collaborationMode = { mode: mode.mode, settings: { model: c.codexModel, reasoning_effort: c.codexEffort || null, developer_instructions: null } };
-      const started = rpc(c, 'turn/start', params);
-      if (carried) {
-        c.carry = null;
-        c.saved();
-      }
-      const r = await started;
-      if (r?.turn?.status && r.turn.status !== 'inProgress') c.turnDone?.(r.turn);
-      else codexTurn(c, r?.turn?.id);
-      const turn = await done;
-      c.turnDone = null;
-      c.turnId = null;
-      const stopReason = turn?.status === 'interrupted' ? 'cancelled' : turn?.status === 'failed' ? 'error' : 'end_turn';
-      emit(c, { type: 'turn', stopReason, ...(turn?.error?.message ? { text: turn.error.message } : {}) });
-    } else {
+    else if (AGENTS[c.agent].protocol === 'codex') await codex.turn(c, msg, carried);
+    else {
       points.busy(c, true);
       c.words = msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) || null;
       await points.begin(c);
@@ -1585,7 +827,7 @@ async function prompt(c: Chat, msg: Queued) {
       heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
       points.busy(c, false);
       await points.end(c);
-      emit(c, heldTurn(c, { type: 'turn', stopReason: r?.stopReason || 'end_turn' }));
+      emit(c, holds.heldTurn(c, { type: 'turn', stopReason: r?.stopReason || 'end_turn' }));
     }
   } catch (e: any) {
     failed = true;
@@ -1602,7 +844,7 @@ async function prompt(c: Chat, msg: Queued) {
     points.end(c);
   }
   if (failed) unqueue(c, null, true);
-  if (!c.ended && !c.queue.length) afterTurn(c);
+  if (!c.ended && !c.queue.length) holds.afterTurn(c);
   const next = !c.ended && c.queue.shift();
   if (next) prompt(c, next).catch(() => {});
   else if (c.napAfter && !c.ended) {
@@ -1644,7 +886,7 @@ function answer(c: Chat, ask: any, optionId: string | null, content?: any) {
     return;
   }
   if (request?.codexElicit) {
-    send(c, { id: ask, result: codexElicitReply(optionId, content) });
+    send(c, { id: ask, result: elicitReply(optionId, content) });
     emit(c, { type: 'answered', ask, optionId: optionId || (content ? 'answered' : null) });
     return;
   }
@@ -1686,6 +928,7 @@ function answer(c: Chat, ask: any, optionId: string | null, content?: any) {
   emit(c, { type: 'answered', ask, optionId: optionId || null });
 }
 
+
 const stale = (c: Chat) => {
   const a = AGENTS[c.agent];
   return (!!a.keyNow && c.key != null && c.key !== a.keyNow()) || !!a.stale?.(c);
@@ -1694,948 +937,26 @@ const optionsOf = (c: Chat, list: any[]) => {
   const a = AGENTS[c.agent];
   return a.options ? a.options(c, list) : list;
 };
-async function codexMode(c: Chat, mode: string) {
-  if (!c.codexModePresets.some((m) => m.mode === mode)) throw new HttpError(400, 'That Codex mode is not available.');
-  c.codexMode = mode;
-  emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
-}
-async function codexOption(c: Chat, config: any) {
-    if (config.id === 'codex:model') {
-      const model = c.codexModels.find((m) => m.model === config.value);
-      if (!model) throw new HttpError(400, 'That Codex model is not available.');
-      c.codexModel = model.model;
-      if (!codexEfforts(model).includes(c.codexEffort!)) c.codexEffort = model.defaultReasoningEffort || '';
-    } else if (config.id === 'codex:effort') {
-      if (!codexEfforts(codexModelNow(c)).includes(config.value)) throw new HttpError(400, 'That reasoning effort is not available for this Codex model.');
-      c.codexEffort = config.value;
-    } else throw new HttpError(400, 'That Codex option is not available.');
-    return codexConfigEvent(c);
-}
 async function setOption(c: Chat, config: any) {
   const own = AGENTS[c.agent].setOption?.(c, config);
   if (own) return own;
   const r = await rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: config.id, value: config.value });
   if (r?.configOptions) emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: optionsOf(c, r.configOptions) } });
 }
-const shrinkOn = (c: Chat) => !!(c.state.get('shrinkMode') as any)?.on;
-const isModel = (c: Chat, config: any) => typeof config?.id === 'string' && (config.id === 'model' || setNow(c).configs?.find((o: any) => o.id === config.id)?.category === 'model');
-const modelNow = (c: Chat, config: any) => setNow(c).configs?.find((o: any) => o.id === config.id)?.currentValue ?? AGENTS[c.agent].model?.(c);
-const modelName = (c: Chat, config: any, value: unknown) => String(setNow(c).configs?.find((o: any) => o.id === config.id)?.options?.find((o: any) => o.value === value)?.name || value || 'the old model');
-const useOf = (c: Chat) => (AGENTS[c.agent].protocol === 'codex' ? c.codexUse || null : chatUse(c.events));
-function canCompactNow(c: Chat) {
-  const a = AGENTS[c.agent];
-  if (!a.compact || !c.sessionId || c.busy || c.queue.length || c.homing) return false;
-  if (a.protocol !== 'codex' && !(c.state.get('available_commands_update') as any)?.update?.availableCommands?.some((x: any) => x.name === 'compact')) return false;
-  return !shrinkSkip(c.events, Date.now(), useOf(c));
-}
-function shrinks(c: Chat, config: any) {
-  return shrinkOn(c) && modelNow(c, config) !== config.value && canCompactNow(c);
-}
-function saveWhole(c: Chat) {
-  const n = 1 + c.events.filter((e) => e.type === 'shrink' && e.state === 'done').length;
-  const at = handoffFile(c, `${c.id}-shrink-${n}.md`), file = at;
-  try {
-    fs.mkdirSync(path.dirname(at), { recursive: true });
-    fs.writeFileSync(at, handoffOf(c, c.agent, { all: true }).full + '\n');
-    return { file: file.split(path.sep).join('/'), at };
-  } catch {
-    return null;
-  }
-}
-type Shrunk = { state: 'done' | 'failed' | 'stopped'; text: string };
-async function compactCodex(c: Chat): Promise<Shrunk> {
-  const done = new Promise<any>((resolve) => (c.turnDone = resolve));
-  try {
-    await rpc(c, 'thread/compact/start', { threadId: c.sessionId });
-    const turn = await done;
-    if (turn?.status === 'interrupted') return { state: 'stopped', text: '' };
-    if (turn?.status === 'failed') return { state: 'failed', text: String(turn.error?.message || 'the compaction failed') };
-    return { state: 'done', text: '' };
-  } finally {
-    c.turnDone = null;
-    c.turnId = null;
-  }
-}
-async function compactAcp(c: Chat, saved: { at: string } | null): Promise<Shrunk> {
-  c.copilotTurn = {};
-  const ask = saved ? `/compact Keep file paths, numbers, decisions and errors word for word. The full chat before this summary is saved at ${saved.at}: read it when you need a detail.` : '/compact';
-  const r = await rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt: [{ type: 'text', text: ask }] });
-  heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
-  if (r?.stopReason === 'cancelled') return { state: 'stopped', text: '' };
-  if (c.shrinking!.failed) return { state: 'failed', text: c.shrinking!.failed };
-  if (/^error\b/i.test(c.shrinking!.said.trim())) return { state: 'failed', text: firstLine(c.shrinking!.said.trim()) };
-  return { state: 'done', text: '' };
-}
-async function shrinkThen(c: Chat, config: any) {
-  c.busy = true;
-  const from = modelName(c, config, modelNow(c, config)), before = useOf(c)?.used;
-  c.shrinking = { failed: '', said: '', to: config };
-  emit(c, { type: 'shrink', state: 'start', from, to: modelName(c, config, config.value) });
-  const saved = saveWhole(c);
-  let got: Shrunk;
-  try {
-    got = AGENTS[c.agent].protocol === 'codex' ? await compactCodex(c) : await compactAcp(c, saved);
-  } catch (e: any) {
-    got = { state: 'failed', text: whyOf(e) };
-  }
-  const { state, text } = got;
-  const { to, after } = c.shrinking!;
-  c.shrinking = null;
-  const toName = modelName(c, to, to.value);
-  try {
-    if (!c.ended) await setOption(c, to);
-  } finally {
-    c.busy = false;
-    c.stopped = false;
-    const smaller = state === 'done' && after != null && before != null && after < before;
-    if (!c.ended) emit(c, { type: 'shrink', state, from, to: toName, ...(before != null ? { before } : {}), ...(smaller ? { after } : {}), ...(saved ? { file: saved.file } : {}), ...(text ? { text } : {}) });
-    const next = !c.ended && c.queue.shift();
-    if (next) prompt(c, next).catch(() => {});
-    else if (c.napAfter && !c.ended) {
-      c.napAfter = false;
-      c.hydrated = true;
-      nap(c);
-    }
-  }
-  return { shrink: state, ...(text ? { why: text } : {}) };
-}
-
-const byTokens = (a: { tokens: number }, b: { tokens: number }) => b.tokens - a.tokens;
-function contextShape(u: any, c: Chat) {
-  const acc = accountsOf().find((x) => x.id === c.acct) || accountNow();
-  const servers = new Map<string, number>();
-  for (const t of u.mcp_tools || []) servers.set(String(t.server_name), (servers.get(String(t.server_name)) || 0) + (Number(t.tokens) || 0));
-  return {
-    model: String(u.model || ''),
-    used: Number(u.total_tokens) || 0,
-    size: Number(u.raw_max_tokens) || 0,
-    parts: (u.categories || []).filter((x: any) => Number(x.tokens) > 0).map((x: any) => ({ name: String(x.name), tokens: Number(x.tokens), kind: String(x.kind || 'used') })),
-    memory: (u.memory_files || []).map((x: any) => memoryFile(String(x.path), Number(x.tokens) || 0, home(c) || null, acc)).sort(byTokens),
-    mcp: [...servers].map(([name, tokens]) => ({ name, tokens })).sort(byTokens),
-  };
-}
-async function peekContext(c: Chat) {
-  c.busy = true;
-  const peek = (c.peek = { got: null, said: '' });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const late = new Promise((_, no) => (timer = setTimeout(() => no(new HttpError(504, 'Claude took too long to count its context. Try again.')), 30000)));
-    await Promise.race([rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt: [{ type: 'text', text: '/context' }] }), late]);
-  } catch (e) {
-    if (!peek.got) {
-      send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });
-      throw e instanceof HttpError ? e : new HttpError(502, whyOf(e));
-    }
-  } finally {
-    clearTimeout(timer);
-    c.peek = null;
-    c.busy = false;
-    const next = !c.ended && c.queue.shift();
-    if (next) prompt(c, next).catch(() => {});
-  }
-  if (!peek.got) throw new HttpError(502, peek.said.trim() ? 'This Claude Code is too old to split its context into parts. Update Claude Code, or type /context in the chat to see it as a table.' : 'Claude did not answer with its context.');
-  return (c.ctxSeen = { context: contextShape(peek.got, c), at: Date.now() });
-}
 
 function cancel(c: Chat) {
   if (!c.sessionId) return;
   unqueue(c, null, true);
   if (c.sending) return void (c.stopped = true);
-  if (AGENTS[c.agent].protocol === 'codex') {
-    if (c.turnId) rpc(c, 'turn/interrupt', { threadId: c.sessionId, turnId: c.turnId }).catch(() => {});
-    else if (c.busy) c.stopped = true;
-    for (const t of subs.kidTurns(c.codexSubs)) rpc(c, 'turn/interrupt', t).catch(() => {});
-  } else send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });
+  if (AGENTS[c.agent].protocol === 'codex') codex.interrupt(c);
+  else send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });
   AGENTS[c.agent].cancel?.(c);
   if (c.own && !c.busy) {
-    ownQuiet(c);
+    holds.ownQuiet(c);
     emit(c, { type: 'turn', stopReason: 'cancelled', own: true });
   }
   for (const ask of [...c.asks.keys()]) answer(c, ask, null);
   tellSeen(c, { type: 'cancel' });
-}
-
-const chatOf = (id: unknown) => {
-  const c = chats.get(String(id || ''));
-  if (!c) throw new HttpError(404, 'that chat has ended');
-  if (c.ended) throw new HttpError(410, 'that chat has ended');
-  return c;
-};
-async function pointed<T>(fn: () => Promise<T>) {
-  try {
-    return await fn();
-  } catch (e: any) {
-    throw new HttpError(e.status || 500, e.message);
-  }
-}
-function otherBusy(c: Chat, what: string) {
-  const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
-  if (other) throw new HttpError(409, `${live.get(other.id)?.title || 'Another chat'} is working in this folder. ${what === 'keep' ? 'Keep' : 'Reject'} waits until it's done.`);
-}
-
-function askCodex() {
-  return new Promise<any>((resolve) => {
-    const a = AGENTS.codex, line = [a.cmd, ...a.args].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ');
-    const p = WIN ? spawn(line, { cwd: os.homedir(), shell: true, windowsHide: true, stdio: 'pipe' }) : spawn(a.cmd, a.args, { cwd: os.homedir(), windowsHide: true, stdio: 'pipe' });
-    const said: any = {};
-    const done = () => {
-      clearTimeout(late);
-      killTree(p);
-      resolve(said);
-    };
-    const late = setTimeout(done, 15e3);
-    const ask = (m: RpcMsg) => p.stdin.write(JSON.stringify(m) + '\n');
-    let buf = '';
-    p.on('error', done);
-    p.stdin.on('error', () => {});
-    p.stdout.setEncoding('utf8');
-    p.stdout.on('data', (d) => {
-      buf += d;
-      for (let i; (i = buf.indexOf('\n')) >= 0; ) {
-        const l = buf.slice(0, i);
-        buf = buf.slice(i + 1);
-        let m;
-        try {
-          m = JSON.parse(l);
-        } catch {
-          continue;
-        }
-        if (m.id === 1) {
-          ask({ method: 'initialized', params: {} });
-          ask({ id: 2, method: 'account/rateLimits/read' });
-          ask({ id: 3, method: 'account/usage/read' });
-        } else if (m.id === 2) said.limits = m.result || null;
-        else if (m.id === 3) said.usage = m.result || null;
-        if ('limits' in said && 'usage' in said) return done();
-      }
-    });
-    ask({ id: 1, method: 'initialize', params: { clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1.3' }, capabilities: { experimentalApi: true } } });
-  });
-}
-async function readCodex() {
-  const { limits, usage } = await askCodex();
-  const buckets = Object.values<any>(limits?.rateLimitsByLimitId || (limits?.rateLimits ? { codex: limits.rateLimits } : {}));
-  return {
-    signedIn: !!limits,
-    limits: buckets.flatMap((b) => [b.primary, b.secondary].filter(Boolean).map((w) => ({ label: b.limitName || '', mins: w.windowDurationMins, pct: w.usedPercent, resets: w.resetsAt }))),
-    credits: buckets.find((b) => b.credits?.balance)?.credits.balance || null,
-    tokens: (usage?.dailyUsageBuckets || []).map((d: any) => [Date.parse(d.startDate), d.tokens]),
-  };
-}
-let codexRead: { at: number; said: ReturnType<typeof readCodex> } | null = null;
-
-async function codexUsage(max = 60e3) {
-  if (!(await installed(AGENTS.codex))) return null;
-  if (Date.now() - (codexRead?.at || 0) > max) codexRead = { at: Date.now(), said: readCodex() };
-  return codexRead!.said;
-}
-
-function askClaude(how: How) {
-  return new Promise<any>((resolve) => {
-    const file = claudeCode.path!, script = FAKE_CC || /\.js$/i.test(file);
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'];
-    const p = spawn(script ? process.execPath : file, script ? [file, ...args] : args, { cwd: os.homedir(), env: envFor(how), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
-    const done = (said: any) => {
-      clearTimeout(late);
-      killTree(p);
-      resolve(said);
-    };
-    const late = setTimeout(() => done(null), 15e3);
-    const ask = (id: string, request: Record<string, unknown>) => p.stdin.write(JSON.stringify({ type: 'control_request', request_id: id, request }) + '\n');
-    let buf = '';
-    p.on('error', () => done(null));
-    p.on('exit', () => done(null));
-    p.stdin.on('error', () => {});
-    p.stdout.setEncoding('utf8');
-    p.stdout.on('data', (d) => {
-      buf += d;
-      for (let i; (i = buf.indexOf('\n')) >= 0; ) {
-        const l = buf.slice(0, i);
-        buf = buf.slice(i + 1);
-        let m;
-        try {
-          m = JSON.parse(l);
-        } catch {
-          continue;
-        }
-        if (m.type !== 'control_response') continue;
-        if (m.response?.request_id === 'init') ask('usage', { subtype: 'get_usage', skip_behaviors: true });
-        if (m.response?.request_id === 'usage') return done(m.response.response?.rate_limits || null);
-      }
-    });
-    ask('init', { subtype: 'initialize' });
-  });
-}
-function claudeWindows(r: any) {
-  const row = (label: string, mins: number, w: any): Limit[] => (w?.utilization == null ? [] : [{ label, mins, pct: w.utilization, resets: w.resets_at ? Math.floor(Date.parse(w.resets_at) / 1000) : 0 }]);
-  return [...row('', 300, r.five_hour), ...row('', 10080, r.seven_day), ...(r.model_scoped || []).flatMap((w: any) => row(w.display_name, 10080, w))];
-}
-const claudeReads = new Map<string, { at: number; said: Promise<Limit[] | null> }>();
-async function claudeLimits(id: string | null | undefined, max = 60e3, am = 1) {
-  if (!claudeCode.at) await readClaudeCode();
-  let how = auth(am), acc = how.cfg.account;
-  if (id != null && id !== acc) {
-    if (!claudeCode.path || !claudeCode.accounts[id]?.signedIn) return null;
-    how = { method: 'claude', cfg: { ...how.cfg, account: id } };
-    acc = id;
-  }
-  if (how.method !== 'claude' || !claudeCode.path) return null;
-  if (Date.now() - (claudeReads.get(acc)?.at || 0) > max) {
-    const read = { at: Date.now(), said: askClaude(how).then((r) => (r ? claudeWindows(r) : null)) };
-    claudeReads.set(acc, read);
-    read.said.then((list) => list || (read.at = 0));
-  }
-  return claudeReads.get(acc!)!.said;
-}
-function wakeClaude(how: How) {
-  return new Promise<string | null>((resolve) => {
-    const file = claudeCode.path!, script = FAKE_CC || /\.js$/i.test(file);
-    const args = ['-p', 'hi', '--model', 'haiku', '--no-session-persistence', '--output-format', 'json'];
-    const p = execFile(script ? process.execPath : file, script ? [file, ...args] : args, { cwd: os.tmpdir(), env: envFor(how), timeout: 60e3, windowsHide: true }, (err, out) => {
-      let r: any = null;
-      try {
-        r = JSON.parse(String(out || '').trim().split('\n').pop()!);
-      } catch {}
-      resolve(r && !r.is_error ? null : r?.result || (err?.killed ? 'Claude Code took too long.' : 'Claude Code did not answer.'));
-    });
-    p.stdin?.end();
-  });
-}
-const wakes = new Map<string, Promise<{ limits: Limit[] | null; late?: boolean }>>();
-const WAKE_WAIT = Number(process.env.MIND_WAKE_WAIT) || 30e3;
-const windowRuns = (list: Limit[] | null) => !!list?.some((l) => l.mins === 300 && l.resets * 1000 > Date.now());
-
-const ROUTES: Routes = {
-  'POST /api/image': async (im, _q, cwd) => ({ path: storeImage(cwd, im).path }),
-  'GET /api/agents': async (_b, q, _r, _p, _R, am = 1) => {
-    pinAm(am);
-    if (q?.get('again')) {
-      Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
-      signedCache.clear();
-      modelLists.clear();
-    }
-    const [, codexOk, infos, agents] = await Promise.all([
-      claudeCodeNow(),
-      codexSignedIn(),
-      Promise.all(Object.entries(AGENTS).flatMap(([id, a]) => (a.info ? [Promise.resolve(a.info()).then((v) => [id, v])] : []))),
-      Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, version: await installed(a), hint: a.hint }))),
-    ]);
-    return {
-      available: true,
-      auth: authInfo(am),
-      codex: { signedIn: codexOk, line: 'your Codex CLI sign-in' },
-      ...Object.fromEntries(infos),
-      agents,
-    };
-  },
-  'GET /api/agent/models': async (_b, q) => {
-    const agent = String(q?.get('agent') || '');
-    helperDef(agent);
-    return helperModels(agent);
-  },
-  'GET /api/agents/usage': async (_b, q, _r, _p, _R, am = 1) => {
-    pinAm(am);
-    const age = Number(q?.get('age')), bg = q?.has('age') && age >= 60e3 ? age : 0;
-    const [tokens, limits, codex, agy, cursor, copilot, grok] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? AGENTS.cursor.info!() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? AGENTS.copilot.info!() : null), () => null), installed(AGENTS.grok).then((v) => (v ? AGENTS.grok.info!() : null), () => null), (!bg || Date.now() - claudeCode.at > bg) && readClaudeCode()]);
-    const agyLims = agy && q?.get('agy') === '1' ? await agyAuth.limits(bg || 60e3) : [];
-    const { accounts, account } = authInfo(am), a = readAuth();
-    const ams = Object.fromEntries([1, ...Object.keys(a.ams || {}).map(Number)].map((n) => [n, accountNow(a, n).id]));
-    return { claude: { tokens, limits, accounts: claudeCode.path ? accounts : null, account, ams }, codex, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
-  },
-  'PUT /api/agent/auth': async (body) => {
-    const method = body.method == null ? null : String(body.method);
-    const own = typeof body.agent === 'string' ? agentOf(body.agent)?.saveKey : undefined;
-    if (own) return own(body);
-    if (method && !METHODS[method]) throw new HttpError(400, 'no such way to sign in');
-    const { antigravity, cursor, copilot, grok, accounts, account, ams } = readAuth();
-    saveAuth({ ...(method ? { method, ...settingsFor(method, body) } : { off: true }), antigravity, cursor, copilot, grok, accounts, account, ams });
-    clearSpares();
-    fill();
-    return authInfo();
-  },
-  'POST /api/agent/account': async ({ id }) => {
-    if (!claudeCode.at) await readClaudeCode();
-    if (!claudeCode.path) throw new HttpError(424, 'Install Claude Code first, then add an account.');
-    const a = readAuth();
-    let acc = id == null ? null : accountsOf(a).find((x) => x.id === id);
-    if (id != null && !acc) throw new HttpError(404, 'no such account');
-    if (!acc) {
-      let n = 2;
-      while ((a.accounts || []).some((x) => x.id === 'a' + n)) n++;
-      acc = { id: 'a' + n, dir: `${path.resolve(configDir())}-${n}` };
-      writeAuth({ accounts: [...(a.accounts || []), acc] });
-    }
-    tidy(acc);
-    const exe = claudeCode.path, run = /\.js$/i.test(exe) ? `node ${quoteCommand(exe)}` : quoteCommand(exe);
-    const env = accountEnv(acc), shown = acc.dir ? (WIN ? `$env:CLAUDE_CONFIG_DIR="${acc.dir}"; claude auth login` : `CLAUDE_CONFIG_DIR='${acc.dir}' claude auth login`) : 'claude auth login';
-    const r = FAKE_CC !== undefined ? { opened: false } : openWindow('Sign in to Claude', `${run} auth login`, env);
-    return { opened: r.opened, cmd: shown, id: acc.id, auth: authInfo() };
-  },
-  'GET /api/agent/account': async (_b, q, _r, _p, _R, am = 1) => {
-    if (!claudeCode.at) await readClaudeCode();
-    const id = String(q?.get('id') ?? ''), a = readAuth();
-    if (!accountsOf(a).some((x) => x.id === id)) throw new HttpError(404, 'no such account');
-    if (!claudeCode.accounts[id]?.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
-    const limits = await claudeLimits(id, undefined, am);
-    const busy = auth(am).method === 'claude' ? [...chats.values()].filter((c) => amOf(c) === am && answering(c)).length : 0;
-    return { limits, busy, terms: id === accountNow(a, am).id ? 0 : claudeTermsOff(id, am) };
-  },
-  'POST /api/agent/account/wake': async ({ id }, _q, _r, _p, _R, am = 1) => {
-    if (!claudeCode.at) await readClaudeCode();
-    const base = auth(am);
-    if (!accountsOf(readAuth()).some((x) => x.id === id)) throw new HttpError(404, 'no such account');
-    if (base.method !== 'claude' || !claudeCode.path) throw new HttpError(400, 'Only a Claude subscription sign-in has a 5-hour window.');
-    if (!claudeCode.accounts[id]?.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
-    if (!wakes.has(id)) {
-      const run = (async () => {
-        const now = await claudeLimits(id, 0, am);
-        if (windowRuns(now)) throw new HttpError(409, "This account's 5-hour window is already running.");
-        const full = now?.find((l) => l.pct >= 100 && l.resets * 1000 > Date.now());
-        if (full) throw new HttpError(429, `This account's ${full.label ? full.label + ' ' : ''}${full.mins === 300 ? '5-hour' : 'weekly'} limit is full until ${new Date(full.resets * 1000).toLocaleString()}, so a hi can't start the window.`);
-        const why = await wakeClaude({ method: 'claude', cfg: { ...base.cfg, account: id } });
-        if (why) throw new HttpError(/limit/i.test(why) ? 429 : 502, /limit/i.test(why) ? `Claude says the limit is reached: ${why}` : why);
-        const until = Date.now() + WAKE_WAIT;
-        for (;;) {
-          claudeReads.delete(id);
-          const limits = await claudeLimits(id, 0, am);
-          if (windowRuns(limits)) return { limits };
-          if (Date.now() >= until) return { limits, late: true };
-          await sleep(2e3);
-        }
-      })();
-      wakes.set(id, run);
-      run.finally(() => wakes.delete(id)).catch(() => {});
-    }
-    return wakes.get(id);
-  },
-  'GET /api/agent/accounts/setup': async (_b, _q, _r, _p, _R, am = 1) => {
-    if (!claudeCode.at) await readClaudeCode();
-    const a = readAuth();
-    return { inUse: accountNow(a, am).id, accounts: accountsOf(a).map((x) => ({ ...accountSetup(x), ...claudeCode.accounts[x.id] })) };
-  },
-  'PUT /api/agent/account': async ({ agent, use, forget, dropAm, id: which, share, repair }, _q, _r, _p, _R, am = 1) => {
-    if (agent === 'antigravity') {
-      const busy = use != null ? agyAuth.use(String(use)) : agyAuth.forget(String(forget ?? ''));
-      return { ...agyAuth.info(), busy };
-    }
-    if (!claudeCode.at) await readClaudeCode();
-    if (share != null || repair) return setShare(String(which ?? ''), share == null ? null : String(share), am);
-    if (dropAm != null) {
-      const n = Number(dropAm), { [n]: gone, ...rest } = readAuth().ams || {};
-      if (n > 1) writeAuth({ ams: rest });
-      for (const c of chats.values()) if (n > 1 && amOf(c) === n) giveTo(c);
-      return authInfo(am);
-    }
-    const a = readAuth(), id = String(use ?? forget ?? ''), was = accountNow(a, am).id;
-    const acc = accountsOf(a).find((x) => x.id === id);
-    if (!acc) throw new HttpError(404, 'no such account');
-    if (forget != null && !acc.dir) {
-      if (claudeCode.path) await ccRun(claudeCode.path, ['auth', 'logout'], envFor({ method: null, cfg: {} }));
-      claudeReads.delete(id);
-    } else if (forget != null) {
-      const ams = Object.fromEntries(Object.entries(a.ams || {}).filter(([, x]) => x !== id));
-      writeAuth({ accounts: a.accounts!.filter((x) => x.id !== id), account: a.account === id ? undefined : a.account, ams });
-      if (claudeCode.path) ccRun(claudeCode.path, ['auth', 'logout'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) }).catch(() => {});
-      claudeReads.delete(id);
-    } else {
-      await readClaudeCode();
-      if (!claudeCode.accounts[id]?.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
-      writeAuth(am > 1 ? { ams: { ...a.ams, [am]: id } } : { account: id });
-    }
-    const now = accountNow(readAuth(), am).id, moved = now !== was;
-    const busy = moved ? switched(am) : 0;
-    await readClaudeCode();
-    return { ...authInfo(am), busy, terms: moved ? claudeTermsOff(now, am) : 0 };
-  },
-  'PUT /api/agent/owner': async ({ id, to, place, go, done }, _q, _r, _p, _R, am = 1) => {
-    const c = chats.get(String(id || ''));
-    if (!c || !live.get(c.id)) throw new HttpError(404, 'no such chat');
-    if (done != null) {
-      if (live.get(c.id).place?.at === Number(done)) live.set(c.id, { place: null });
-      return { ok: true, am: amOf(c) };
-    }
-    const n = to == null ? am : Number(to);
-    if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'to: the number of an Amethyst');
-    const where = place ? placeIn(place, go !== false, am) : null;
-    pinAm(n);
-    if (amOf(c) !== n) giveTo(c, n);
-    live.set(c.id, { place: where });
-    return { ok: true, am: n };
-  },
-  'POST /api/agent/login': async ({ method, agent = 'claude' }) => {
-    const a = typeof agent === 'string' ? agentOf(agent) : undefined;
-    if (a?.login) {
-      if (!(await installed(a))) throw new HttpError(424, a.hint);
-      if (a.signedIn) signedCache.delete(agent);
-      if (a.login.fresh) clearSpares();
-      return openLogin(null, agent);
-    }
-    if (!METHODS[method]?.login) throw new HttpError(400, 'that way signs in without a terminal');
-    clearSpares();
-    return openLogin(method);
-  },
-  'POST /api/agent/warm': async (b, _q, root) => {
-    if (!root) return { ok: false };
-    const agent = typeof b?.agent === 'string' && AGENTS[b.agent] ? b.agent : undefined;
-    want(agent);
-    return { ok: true };
-  },
-  'POST /api/agent': async ({ id, agent, resume, from, under, shrink }, _q, root, pid, _R, am = 1) => {
-    if (!root) throw new HttpError(400, 'AI agents work inside a project');
-    pinAm(am);
-    const { a, how } = await canStart(agent, am);
-    const parent = typeof under === 'string' && under ? chats.get(under) : null;
-    if (under && !parent) throw new HttpError(404, 'the chat to start it under has ended');
-    const wantId = typeof id === 'string' && /^[a-z0-9]{6,24}$/i.test(id) && !chats.has(id) ? id : null;
-    const c = (parent ? null : take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
-    if (wantId && c.id !== wantId) {
-      aliasOf(c.id, wantId);
-      c.id = wantId;
-    }
-    c.cwd = root;
-    const named = typeof from === 'string' ? chats.get(from) : null;
-    const copy = named?.forked?.copy && !resume && named.agent === agent ? named : null;
-    const was = resume || copy ? named : null;
-    if (was?.wt && !was.wt.gone && was.wt.root === root && fs.existsSync(was.cwd)) {
-      c.wt = was.wt;
-      c.cwd = was.cwd;
-    }
-    if (copy) {
-      const key = copy.forked!.key;
-      copy.forked = undefined;
-      c.events = eventsBefore(copy.events, key);
-      if (c.events.some((e) => e.type === 'you')) c.carry = { from: copy.agent, since: 0 };
-      chatlog.write(c.id, c.events);
-      points.carry(copy, c, key);
-    } else if (was && was.forked?.session === resume) points.carry(was, c, was.forked!.key);
-    else if (was && was.sessionId === resume) points.carry(was, c);
-    c.kept = !parent;
-    c.spoke = !!resume;
-    want(agent);
-    chats.set(c.id, c);
-    live.set(c.id, { kind: 'chat', program: a.program, cwd: root, pid, status: 'starting', am, ...(c.wt ? { wt: c.wt.path } : {}), ...(parent ? { under: parent.id } : {}) });
-    if (c.wt) emit(c, { type: 'worktree', wt: c.wt });
-    if (named?.mine && named !== c) renameChat(c, named.mine);
-    if (shrink === true) emit(c, { type: 'shrinkMode', on: true });
-    const going = start(c, a, how, typeof resume === 'string' && resume ? resume : null);
-    c.woken = going;
-    going.finally(() => c.woken === going && (c.woken = null)).catch(() => {});
-    return { id: c.id, name: a.name };
-  },
-  'POST /api/agent/send': async ({ id, prompt: text, images, ctx, cancel: stopTurn, unqueue: qid, now, ask, optionId, content, mode, config, worktree, points: keep, from, qid: asQid }) => {
-    const c1 = chatOf(id), a1 = AGENTS[c1.agent];
-    if (a1.ownEffort && config?.id === a1.effortId) {
-      if (c1.asleep) hydrate(c1);
-      else if (c1.woken) await c1.woken;
-      if (a1.ownEffort(c1, config.value)) return { ok: true };
-    }
-    const needsAgent = !stopTurn && qid == null && ask == null;
-    const c = needsAgent ? wake(c1) : c1;
-    if (typeof mode === 'string' || config) await c.woken;
-    if (config && !stopTurn && qid == null && now == null && ask == null && isModel(c, config)) {
-      if (c.shrinking) {
-        c.shrinking.to = config;
-        return { ok: true, shrink: 'after' };
-      }
-      if (shrinks(c, config)) return { ok: true, ...(await shrinkThen(c, config)) };
-    }
-    let setting: unknown;
-    if (stopTurn) cancel(c);
-    else if (qid != null) unqueue(c, String(qid));
-    else if (now != null) await sendNow(c, String(now));
-    else if (ask != null) answer(c, ask, optionId, content);
-    else if ((setting = (typeof mode === 'string' || config) && AGENTS[c.agent].setMode?.(c, mode, config))) await setting;
-    else if (typeof mode === 'string') {
-      await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
-      emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
-    } else if (config && typeof config.id === 'string') {
-      await setOption(c, config);
-    } else if ((typeof text === 'string' && text.trim()) || images?.length) {
-      if (!c.sessionId && c.woken) await c.woken.catch(() => {});
-      if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
-      c.pointsOff = keep === false;
-      if ((worktree === true || (worktree && typeof worktree === 'object')) && !c.spoke && !c.wt && !c.busy && !c.homing) c.wantWt = worktree === true ? {} : { from: typeof worktree.from === 'string' ? worktree.from : undefined, carry: worktree.carry === true };
-      const msg = { qid: typeof asQid === 'string' && /^[a-z0-9]{1,12}$/.test(asQid) ? asQid : Math.random().toString(36).slice(2, 10), text: String(text || '').trim().slice(0, 100000), images: saveImages(c, images), ctx: contextOf(c, ctx), ...(typeof from === 'string' && /^[\w-]{1,40}$/.test(from) ? { from } : {}) };
-      if (!c.busy) prompt(c, msg).catch(() => {});
-      else {
-        c.queue.push(msg);
-        emit(c, { type: 'queued', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })), ...(msg.from ? { from: msg.from } : {}) });
-      }
-      return { ok: true, images: msg.images.map((i) => i.path), qid: msg.qid, queued: c.queue.includes(msg) };
-    } else throw new HttpError(400, 'nothing to send');
-    return { ok: true };
-  },
-  'GET /api/agent/shrink/can': (_b, q) => {
-    const c = chatOf(q!.get('id'));
-    if (c.asleep) hydrate(c);
-    return { can: canCompactNow(c), on: shrinkOn(c) };
-  },
-  'POST /api/agent/shrink': ({ id, on }) => {
-    const c = chatOf(id);
-    if (c.asleep) hydrate(c);
-    if (shrinkOn(c) !== !!on) emit(c, { type: 'shrinkMode', on: !!on });
-    return { ok: true, on: !!on };
-  },
-  'GET /api/agent/context': async (_b, q) => {
-    const c1 = chatOf(q!.get('id'));
-    if (c1.agent !== 'claude') throw new HttpError(400, 'Only Claude chats can show what their context is made of.');
-    const held = (x: Chat) => x.busy || x.queue.length || x.asks.size || x.homing || x.rousing || x.shrinking;
-    if (held(c1)) return { busy: true, ...(c1.ctxSeen || {}) };
-    const c = wake(c1);
-    if (!c.sessionId && c.woken) await c.woken.catch(() => {});
-    if (!c.sessionId) throw new HttpError(409, 'The agent is not ready yet.');
-    if (held(c)) return { busy: true, ...(c.ctxSeen || {}) };
-    return await peekContext(c);
-  },
-  'POST /api/agent/switch': async ({ id, to, shrink }) => {
-    const c0 = chatOf(id), from = c0.agent;
-    if (typeof to !== 'string' || !AGENTS[to]) throw new HttpError(400, 'no such agent');
-    if (to === from) throw new HttpError(400, `This chat already runs on ${AGENTS[from].name}.`);
-    if (c0.busy || c0.queue.length || c0.asks.size || c0.homing || c0.rousing) throw new HttpError(409, 'Wait for this turn to end, or stop it, then continue with another agent.');
-    const { a } = await canStart(to, amOf(c0));
-    if (c0.asleep) hydrate(c0);
-    const said = c0.events.some((e) => e.type === 'you' || e.update?.sessionUpdate === 'user_message_chunk');
-    let shrinkState: Shrunk['state'] | undefined, shrinkWhy = '';
-    const wantShrink = shrink === true || (shrink !== false && shrinkOn(c0));
-    if (said && wantShrink && canCompactNow(c0)) {
-      c0.busy = true;
-      const before = useOf(c0)?.used;
-      c0.shrinking = { failed: '', said: '', to: null };
-      emit(c0, { type: 'shrink', state: 'start', from: AGENTS[from].name, to: a.name });
-      const saved = saveWhole(c0);
-      let got: Shrunk;
-      try {
-        got = AGENTS[c0.agent].protocol === 'codex' ? await compactCodex(c0) : await compactAcp(c0, saved);
-      } catch (e: any) {
-        got = { state: 'failed', text: whyOf(e) };
-      }
-      const after = c0.shrinking?.after;
-      c0.shrinking = null;
-      c0.busy = false;
-      c0.stopped = false;
-      shrinkState = got.state;
-      shrinkWhy = got.text;
-      const smaller = got.state === 'done' && after != null && before != null && after < before;
-      if (!c0.ended) emit(c0, { type: 'shrink', state: got.state, from: AGENTS[from].name, to: a.name, ...(before != null ? { before } : {}), ...(smaller ? { after } : {}), ...(saved ? { file: saved.file } : {}), ...(got.text ? { text: got.text } : {}) });
-    }
-    const was = { agent: from, sessionId: c0.sessionId, spoke: c0.spoke, sessions: c0.sessions, carry: c0.carry, state: new Map(c0.state), asleep: c0.asleep, codexModel: c0.codexModel, codexEffort: c0.codexEffort, codexMode: c0.codexMode, codexModels: c0.codexModels, codexModePresets: c0.codexModePresets, agySkip: c0.agySkip, agySandbox: c0.agySandbox, cursorForce: c0.cursorForce, copilotAll: c0.copilotAll, grokMode: c0.grokMode, canList: c0.canList, canSteer: c0.canSteer };
-    const since = lastSpoke(c0.events, to, from);
-    const sessions = { ...c0.sessions, ...(c0.sessionId ? { [from]: c0.sessionId } : {}) };
-    nap(c0);
-    for (const kind of ['ready', 'available_commands_update', 'current_mode_update', 'config_option_update']) c0.state.delete(kind);
-    Object.assign(c0, { agent: to, sessions, sessionId: sessions[to] || null, spoke: !!sessions[to], carry: said ? { from, since } : null, hydrated: true, codexModel: undefined, codexEffort: undefined, codexMode: undefined, codexModels: [], codexModePresets: [], codexUse: undefined, agySkip: false, agySandbox: false, agySteps: null, cursorForce: false, copilotAll: false, grokMode: undefined, canList: undefined, canSteer: undefined });
-    const c = wake(c0);
-    try {
-      await c.woken;
-    } catch (e: any) {
-      Object.assign(c, { ...was, state: was.state });
-      nap(c);
-      const ready = was.state.get('ready');
-      if (ready) emit(c, { ...ready } as ChatEvent);
-      throw e instanceof HttpError ? e : new HttpError(502, `${a.name} couldn't start: ${whyOf(e)}`);
-    }
-    if (said) emit(c, { type: 'switch', from, to });
-    live.set(c.id, { program: a.program });
-    c.saved();
-    return { ok: true, agent: to, name: a.name, ...(shrinkState ? { shrink: shrinkState } : {}), ...(shrinkWhy ? { shrinkWhy } : {}) };
-  },
-  'GET /api/agent/handoff': (_b, q) => {
-    const c = chatOf(q!.get('id'));
-    if (c.asleep) hydrate(c);
-    const to = q!.get('to') || c.agent, from = q!.get('from') || undefined;
-    if (!AGENTS[to] || (from && !AGENTS[from])) throw new HttpError(400, 'no such agent');
-    const since = q!.has('since') ? Number(q!.get('since')) : undefined, before = Number(q!.get('before')) || undefined;
-    const h = handoffOf(c, to, { from, since: Number.isFinite(since) ? since : undefined, before, all: q!.get('all') === '1' });
-    const rel = h.parts.saved && path.relative(c.cwd, h.parts.saved);
-    const saved = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.replace(/\\/g, '/') : h.parts.saved;
-    return { text: h.text, turns: h.turns, from: h.from, to, parts: { ...h.parts, saved } };
-  },
-  'POST /api/agent/fork': async ({ id, messageId }) => {
-    const c = wake(chatOf(id));
-    await c.woken;
-    const a = AGENTS[c.agent];
-    if (a.rewind === 'none') throw new HttpError(400, `${a.name} cannot rewind a chat here.`);
-    const cut = c.events.findLastIndex((e) => e.type === 'switch');
-    if (cut >= 0 && typeof messageId === 'string' && messageId && c.events.findIndex((e) => e.update?.messageId === messageId) < cut) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
-    if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
-    if (a.rewind === 'copy') {
-      if (typeof messageId === 'string' && messageId && !c.events.some((e) => e.update?.messageId === messageId)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
-      c.forked ={ session: '', key: typeof messageId === 'string' ? messageId : null, copy: true };
-      return { copy: true };
-    }
-    const at = typeof messageId === 'string' && messageId ? { _meta: { jetbrains: { air: { fork: { version: 1, messageId } } } } } : {};
-    const r = await rpc(c, 'session/fork', { sessionId: c.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), ...at });
-    if (!r?.sessionId) throw new HttpError(502, 'the agent could not go back');
-    c.forked = { session: r.sessionId, key: typeof messageId === 'string' ? messageId : null };
-    return { sessionId: r.sessionId };
-  },
-  'POST /api/agent/rewind': async ({ id, messageId }) => {
-    const c = chatOf(id);
-    const busy = [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd)).map((x) => live.get(x.id)?.title || 'another chat');
-    try {
-      return { busy, worktree: !!(c.wt && !c.wt.gone), ...(await points.plan(c, typeof messageId === 'string' ? messageId : null)) };
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
-  },
-  'POST /api/agent/rewind/files': async ({ id, token, picks }) => {
-    const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
-    const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
-    if (other) {
-      const who = live.get(other.id)?.title;
-      throw new HttpError(409, `${who ? `Another chat (“${who}”)` : 'Another chat'} is working in this folder: the files stay as they are. Wait for it or stop it, then go back.`);
-    }
-    try {
-      return await points.apply(c, String(token || ''), Array.isArray(picks) ? picks.map(String) : []);
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
-  },
-  'POST /api/agent/rewind/undo': async ({ undo }) => {
-    try {
-      return await points.unapply(String(undo || ''));
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
-  },
-  'GET /api/agent/edits': (_b, q) => pointed(() => review.list(chatOf(q!.get('id')))),
-  'GET /api/agent/edits/file': (_b, q) => pointed(() => review.file(chatOf(q!.get('id')), String(q!.get('path') || ''))),
-  'GET /api/agent/edits/turns': (_b, q) => pointed(() => review.turns(chatOf(q!.get('id')))),
-  'GET /api/agent/edits/turn': (_b, q) => pointed(() => review.turnFile(chatOf(q!.get('id')), Number(q!.get('n')), String(q!.get('path') || ''))),
-  'POST /api/agent/edits/keep': ({ id, paths, path: one, base }) => {
-    const c = chatOf(id);
-    otherBusy(c, 'keep');
-    return pointed(() => review.keep(c, { paths: Array.isArray(paths) ? paths.map(String) : undefined, path: typeof one === 'string' ? one : undefined, base: typeof base === 'string' ? base : null }));
-  },
-  'POST /api/agent/edits/reject': ({ id, paths }) => {
-    const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
-    otherBusy(c, 'reject');
-    return pointed(() => review.reject(c, Array.isArray(paths) ? paths.map(String) : []));
-  },
-  'POST /api/agent/edits/undo': ({ undo }) => pointed(() => review.unreject(String(undo || ''))),
-  'POST /api/agent/edits/write': ({ id, path: one, text, mtime }) => {
-    const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
-    otherBusy(c, 'reject');
-    return pointed(() => review.save(c, String(one || ''), String(text ?? ''), Number(mtime)));
-  },
-  'GET /api/agent/memory': async (_b, _q, root, _p, _R, am = 1) => {
-    const h = accts.homeOf(accountNow(readAuth(), am));
-    return { files: await memoryFiles(root, h.memory(root)), global: await globalFiles(h.setup), projectClaude: await hasProjectClaude(root) };
-  },
-  'POST /api/agent/global-claude': async (_b, _q, _r, _p, _R, am = 1) => {
-    const dir = accts.homeOf(accountNow(readAuth(), am)).setup, abs = path.join(dir, 'CLAUDE.md');
-    await fs.promises.mkdir(dir, { recursive: true });
-    await fs.promises.writeFile(abs, '', { flag: 'a' });
-    return { abs };
-  },
-  'GET /api/agent/sessions': async (_b, q) => {
-    const c = wake(chatOf(q!.get('id')));
-    await c.woken;
-    if (!c.canList) return { sessions: [] };
-    const a = AGENTS[c.agent];
-    if (a.protocol === 'codex') {
-      const r = await rpc(c, 'thread/list', { cwd: c.cwd, limit: 100 });
-      const sessions = (r?.data || []).map((s: any) => ({ id: s.id, title: s.name || s.preview || null, updatedAt: s.updatedAt || null, ...(s.id === c.sessionId ? { current: true } : {}) }));
-      return { sessions };
-    }
-    const r = await rpc(c, 'session/list', { cwd: c.cwd });
-    const dir = a.store?.dir?.(c.cwd) || null;
-    if (dir) textIndex(dir).catch(() => {});
-    const sessions: any[] = (r?.sessions || []).filter((s: any) => /^[\w-]+$/.test(s.sessionId || ''));
-    const now = (s: any): any => s.sessionId === c.sessionId;
-    sessions.sort((x, y) => now(y) - now(x) || String(y.updatedAt || '').localeCompare(String(x.updatedAt || '')));
-    const title = async (s: any) => {
-      const t = String(s.title || '').trim();
-      return t && !/^\/\S+$/.test(t) ? t : (dir && (await firstAsked(path.join(dir, s.sessionId + '.jsonl')).catch(() => null))) || null;
-    };
-    return { sessions: await Promise.all(sessions.map(async (s) => ({ id: s.sessionId, title: await title(s), updatedAt: s.updatedAt || null, ...(s.sessionId === c.sessionId ? { current: true } : {}) }))) };
-  },
-  'GET /api/agent/sessions/search': async (_b, q, root) => {
-    const c = chats.get(String(q!.get('id') || ''));
-    const store = AGENTS[c?.agent || 'claude'].store;
-    if (!store) return { hits: [] };
-    const words = [...new Set(String(q!.get('q') || '').slice(0, 200).toLowerCase().split(/\s+/).filter(Boolean))];
-    if (!root || !words.length) return { hits: [] };
-    return { hits: await store.search(store.root || !c ? root : c.cwd, words) };
-  },
-  'GET /api/agent/chats/search': async (_b, q, root, pid) => {
-    const words = [...new Set(String(q!.get('q') || '').slice(0, 200).toLowerCase().split(/\s+/).filter(Boolean))];
-    if (!root || !words.length) return { hits: [] };
-    const mine = (live.all() as any[]).filter((a) => a.kind === 'chat' && !a.under && (a.pid || '') === (pid || ''));
-    const open = mine.filter((a) => a.status !== 'ended'), held = new Map(open.filter((a) => a.session).map((a) => [a.session, a]));
-    const hits: { chat?: string; session?: string; program: string; title: string; snip: string; at: number }[] = [], seen = new Set<string>();
-    const add = (a: any, snip: string) => !seen.has(a.id) && (seen.add(a.id), hits.push({ chat: a.id, program: a.program || '', title: a.title || '', snip, at: a.at || 0 }));
-    for (const a of open) {
-      const text = await saidIn(a.id);
-      const low = text.toLowerCase();
-      if (text && words.every((w) => low.includes(w))) add(a, snippet(text, words[0]));
-    }
-    const shut = (session: string, program: string, title: string, snip: string, at: number) => {
-      const a = held.get(session);
-      if (a) return void add(a, snip);
-      if (seen.has(session)) return;
-      seen.add(session);
-      const was = mine.find((m) => m.session === session);
-      hits.push({ session, program, title: was?.title || title, snip, at });
-    };
-    for (const [program, { store }] of Object.entries(AGENTS)) {
-      if (!store) continue;
-      for (const h of await store.search(root, words).catch(() => [])) shut(h.id, program, (store.title ? await store.title(root, h.id).catch(() => null) : h.title) || '', h.snip, h.at || 0);
-    }
-    const opened = hits.filter((h) => h.chat), earlier = hits.filter((h) => !h.chat).sort((x, y) => y.at - x.at);
-    return { hits: [...opened.sort((x, y) => y.at - x.at), ...earlier].slice(0, 30).map(({ at, ...h }) => h) };
-  },
-  'DELETE /api/agent': async (_b, q) => {
-    const c = chats.get(String(q!.get('id') || ''));
-    if (c) {
-      c.kept = false;
-      chatlog.forget(c.id);
-      saidCache.delete(c.id);
-      stop(c, 'closed');
-      dropImages(c);
-      dropHandoffs(c);
-    }
-    live.drop(String(q!.get('id') || ''));
-    return { ok: true };
-  },
-};
-
-const HELPER_TIME = 5 * 60e3, LIST_TIME = 120e3, LIST_KEEP = 10 * 60e3;
-const ONLY_WRITES: Record<string, string> = { cursor: 'ask', antigravity: 'plan' };
-const COPILOT_ERROR = /^Error: Execution failed:\s*/;
-const NO_TOOLS = { tools: [], persistSession: false, settingSources: [], strictMcpConfig: true, mcpServers: {}, promptSuggestions: false, maxTurns: 1 };
-function helperDef(agent: unknown): AgentDef {
-  if (typeof agent !== 'string' || !WRITERS.includes(agent)) throw new HttpError(400, 'That agent cannot be the writing helper.');
-  return AGENTS[agent];
-}
-const HELPER_DIR = 'amethyst-helper-';
-let swept = false;
-function sweepHelpers() {
-  if (swept) return;
-  swept = true;
-  for (const n of fs.readdirSync(os.tmpdir()).filter((x) => x.startsWith(HELPER_DIR))) {
-    const at = path.join(os.tmpdir(), n);
-    try {
-      if (Date.now() - fs.statSync(at).mtimeMs > 3600e3) fs.rmdirSync(at);
-    } catch {}
-  }
-}
-const modelOption = (c: Chat) => setNow(c).configs?.find((o: any) => o.category === 'model' || o.id === 'model');
-const modelChoices = (o: any): any[] => (o?.options || []).flatMap((x: any) => x.options || [x]);
-async function holdToWriting(c: Chat) {
-  const mode = ONLY_WRITES[c.agent];
-  if (mode) {
-    if (!(c.state.get('ready') as any)?.modes?.availableModes?.some((m: any) => m.id === mode)) throw new Error(`it has no ${mode} mode to keep it from changing files.`);
-    await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
-  }
-  if (c.agent === 'copilot') await AGENTS.copilot.setMode!(c, 'default', null);
-}
-async function pickModel(c: Chat, a: AgentDef, agent: string, model: string) {
-  const o = modelOption(c);
-  if (agent === 'copilot' && !o) return setOption(c, { id: 'model', value: model });
-  if (!modelChoices(o).some((x) => x.value === model)) throw new HttpError(409, `${a.name} does not have the model ${model} any more. Right-click ✦ to pick another.`);
-  if (o.currentValue !== model) await setOption(c, { id: o.id, value: model });
-}
-async function aside<T>(agent: string, { meta, timeout, what }: { meta?: Record<string, unknown>; timeout: number; what: string }, run: (c: Chat, a: AgentDef, ended: Promise<never>) => Promise<T>): Promise<T> {
-  const a = helperDef(agent);
-  let how: How | null = null;
-  if (agent === 'claude') {
-    how = auth();
-    if (!how.method) throw new HttpError(401, 'Choose how Claude Agent signs in first (in a Claude Agent tab).');
-    if (!(await installed(a))) throw new HttpError(424, a.hint);
-  } else await canStart(agent, 1);
-  sweepHelpers();
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), HELPER_DIR));
-  const c = newChat({ id: 'ask-' + Math.random().toString(36).slice(2, 10), quiet: true, helper: true, ...(agent === 'claude' ? {} : { agent }), ...(meta ? { meta } : {}), cwd: dir });
-  const ended = new Promise<never>((_, no) =>
-    c.clients.add((ev) => {
-      if (ev.type === 'ask') queueMicrotask(() => c.asks.has(ev.ask) && answer(c, ev.ask, agent === 'codex' && c.asks.get(ev.ask)?.codex ? 'decline' : null));
-      if (ev.type === 'end') no(new Error(ev.why));
-    }));
-  ended.catch(() => {});
-  let late = false;
-  const timer = setTimeout(() => ((late = true), stop(c, 'took too long')), timeout);
-  try {
-    await start(c, a, how, null);
-    if (!c.sessionId || c.ended) {
-      const e = c.events.findLast((x) => x.type === 'status' && x.state === 'error');
-      throw Object.assign(new Error(e?.text || c.events.findLast((x) => x.type === 'end')?.why || 'it could not start.'), { code: e?.signIn ? -32000 : 0 });
-    }
-    return await run(c, a, ended);
-  } catch (e: any) {
-    if (e instanceof HttpError) throw e;
-    if (late) throw new HttpError(502, `${a.name} took too long. Try again.`);
-    if (e.code === -32000 || (agent === 'codex' && /\bauth|login|signed out/i.test(e.message))) throw new HttpError(401, `${a.name} is not signed in. Sign in in a ${a.name} tab, then try again.`);
-    throw new HttpError(502, `${a.name} could not ${what}: ${whyOf(e)}`);
-  } finally {
-    clearTimeout(timer);
-    stop(c, 'answered');
-    fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {});
-  }
-}
-async function helperTurn(c: Chat, agent: string, text: string, ended: Promise<never>) {
-  if (agent !== 'codex') {
-    const r = await Promise.race([rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt: [{ type: 'text', text }] }), ended]);
-    if (agent === 'antigravity') recordAgyUsage(r?.usage);
-    return r?.stopReason;
-  }
-  const done = new Promise<any>((resolve) => (c.turnDone = resolve));
-  const r = await Promise.race([rpc(c, 'turn/start', { threadId: c.sessionId, input: [{ type: 'text', text }], ...(c.codexModel ? { model: c.codexModel } : {}), ...(c.codexEffort ? { effort: c.codexEffort } : {}) }), ended]);
-  const turn = r?.turn?.status && r.turn.status !== 'inProgress' ? r.turn : await Promise.race([done, ended]);
-  if (turn?.status === 'failed') throw new Error(turn.error?.message || 'the turn failed.');
-  return turn?.status;
-}
-type AskOpts = { system?: string; agent?: unknown; model?: unknown; clean?: (said: string) => string };
-async function ask(text: string, { system, agent: from, model: picked, clean = (s) => s.trim() }: AskOpts = {}): Promise<string> {
-  const agent = from == null || from === '' ? 'claude' : String(from);
-  const free = agent === 'claude' && picked == null, model = free ? 'haiku' : picked == null ? '' : String(picked).slice(0, 200);
-  const once = (use: string) => {
-    const meta = agent === 'claude' ? { ...(system ? { systemPrompt: system } : {}), claudeCode: { options: { ...NO_TOOLS, ...(free && use ? { model: use } : {}) } } } : undefined;
-    return aside(agent, { meta, timeout: HELPER_TIME, what: 'write it' }, async (c, a, ended) => {
-      let said = '';
-      c.clients.add((ev) => {
-        const u = ev.type === 'update' ? ev.update : null;
-        if (u?.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') said += u.content.text;
-      });
-      await holdToWriting(c);
-      if (use && !free) await pickModel(c, a, agent, use);
-      if (agent === 'antigravity') c.busy = true;
-      c.copilotTurn = {};
-      const stopped = await helperTurn(c, agent, agent === 'claude' || !system ? text : `${system}\n\n${text}`, ended);
-      heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
-      if (stopped === 'refusal') throw new HttpError(502, `${a.name} declined to answer.`);
-      const whole = said.trim();
-      const held = c.agyQuota || c.limitHit || (agent === 'claude' && CLAUDE_LIMIT.test(whole) ? whole : '') || (agent === 'copilot' && COPILOT_ERROR.test(whole) ? whole.replace(COPILOT_ERROR, '') : '');
-      if (held) throw new HttpError(502, `${a.name} could not write it: ${held}`);
-      const out = clean(said);
-      if (!out) throw new HttpError(502, `${a.name} did not write anything. Try again.`);
-      return out;
-    });
-  };
-  if (!free) return once(model);
-  return once(model).catch((e) => {
-    if (!(e instanceof HttpError) || e.status !== 502 || !/model/i.test(e.message)) throw e;
-    return once('');
-  });
-}
-
-type ModelList = { models: { id: string; name: string; about?: string }[]; typed: boolean };
-const modelLists = new Map<string, { at: number; p: Promise<ModelList> }>();
-function helperModels(agent: string): Promise<ModelList> {
-  const hit = modelLists.get(agent);
-  if (hit && Date.now() - hit.at < LIST_KEEP) return hit.p;
-  const p = aside(agent, { meta: agent === 'claude' ? { claudeCode: { options: NO_TOOLS } } : undefined, timeout: LIST_TIME, what: 'list its models' }, async (c) => {
-    const o = modelOption(c);
-    const models = modelChoices(o).filter((x) => x.value && !/^default(\[\])?$/.test(x.value)).map((x) => ({ id: String(x.value), name: String(x.name || x.value), ...(x.description ? { about: String(x.description) } : {}) }));
-    return { models, typed: agent === 'copilot' && !o };
-  });
-  const e = { at: Date.now(), p };
-  modelLists.set(agent, e);
-  p.catch(() => modelLists.get(agent) === e && modelLists.delete(agent));
-  return p;
 }
 
 const toolEv = (ev: Ev) => ev.type === 'end' || (ev.type === 'update' && /^tool_call/.test(ev.update?.sessionUpdate || ''));
@@ -2660,7 +981,7 @@ const slimOld = () => chatlog.slimOld((id) => {
 function stopAll() {
   chatlog.flushSync();
   const pids = [];
-  for (const c of [...chats.values(), ...spares.map((s) => s.c)]) {
+  for (const c of [...chats.values(), ...spares.spareChats()]) {
     if (!c.proc || c.proc.exitCode != null) continue;
     if (WIN) pids.push(c.proc.pid);
     else
@@ -2669,27 +990,6 @@ function stopAll() {
       } catch {}
   }
   return pids;
-}
-
-const saidCache = new Map<string, { size: number; n: number; last: Ev | undefined; text: string }>();
-function saidText(evs: Ev[]) {
-  let text = '';
-  for (const e of evs) {
-    if (e.type === 'you' && e.text) text += (text ? '\n\n' : '') + e.text + '\n\n';
-    else if (e.type === 'update' && e.update?.sessionUpdate === 'agent_message_chunk' && e.update.content?.type === 'text' && !e.update._meta?.sub?.parent) text += e.update.content.text;
-  }
-  return text.trim();
-}
-async function saidIn(id: string) {
-  const c = chats.get(id);
-  if (!c) return '';
-  const disk = c.kept && !c.hydrated && !c.events.length;
-  const size = disk ? await chatlog.sizeOf(id) : -1, n = c.events.length, last = c.events.at(-1);
-  const had = saidCache.get(id);
-  if (had && had.size === size && had.n === n && had.last === last) return had.text;
-  const text = saidText(disk ? await chatlog.readSlowly(id) : c.events);
-  saidCache.set(id, { size, n, last, text });
-  return text;
 }
 
 const NAME_MAX = 80;
@@ -2708,4 +1008,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, ROUTES, AGENT_IDS, agentOf, accountDirs, renameChat, follow, stopAll, leave, slimOld, warmUp, ask, claudeAccount, napIn, touchedIn, onEvent, onUpdate, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, NAMES };
+export { init, ADAPTER, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };

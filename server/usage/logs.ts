@@ -252,3 +252,14 @@ export function reader(o: Opts) {
 }
 
 export type Reader = ReturnType<typeof reader>;
+
+const STEP = 10 * 60e3, WEEK = 8 * 864e5;
+export function claudeSteps(turns: Turn[], now = Date.now()): [number, number][] {
+  const since = now - WEEK, steps = new Map<number, number>();
+  for (const t of turns) {
+    if (t[3] !== 0 || t[0] < since) continue;
+    const step = t[0] - (t[0] % STEP);
+    steps.set(step, (steps.get(step) || 0) + t[4] + t[5] + t[6] + t[8]);
+  }
+  return [...steps];
+}

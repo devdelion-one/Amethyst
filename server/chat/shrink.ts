@@ -1,3 +1,9 @@
+import { firstLine } from '../base/util.ts';
+import { heldText } from './statusline.ts';
+import { saveWhole } from './images.ts';
+import type { ChatEvent } from '../../public/base/types.ts';
+import type { Chat, Core, Shrunk } from './chat.ts';
+
 type Ev = Record<string, any>;
 export type Use = { used: number; base: number };
 
@@ -36,4 +42,68 @@ export function shrinkSkip(events: Ev[], now = Date.now(), use: Use | null = cha
   const last = lastStart(events);
   if (!last || now - last > SHRINK_WARM) return 'cold';
   return null;
+}
+
+let k: Core;
+export const wire = (kit: Core) => void (k = kit);
+export const shrinkOn = (c: Chat) => !!(c.state.get('shrinkMode') as any)?.on;
+export const isModel = (c: Chat, config: any) => typeof config?.id === 'string' && (config.id === 'model' || k.setNow(c).configs?.find((o: any) => o.id === config.id)?.category === 'model');
+const modelNow = (c: Chat, config: any) => k.setNow(c).configs?.find((o: any) => o.id === config.id)?.currentValue ?? k.agentOf(c.agent).model?.(c);
+const modelName = (c: Chat, config: any, value: unknown) => String(k.setNow(c).configs?.find((o: any) => o.id === config.id)?.options?.find((o: any) => o.value === value)?.name || value || 'the old model');
+export const useOf = (c: Chat) => (k.agentOf(c.agent).protocol === 'codex' ? c.codexUse || null : chatUse(c.events));
+export function canCompactNow(c: Chat) {
+  const a = k.agentOf(c.agent);
+  if (!a.compact || !c.sessionId || c.busy || c.queue.length || c.homing) return false;
+  if (a.protocol !== 'codex' && !(c.state.get('available_commands_update') as any)?.update?.availableCommands?.some((x: any) => x.name === 'compact')) return false;
+  return !shrinkSkip(c.events, Date.now(), useOf(c));
+}
+export function shrinks(c: Chat, config: any) {
+  return shrinkOn(c) && modelNow(c, config) !== config.value && canCompactNow(c);
+}
+async function compactAcp(c: Chat, saved: { at: string } | null): Promise<Shrunk> {
+  c.copilotTurn = {};
+  const ask = saved ? `/compact Keep file paths, numbers, decisions and errors word for word. The full chat before this summary is saved at ${saved.at}: read it when you need a detail.` : '/compact';
+  const r = await k.rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt: [{ type: 'text', text: ask }] });
+  heldText(c.copilotTurn).forEach((x) => k.updateOut(c, x));
+  if (r?.stopReason === 'cancelled') return { state: 'stopped', text: '' };
+  if (c.shrinking!.failed) return { state: 'failed', text: c.shrinking!.failed };
+  if (/^error\b/i.test(c.shrinking!.said.trim())) return { state: 'failed', text: firstLine(c.shrinking!.said.trim()) };
+  return { state: 'done', text: '' };
+}
+export async function summarize(c: Chat, from: string, to: string, target: any) {
+  c.busy = true;
+  const before = useOf(c)?.used;
+  c.shrinking = { failed: '', said: '', to: target };
+  k.emit(c, { type: 'shrink', state: 'start', from, to });
+  const saved = saveWhole(c);
+  let got: Shrunk;
+  try {
+    got = k.agentOf(c.agent).protocol === 'codex' ? await k.compactCodex(c) : await compactAcp(c, saved);
+  } catch (e: any) {
+    got = { state: 'failed', text: k.whyOf(e) };
+  }
+  const left = c.shrinking;
+  c.shrinking = null;
+  const after = left?.after, smaller = got.state === 'done' && after != null && before != null && after < before;
+  const end = (name: string): ChatEvent => ({ type: 'shrink', state: got.state, from, to: name, ...(before != null ? { before } : {}), ...(smaller ? { after } : {}), ...(saved ? { file: saved.file } : {}), ...(got.text ? { text: got.text } : {}) });
+  return { ...got, next: left ? left.to : target, end };
+}
+export async function shrinkThen(c: Chat, config: any) {
+  const r = await summarize(c, modelName(c, config, modelNow(c, config)), modelName(c, config, config.value), config);
+  const toName = modelName(c, r.next, r.next.value);
+  try {
+    if (!c.ended) await k.setOption(c, r.next);
+  } finally {
+    c.busy = false;
+    c.stopped = false;
+    if (!c.ended) k.emit(c, r.end(toName));
+    const next = !c.ended && c.queue.shift();
+    if (next) k.prompt(c, next).catch(() => {});
+    else if (c.napAfter && !c.ended) {
+      c.napAfter = false;
+      c.hydrated = true;
+      k.nap(c);
+    }
+  }
+  return { shrink: r.state, ...(r.text ? { why: r.text } : {}) };
 }

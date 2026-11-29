@@ -547,7 +547,7 @@ const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
   'server/base/ext.ts': { n: 1, why: "the user's own files" },
   'server/base/util.ts': { n: 2, why: 'replace and replaceSync themselves' },
   'desktop/main.ts': { n: 1, why: 'its own replaceSync' },
-  'server/chat/agents.ts': { n: 2, why: 'a handoff written once under a new name' },
+  'server/chat/images.ts': { n: 2, why: 'a handoff written once under a new name' },
   'server/chat/chatlog.ts': { n: 1, why: 'an empty mark' },
   'server/chat/checkpoints.ts': { n: 2, why: "the user's own file put back, and an empty stamp" },
   'server/base/tools.ts': { n: 1, why: 'a download staged before its folder moves in' },

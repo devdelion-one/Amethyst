@@ -243,7 +243,7 @@ export interface Kit {
   forgetSignIn(key: string): void;
   rpc(c: Chat, method: string, params: any): Promise<any>;
   send(c: Chat, msg: RpcMsg): void;
-  emit(c: Chat, ev: ChatEvent): void;
+  emit(c: Chat, ev: ChatEvent, o?: { pass?: boolean }): void;
   setNow(c: Chat): { configs: any; mode: any };
   mcpFor(c: Chat): Promise<any[]>;
   toolOf(c: Chat, id: string): any;
@@ -251,4 +251,21 @@ export interface Kit {
   nap(c: Chat): void;
   wake(c: Chat): Chat;
   chats(): Iterable<Chat>;
+}
+export type Shrunk = { state: 'done' | 'failed' | 'stopped'; text: string };
+export interface Core extends Kit {
+  agentOf(id: string): AgentDef;
+  names(): Record<string, string>;
+  stop(c: Chat, why: string): void;
+  newChat(more: Partial<Chat>): Chat;
+  boot(c: Chat, a: AgentDef, how: How | null): Promise<void>;
+  installed(a: AgentDef): Promise<string | null>;
+  updateOut(c: Chat, u: any): unknown;
+  setOption(c: Chat, config: any): Promise<unknown>;
+  prompt(c: Chat, msg: Queued): Promise<void>;
+  whyOf(e: any): string;
+  sessionMeta(c: Chat): any;
+  setAsBefore(c: Chat, s: any, was: { configs: any; mode: any }): Promise<any>;
+  optionsOf(c: Chat, list: any[]): any[];
+  compactCodex(c: Chat): Promise<Shrunk>;
 }

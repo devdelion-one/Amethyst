@@ -4,6 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as agents from './server/chat/agents.ts';
+import * as chatAuth from './server/chat/auth.ts';
+import * as chatRoutes from './server/chat/routes.ts';
+import * as helpers from './server/chat/helpers.ts';
+import * as chatWt from './server/chat/worktree.ts';
 import * as terms from './server/terminal/terms.ts';
 import * as live from './server/base/live.ts';
 import * as open from './server/base/open.ts';
@@ -22,6 +26,7 @@ import * as dictate from './server/voice/dictate.ts';
 import * as clips from './server/clips/clips.ts';
 import * as welcome from './server/welcome/welcome.ts';
 import * as usage from './server/usage/routes.ts';
+import * as limits from './server/usage/limits.ts';
 import * as drive from './server/chat/drive/routes.ts';
 import * as project from './server/project/add.ts';
 import * as workspaces from './server/base/workspaces.ts';
@@ -84,9 +89,10 @@ settings.initSettings({
 });
 project.init({ ownDirs: () => [APP_DATA, WS_DIR, ARCHIVE, archiveDir(), WORKTREES, worktreesDir(), CHECKPOINTS] });
 setTimeout(() => sweepUnused().catch(() => {}), 10000).unref();
-agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => terms.claudeOff(account, am), claudeTermsOn: (account) => terms.claudeOn(account), archive: (from, label) => moveAcross(from, path.join(archiveAt('claude accounts'), label)), checkpoints: CHECKPOINTS });
+agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => terms.claudeOff(account, am), claudeTermsOn: (account) => terms.claudeOn(account), archive: (from, label) => moveAcross(from, path.join(archiveAt('claude accounts'), label)), checkpoints: CHECKPOINTS, limits: { claude: limits.claudeLimits, forget: limits.forget } });
 worktrees.setHome(worktreesDir);
-usage.init({ dataDir: path.join(WS_DIR, DOT), projectsOf: workspaces.projectsOf, worktreesDir, claudeDirs: agents.accountDirs });
+usage.init({ dataDir: path.join(WS_DIR, DOT), projectsOf: workspaces.projectsOf, worktreesDir, claudeDirs: chatAuth.accountDirs });
+limits.init(chatRoutes.forUsage);
 branchnames.setStore({
   get: (dir) => {
     const p = projectAt(dir);
@@ -106,7 +112,7 @@ const chatRoot = (a: { by?: unknown; key?: unknown }) => {
   const c = drive.callerOf(a);
   return c ? (c.pid && projectDir(c.pid)) || c.root : null;
 };
-git.init({ napIn: agents.napIn, touchedIn: agents.touchedIn, ask: agents.ask, bin: async (abs, label) => {
+git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, bin: async (abs, label) => {
   const to = path.join(archiveAt('discarded changes'), label);
   await moveAcross(abs, to);
   return to;
@@ -116,7 +122,7 @@ git.init({ napIn: agents.napIn, touchedIn: agents.touchedIn, ask: agents.ask, bi
   const w = (pid && live.find((x) => (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid))) || (at && live.find((x) => samePath(path.resolve(x.path), path.resolve(at))));
   return w ? project.addTo(wsById(w.id), { path: dir, name }) : null;
 }, show: gitShow, chatRoot });
-github.init({ ask: agents.ask, show: gitShow, napIn: agents.napIn, roots: shownRoots, chatRoot });
+github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot });
 setup.init({ archiveAt, moveAcross });
 clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
@@ -132,7 +138,7 @@ ue.init({
   },
   findProject: workspaces.findProject,
 });
-terms.init({ dataDir: path.join(WS_DIR, DOT), port: PORT, claudeAccount: agents.claudeAccount, hookPath: path.join(import.meta.dirname, 'hook.js') });
+terms.init({ dataDir: path.join(WS_DIR, DOT), port: PORT, claudeAccount: chatAuth.claudeAccount, hookPath: path.join(import.meta.dirname, 'hook.js') });
 
 const ACTS = [...CHAT_ACTS, ...AGENT_ACTS, ...PROJECT_ACTS, ...UE_ACTS, ...DEBUG_ACTS, ...GIT_ACTS, ...GH_ACTS];
 for (const p of checkActs(ACTS)) console.error(p);
@@ -186,7 +192,7 @@ welcome.init({
 const APP_TABLES = [APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES];
 const PICKS_WS = [project.ROUTES];
 const WS_ROUTES: Routes = { ...workspaces.WS_ROUTES, ...ext.WS_ROUTES, ...project.WS_ROUTES };
-const PART_TABLES = [agents.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];
+const PART_TABLES = [chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];
 const MOVES = new Set([...git.MOVES, ...github.MOVES]);
 const routeIn = (tables: Routes[], key: string): RouteHandler | undefined => tables.find((t) => t[key])?.[key];
 if (args.includes('--routes')) {

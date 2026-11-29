@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
+import { ROUTES } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { gate, isUser } from '../../base/user.ts';
 import { samePath, WIN } from '../../base/paths.ts';
@@ -40,7 +41,7 @@ export const askerOf = (a: Args) => {
 };
 const nameOf = (a: Live) => `${codeOf(a.id)}${a.title ? ` · ${a.title}` : ''}`;
 export const ago = (t: number) => runTime(Math.max(0, Math.round((Date.now() - t) / 1000)));
-export const route = (key: string) => agents.ROUTES[key] as (...a: any[]) => Promise<any>;
+export const route = (key: string) => ROUTES[key] as (...a: any[]) => Promise<any>;
 export const quote = (s: string, n = 80) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 export const listOf = (v: unknown) => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean);
 

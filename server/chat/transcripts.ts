@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import readline from 'readline';
 import { configDir } from '../base/agentdirs.ts';
 
 const projectsDir = () => path.join(configDir(), 'projects');
@@ -116,42 +115,4 @@ async function search(dir: string, words: string[]) {
   return hits.slice(0, 100);
 }
 
-const TOKEN_STEP = 10 * 60e3, TOKEN_KEEP = 8 * 24 * 3600e3;
-const readTo = new Map<string, number>();
-const claudeTurns = new Map<string, { at: number; n: number }>();
-async function readTranscript(file: string, start: number, end: number) {
-  for await (const l of readline.createInterface({ input: fs.createReadStream(file, { start, end, encoding: 'utf8' }), crlfDelay: Infinity })) {
-    if (!l.includes('"usage"')) continue;
-    let o;
-    try {
-      o = JSON.parse(l);
-    } catch {
-      continue;
-    }
-    const u = o.message?.usage, at = Date.parse(o.timestamp);
-    if (o.type !== 'assistant' || !u || !at) continue;
-    const n = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0), id = o.message.id || o.uuid;
-    if (n > (claudeTurns.get(id)?.n || 0)) claudeTurns.set(id, { at, n });
-  }
-}
-let tokensRead: Promise<[number, number][]> | null = null;
-function claudeTokens() {
-  return (tokensRead ||= (async () => {
-    const dir = projectsDir(), since = Date.now() - TOKEN_KEEP, steps = new Map<number, number>();
-    for (const name of await fs.promises.readdir(dir, { recursive: true }).catch(() => [])) {
-      if (!name.endsWith('.jsonl')) continue;
-      const file = path.join(dir, name), st = await fs.promises.stat(file).catch(() => null), from = readTo.get(file) || 0;
-      if (!st || st.mtimeMs < since || st.size <= from) continue;
-      await readTranscript(file, from, st.size - 1).catch(() => {});
-      readTo.set(file, st.size);
-    }
-    for (const [id, t] of claudeTurns) {
-      const step = t.at - (t.at % TOKEN_STEP);
-      if (t.at < since) claudeTurns.delete(id);
-      else steps.set(step, (steps.get(step) || 0) + t.n);
-    }
-    return [...steps];
-  })().finally(() => (tokensRead = null)));
-}
-
-export { configDir, transcriptsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet, claudeTokens };
+export { configDir, transcriptsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet };

@@ -3,7 +3,7 @@ import { placeOf } from '../base/gitcli.ts';
 import { tagOf } from '../base/worktrees.ts';
 import { HttpError } from '../base/http.ts';
 import { within as inside, WIN } from '../base/paths.ts';
-import { AGENTS, reader } from './logs.ts';
+import { AGENTS, claudeSteps, reader } from './logs.ts';
 import { commitsOf } from './commits.ts';
 import { costOf } from './prices.ts';
 import type { Routes } from '../../public/base/types.ts';
@@ -123,6 +123,15 @@ async function answer(projects: string[], range: number) {
     await job.done;
   }
   return dashboard(projects, range);
+}
+
+export async function claudeTokens() {
+  if (!logs) return [];
+  if (!logs.ready() || logs.reading() || Date.now() - logs.since() > FRESH) {
+    const job = logs.refresh();
+    if ((await job.planned) <= BIG) await job.done;
+  }
+  return claudeSteps(logs.data().turns);
 }
 
 export const ROUTES: Routes = {

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import type { ChatEvent } from '../../public/base/types.ts';
 
 const EVERY = 500;
 const TAIL = 8192;
@@ -127,4 +128,6 @@ function stopAll(c: TailChat) {
   c.tails.cmds.clear();
 }
 
-export { watch, has, isBg, named, end, stopAll, clean, TAIL };
+const liveEv = (id: string, parent: string | null, liveOutput: Record<string, unknown>): ChatEvent => ({ type: 'update', update: { sessionUpdate: 'tool_call_update', toolCallId: id, _meta: { ...(parent ? { sub: { parent } } : {}), liveOutput } } });
+
+export { watch, has, isBg, named, end, stopAll, clean, liveEv, TAIL };
