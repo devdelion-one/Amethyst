@@ -2,11 +2,11 @@ import { codeLib, lineNumbers } from '../base/textbox.ts';
 import { chunkMeta } from '../base/reviewmarks.ts';
 import { counts, editFile, editsOf, editsSoon, editTurns, keepBase, keepSome, loadEdits, noteReject, onEdits, rejectAll, rejectSome, rowLabel, rowTip, TIPS, turnFile, writeEdit } from '../base/edits.ts';
 import type { Turn } from '../base/edits.ts';
-import { ICONS } from '../base/controls.ts';
+import { floatWin, ICONS, raiseWin } from '../base/controls.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { agents, onAgents } from '../base/stream.ts';
-import { $, amTag, onSelEnd, showErr, baseName } from '../base/util.ts';
+import { amTag, onSelEnd, showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, POP, send, SOLO, toSpare } from '../base/windows.ts';
 import { selHide, selShow } from '../base/quote.ts';
@@ -18,7 +18,6 @@ type Block = { key: string; path: string; el: HTMLElement; view: EditorView | nu
 type Opts = { docked: boolean; dock: () => void };
 
 const OWN = !!window.amethyst?.desktop;
-const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
 const MODE: Record<string, string> = { default: 'Manual', acceptEdits: 'Edit automatically', 'accept-edits': 'Edit automatically', plan: 'Plan', sandbox: 'Sandbox', auto: 'Auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', autopilot: 'Autopilot', 'allow-all': 'Allow all' };
 const split = (p: string) => {
   const at = p.lastIndexOf('/');
@@ -432,16 +431,10 @@ const shells = new Map<string, Shell>();
 let float: typeof import('../app/float.ts') | null = null;
 const titleOf = (chat: string) => agents.all.get(chat)?.title || 'a chat';
 function shell(chat: string) {
-  const el = document.createElement('section');
-  el.className = 'box qtwin revwin';
-  el.setAttribute('aria-label', 'Review');
-  el.innerHTML = `<div class="fw-head"><span class="qt-name"><span class="rv-gem">±</span><span class="nm">Review</span><span class="rv-of dim"></span></span><span class="szs"></span><button class="x" data-rv-close aria-label="close" title="Close&#10;The review stays; ± in the chat's header opens it again.">${ICONS.wx}</button></div><div class="qt-body"></div>${RS}`;
-  ($('#app') || document.body).append(el);
+  const { el, body } = floatWin({ cls: 'revwin', label: 'Review', name: '<span class="rv-gem">±</span><span class="nm">Review</span><span class="rv-of dim"></span>', close: { attr: 'data-rv-close', tip: "Close&#10;The review stays; ± in the chat's header opens it again." }, onClose: () => close(chat) });
   const v = reviewView(chat, { docked: false, dock: () => dock(chat) });
-  el.querySelector('.qt-body')!.append(v.el);
+  body.append(v.el);
   const s: Shell = { el, v, fr: null };
-  el.querySelector('[data-rv-close]')!.addEventListener('click', () => close(chat));
-  el.addEventListener('pointerdown', () => raise(el));
   if (float) s.fr = float.frame(el, 'revWin', () => float!.preset(2));
   shells.set(chat, s);
   title(chat);
@@ -452,8 +445,6 @@ function title(chat: string) {
   if (at) at.textContent = ` · ${titleOf(chat)}`;
   if (SOLO === `review-${chat}`) document.title = amTag + `Review · ${titleOf(chat)}`;
 }
-let top = 34;
-const raise = (el: HTMLElement) => (el.style.zIndex = String(++top));
 function close(chat: string) {
   const s = shells.get(chat);
   if (!s) return;
@@ -478,7 +469,7 @@ export function openReview(chat: string, path?: string | null) {
       f.soloOut(`review-${chat}`, { more: path ? `&at=${encodeURIComponent(path)}` : '', msgs: path ? [['revto', { chat, path }]] : [], warm: ['claimrev', { chat, path: path || null }] }),
     );
   const s = shells.get(chat) || shell(chat);
-  raise(s.el);
+  raiseWin(s.el);
   s.v.refresh();
   if (path) s.v.show(path);
   s.fr?.fit();

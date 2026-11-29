@@ -4,7 +4,7 @@ import { popMenu } from '../base/controls.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { place } from '../base/place.ts';
-import { agents, onAgents } from '../base/stream.ts';
+import { agents, onAgents, whenAgent } from '../base/stream.ts';
 import { every } from '../base/life.ts';
 import { amElse, quietly, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -125,7 +125,7 @@ function start() {
       await toProject(pid);
       const r = await api('POST', '/api/agent', { agent: program || pinOf('list') || 'claude' }, pid);
       const id = r?.id;
-      for (let i = 0; i < 50 && id && !agents.all.has(id); i++) await new Promise((ok) => setTimeout(ok, 100));
+      if (id) await whenAgent(id, 5000);
       if (id) await openChat(id);
     };
     if (scope) return go(scope);

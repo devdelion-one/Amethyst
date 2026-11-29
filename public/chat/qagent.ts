@@ -1,16 +1,16 @@
-import { ask, barMenu, ICONS, rowIcons, winX } from '../base/controls.ts';
+import { ask, barMenu, ICONS, rowIcons, RS, winX } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 
 export const qaPlus = () => winX('+', 'title="New chat&#10;Starts a new quick chat. This one moves to orchestration and keeps running." aria-label="new chat"');
 import { createChat } from './chat.ts';
 import { gem } from '../base/kinds.ts';
-import { agentPin, api, levelKey, modeOfOne, S } from '../base/model.ts';
+import { agentPin, levelKey, modeOfOne, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, chatsOn, onPref, pref, PREFS } from '../base/prefs.ts';
 import { agentShort, pinnedAt, pinOf, ringSvg, setPin } from '../base/agentmenu.ts';
-import { agents, onAgents, started } from '../base/stream.ts';
+import { agents, endAgent, onAgents, started } from '../base/stream.ts';
 import { openQuick } from '../app/tabs.ts';
-import { $, agentName, AM, chatProgram, chatTabOf, showErr, store, uid } from '../base/util.ts';
+import { $, agentName, AM, chatProgram, chatTabOf, store, uid } from '../base/util.ts';
 import { heldElsewhere, hold, on, onHeld, popWith, send, SOLO, WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
 import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, paintHead, toolsSlot } from '../app/chathead.ts';
@@ -27,7 +27,6 @@ type QWin = { el: HTMLElement; body: HTMLElement; pj: HTMLElement; cur: Cur | nu
 
 export const QAKEY = 'quickAgent';
 const AGENTS = [['claude', 'use your Claude sign-in'], ['codex', 'use your Codex CLI sign-in'], ['antigravity', 'use your Antigravity CLI sign-in'], ['cursor', 'use your Cursor CLI sign-in'], ['copilot', 'use your GitHub Copilot CLI sign-in'], ['grok', 'use your Grok CLI sign-in']];
-const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
 
 const state = () => store.get('qagent', { open: false });
 const QA_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, bench: false, closeTip: 'close the chat: it asks whether to end it, or move it to Orchestration (it keeps running there)', where: 'Quick Agent' };
@@ -248,9 +247,9 @@ async function close(shut = true, sure = false) {
     return;
   }
   const rec = chats()[levelKey()];
-  if (w!.cur) w!.cur.view.stop();
-  else if (rec) api('DELETE', `/api/agent?id=${encodeURIComponent(rec.id)}`, {}).catch(showErr);
-  if (rec) agents.all.delete(rec.id);
+  const cur = w!.cur;
+  if (rec) endAgent(rec.id, { kind: 'agent', stop: cur ? () => cur.view.stop() : null });
+  else cur?.view.stop();
   w!.cur = null;
   w!.body.replaceChildren();
   fresh();

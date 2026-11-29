@@ -1,5 +1,5 @@
 import { icon } from '../base/icon.ts';
-import { ICONS } from '../base/controls.ts';
+import { floatWin, ICONS, raiseWin } from '../base/controls.ts';
 import { clearedOf, onCleared, setCleared } from '../base/agentlook.ts';
 import { gem } from '../base/kinds.ts';
 import { every } from '../base/life.ts';
@@ -10,12 +10,11 @@ import { agents, onAgents } from '../base/stream.ts';
 import { cdOf, chipsOf, nameOf, runName } from './subagents.ts';
 import type { Run, Sub } from './subagents.ts';
 import { cmdPane, followSubs, paneClick, runDur, subDur, subPane } from './subview.ts';
-import { $, agentName, amTag, store } from '../base/util.ts';
+import { agentName, amTag, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, send, SOLO, toSpare } from '../base/windows.ts';
 
 const OWN = !!window.amethyst?.desktop;
-const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
 const modeOn = () => pref('subagents:on') && (pref('subagents:chat') || pref('subagents:list'));
 const cmdsOn = () => pref('subagents:chat');
 const FOLD = 'actFold';
@@ -105,16 +104,10 @@ type Shell = { el: HTMLElement; v: ReturnType<typeof view>; fr: any };
 const shells = new Map<string, Shell>();
 let float: typeof import('../app/float.ts') | null = null;
 function shell(chat: string) {
-  const el = document.createElement('section');
-  el.className = 'box qtwin actwin';
-  el.setAttribute('aria-label', 'Agent Activity');
-  el.innerHTML = `<div class="fw-head"><span class="qt-name">${icon('subs')}<span class="nm">Agent Activity</span><span class="act-of dim"></span></span><span class="szs"></span><button class="x" data-act-close aria-label="close" title="Close&#10;Closes this window. The chat goes on.">${ICONS.wx}</button></div><div class="qt-body"></div>${RS}`;
-  ($('#app') || document.body).append(el);
+  const { el, body } = floatWin({ cls: 'actwin', label: 'Agent Activity', name: `${icon('subs')}<span class="nm">Agent Activity</span><span class="act-of dim"></span>`, close: { attr: 'data-act-close', tip: 'Close&#10;Closes this window. The chat goes on.' }, onClose: () => close(chat) });
   const v = view(chat);
-  el.querySelector('.qt-body')!.append(v.el);
+  body.append(v.el);
   const s: Shell = { el, v, fr: null };
-  el.querySelector('[data-act-close]')!.addEventListener('click', () => close(chat));
-  el.addEventListener('pointerdown', () => raise(el));
   if (float) s.fr = float.frame(el, 'actWin', () => float!.preset(4));
   shells.set(chat, s);
   title(chat);
@@ -125,8 +118,6 @@ const title = (chat: string) => {
   if (at) at.textContent = a?.title ? ` · ${a.title}` : '';
   if (SOLO && a) document.title = amTag + `${agentName(a.program)} · ${a.title || 'chat'} · Agent Activity`;
 };
-let top = 34;
-const raise = (el: HTMLElement) => (el.style.zIndex = String(++top));
 function close(chat: string) {
   const s = shells.get(chat);
   if (!s) return;
@@ -141,7 +132,7 @@ export function openActivity(chat: string | null | undefined, sub: string | null
   if (!(modeOn() || cmdsOn())) return void refuse(document.activeElement || document.body, { title: 'Agent activity is off', line: pref('subagents:on') ? 'Show the Agent activity button in the chat header, or subagents in the lists, to open it.' : 'Turn on "Subagents get their own window and list rows" in Settings, Agents, to open it.' });
   if (OWN) return void import('../app/float.ts').then((f) => f.soloOut(`activity-${chat}`, { more: sub ? `&sub=${encodeURIComponent(sub)}` : '', msgs: sub ? [['actsub', { sub }]] : [], warm: ['claimact', { chat, sub }] }));
   const s = shells.get(chat) || shell(chat);
-  raise(s.el);
+  raiseWin(s.el);
   if (sub) s.v.pick(sub);
   s.fr?.fit();
 }

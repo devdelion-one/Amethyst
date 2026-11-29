@@ -16,7 +16,7 @@ import { fileLinks, IMG_MD, imgLink, imgsIn, outKeys, outTo, relIn, withHint } f
 import { showPath } from '../base/follow.ts';
 import { api, edShown, isSelected, mode, S, seenWhenPicked } from '../base/model.ts';
 import { fullPath, inProject, quotePieces, quoteSplit, quoteToken, refLabel, streamed, youLinks } from '../base/chattext.ts';
-import { agents, follow as stream, forgetAgent, onAgents, started } from '../base/stream.ts';
+import { agentPrograms, agents, follow as stream, forgetAgent, onAgents, started } from '../base/stream.ts';
 import { agentName, bigStore, chatProgram, chatTabOf, quietly, setSave, showErr, store, uid, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { on, POP, send, WIN } from '../base/windows.ts';
@@ -92,14 +92,6 @@ onPref('chat:recent', (on) => !on && document.querySelectorAll<ChatEl>('.chat').
 
 const UP_TIP = 'Up to the start of a message&#10;Each click goes up one more message.';
 const QUIET = 20000;
-let agentList: { at: number; p: Promise<any>; v?: any } | null = null;
-function agentsSoon() {
-  if (agentList && Date.now() - agentList.at < 15e3) return agentList;
-  const e = { at: Date.now(), p: api('GET', '/api/agents'), v: agentList?.v };
-  agentList = e;
-  e.p.then((v) => (e.v = v), () => agentList === e && (agentList = null));
-  return e;
-}
 const handTip = (to: string, open: boolean) => (open ? `With the chat so far\nClick to fold what ${agentName(to)} was given.` : `With the chat so far\n${agentName(to)} got the chat so far with this message. Click to see what it was given.`);
 const nameOf = (tab: Tab) => agentName(chatProgram(tab.type));
 const agentOf = (tab: Tab) => chatProgram(tab.type);
@@ -1141,7 +1133,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       if (/sign in/i.test(msg)) {
         let list: any = null;
         try {
-          list = await api('GET', '/api/agents');
+          list = await agentPrograms({ fresh: true }).p;
         } catch (err) {
           showErr(err);
         }
@@ -1254,7 +1246,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   };
   onShut(() => menu.show(false));
   let swapHover = 0;
-  for (const x of [el, bar]) x.addEventListener('pointerover', (e) => (e.target as Element).closest?.('[data-ch="swap"]') && agentsSoon());
+  for (const x of [el, bar]) x.addEventListener('pointerover', (e) => (e.target as Element).closest?.('[data-ch="swap"]') && agentPrograms());
   $('.ch-menu').addEventListener('pointerover', (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.ch-menu > button');
     clearTimeout(swapHover);
@@ -1288,7 +1280,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   async function swapMenu(b: HTMLElement, beside = false) {
     if (swapSkip === b) return void (swapSkip = null);
     if (swapping || swapOn === b) return;
-    const got = agentsSoon();
+    const got = agentPrograms();
     let list: any = got.v;
     if (!list)
       try {

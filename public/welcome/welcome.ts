@@ -1,4 +1,5 @@
 import { api, atLaunch, S } from '../base/model.ts';
+import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
 import { ago, CHATS, showErr, folderName, shortAgent } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -282,7 +283,7 @@ function tickFound() {
 }
 async function lookAgents(again = false) {
   try {
-    agents = (await api('GET', '/api/agents' + (again ? '?again=1' : ''))).agents;
+    agents = (await agentPrograms({ fresh: true, again }).p).agents;
     tickFound();
   } catch (e) {
     agents = [];

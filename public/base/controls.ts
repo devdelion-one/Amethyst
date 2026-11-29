@@ -2053,6 +2053,20 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
   });
 }
 
+export const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
+let winTop = 34;
+export const raiseWin = (el: HTMLElement) => (el.style.zIndex = String(++winTop));
+export function floatWin({ cls, label, name, close, onClose }: { cls: string; label: string; name: string; close: { attr: string; tip: string }; onClose: () => void }) {
+  const el = document.createElement('section');
+  el.className = `box qtwin ${cls}`;
+  el.setAttribute('aria-label', label);
+  el.innerHTML = `<div class="fw-head"><span class="qt-name">${name}</span><span class="szs"></span><button class="x" ${close.attr} aria-label="close" title="${close.tip}">${ICONS.wx}</button></div><div class="qt-body"></div>${RS}`;
+  ($('#app') || document.body).append(el);
+  el.querySelector(`[${close.attr}]`)!.addEventListener('click', onClose);
+  el.addEventListener('pointerdown', () => raiseWin(el));
+  return { el, body: el.querySelector('.qt-body') as HTMLElement };
+}
+
 export function floatBox(box: HTMLElement, { head, when = () => true, min: [mw, mh] = [0, 0], keep = (b) => b, frame, drop }: { head: HTMLElement; when?: (e: PointerEvent & { target: HTMLElement }) => unknown; min?: [number, number]; keep?: (b: Rect) => Rect; frame?: (o: { b: Rect; raw: Rect; edge: string; ev: PointerEvent }) => void; drop?: (b: Rect, o: { raw: Rect; edge: string; moved: boolean; ev: PointerEvent; ok: boolean }) => void }) {
   const start = (e: PointerEvent, edge: string) => {
     if (e.button !== 0 || !when(e as PointerEvent & { target: HTMLElement })) return;

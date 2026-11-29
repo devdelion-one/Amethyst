@@ -1,8 +1,8 @@
 import { is, show as keyName, bound } from '../base/binds.ts';
-import { agents, chatOfSession, onAgents } from '../base/stream.ts';
+import { agents, chatOfSession, endAgent, onAgents } from '../base/stream.ts';
 import { amElse, amKey, chatTabOf, CHATS, quietly, store, track, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { addClosed, crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
+import { crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheRow, doneInner, fileDrag, markFly, markMenu, markPick, renameAsk, renameItem } from '../base/agentrow.ts';
 import { createChatList, hideDrag, listMenu, listPrefs, orchHas, rowListBands, rowListPick, showDrag } from '../app/chatlist.ts';
 import { page } from '../base/page.ts';
@@ -298,12 +298,8 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   function closed(a: Agent, end: boolean) {
     const id = a.id, shown = cur === id || view?.id === id;
     if (end) {
-      addClosed(a);
-      if (view?.id === id && view.v.stop) {
-        view.v.stop();
-        view = null;
-      } else quietly(api('DELETE', '/api/agent?id=' + encodeURIComponent(id), {}));
-      agents.all.delete(id);
+      const v = view?.id === id && view.v.stop ? view.v : null;
+      endAgent(id, { kind: 'agent', closed: a, quiet: true, stop: v && (() => (v.stop!(), (view = null))) });
     }
     pass = pass.filter((x) => x !== id);
     if (!shown) return paint();

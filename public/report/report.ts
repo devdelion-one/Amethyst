@@ -2,14 +2,13 @@ import { api } from '../base/model.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { agents, onAgents } from '../base/stream.ts';
+import { agents, onAgents, whenAgent } from '../base/stream.ts';
 import { showErr } from '../base/util.ts';
 import { noticeCard } from './card.ts';
 import type { Got } from './card.ts';
 import type { ReportRing } from '../base/types.ts';
 
 const desk = window.amethyst?.report;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function inView(id: string) {
   for (const el of document.querySelectorAll<HTMLElement>(`.chat[data-chat="${CSS.escape(id)}"]`)) {
@@ -56,11 +55,7 @@ export function ringCard(r: ReportRing) {
 }
 
 async function go(id: string) {
-  let a = agents.all.get(id);
-  for (let i = 0; !a && i < 40; i++) {
-    await sleep(250);
-    a = agents.all.get(id);
-  }
+  const a = await whenAgent(id, 10000);
   if (!a || a.status === 'ended') return void notify('That chat has ended.');
   await page.switchLevel(a.pid);
   await page.showAgent(a);

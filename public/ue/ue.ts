@@ -1,5 +1,5 @@
 import { is } from '../base/binds.ts';
-import { ask, barMenu, copyHook, dragWindow, fwHead, ICONS, isBig, keepMenu, keyChip, menuHead, MENU_IC, popMenu, rowIcons, setBig, sizeBar, TOPBAR, topBarMenu, topRow, winX } from '../base/controls.ts';
+import { ask, barMenu, copyHook, dragWindow, fwHead, ICONS, isBig, keepMenu, keyChip, menuHead, MENU_IC, popMenu, rowIcons, RS, setBig, sizeBar, TOPBAR, topBarMenu, topRow, winX } from '../base/controls.ts';
 import { onFileSaved } from '../base/checkers.ts';
 import { createFind } from '../base/find.ts';
 import { tail } from '../base/tail.ts';
@@ -26,7 +26,6 @@ const desk = window.amethyst;
 const OWN = !!desk?.quickWindow;
 export const UEKEY = 'ueBuild';
 export const UEWINKEY = 'ueWindow';
-const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
 const svg = (d: string, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const CUBE = '<path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z M2.5 5 8 8.2 13.5 5 M8 8.2v6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>';
 export const UE_ICON = svg(CUBE, 'ue-ic');

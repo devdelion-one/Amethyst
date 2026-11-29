@@ -1,7 +1,8 @@
 import { note } from './hitch.ts';
 import { api, projectOf, S } from './model.ts';
 import { place, placeLive } from './place.ts';
-import { AM, amElse, quietly, uid } from './util.ts';
+import { AM, amElse, quietly, showErr, uid } from './util.ts';
+import { addClosed } from './agentlook.ts';
 import type { Where } from './place.ts';
 import type { AgentInfo } from './types.ts';
 
@@ -121,6 +122,37 @@ export function knowAgent(a: Agent, quiet = false) {
 export function forgetAgent(id: string) {
   if (!agents.all.delete(id)) return;
   changed();
+}
+export function endAgent(id: string, { kind, stop, quiet = false, closed }: { kind: 'agent' | 'term'; stop?: (() => unknown) | null; quiet?: boolean; closed?: Agent | null }) {
+  if (closed) addClosed(closed);
+  if (stop) stop();
+  else {
+    const p = api('DELETE', `/api/${kind}?id=${encodeURIComponent(id)}`, {});
+    if (quiet) quietly(p);
+    else p.catch(showErr);
+  }
+  if (agents.all.delete(id)) queueMicrotask(() => changed());
+}
+export function whenAgent(id: string, ms: number): Promise<Agent | null> {
+  const now = agents.all.get(id);
+  if (now) return Promise.resolve(now);
+  return new Promise((done) => {
+    const end = (a: Agent | null) => (off(), clearTimeout(t), done(a));
+    const off = onAgents(() => {
+      const a = agents.all.get(id);
+      if (a) end(a);
+    });
+    const t = setTimeout(() => end(null), ms);
+  });
+}
+type Programs = { at: number; p: Promise<any>; v?: any };
+let programs: Programs | null = null;
+export function agentPrograms({ fresh = false, again = false }: { fresh?: boolean; again?: boolean } = {}): Programs {
+  if (!fresh && !again && programs && Date.now() - programs.at < 15e3) return programs;
+  const e: Programs = { at: Date.now(), p: api('GET', '/api/agents' + (again ? '?again=1' : '')), v: programs?.v };
+  programs = e;
+  e.p.then((v) => (e.v = v), () => programs === e && (programs = null));
+  return e;
 }
 export function started({ id, kind, program, pid, title = '' }: { id: string; kind: string; program?: string; pid: string; title?: string }, where?: Where | null, quiet = false) {
   if (where) place(id, where);

@@ -1,5 +1,5 @@
 import { is } from '../base/binds.ts';
-import { ask, dragWindow, fwHead, ICONS, sizeBar, winX } from '../base/controls.ts';
+import { ask, dragWindow, fwHead, ICONS, RS, sizeBar, winX } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
@@ -17,7 +17,6 @@ export const qtHead = (kind: string, pop: boolean) => fwHead(NAMES[kind], gem('t
 export const QKEYS: Record<string, string> = { term: 'quickTerm', pwsh: 'quickPwsh' };
 export const PROG: Record<string, string | null> = { term: WINOS ? 'cmd' : 'shell', pwsh: WINOS ? 'shell' : null };
 const KINDS = Object.keys(NAMES).filter((k) => PROG[k] && (!POP || k === new URLSearchParams(location.search).get('kind')));
-const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
 
 const OWN = !!desk?.quickWindow;
 const here = () => (POP ? addrPlace() : { wid: S.wid, pid: S.pid });

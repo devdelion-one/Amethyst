@@ -5,7 +5,7 @@ import { ask, bands, buttonMenu, chip, colorTray, ICONS, holdFocus, keyChip, men
 import { agentPin, api, atWs, isPinned, levelKey, S, wsColor } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, termOn, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
-import { agents, onAgents, started } from '../base/stream.ts';
+import { agents, endAgent, onAgents, started } from '../base/stream.ts';
 import { freeSet, owner, place } from '../base/place.ts';
 import { record } from '../base/undo.ts';
 import { $, AM, amElse, amKey, inText, quietly, setSave, showErr, store, track, uid } from '../base/util.ts';
@@ -15,7 +15,7 @@ import { notify, tell } from '../base/notify.ts';
 import { answers } from '../base/answer.ts';
 import { openAway, shareCells } from '../base/windows.ts';
 import { col } from '../base/theme.ts';
-import { addClosed, askEnd, codeOf, crystalOf, groupOf, markOf, onCleared, spark, stillAt, titleOf, workVerb } from '../base/agentlook.ts';
+import { askEnd, codeOf, crystalOf, groupOf, markOf, onCleared, spark, stillAt, titleOf, workVerb } from '../base/agentlook.ts';
 import { onSize } from '../base/measure.ts';
 import { anchorOf, SPOT_IC } from '../app/fold.ts';
 import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, ORCH_TIP, paintHead } from '../app/chathead.ts';
@@ -341,8 +341,7 @@ export function dropSet(kind: string, id: string) {
   const back = { entry: s.list[i], at: i, n: saved.n };
   for (const a of [...agents.all.values()].filter(mineOf(kind, id))) {
     if (openAway(a.id)) continue;
-    api('DELETE', `/api/term?id=${encodeURIComponent(a.id)}`, {}).catch(showErr);
-    agents.all.delete(a.id);
+    endAgent(a.id, { kind: 'term' });
   }
   store.del(keyOf(kind, id));
   if (i === 0) return back;
@@ -732,13 +731,11 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       if (r !== 'close') return;
     }
     const i = cells.indexOf(id), v = i >= 0 ? views.get(i) : null;
-    if (a) addClosed(a);
+    endAgent(id, { kind: 'term', closed: a, stop: v && (() => v.view.stop()) });
     if (v) {
-      v.view.stop();
       views.delete(i);
       cells[i] = null;
-    } else api('DELETE', `/api/term?id=${encodeURIComponent(id)}`, {}).catch(showErr);
-    agents.all.delete(id);
+    }
     save();
     paint();
   }
