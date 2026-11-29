@@ -11,6 +11,7 @@ import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import { network } from '../base/live.ts';
 import { specDocs, specs } from './specs.ts';
 import * as names from './known.ts';
+import * as nameIndex from './nameindex.ts';
 import * as make from './make.ts';
 import * as link from './link.ts';
 import * as lcGuard from './guard.ts';
@@ -126,7 +127,7 @@ const init = ({ dataDir, debugger: d, projects: p, findProject: fp }: { dataDir:
   addedFile = path.join(dataDir, 'ue-engines.json');
   okFile = path.join(dataDir, 'ue-ok.json');
   uhtLog = path.join(dataDir, 'ue-uht-missed.log');
-  names.init({ dataDir });
+  nameIndex.init({ dataDir });
   lcGuard.init(dataDir);
   link.init(path.dirname(dataBase()));
 };
@@ -1022,7 +1023,7 @@ const CMD_ROUTES: Routes = {
     if (kind === 'class') {
       b.parent = b.parent == null ? 'UObject' : String(b.parent);
       b.dir = b.dir || `Source/${f.name}`;
-      if (b.parent && b.parent !== 'UInterface') await names.settle(f.engine!.dir);
+      if (b.parent && b.parent !== 'UInterface') await nameIndex.settle(f.engine!.dir);
     }
     if (kind === 'module' && !b.plugin && !Array.isArray(b.targets)) b.targets = f.targets.map((t) => t.name);
     if (typeof b.targets === 'string') b.targets = b.targets.split(',').map((s: string) => s.trim()).filter(Boolean);
@@ -1316,8 +1317,8 @@ const ROUTES: Routes = {
   'POST /api/ue/index': async ({ uproject, engine, rebuild, wait }, _, root: string | null) => {
     const r = await find(root, { uproject, engine });
     if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', index: null };
-    if (rebuild) await names.index(r.engine.dir, true);
-    return { why: null, engine: r.engine.id, index: wait ? await names.settle(r.engine.dir) : await names.index(r.engine.dir) };
+    if (rebuild) await nameIndex.index(r.engine.dir, true);
+    return { why: null, engine: r.engine.id, index: wait ? await nameIndex.settle(r.engine.dir) : await nameIndex.index(r.engine.dir) };
   },
 };
 

@@ -539,7 +539,7 @@ for (const f of Object.keys(SILENT_DEBT)) if (!srcOf.has(f)) problems.push(`SILE
 const RAW_WRITE = /\bwriteFile(?:Sync)?\(/, NEW_OR_APPEND = /\{ flag: '(?:wx|a)' \}\)/;
 const RAW_WRITE_DEBT: Record<string, number> = {
   'server/base/accounts.ts': 1, 'server/chat/checkpoints.ts': 4, 'server/chat/drive/caller.ts': 1, 'server/cli/install.ts': 1,
-  'server/debug/store.ts': 1, 'server/remote/remote.ts': 1, 'server/ue/guard.ts': 1, 'server/ue/known.ts': 1,
+  'server/debug/store.ts': 1, 'server/remote/remote.ts': 1, 'server/ue/guard.ts': 1, 'server/ue/nameindex.ts': 1,
   'server/ue/link.ts': 1, 'server/ue/ue.ts': 1, 'desktop/hitch.ts': 1, 'desktop/update.ts': 1,
 };
 const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
