@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -6,13 +5,9 @@ import { execFile } from 'child_process';
 import { HttpError } from '../base/http.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { WIN } from '../base/paths.ts';
-import { readJson } from '../base/util.ts';
+import { fetchVerified, inTemp, readMark, removeTool, sizeOf, swapIn, toolBase, unpack as untar, writeMark } from '../base/tools.ts';
+import type { Source } from '../base/tools.ts';
 
-interface Source {
-  url: string;
-  sha256: string;
-  bytes?: number;
-}
 interface Sources {
   bin: Source | null;
   models: Record<string, Source>;
@@ -45,10 +40,9 @@ const SERVER_EXE = WIN ? 'whisper-server.exe' : 'whisper-server';
 const KEEP = WIN ? /^(whisper-cli\.exe|whisper-server\.exe|whisper\.dll|ggml.*\.dll)$/i : /^(whisper-cli|whisper-server|libwhisper\.so.*|libggml.*\.so.*)$/;
 const LIVE_EXE = WIN ? 'sherpa-onnx-online-websocket-server.exe' : 'sherpa-onnx-online-websocket-server';
 const LIVE_KEEP = WIN ? /^(sherpa-onnx-online-websocket-server\.exe|.*\.dll)$/i : /^(sherpa-onnx-online-websocket-server|lib.*\.so.*)$/;
-const MARK = 'installed.json';
 const PROGRAM_VERSION = 2;
 
-const base = () => process.env.MIND_VOICE_DIR || (WIN ? path.join(process.env.APPDATA || path.join(os.homedir(), '.amethyst'), 'Amethyst', 'voice') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'Amethyst', 'voice'));
+const base = toolBase('MIND_VOICE_DIR', () => (WIN ? path.join(process.env.APPDATA || path.join(os.homedir(), '.amethyst'), 'Amethyst', 'voice') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'Amethyst', 'voice')));
 const binDir = () => path.join(base(), 'bin');
 const modelFile = (id: string) => path.join(base(), 'models', `ggml-${id}.bin`);
 const liveDir = () => path.join(base(), 'live');
@@ -65,21 +59,13 @@ function sources(): Sources {
 const progress = { got: 0, total: 0, error: '' };
 let installing: Promise<unknown> | null = null;
 
-function sizeOf(dir: string): number {
-  let n = 0;
-  try {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) n += e.isDirectory() ? sizeOf(path.join(dir, e.name)) : fs.lstatSync(path.join(dir, e.name)).size;
-  } catch {}
-  return n;
-}
-
 function programHere(src: Sources) {
-  const mark = readJson(path.join(binDir(), MARK), null);
+  const mark = readMark(binDir());
   return !!mark && mark.sha256 === src.bin?.sha256 && mark.version === PROGRAM_VERSION && fs.existsSync(path.join(binDir(), EXE));
 }
-const markOk = (file: string, sha?: string) => !!sha && readJson(file, null)?.sha256 === sha;
-const liveProgramHere = (src: Sources) => markOk(path.join(liveDir(), 'bin', MARK), src.live.bin?.sha256) && fs.existsSync(path.join(liveDir(), 'bin', LIVE_EXE));
-const liveModelHere = (src: Sources) => markOk(path.join(liveModelDir(), MARK), src.live.model.sha256);
+const markOk = (dir: string, sha?: string) => !!sha && readMark(dir)?.sha256 === sha;
+const liveProgramHere = (src: Sources) => markOk(path.join(liveDir(), 'bin'), src.live.bin?.sha256) && fs.existsSync(path.join(liveDir(), 'bin', LIVE_EXE));
+const liveModelHere = (src: Sources) => markOk(liveModelDir(), src.live.model.sha256);
 
 const modelOf = (id: unknown) => {
   const m = id == null || id === '' ? 'base' : String(id);
@@ -101,37 +87,20 @@ const run = (exe: string, args: string[], cwd?: string, timeout = 120e3) =>
     execFile(exe, args, { cwd, windowsHide: true, timeout, maxBuffer: 64e6, encoding: 'utf8' }, (err, out, e) => (err ? reject(new Error(String(e || err.message).trim())) : resolve(out))),
   );
 
-const untar = (file: string, to: string) => run(WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar', ['-xf', file, '-C', to]);
-
-async function fetchTo(src: Source, file: string) {
-  let host = src.url;
-  try {
-    host = new URL(src.url).host;
-  } catch {}
-  let r: Response;
-  try {
-    r = await fetch(src.url, { redirect: 'follow', headers: { 'user-agent': 'Amethyst' } });
-  } catch (e) {
-    throw new HttpError(502, `The download from ${host} failed: ${(e as Error).message}. Nothing was installed.`);
-  }
-  if (!r.ok || !r.body) throw new HttpError(502, `The download from ${host} failed: it answered ${r.status}. Nothing was installed.`);
-  const told = Number(r.headers.get('content-length')) || 0;
-  if (!src.bytes && told) progress.total += told;
-  const hash = crypto.createHash('sha256'), fh = await fs.promises.open(file, 'w');
-  try {
-    for await (const c of r.body as unknown as AsyncIterable<Uint8Array>) {
-      hash.update(c);
-      await fh.write(c);
-      progress.got += c.length;
-    }
-  } catch (e) {
-    throw new HttpError(502, `The download from ${host} broke off: ${(e as Error).message}. Nothing was installed.`);
-  } finally {
-    await fh.close();
-  }
-  const got = hash.digest('hex');
-  if (got !== src.sha256) throw new HttpError(502, `The download from ${host} is not the expected file (its SHA-256 starts ${got.slice(0, 12)}). Nothing was installed.`);
-}
+const SAY = {
+  failed: (host: string, why: string) => `The download from ${host} failed: ${why}. Nothing was installed.`,
+  answered: (host: string, status: number) => `The download from ${host} failed: it answered ${status}. Nothing was installed.`,
+  broke: (host: string, why: string) => `The download from ${host} broke off: ${why}. Nothing was installed.`,
+  wrong: (host: string, got: string) => `The download from ${host} is not the expected file (its SHA-256 starts ${got}). Nothing was installed.`,
+};
+const fetchTo = (src: Source, file: string) =>
+  fetchVerified(src, file, {
+    say: SAY,
+    onSize: (told) => {
+      if (!src.bytes && told) progress.total += told;
+    },
+    onBytes: (n) => void (progress.got += n),
+  });
 
 function findExe(dir: string, exe = EXE): string | null {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -157,16 +126,14 @@ async function getProgram(src: Source, tmp: string) {
   if (!from) throw new HttpError(502, `The speech program's download has no ${EXE}. Nothing was installed.`);
   for (const f of fs.readdirSync(from)) if (KEEP.test(f)) await fs.promises.cp(path.join(from, f), path.join(stage, f), { verbatimSymlinks: true });
   if (!WIN) for (const f of fs.readdirSync(stage)) await fs.promises.chmod(path.join(stage, f), 0o755).catch(() => {});
-  await fs.promises.writeFile(path.join(stage, MARK), JSON.stringify({ release: RELEASE, version: PROGRAM_VERSION, url: src.url, sha256: src.sha256, at: Date.now() }, null, 1));
-  await fs.promises.rm(binDir(), { recursive: true, force: true });
-  await fs.promises.rename(stage, binDir());
+  await writeMark(stage, { release: RELEASE, version: PROGRAM_VERSION, url: src.url, sha256: src.sha256 });
+  await swapIn(stage, binDir());
 }
 
 async function getModel(id: string, src: Source, tmp: string) {
   const file = path.join(tmp, `ggml-${id}.bin`);
   await fetchTo(src, file);
-  await fs.promises.mkdir(path.dirname(modelFile(id)), { recursive: true });
-  await fs.promises.rename(file, modelFile(id));
+  await swapIn(file, modelFile(id));
 }
 
 async function unpack(src: Source, tmp: string, name: string) {
@@ -193,11 +160,10 @@ async function getLiveProgram(src: Source, tmp: string) {
   const lib = path.join(from, '..', 'lib');
   if (!WIN && fs.existsSync(lib)) await copyIf(lib, path.join(stage, 'lib'), LIVE_KEEP);
   if (!WIN) for (const f of fs.readdirSync(path.join(stage, 'bin'))) await fs.promises.chmod(path.join(stage, 'bin', f), 0o755).catch(() => {});
-  await fs.promises.writeFile(path.join(stage, 'bin', MARK), JSON.stringify({ url: src.url, sha256: src.sha256, at: Date.now() }, null, 1));
-  await fs.promises.mkdir(liveDir(), { recursive: true });
+  await writeMark(path.join(stage, 'bin'), { url: src.url, sha256: src.sha256 });
   for (const d of ['bin', 'lib']) {
-    await fs.promises.rm(path.join(liveDir(), d), { recursive: true, force: true });
-    if (fs.existsSync(path.join(stage, d))) await fs.promises.rename(path.join(stage, d), path.join(liveDir(), d));
+    if (fs.existsSync(path.join(stage, d))) await swapIn(path.join(stage, d), path.join(liveDir(), d));
+    else await fs.promises.rm(path.join(liveDir(), d), { recursive: true, force: true });
   }
 }
 
@@ -217,10 +183,8 @@ async function getLiveModel(src: Source, tmp: string) {
   const from = findFile(out, 'tokens.txt');
   if (!from) throw new HttpError(502, 'The live speech model download has no tokens.txt. Nothing was installed.');
   await copyIf(from, stage, /\.onnx$|^tokens\.txt$/);
-  await fs.promises.writeFile(path.join(stage, MARK), JSON.stringify({ url: src.url, sha256: src.sha256, at: Date.now() }, null, 1));
-  await fs.promises.mkdir(liveDir(), { recursive: true });
-  await fs.promises.rm(liveModelDir(), { recursive: true, force: true });
-  await fs.promises.rename(stage, liveModelDir());
+  await writeMark(stage, { url: src.url, sha256: src.sha256 });
+  await swapIn(stage, liveModelDir());
 }
 
 async function doInstall(model: string, live: boolean) {
@@ -231,16 +195,12 @@ async function doInstall(model: string, live: boolean) {
   progress.error = '';
   if (!needBin && !needModel && !needLiveBin && !needLiveModel) return;
   await stopEngines();
-  await fs.promises.mkdir(base(), { recursive: true });
-  const tmp = await fs.promises.mkdtemp(path.join(base(), 'download-'));
-  try {
+  await inTemp(base(), async (tmp) => {
     if (needBin) await getProgram(src.bin!, tmp);
     if (needModel) await getModel(model, src.models[model], tmp);
     if (needLiveBin) await getLiveProgram(src.live.bin!, tmp);
     if (needLiveModel) await getLiveModel(src.live.model, tmp);
-  } finally {
-    await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {});
-  }
+  });
 }
 
 function install(model: string, live: boolean) {
@@ -255,8 +215,7 @@ async function remove() {
   if (installing) throw new HttpError(409, 'Speech to text is downloading. Wait for it to finish, then remove it.');
   await stopEngines();
   const dir = base();
-  if (!process.env.MIND_VOICE_DIR && path.basename(dir) !== 'voice') throw new HttpError(500, `Not removing ${dir}, because it isn't the speech folder.`);
-  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await removeTool('MIND_VOICE_DIR', dir, 'voice', `Not removing ${dir}, because it isn't the speech folder.`);
   progress.got = progress.total = 0;
   progress.error = '';
   return state('base');
