@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { MAX_PATHS } from '../../public/base/files.ts';
-import { samePath, within } from './paths.ts';
+import { within } from './paths.ts';
 import { ownChange } from './disk.ts';
 import { rootAt } from './workspaces.ts';
 import type { Root } from './workspaces.ts';
@@ -54,13 +54,10 @@ export function watchFiles(R: Root, out: Out) {
         const rel = name.split(path.sep).join('/');
         if (!rel.includes('/') || !R.hiddenTop(rel)) R.tree.changed(rel);
         if (rel.startsWith('.git/') && gitState(rel.slice(5))) return;
-        const rules = samePath(rel, '.gitignore');
-        if (rules) R.rulesChanged();
-        else if (R.hiddenTop(rel)) return;
+        if (R.hiddenTop(rel)) return;
         const skip = R.skips(rel).catch(() => true);
         R.search.touched(rel, skip);
         if (ownChange(path.join(R.ROOT, name))) return ring(false);
-        if (rules) return ring(null);
         skip.then((s: boolean) => s || ring(rel));
       });
     } catch {

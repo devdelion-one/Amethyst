@@ -38,7 +38,6 @@ import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from './license.ts';
 import { upFirst } from '../base/words.ts';
 
-type HideFolder = { name: string; hidden: boolean; built: boolean; flip: boolean };
 type Field = Event & { target: HTMLInputElement };
 type RowOpts = { desc?: string; rs?: string; on?: boolean; cls?: string; attrs?: string };
 type Sub = { id: string; label: string; name: string; lead: string; html: () => string };
@@ -128,30 +127,20 @@ function prefCards(box: string, o: CardOpts = {}) {
   for (const [t, html] of o.post || []) add(t, 1, html);
   return [...cards].map(([t, c]) => card(t, c.join(''))).join('');
 }
-let hide: { pid: string | null; text: string | null; folders: HideFolder[] } = { pid: null, text: '', folders: [] };
-const loadHide = () => api('GET', '/api/hidden').then((r) => ((hide.text = r.hidden.join('\n')), (hide.folders = r.folders), renderSettings()), showErr);
+let hide: { pid: string | null; text: string | null } = { pid: null, text: '' };
+const loadHide = () => api('GET', '/api/hidden').then((r) => ((hide.text = r.hidden.join('\n')), renderSettings()), showErr);
 function saveHide(list: string[]) {
   api('PUT', '/api/hidden', { hidden: list }).then(() => (setSave(`hidden folders: ${list.length}`), page.reload(), loadHide()), showErr);
 }
 const hideListOf = () => hide.text!.split('\n').map((n) => n.trim()).filter(Boolean);
-function flipFolder(name: string) {
-  const f = hide.folders.find((x) => x.name === name)!, low = name.toLowerCase();
-  const same = (n: string, bang: boolean) => n.startsWith('!') === bang && n.slice(bang ? 1 : 0).replace(/^\/|\/$/g, '').toLowerCase() === low;
-  const list = hideListOf();
-  saveHide(f.built ? (f.hidden ? [...list, `!${name}`] : list.filter((n) => !same(n, true))) : f.hidden ? list.filter((n) => !same(n, false)) : [...list, name]);
-}
 function dirsBox() {
   if (!S.pid) return '';
   if (hide.pid !== S.pid) {
-    hide = { pid: S.pid, text: null, folders: [] };
+    hide = { pid: S.pid, text: null };
     loadHide();
   }
-  const tip = (f: HideFolder) => `${f.name}: ${f.hidden ? 'hidden' : 'shown'}\n` + (f.flip ? (f.hidden ? 'Hidden in the explorer. Agents still see it. Click to show it.' : 'Shown in the explorer. Click to hide it.') : 'Hidden by a pattern or the .gitignore.\n\nChange it there.') +
-    (f.flip && f.hidden && f.built && f.name !== 'node_modules' ? '\n\nEditing it is at your own risk.' : '');
-  const list = hide.folders.map((f) => `<button class="set-dl${f.hidden ? '' : ' on'}" data-hide-dir="${esc(f.name)}" ${f.flip ? '' : 'disabled'} role="checkbox" aria-checked="${!f.hidden}" title="${esc(tip(f))}"><span class="set-cb" aria-hidden="true"></span><span class="dn">${esc(f.name)}</span>${f.built ? '<span class="dq">hidden by default</span>' : ''}</button>`).join('');
-  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Folders hidden in this project</span><div class="hr-sub">Folders the explorer leaves out, in this project only. Ticked folders show in the explorer. Agents see every folder either way.</div>` +
-    `<div class="set-row set-dirs" data-row="x:hidden" data-find="hidden folders"><div class="set-dlist">${list || '<span class="dim">…</span>'}</div></div>` +
-    row('Hidden by a pattern', `<textarea data-hide rows="4" style="width: 260px" ${hide.text === null ? 'disabled' : ''} title="Hide&#10;One per line, like .gitignore: Intermediate, *.log.&#10;&#10;A line !name shows a built-in like .git.">${esc(hide.text ?? '')}</textarea>`, { desc: 'One per line, like .gitignore: Intermediate, *.log. A line !name shows a built-in like .git.' }) + '</div>';
+  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Folders hidden in this project</span><div class="hr-sub">The explorer shows every folder and file. Write here what it should leave out, in this project only. Agents see everything either way.</div>` +
+    row('Hidden by a pattern', `<textarea data-hide rows="4" style="width: 260px" ${hide.text === null ? 'disabled' : ''} title="Hide&#10;One per line, like .gitignore: Intermediate, *.log.">${esc(hide.text ?? '')}</textarea>`, { desc: 'One per line, like .gitignore: Intermediate, *.log.' }) + '</div>';
 }
 for (const k of Object.keys(PREFS)) onPref(k, () => renderSettings());
 rowIcons({ 'settings:find': () => icon('search') });
@@ -615,7 +604,6 @@ el.addEventListener('click', async (e: MouseEvent) => {
     setSave('folds first: the default order');
     return renderSettings();
   }
-  if (d.hideDir) return flipFolder(d.hideDir);
   if (d.pref) {
     const k = d.pref, e = PREFS[k], lbl = b.getAttribute('aria-label') || b.closest('.set-row')!.querySelector('.lbl')!.textContent;
     if ('prefAll' in d) (prefStep(`${e.name || (typeof e.label === 'string' ? e.label : k)}: show all`, [k], () => setPref(k, [])), setSave(e.all!));

@@ -21,18 +21,16 @@ interface ArchiveEntry {
   order?: number;
 }
 type Rule = (rel: string, dir?: boolean) => boolean;
-type Ignored = ((rel: string, dir: boolean) => boolean) & { listed: Rule; shown: Set<string>; ignored: Rule };
+type Ignored = Rule;
 
 const IGNORE = new Set(['desktop.ini', 'Thumbs.db', '.DS_Store']);
 const HIDDEN = new Set(['.git', DOT]);
-const BUILT_IN = new Set(['.git', DOT, 'node_modules']);
 const MAX_ENTRIES = 10000;
 const META = 'meta.json';
 const SCRATCH = 'scratch.json';
 const SCRATCH_TEXT = 'scratch.md';
 const HIDE = 'hide.json';
 const GONE_FOR = 30 * 24 * 3600e3;
-const UE_HIDE = ['Intermediate', 'Binaries', 'Saved', 'DerivedDataCache', '.vs'];
 
 const utf8 = new TextDecoder();
 
@@ -173,7 +171,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return !(await disk.bytes(rel, 4096)).includes(0);
   }
 
-  let ignoreRule: { at: number; test: (rel: string, dir?: boolean) => boolean } = { at: -1, test: () => false }, hideRule: { at: number; test: (rel: string, dir?: boolean) => boolean; shown: Set<string> } = { at: -1, test: () => false, shown: new Set() }, seeded = false;
+  let hideRule: { at: number; test: Rule } = { at: -1, test: () => false };
   const cleanHide = (l: unknown): string[] => (Array.isArray(l) ? l : []).map((n) => String(n).trim()).filter((n) => n && n.length <= 200 && !/[\r\n]/.test(n)).slice(0, 200);
   async function hideList() {
     try {
@@ -186,39 +184,17 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   const ignores = () => (rules && Date.now() - rules.at < 300 ? rules : (rules = { at: Date.now(), p: readRules() })).p;
   function rulesChanged() {
     tree.forget();
-    ignoreRule.at = hideRule.at = -1;
+    hideRule.at = -1;
     rules = null;
     return ignores().catch(() => {});
   }
   async function readRules(): Promise<Ignored> {
-    const at = (await disk.stat('.gitignore'))?.mtime || 0;
-    if (at !== ignoreRule.at) ignoreRule = { at, test: at ? gitignore(await disk.read('.gitignore'), disk.caseless) : () => false };
-    let hat = (await data.stat(HIDE))?.mtime || 0;
-    if (!hat && !seeded) {
-      seeded = true;
-      if ((await disk.list('')).some((e) => e.file && /\.uproject$/i.test(e.name))) {
-        await data.write(HIDE, JSON.stringify(UE_HIDE, null, 2) + '\n', { atomic: true });
-        hat = (await data.stat(HIDE))?.mtime || 0;
-      }
-    }
-    if (hat !== hideRule.at) {
-      const list = hat ? await hideList() : [];
-      hideRule = { at: hat, test: hat ? gitignore(list.join('\n'), disk.caseless) : () => false, shown: new Set(list.filter((n) => n.startsWith('!')).map((n) => n.slice(1).replace(/^\/|\/$/g, '').toLowerCase())) };
-    }
-    const test = (rel: string, dir: boolean) => ignoreRule.test(rel, dir) || hideRule.test(rel, dir);
-    test.listed = hideRule.test;
-    test.shown = hideRule.shown;
-    test.ignored = ignoreRule.test;
-    return test;
+    const hat = (await data.stat(HIDE))?.mtime || 0;
+    if (hat !== hideRule.at) hideRule = { at: hat, test: hat ? gitignore((await hideList()).join('\n'), disk.caseless) : () => false };
+    return hideRule.test;
   }
-  const leftOut = (name: string, rel: string, dir: boolean, ignored: Ignored) => {
-    const low = name.toLowerCase();
-    return IGNORE.has(name) || (BUILT_IN.has(low) ? !ignored.shown.has(low) : ignored(rel, dir));
-  };
-  const hiddenTop = (rel: string) => {
-    const top = rel.split('/')[0].toLowerCase();
-    return BUILT_IN.has(top) && !hideRule.shown.has(top);
-  };
+  const leftOut = (name: string, rel: string, dir: boolean, ignored: Ignored) => IGNORE.has(name) || ignored(rel, dir);
+  const hiddenTop = (rel: string) => hideRule.test(rel.split('/')[0], true);
   const listed = async (rel: string) => (await disk.list(rel)).sort((a, b) => a.name.localeCompare(b.name));
 
   const slots = limiter(8);
@@ -238,7 +214,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       for (const e of list) {
         const r = join(rel, e.name);
         if (leftOut(e.name, r, e.dir, ignored)) {
-          if (ignored.listed(r, e.dir)) budget.hidden++;
+          if (!IGNORE.has(e.name)) budget.hidden++;
           continue;
         }
         if (budget.left-- <= 0) {
@@ -344,16 +320,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       return { ok: true };
     },
 
-    'GET /api/hidden': async () => {
-      const hidden = await hideList(), ignored = await ignores();
-      const named = new Set(hidden.filter((n) => !n.startsWith('!')).map((n) => n.replace(/^\/|\/$/g, '').toLowerCase()));
-      const names = new Set([...BUILT_IN, ...(await disk.list('')).filter((e) => e.dir).map((e) => e.name)]);
-      const folders = [...names].sort((a, b) => a.localeCompare(b)).map((name) => {
-        const built = BUILT_IN.has(name.toLowerCase()), out = leftOut(name, name, true, ignored);
-        return { name, built, hidden: out, flip: built || (!ignored.ignored(name, true) && (!out || named.has(name.toLowerCase()))) };
-      });
-      return { hidden, folders };
-    },
+    'GET /api/hidden': async () => ({ hidden: await hideList() }),
 
     'PUT /api/hidden': async ({ hidden }) => {
       if (!Array.isArray(hidden)) throw new HttpError(400, 'hidden must be a list');

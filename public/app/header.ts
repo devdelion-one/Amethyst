@@ -53,7 +53,7 @@ const explorerMenu = (x: number, y: number) => {
     if ('sideover' in b.dataset) return setSideOver(!isOff('side:over', mode()));
     store.set('settings:tab', 'show/files');
     openSettings();
-    setTimeout(() => document.querySelector('[data-hide-dir], [data-hide]')?.scrollIntoView({ block: 'center' }), 100);
+    setTimeout(() => document.querySelector('[data-hide]')?.scrollIntoView({ block: 'center' }), 100);
   } });
 };
 $<HTMLElement>('#side > .bt').addEventListener('click', (e) => {
