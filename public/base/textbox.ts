@@ -20,7 +20,7 @@ import { langOf } from './theme.ts';
 import { selHide, selShow } from './quote.ts';
 import { findBar, openReplace } from './findbar.ts';
 import { record } from './undo.ts';
-import { now, onSelEnd, parentOf, quietly, saved, showErr, unsaved } from './util.ts';
+import { now, onSelEnd, parentOf, quietly, saved, showErr, unsaved, baseName } from './util.ts';
 import { esc } from './text.ts';
 import { lockOf, lockText, on, onLock, send } from './windows.ts';
 import type { Tab } from './types.ts';
@@ -453,7 +453,7 @@ const imgChips = (L: Lib, acts: ChipActs = {}) => {
 };
 type ChipActs = { url?: (rel: string) => string; menu?: (e: MouseEvent, rel: string, kind: string) => void; known?: (rel: string) => boolean; open?: (rel: string, e: MouseEvent) => void; tip?: (rel: string) => string; quote?: (text: string) => void };
 const PATH_LINE = /^(?:[A-Za-z]:[\\/][^\n]*?|\/[^\s/]+(?:\/[^\s/]+)+)(?=[ \t]*$)/;
-const pathOk = (p: string) => !/^[A-Za-z]:/.test(p) || !/\s/.test(p.split(/[\\/]/).pop()!) || FILE_EXT.test(p);
+const pathOk = (p: string) => !/^[A-Za-z]:/.test(p) || !/\s/.test(baseName(p)) || FILE_EXT.test(p);
 const pathChips = (L: Lib, acts?: ChipActs) => {
   class Chip extends L.WidgetType {
     declare abs: string;
@@ -657,7 +657,7 @@ const atFiles = (L: Lib) => L.EditorState.languageData.of(() => atData);
 export const projectRel = (abs: string, root = projectOf(S.pid)?.path) => relIn(abs, root);
 
 export function fileCard(abs: string, { size, pic = '', note = '' }: { size?: number | null; pic?: string; note?: string }) {
-  const name = abs.split(/[\\/]/).pop(), a = esc(abs);
+  const name = baseName(abs), a = esc(abs);
   const open = SAFE_OPEN.test(abs) ? `<button class="outline" data-card="open" data-abs="${a}">open with default app</button>` : '';
   return `<div class="tx-view fcard">${pic}<p><b>${esc(name)}</b> <span class="dim">${esc([size != null && sizeOf(size), note].filter(Boolean).join(' · '))}</span></p><p class="dim" data-tip-mono data-tip-cut title="${a}">${a}</p><div class="fc-btns">${open}<button class="outline" data-card="show" data-abs="${a}">show in Explorer</button></div></div>`;
 }
@@ -933,7 +933,7 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
     });
     return saving;
   }
-  const name = () => file.split(/[\\/]/).pop()!;
+  const name = () => baseName(file);
   const barOffs = barParts($('.tx-extra'), name(), absNow);
   const mark = () => document.querySelector(`.tab[data-tab="${tab.id}"]`)?.toggleAttribute('data-dirty', dirty && pref('tabdirty:on'));
   function goLine(n: number) {

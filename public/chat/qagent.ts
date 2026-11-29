@@ -316,7 +316,7 @@ if (SOLO === 'qagent') {
   onPref('qagent:new', paint);
   barMenu('#winbar', 'qagent', { at: () => 'qagent' });
   onAgents(() => placeQuickAgent());
-  addEventListener('storage', (e) => e.key === 'mind.qagent:want' && wanted() && placeQuickAgent());
+  store.watch('qagent:want', () => wanted() && placeQuickAgent());
 } else if (WIN === 1) {
   if (!OWN) make();
   import('../app/float.ts').then((f) => {
@@ -328,5 +328,5 @@ if (SOLO === 'qagent') {
   onHeld(() => page.layout());
   on('qasettings', () => (window.amethyst?.showWindow?.(undefined, true), openPref()));
   on('qamove', (m) => page.chatTo(String(m.id), m.to, m.how as typeof GO));
-  addEventListener('storage', (e) => e.key === 'mind.qagent' && page.layout());
+  store.watch('qagent', () => page.layout());
 }

@@ -9,16 +9,17 @@ import { dockProjects, pjHidden, setDockOrder, setPjHidden } from './pjhide.ts';
 import { setMode } from './modes.ts';
 import { level as tabsLevel } from './groups.ts';
 import { dropExt, openExternal, openInTab, sync } from './tabs.ts';
-import { $, amKey, setSave, showErr, store } from '../base/util.ts';
+import { $, amKey, setSave, showErr, store, baseName, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { refuse } from '../base/notify.ts';
 import { clearSearch, lastWorkspace, ordered, reload } from './views.ts';
 import { announce, WIN } from '../base/windows.ts';
 import type { Project, Tab, WorkspaceEntry } from '../base/types.ts';
+import { plural } from '../base/words.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
-const under = (parent: string, name: string) => parent.replace(/[\\/]+$/, '') + (parent.includes('\\') ? '\\' : '/') + name.replace(/[\\/:*?"<>|]/g, ' ').trim();
+const under = (parent: string, name: string) => joinPath(parent, name.replace(/[\\/:*?"<>|]/g, ' ').trim());
 const dirKey = (p: string) => String(p || '').trim().replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 
 async function leaveLevel() {
@@ -149,7 +150,7 @@ export async function openFiles(paths: string[], opts?: Parameters<typeof openEx
 export async function moveExt(t: Tab) {
   const live = S.projects.filter((p) => !p.missing);
   if (!live.length) return setSave('no project in this workspace yet');
-  const name = t.abs!.split(/[\\/]/).pop();
+  const name = baseName(t.abs!);
   const to = await ask({ title: `move “${name}”`, text: 'It leaves its folder and lands at the top of the project.', choices: live.map((p) => ({ label: p.name, value: p.id })) });
   if (!to) return;
   try {
@@ -168,7 +169,7 @@ export async function moveWsThoughts() {
   const list = (S.roots[0]?.thoughts || []).filter((t) => !t.file);
   const live = S.projects.filter((p) => !p.missing);
   if (!list.length || !live.length) return;
-  const to = await ask({ title: `move ${list.length} file${list.length === 1 ? '' : 's'}`, text: 'Into which project? They land at its top, with the unsorted files. The originals go to the workspace archive.', choices: live.map((p) => ({ label: p.name, value: p.id })) });
+  const to = await ask({ title: `move ${plural(list.length, 'file')}`, text: 'Into which project? They land at its top, with the unsorted files. The originals go to the workspace archive.', choices: live.map((p) => ({ label: p.name, value: p.id })) });
   if (!to) return;
   try {
     for (const t of list) {
@@ -176,7 +177,7 @@ export async function moveWsThoughts() {
       await api('POST', '/api/file', { dir: '', title: t.title, content, kind: t.board ? 'board' : undefined }, to);
       await api('POST', '/api/archive', { path: t.path }, '');
     }
-    setSave(`moved ${list.length} file${list.length === 1 ? '' : 's'} into ${projectOf(to)?.name}`);
+    setSave(`moved ${plural(list.length, 'file')} into ${projectOf(to)?.name}`);
   } catch (e) {
     showErr(e);
   }
@@ -303,7 +304,7 @@ export function workspaceMenu(id: string, x: number, y: number, again = false) {
       if (name?.trim()) put(S.workspaces.map((v) => (v.id === id ? { ...v, name: name.trim() } : v)));
     }
     if (d.wm === 'remove') {
-      if (w.home && w.projects.length) return refuse(b, { title: `“${w.name}” still holds ${w.projects.length} project${w.projects.length === 1 ? '' : 's'}`, line: 'move them into another workspace first' });
+      if (w.home && w.projects.length) return refuse(b, { title: `“${w.name}” still holds ${plural(w.projects.length, 'project')}`, line: 'move them into another workspace first' });
       if (await ask({ title: 'remove workspace', text: w.home ? `Take “${w.name}” off the list? Nothing is deleted.` : `Take “${w.name}” off the list? Nothing is deleted: its folder and its projects stay at ${w.path}, and opening that folder as a workspace brings it back.`, confirm: true })) put(S.workspaces.filter((v) => v.id !== id));
     }
   });
@@ -319,7 +320,7 @@ async function workspacesMenu() {
   }
   const r = btn.getBoundingClientRect(), opened = store.get('wsOpened', {});
   const row = (w: WorkspaceEntry) => {
-    const n = w.projects.length, tip = w.missing ? `${w.name}\nThe folder is not there: ${w.path}` : `${w.name}\nGoes to ${w.name}: ${n} project${n === 1 ? '' : 's'}, in ${w.path}.`;
+    const n = w.projects.length, tip = w.missing ? `${w.name}\nThe folder is not there: ${w.path}` : `${w.name}\nGoes to ${w.name}: ${plural(n, 'project')}, in ${w.path}.`;
     return `<button class="mi pick chk tb-row ws-mi${w.id === S.wid ? ' on' : ''}"${w.missing ? ' aria-disabled="true"' : ''} data-shut data-wsm="${esc(w.id)}" title="${esc(tip)}" data-tip-mono style="--wc:${esc(wsColor({ color: w.color as string | null }))}"><i class="tb-ic">${ICONS.workspaces}</i><span class="nm">${esc(w.name)}</span></button>`;
   };
   const html = menuHead(ICONS.workspaces, 'all workspaces') + bands({ actions: miRow('data-wsm-all', ICONS.workspaces, 'show every workspace', 'click', 'Shows every workspace you have, the same as a click on the button.'), pick: ['workspace', `<div class="ws-ml">${ordered(all, (w) => opened[w.id]).map(row).join('')}</div>`] });

@@ -1,6 +1,6 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, showErr } from '../base/util.ts';
+import { ago, CHATS, showErr, folderName, shortAgent } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { notify, tell } from '../base/notify.ts';
@@ -13,6 +13,7 @@ import { COUNT, countDetails } from '../app/count-words.ts';
 import { reloadAll } from '../app/views.ts';
 import type { WorkspaceEntry } from '../base/types.ts';
 import { tourDue } from './tutorial.ts';
+import { andList, plural } from '../base/words.ts';
 
 type Agent = { id: string; name: string; version: string | null; hint: string };
 type Found = { path: string; agents: string[]; last: number };
@@ -61,11 +62,11 @@ function agentRows() {
   const last = chatsOn().length === 1;
   return agents
     .map((a) => {
-      const [m, c] = MARK[a.id] || ['•', ''], name = a.name.replace(/ Agent$/, ''), can = Object.hasOwn(MARK, a.id), on = !can || chatOn(a.id), lock = can && on && last;
+      const [m, c] = MARK[a.id] || ['•', ''], name = shortAgent(a.name), can = Object.hasOwn(MARK, a.id), on = !can || chatOn(a.id), lock = can && on && last;
       const tip = lock ? `${name}: in use\nAt least one agent stays on.` : on ? `${name}: in use\n${name} shows in every new agent menu, tile and picker. Click to hide it from all of them.` : `${name}: off\n${name} is hidden from every new agent menu, tile and picker. Click to use it ${a.version ? 'again' : 'once it is installed'}.`;
       const sw = can ? `<button class="wl-sw${on ? ' on' : ''}" data-wl-agent="${esc(a.id)}" role="switch" aria-checked="${on}" aria-label="use ${esc(name)}" title="${esc(tip)}" data-tip-icon="agent"${lock ? ' aria-disabled="true"' : ''}></button>` : '<span></span>';
       const st = a.version ? `<span class="wl-ok">✓ found${a.id === 'claude' ? '' : ' · ' + esc(a.version)}</span>` : '<span class="wl-dim">not found</span>';
-      return `<div class="wl-ag${on ? '' : ' wl-off'}">${sw}<span class="wl-an"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(a.name.replace(/ Agent$/, ''))}</span><span class="wl-hint">${a.version ? '' : esc(needs(a.hint))}</span>${st}</div>`;
+      return `<div class="wl-ag${on ? '' : ' wl-off'}">${sw}<span class="wl-an"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(shortAgent(a.name))}</span><span class="wl-hint">${a.version ? '' : esc(needs(a.hint))}</span>${st}</div>`;
     })
     .join('');
 }
@@ -81,8 +82,6 @@ const placeOf = (path: string) => {
 };
 const placeName = (key: string) => placeAt(key)?.name || 'no workspace yet';
 const tickedPaths = () => (projects || []).map((p) => p.path).filter((p) => ticked.has(p));
-const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 function startSays() {
   const paths = tickedPaths(), by = new Map<string, number>();
@@ -161,7 +160,7 @@ async function newDraft(over: Element | null, old?: Place): Promise<Place | null
       return old;
     }
     if (!wrong) {
-      const d: Place = { key: `draft:${++draftN}`, name: r.name.trim() || r.path.split(/[\\/]/).filter(Boolean).pop() || 'Workspace', path: r.path, draft: true };
+      const d: Place = { key: `draft:${++draftN}`, name: r.name.trim() || folderName(r.path) || 'Workspace', path: r.path, draft: true };
       drafts.push(d);
       return d;
     }

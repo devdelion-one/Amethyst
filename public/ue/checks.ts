@@ -2,7 +2,7 @@ import { addChecker, checksChanged } from '../base/checkers.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { quietly, setSave } from '../base/util.ts';
+import { quietly, setSave, baseName } from '../base/util.ts';
 import { checkUnreal, lex, rpcDefs, rpcs } from './check.ts';
 import type { Known as Names, Parent, Rpc } from './check.ts';
 import { bare, receiver } from './members.ts';
@@ -536,12 +536,11 @@ function aboutAsk(q: Record<string, unknown>) {
   return r;
 }
 
-const fileOf = (abs: string) => abs.split(/[\\/]/).pop() || abs;
 const KIND: Record<string, string> = { fn: 'function', var: 'property', value: 'value', type: 'type', class: 'class', struct: 'struct', enum: 'enum', union: 'union', macro: 'macro' };
 
 function shownCard(c: Card) {
   const who = c.owner ? `${c.owner}::${c.name}` : c.name;
-  return { title: `${who}, ${KIND[c.kind] || c.kind} in ${fileOf(c.abs)}:${c.line}`, code: c.decl, text: c.comment };
+  return { title: `${who}, ${KIND[c.kind] || c.kind} in ${baseName(c.abs) || c.abs}:${c.line}`, code: c.decl, text: c.comment };
 }
 
 async function nameCard(doc: string, from: number, name: string) {

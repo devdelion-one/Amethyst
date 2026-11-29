@@ -1,4 +1,4 @@
-import { ago } from '../base/util.ts';
+import { agoLong } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { countMore, countNow, countTog, hasCount, setCount } from './count.ts';
 import { licenseNow } from './license.ts';
@@ -14,11 +14,6 @@ const DOCS_URL = `${SOURCE_URL}/blob/main/docs`;
 const LICENSE_URL = 'https://amethyst.run/license';
 
 const at = (key: string, o: Partial<At> = {}): At => ({ key, place: 'g-none', on: () => true, ...o });
-const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-const since = (ms: number) => {
-  const m = Math.floor((Date.now() - ms) / 60e3);
-  return m < 1 ? 'just now' : m < 60 ? `${n(m, 'minute', 'minutes')} ago` : m < 24 * 60 ? `${n(Math.floor(m / 60), 'hour', 'hours')} ago` : ago(ms);
-};
 
 const LOOK_ON = 'Amethyst looks for updates when it opens, at noon and when you open Settings.', LOOK_OFF = 'Amethyst looks for updates only when you click check.';
 const lookRow = (): Row => ({
@@ -26,7 +21,7 @@ const lookRow = (): Row => ({
   own: { label: 'Look for updates by itself', desc: 'You can always look now with the button on the card.', find: `check for updates ${LOOK_ON} ${LOOK_OFF}` },
   at: [at('u:look', { on: () => upNow().look, set: (v) => setUp({ look: v }), def: true })],
   state: () => (upNow().look ? LOOK_ON : LOOK_OFF), alt: () => (upNow().look ? LOOK_OFF : LOOK_ON),
-  note: () => (upNow().checked ? `Last checked ${since(upNow().checked)}.` : ''),
+  note: () => (upNow().checked ? `Last checked ${agoLong(upNow().checked)}.` : ''),
   ctl: () => {
     const s = upNow();
     return s.status === 'ready' ? `<button class="chip" data-update="check" title="${esc(`Look again\nLooks for a newer version than Amethyst ${s.next}. If there is one, it downloads in its place.`)}"${s.looking ? ' disabled' : ''}>${s.looking ? 'looking…' : 'look again'}</button>` : '';

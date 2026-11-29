@@ -34,6 +34,7 @@ import { esc } from '../base/text.ts';
 import { forgetAm } from '../base/windows.ts';
 import { foldAll, layout, render, sidePlace, sideShown } from './views.ts';
 import { sets, showSet } from '../decks/deck.ts';
+import { andList, upFirst, two } from '../base/words.ts';
 
 const label = (el: HTMLElement, text: string) => (el.innerHTML = `${gem('timer')}${esc(text)}`);
 $('#tree-fold').addEventListener('click', () => foldAll(!$('#tree-fold').dataset.unfold));
@@ -278,7 +279,6 @@ export function basicPins(basics: boolean) {
 export const togglePin = (k: string) => setPinned(pinned().includes(k) ? pinned().filter((x) => x !== k) : [...pinned(), k]);
 export const quickKinds = () => quickOrder().map((k) => [k, MAKE[k][1], pinned().includes(k), MAKE[k][3]]);
 const drag = (k: string) => (MAKE[k][5] ? `draggable="true" data-drag="new:${MAKE[k][5]}"` : '');
-const upFirst = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 const pinSay = (k: string) => PREFS['quick:pins'].tips?.[k] || upFirst(MAKE[k][2]) + '.';
 const rowTip = (k: string) => ` title="${esc(`New ${MAKE[k][1]}\n${pinSay(k)}`)}"`;
 const tip = (k: string) => `New ${MAKE[k][1]}\n${pinSay(k)}`;
@@ -484,7 +484,6 @@ export const stepsChanged = () => store.get('timer:steps', STEPS).join() !== STE
 export const resetSteps = () => store.del('timer:steps');
 const stepText = (ms: number) => {
   const s = Math.ceil(ms / 1e3), h = Math.floor(s / 3600), d = Math.floor(h / 24);
-  const two = (n: number) => String(n).padStart(2, '0');
   return d ? `${d}d ${h % 24}h` : h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
 };
 
@@ -584,7 +583,7 @@ const DOCK = ['windows', 'hitch', 'sep', 'timer', 'clips', 'forget', 'sep', 'usa
 const DOCK_WORDS: Record<string, string> = { hitch: 'freeze log', forget: "don't forget", windows: 'minimized windows', keys: 'keys help' };
 const dockOrderWords = () => {
   const w = DOCK.filter((k) => k !== 'sep').map((k) => DOCK_WORDS[k] || k);
-  return `Puts the dock back as ${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}${DOCK.includes('sep') ? ', with lines between the groups' : ''}.`;
+  return `Puts the dock back as ${andList(w)}${DOCK.includes('sep') ? ', with lines between the groups' : ''}.`;
 };
 function updateBySettings() {
   const kept = store.get('dock:order', null);
@@ -648,7 +647,7 @@ const turned = (r: MutationRecord) => {
 };
 new MutationObserver((rs) => rs.some(turned) && paintSeps())
   .observe(dock, { childList: true, attributes: true, attributeFilter: ['hidden', 'class'], attributeOldValue: true, subtree: true });
-addEventListener('storage', (e) => e.key === 'mind.dock:order' && orderDock());
+store.watch('dock:order', () => orderDock());
 sortable(dock, { item: '[data-dk]:not([hidden], .off, .lone)', drop: keepDock });
 const DOCK_KEY: Record<string, string> = { usage: 'bar:off:usage', timer: 'bar:off:timer', windows: 'bar:off:windows', update: 'bar:off:update', hitch: 'bar:off:hitch', clips: 'bar:off:clips', forget: 'forget:on' };
 const dockSeq = () => tools().map((t) => DOCK_KEY[t.dataset.dk!]).filter(Boolean);
@@ -703,4 +702,4 @@ export function useTheme(name: string) {
   if (S.open) renderEditorMeta();
   render();
 }
-addEventListener('storage', (e) => e.key === 'mind.theme3' && e.newValue && useTheme(e.newValue));
+store.watch('theme3', (raw) => raw && useTheme(raw));

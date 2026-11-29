@@ -1,6 +1,7 @@
 import { setPref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { acts, changed, D, fold, frameText, stopped } from './state.ts';
+import { plural } from '../base/words.ts';
 
 export type Card = { key: string; line: number; dom: () => HTMLElement };
 
@@ -66,7 +67,7 @@ export function cardFor(abs: string): Card | null {
     card = ['warn', PAUSE, 'Stopped at a __debugbreak()', code, btn('go', 'continue', 'primary') + common, ask('a __debugbreak() was hit')];
   } else {
     const n = st.mine;
-    card = ['quiet', PAUSE, 'Paused in engine code', `<p>${n} engine frame${n === 1 ? '' : 's'} above your code.</p>`, btn('mine', 'go to your code', 'primary') + btn('copy', 'copy the stack'), ask('paused')];
+    card = ['quiet', PAUSE, 'Paused in engine code', `<p>${plural(n, 'engine frame')} above your code.</p>`, btn('mine', 'go to your code', 'primary') + btn('copy', 'copy the stack'), ask('paused')];
   }
   const [cls, icon, title, body, buttons, text] = card;
   return { key, line: w.line, dom: () => build(key, cls, icon, title, body, buttons, text) };

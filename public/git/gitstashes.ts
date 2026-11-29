@@ -1,11 +1,11 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import { store } from '../base/util.ts';
+import { store, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { G, gitRow, panel, gapi, doing, post, say, draw } from './gitstate.ts';
-import { openChange, fileRows, since } from './gitviews.ts';
+import { openChange, fileRows } from './gitviews.ts';
 
 type Stash = { id: string; sha: string; name: string; on: string; kept: string; at: number };
 type Kept = { path: string; x: string; from?: string; a: string | null; b: string };
@@ -35,7 +35,7 @@ async function fetchList(sig: string) {
 
 const row = (s: Stash) => {
   const open = T.open === s.sha, files = open ? T.files.get(s.sha) : null;
-  return `<div class="sc-st${open ? ' on' : ''}" data-gst="${esc(s.sha)}"><span class="cv">${open ? '▾' : '▸'}</span><span class="nm">${esc(labelOf(s))}</span><span class="dir">${esc(s.on)}</span><span class="sc-age">${esc(since(s.at))}</span><button type="button" class="sc-b sc-dots" data-gstm="${esc(s.sha)}" aria-label="more for this stash">⋯</button></div>` + (open ? `<div class="sc-stf">${files ? (files.length ? fileRows(files) : '<p class="dim sc-more">no files</p>') : '<p class="dim sc-more">…</p>'}</div>` : '');
+  return `<div class="sc-st${open ? ' on' : ''}" data-gst="${esc(s.sha)}"><span class="cv">${open ? '▾' : '▸'}</span><span class="nm">${esc(labelOf(s))}</span><span class="dir">${esc(s.on)}</span><span class="sc-age">${esc(agoShort(s.at, true))}</span><button type="button" class="sc-b sc-dots" data-gstm="${esc(s.sha)}" aria-label="more for this stash">⋯</button></div>` + (open ? `<div class="sc-stf">${files ? (files.length ? fileRows(files) : '<p class="dim sc-more">no files</p>') : '<p class="dim sc-more">…</p>'}</div>` : '');
 };
 
 export function drawStashes(setHtml: (el: Element, html: string) => void) {

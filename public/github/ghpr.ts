@@ -4,10 +4,10 @@ import { markdown } from '../base/markdown.ts';
 import { page } from '../base/page.ts';
 import { onPref } from '../base/prefs.ts';
 import { writerBody, writerName, writerTip, writerUnder } from '../base/writer.ts';
-import { setSave, showErr } from '../base/util.ts';
+import { setSave, showErr, agoShort, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
-import { ghapi, ago, checkMark, reviewMark, link } from './ghbase.ts';
+import { ghapi, checkMark, reviewMark, link } from './ghbase.ts';
 
 type Pr = any;
 const WAYS: Record<string, [string, string]> = {
@@ -15,13 +15,12 @@ const WAYS: Record<string, [string, string]> = {
   merge: ['merge', 'with a merge commit, every commit kept'],
   rebase: ['rebase and merge', 'each commit put on top, no merge commit'],
 };
-const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const md = (s: string) => (s.trim() ? markdown(s) : '<p class="dim">no description</p>');
 
 type Waiting = { path: string; line: number; side: 'old' | 'new'; body: string };
 const waiting = new Map<number, Waiting[]>(), redraws = new Map<number, () => void>();
 const waitHtml = (body: string) => `<p class="gh-who"><b>you</b> · waits for your review</p><div class="md">${md(body)}</div>`;
-const threadHtml = (t: any) => `<div class="gh-thread${t.resolved ? ' done' : ''}">${t.comments.map((c: any) => `<p class="gh-who"><b>${esc(c.who)}</b> <span class="dim">${ago(c.at)}</span></p><div class="md">${md(c.body)}</div>`).join('')}${t.resolved ? '<p class="dim">resolved</p>' : ''}</div>`;
+const threadHtml = (t: any) => `<div class="gh-thread${t.resolved ? ' done' : ''}">${t.comments.map((c: any) => `<p class="gh-who"><b>${esc(c.who)}</b> <span class="dim">${agoShort(c.at)}</span></p><div class="md">${md(c.body)}</div>`).join('')}${t.resolved ? '<p class="dim">resolved</p>' : ''}</div>`;
 
 async function openFile(n: number, f: { path: string; x: string; from?: string }, p?: Pr) {
   try {
@@ -45,12 +44,12 @@ async function openFile(n: number, f: { path: string; x: string; from?: string }
 }
 
 function talkRow(t: any) {
-  const who = `<b>${esc(t.who)}</b> <span class="dim">${ago(t.at) === 'now' ? 'just now' : ago(t.at) + ' ago'}</span>`;
+  const who = `<b>${esc(t.who)}</b> <span class="dim">${agoShort(t.at) === 'now' ? 'just now' : agoShort(t.at) + ' ago'}</span>`;
   if (t.kind === 'review') return `<div class="gh-talk rv ${t.state === 'approved' ? 'ok' : t.state === 'asked for changes' ? 'warn' : ''}"><p class="gh-who">${who} · ${esc(t.state)}</p>${t.body ? `<div class="md">${md(t.body)}</div>` : ''}</div>`;
   if (t.kind === 'line') {
-    const replies = (t.replies || []).map((r: any) => `<div class="gh-reply"><p class="gh-who"><b>${esc(r.who)}</b> <span class="dim">${ago(r.at)}</span></p><div class="md">${md(r.body)}</div></div>`).join('');
+    const replies = (t.replies || []).map((r: any) => `<div class="gh-reply"><p class="gh-who"><b>${esc(r.who)}</b> <span class="dim">${agoShort(r.at)}</span></p><div class="md">${md(r.body)}</div></div>`).join('');
     const acts = t.thread ? `<div class="gh-mrow">${t.id ? `<button class="sc-b" data-ghreply="${t.id}">reply…</button>` : ''}<button class="sc-b" data-ghresolve="${esc(t.thread)}" data-undo="${t.resolved ? 1 : ''}">${t.resolved ? 'open again' : 'resolve'}</button></div>` : '';
-    return `<div class="gh-talk line${t.resolved ? ' done' : ''}"><p class="gh-who">${who} · on <button class="gh-at" data-ghfile="${esc(t.path)}">${esc(nameOf(t.path))}${t.line ? ':' + t.line : ''}</button>${t.resolved ? ' · resolved' : ''}</p>${t.hunk ? `<pre class="gh-hunk">${esc(t.hunk)}</pre>` : ''}<div class="md">${md(t.body)}</div>${replies}${acts}</div>`;
+    return `<div class="gh-talk line${t.resolved ? ' done' : ''}"><p class="gh-who">${who} · on <button class="gh-at" data-ghfile="${esc(t.path)}">${esc(baseName(t.path))}${t.line ? ':' + t.line : ''}</button>${t.resolved ? ' · resolved' : ''}</p>${t.hunk ? `<pre class="gh-hunk">${esc(t.hunk)}</pre>` : ''}<div class="md">${md(t.body)}</div>${replies}${acts}</div>`;
   }
   return `<div class="gh-talk"><p class="gh-who">${who}</p><div class="md">${md(t.body)}</div></div>`;
 }
@@ -78,7 +77,7 @@ export function openPr(n: number) {
     const logHtml = (lines: string[] | null) => `<div class="gh-log">${lines ? `<pre>${esc(lines.join('\n'))}</pre><div class="gh-mrow"><button class="outline" data-ghp="log-chat">→ chat</button><button data-ghp="rerun">run it again</button></div>` : '<p class="dim">reading the log…</p>'}</div>`;
     const draw = () => {
       const seen = p.viewed || {}, nseen = (files || []).filter((f) => seen[f.path]).length;
-      const filesHtml = files ? (files.length ? files.map((f) => `<div class="gh-frow${seen[f.path] ? ' seen' : ''}"><input type="checkbox" data-ghview="${esc(f.path)}" ${seen[f.path] ? 'checked' : ''} title="Viewed&#10;Marks this file viewed. It is kept on GitHub, as on the website."><button class="gv-f" data-ghfile="${esc(f.path)}"><span class="sc-x x-${f.x}">${f.x}</span><span class="nm">${esc(nameOf(f.path))}</span><span class="dir">${esc(f.path.slice(0, Math.max(0, f.path.lastIndexOf('/'))))}</span>${(p.threads || []).some((t: any) => t.path === f.path && !t.resolved) ? '<span class="gh-tc" title="Open comments&#10;This file has review comments that aren\'t resolved yet.">●</span>' : ''}</button></div>`).join('') : '<p class="dim">no files</p>') : '<p class="dim">…</p>';
+      const filesHtml = files ? (files.length ? files.map((f) => `<div class="gh-frow${seen[f.path] ? ' seen' : ''}"><input type="checkbox" data-ghview="${esc(f.path)}" ${seen[f.path] ? 'checked' : ''} title="Viewed&#10;Marks this file viewed. It is kept on GitHub, as on the website."><button class="gv-f" data-ghfile="${esc(f.path)}"><span class="sc-x x-${f.x}">${f.x}</span><span class="nm">${esc(baseName(f.path))}</span><span class="dir">${esc(f.path.slice(0, Math.max(0, f.path.lastIndexOf('/'))))}</span>${(p.threads || []).some((t: any) => t.path === f.path && !t.resolved) ? '<span class="gh-tc" title="Open comments&#10;This file has review comments that aren\'t resolved yet.">●</span>' : ''}</button></div>`).join('') : '<p class="dim">no files</p>') : '<p class="dim">…</p>';
       const checks = p.checks.length ? p.checks.map((c: any, i: number) => `<div class="gh-chk">${checkMark(c.state === 'skip' ? '' : c.state)}<span class="nm">${esc(c.name)}</span><span class="dir">${esc(c.workflow)}</span><span class="grow"></span>${c.state === 'fail' && /\/actions\/runs\//.test(c.url) ? `<button class="sc-b" data-ghlog="${i}">why it failed</button>` : ''}${c.url ? link(c.url, 'log ↗') : ''}</div>${logs.has(i) && (c.state === 'fail' || !logs.delete(i)) ? logHtml(logs.get(i)!) : ''}`).join('') : '<p class="dim">no checks</p>';
       const pend = waiting.get(n) || [];
       const people = `<div class="gh-ppl"><span class="dim">reviewers</span> ${p.asked.length ? esc(p.asked.join(', ')) : '<span class="dim">none asked</span>'}${p.state === 'open' ? ' <button class="sc-b" data-ghp="ask-review">+ ask…</button>' : ''} <span class="dim">· labels</span> ${p.labels.length ? p.labels.map((l: string) => `<span class="gv-ref">${esc(l)}</span>`).join(' ') : '<span class="dim">none</span>'}${p.state === 'open' ? ' <button class="sc-b" data-ghp="label">+ label…</button>' : ''}</div>`;
@@ -91,7 +90,7 @@ export function openPr(n: number) {
         <div class="md gh-body">${md(p.body)}</div>
         <div class="gv-sec"><span class="gv-h">checks</span></div><div class="gh-checks">${checks}</div>
         <div class="gv-sec"><span class="gv-h">files, against where it began</span>${files?.length ? `<span class="gh-nv">${nseen} of ${files.length} viewed</span>` : ''}</div><div class="gv-files">${filesHtml}</div>
-        <div class="gv-sec"><span class="gv-h">commits</span></div><div>${p.commits.map((c: any) => `<div class="gv-c"><span class="gv-sh">${esc(c.short)}</span><span class="nm">${esc(c.subject)}</span><span class="dir">${esc(c.author)} · ${ago(c.at)}</span></div>`).join('')}</div>
+        <div class="gv-sec"><span class="gv-h">commits</span></div><div>${p.commits.map((c: any) => `<div class="gv-c"><span class="gv-sh">${esc(c.short)}</span><span class="nm">${esc(c.subject)}</span><span class="dir">${esc(c.author)} · ${agoShort(c.at)}</span></div>`).join('')}</div>
         <div class="gv-sec"><span class="gv-h">conversation</span></div><div class="gh-talks">${p.talk.map(talkRow).join('') || '<p class="dim">nothing said yet</p>'}</div>
         ${p.state === 'open' ? `<div class="gh-say">${pend.length ? `<p class="gh-pend"><b>${plural(pend.length, 'line comment')}</b> ${pend.length === 1 ? 'waits' : 'wait'}: ${pend.length === 1 ? 'it goes' : 'they go'} with your review (comment, approve or ask for changes). <button class="sc-b" data-ghp="drop">drop ${pend.length === 1 ? 'it' : 'them'}</button></p>` : ''}<textarea class="gh-text" rows="3" placeholder="a comment, or what a review says"></textarea><div class="gh-mrow"><button class="outline" data-ghp="comment">comment</button><span class="grow"></span>${canReview ? `<button class="outline" data-ghp="changes">ask for changes</button><button class="primary" data-ghp="approve">approve</button>` : ''}${p.mine && p.draft ? '<button class="outline" data-ghp="ready">ready for review</button>' : ''}${p.mine ? '<button data-ghp="close">close</button>' : ''}</div></div>` : ''}`;
     };

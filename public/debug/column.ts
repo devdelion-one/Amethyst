@@ -5,12 +5,13 @@ import { gem } from '../base/kinds.ts';
 import { projectOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, pref, PREFS, setPref } from '../base/prefs.ts';
-import { $, showErr, store } from '../base/util.ts';
+import { $, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { mrow } from './menu.ts';
 import { acts, call, changed, D, fold, frameText, live, loadFrames, onDebug, running, stopped } from './state.ts';
 import type { Bp, Frame, Var } from './state.ts';
+import { upFirst, plural } from '../base/words.ts';
 
 const svg = (d: string, fill = false) => `<svg viewBox="0 0 16 16" aria-hidden="true">${fill ? d : `<g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</g>`}</svg>`;
 export const I = {
@@ -123,7 +124,7 @@ function stateLine(): { color: string; html: string } {
     const crash = kind === 'crash' || kind === 'check';
     const head = kind === 'crash' ? 'crashed' : kind === 'check' ? 'check() failed' : kind === 'ensure' ? 'ensure() failed' : st?.kind === 'data' ? 'changed' : 'stopped';
     const why = kind === 'crash' ? st?.exception?.text || st?.text || '' : kind ? '' : st?.kind === 'data' && st.change ? `${st.change.name}: ${st.change.old || '?'} → ${st.change.now || '?'}` : st?.reason === 'breakpoint' ? 'at a breakpoint' : st?.reason === 'step' ? 'after a step' : st?.reason === 'cursor' ? 'ran to the cursor' : st?.reason === 'goto' && w ? `moved to line ${w.line}` : st?.reason === 'pause' ? 'paused' : st?.text || st?.reason || '';
-    const at = w ? `${why ? ' · ' : ''}${w.file ? w.file.split(/[\\/]/).pop() + (st?.reason === 'goto' ? '' : ':' + w.line) : w.name}` : '';
+    const at = w ? `${why ? ' · ' : ''}${w.file ? baseName(w.file) + (st?.reason === 'goto' ? '' : ':' + w.line) : w.name}` : '';
     return { color: crash ? 'var(--danger)' : 'var(--warn)', html: `<b>${head}</b><span class="t">${esc(why + at)}</span>${by}` };
   }
   const e = x.ended;
@@ -162,7 +163,7 @@ function frameRows(): string {
       }
     }
     const f = D.frames[i];
-    const where = f.file ? `${f.file.split(/[\\/]/).pop()}:${f.line}` : f.module;
+    const where = f.file ? `${baseName(f.file)}:${f.line}` : f.module;
     if (f.bp) {
       out.push(`<div class="fr bpf${i === D.frame ? ' on' : ''}" data-d="frame" data-i="${i}"><span class="fa">${i === 0 ? I.frame : ''}</span><span class="fn2"><span class="bpi">${I.blueprint}</span><span class="bpn">${esc(f.name)}</span></span><span class="wh">${esc(f.object || '')}</span></div>`);
       i++;
@@ -308,10 +309,10 @@ function bpRows(): string {
   const rows = list.map((b: Bp, i) => {
     const l = b.live, st = b.off ? 'off' : live() && l ? (l.verified ? '' : l.pending ? 'pend' : 'fail') : live() ? 'pend' : '';
     const name = b.file.split('/').pop();
-    const facts = [l?.hits ? `${l.hits} hit${l.hits === 1 ? '' : 's'}` : '', b.by === 'agent' ? 'agent' : ''].filter(Boolean);
+    const facts = [l?.hits ? `${plural(l.hits, 'hit')}` : '', b.by === 'agent' ? 'agent' : ''].filter(Boolean);
     return `<div class="br" data-d="bp" data-i="${i}" title="${esc(`${b.abs}:${b.line}\n${l?.why ? `It can't stop here: ${l.why}.` : 'Click to go to the line.'}`)}" data-tip-mono><span class="cb${b.off ? ' off' : ''}" data-d="bpoff" data-i="${i}"><svg viewBox="0 0 10 10"><path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="d2"><i class="bp${st ? ' ' + st : ''}${b.cond ? ' cond' : ''}${b.by === 'agent' ? ' agent' : ''}"></i></span><span class="loc">${esc(name || b.file)}:${b.line}${b.cond ? `<small>if ${esc(b.cond)}</small>` : ''}</span><span class="chips">${facts.map((f) => `<span class="chip${f === 'agent' ? ' ag' : ''}">${esc(f)}</span>`).join('')}<button class="x" data-d="bprm" data-i="${i}" aria-label="remove">${I.x}</button></span></div>`;
   }).join('');
-  const data = (s()?.data || []).map((d) => `<div class="br"><span></span><span class="d2"><i class="bp data"></i></span><span class="loc">when ${esc(d.expr || d.name)} changes${d.old ? `<small>last ${esc(d.old)}</small>` : ''}</span><span class="chips">${d.hits ? `<span class="chip">${d.hits} hit${d.hits === 1 ? '' : 's'}</span>` : ''}<button class="x" data-d="undata" data-n="${esc(d.expr || d.name)}" aria-label="remove">${I.x}</button></span></div>`).join('');
+  const data = (s()?.data || []).map((d) => `<div class="br"><span></span><span class="d2"><i class="bp data"></i></span><span class="loc">when ${esc(d.expr || d.name)} changes${d.old ? `<small>last ${esc(d.old)}</small>` : ''}</span><span class="chips">${d.hits ? `<span class="chip">${plural(d.hits, 'hit')}</span>` : ''}<button class="x" data-d="undata" data-n="${esc(d.expr || d.name)}" aria-label="remove">${I.x}</button></span></div>`).join('');
   return (rows || (data ? '' : `<div class="empty">none: ${bound('debugBp') ? `${esc(keyOf('debugBp'))} on a line, or click` : 'click'} left of its number</div>`)) + data + `<div class="exr"><span class="cb"><svg viewBox="0 0 10 10"><path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span>on a crash<small>always</small></span></div><div class="exr" data-d="cpp"><span class="cb${pref('debug:cpp') ? '' : ' off'}"><svg viewBox="0 0 10 10"><path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span>on C++ exceptions<small>when thrown</small></span></div><div class="exr" data-d="ensure"><span class="cb${pref('debug:ensure') ? '' : ' off'}"><svg viewBox="0 0 10 10"><path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span>on ensure()</span></div>`;
 }
 
@@ -545,7 +546,7 @@ rowIcons({ 'debug:off:over': () => I.over, 'debug:off:into': () => I.into, 'debu
 function barMenu(e: MouseEvent) {
   const off = (k: string) => isOff('debug:off', k);
   const icons: Record<string, string> = { over: I.over, into: I.into, out: I.out, stop: I.stop, restart: I.again, more: I.more };
-  const html = menuHead(I.bug, 'debug bar') + bands({ buttons: PREFS['debug:off'].items!.map(([k, l]) => topRow(!off(k), `data-k="${k}" title="${esc(l.charAt(0).toUpperCase() + l.slice(1))}&#10;${esc(PREFS['debug:off'].tips![k])}"`, icons[k], esc(l))).join('') });
+  const html = menuHead(I.bug, 'debug bar') + bands({ buttons: PREFS['debug:off'].items!.map(([k, l]) => topRow(!off(k), `data-k="${k}" title="${esc(upFirst(l))}&#10;${esc(PREFS['debug:off'].tips![k])}"`, icons[k], esc(l))).join('') });
   popMenu(e.clientX, e.clientY, html, (b) => {
     const k = b.dataset.k!, list = (pref('debug:off') as string[]) || [];
     setPref('debug:off', off(k) ? list.filter((x) => x !== k) : [...list, k]);

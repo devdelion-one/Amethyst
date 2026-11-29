@@ -26,7 +26,7 @@ import { chatsOn, isOff, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { pinOf } from '../base/agentmenu.ts';
 import { col } from '../base/theme.ts';
 import { undoer } from '../base/undo.ts';
-import { $, AM, amElse, chatTabOf, isChatTab, setSave } from '../base/util.ts';
+import { $, AM, amElse, chatTabOf, isChatTab, setSave, baseName, sepOf, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { busyNow, gem } from '../base/kinds.ts';
 import { address, freeNumber, heldElsewhere, ME, POP, refusedLately, send } from '../base/windows.ts';
@@ -34,6 +34,7 @@ import { activate, activeGroup, addEditor, allEds, putAway, allTabs, browsers, b
 import { dragGap } from '../base/split.ts';
 import type { Agent } from '../base/stream.ts';
 import type { FileDiff, Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit, Tree } from '../base/types.ts';
+import { upFirst } from '../base/words.ts';
 
 type Box = { left: number; top: number; width: number; height: number };
 type Drop = { g: TabGroup; at?: number | null; side?: string };
@@ -377,7 +378,7 @@ export function openDiff(d: FileDiff, beside = false) {
   const same = (x: FileDiff) => x.path === d.path && x.oldText === d.oldText && x.newText === d.newText;
   const hit = findTab((t) => t.type === 'diff' && diffs.has(t.id) && same(diffs.get(t.id).data));
   if (hit) return activate(hit.g, hit.t);
-  const t = { ...tab('diff'), title: `${d.path.split(/[\\/]/).pop()} · diff` };
+  const t = { ...tab('diff'), title: `${baseName(d.path)} · diff` };
   diffs.set(t.id, { data: d, el: createDiff(d, { openFile: (rel) => openInTab(rel, { beside: true }) }) });
   put(findTab((x) => x.type === 'diff')?.g || targetGroup(beside), t);
   return commit();
@@ -539,7 +540,7 @@ function newTabRecent() {
   if (S.data === recentOf && !atWs()) return recentHtml;
   recentOf = atWs() ? null : S.data;
   const recent = atWs() ? [] : [...S.thoughts.values()].sort((a, b) => b.touched - a.touched).slice(0, 16);
-  const root = (projectOf(S.pid)?.path || '').split(/[\\/]+/).filter(Boolean);
+  const home = projectOf(S.pid)?.path || '', root = home.split(/[\\/]+/).filter(Boolean), sep = sepOf(home);
   const day0 = new Date().setHours(0, 0, 0, 0), DAY = 864e5;
   const dayOf = (ms: number) => (ms >= day0 ? 'today' : ms >= day0 - DAY ? 'yesterday' : ms >= day0 - 6 * DAY ? 'earlier this week' : 'older');
   const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -550,9 +551,9 @@ function newTabRecent() {
     return `${d.toLocaleDateString([], { weekday: 'short' })} ${hm(d)}`;
   };
   const row = (t: Note, day: string) => {
-    const segs = [...root, ...(t.dir ? t.dir.split('/') : [])], near = segs.pop() || '', at = segs.length ? `${segs.join('\\')}\\` : '';
+    const segs = [...root, ...(t.dir ? t.dir.split('/') : [])], near = segs.pop() || '', at = segs.length ? `${segs.join(sep)}${sep}` : '';
     const tip = t.path.includes('/') ? ` title="${esc(`${t.path}\nWhere this file is in the project.`)}" data-tip-mono` : '';
-    return `<button class="nt-row" data-ntopen="${esc(t.path)}"${tip} style="--tc:${esc(col(t.color))}"><i class="gl">${gemOf(t)}</i><span class="tt">${esc(t.title)}</span><span class="pv"><bdi>${esc(at)}<span class="near">${esc(near)}</span>\\</bdi></span><span class="when">${when(t.touched, day)}</span></button>`;
+    return `<button class="nt-row" data-ntopen="${esc(t.path)}"${tip} style="--tc:${esc(col(t.color))}"><i class="gl">${gemOf(t)}</i><span class="tt">${esc(t.title)}</span><span class="pv"><bdi>${esc(at)}<span class="near">${esc(near)}</span>${sep}</bdi></span><span class="when">${when(t.touched, day)}</span></button>`;
   };
   const groups = new Map<string, Note[]>();
   for (const t of recent) {
@@ -592,7 +593,6 @@ function readOnly(el: HTMLElement, t: Tab, th: Note | undefined) {
   const head = `<p class="phint">click to write here</p><h1 style="--tc:${esc(col(th.color))}"><i class="gl">${gemOf(th)}</i>${esc(th.title)}</h1>`;
   el.innerHTML = head + `<img class="pboard" src="${rawUrl(th.path, th.mtime)}" alt="" draggable="false">`;
 }
-const upFirst = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 function tileTip(T: { label: string; what?: string }) {
   const m = /^a new ([^:]*)(:.*)?$/.exec(T.what || '');
   const head = m ? `New ${m[1]}\nMakes a new ${m[1]} in this group${m[2] || ''}.` : T.what ? `${upFirst(T.label)}\n${upFirst(T.what)}.` : upFirst(T.label);
@@ -764,9 +764,9 @@ async function tabAction(what: string, g: TabGroup, t: Tab) {
   if (what === 'copy') copyPath(t.path!);
 }
 export function copyPath(path: string, rel = false) {
-  const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, ''), win = !!root?.includes('\\');
+  const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, ''), win = !!root && sepOf(root) === '\\';
   const p = win ? path.split('/').join('\\') : path;
-  const text = rel || !root ? p : path ? root + (win ? '\\' : '/') + p : root;
+  const text = rel || !root ? p : path ? joinPath(root, p) : root;
   navigator.clipboard?.writeText(text).then(() => setSave('copied ' + text), () => setSave(text));
 }
 let waiting: string | null = null;

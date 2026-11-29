@@ -1,5 +1,11 @@
+import { plural } from './words.ts';
+
 export const $ = <T = any>(s: string): T => document.querySelector(s) as T;
 export const parentOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+export const baseName = (p: string): string => p.split(/[\\/]/).pop() || '';
+export const folderName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() || '';
+export const sepOf = (p: string): string => (p.includes('\\') ? '\\' : '/');
+export const joinPath = (dir: string, rel: string): string => dir.replace(/[\\/]+$/, '') + sepOf(dir) + rel;
 
 export const fileUrl = (abs: string): string => 'file:///' + abs.replace(/\\/g, '/').replace(/^\//, '').split('/').map(encodeURIComponent).join('/').replace('%3A', ':');
 
@@ -17,6 +23,21 @@ export const amKey = AM > 1 ? '@' + AM : '';
 export const amTag = AM > 1 ? `#${AM} ` : '';
 export const amElse = (a: { kind?: string; am?: number } | null | undefined): number => (a?.kind === 'chat' && (a.am || 1) !== AM ? a.am || 1 : 0);
 const parsed = new Map<string, { raw: string | null; value: any }>();
+type Watcher = { key: string | RegExp; fn: (raw: string | null, key: string) => void };
+const watchers = new Set<Watcher>();
+let watching = false;
+function onStorage(e: StorageEvent) {
+  if (!e.key?.startsWith('mind.')) return;
+  const k = e.key.slice(5);
+  for (const w of [...watchers]) {
+    if (typeof w.key === 'string' ? w.key !== k : !w.key.test(k)) continue;
+    try {
+      w.fn(e.newValue, k);
+    } catch (err) {
+      reportError(err);
+    }
+  }
+}
 export const store = {
   get(k: string, d?: any): any {
     try {
@@ -50,6 +71,12 @@ export const store = {
     try {
       localStorage.setItem('mind.' + k, v);
     } catch {}
+  },
+  watch(key: string | RegExp, fn: (raw: string | null, key: string) => void): () => void {
+    const w = { key, fn };
+    watchers.add(w);
+    if (!watching) (watching = true), addEventListener('storage', onStorage);
+    return () => void watchers.delete(w);
   },
   keys(): string[] {
     try {
@@ -219,6 +246,20 @@ export function ago(ms: number): string {
   return `${Math.round(d / 30)} months ago`;
 }
 
+export function agoLong(ms: number): string {
+  const m = Math.floor((Date.now() - ms) / 60e3);
+  return m < 1 ? 'just now' : m < 60 ? `${plural(m, 'minute')} ago` : m < 24 * 60 ? `${plural(Math.floor(m / 60), 'hour')} ago` : ago(ms);
+}
+
+export function agoShort(ms: number, months = false): string {
+  const m = Math.floor((Date.now() - ms) / 60e3);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 48 * 60) return `${Math.floor(m / 60)}h`;
+  if (!months || m < 60 * 24 * 60) return `${Math.floor(m / 1440)}d`;
+  return `${Math.floor(m / 43200)}mo`;
+}
+
 export function sinceShort(ms: number): string {
   const s = Math.floor((Date.now() - ms) / 1000);
   if (s < 45) return 'just now';
@@ -239,6 +280,7 @@ export const CHATS = [
   ['grok', 'Grok Agent', 'use your Grok CLI sign-in'],
 ];
 export const chatTabOf = (program: string | undefined): string => (program === 'codex' || program === 'antigravity' || program === 'cursor' || program === 'copilot' || program === 'grok' ? program : 'ai');
+export const shortAgent = (label: string): string => label.replace(/ Agent$/, '');
 export const agentName = (program: string | undefined): string => ({ codex: 'Codex Agent', antigravity: 'Antigravity Agent', cursor: 'Cursor Agent', copilot: 'Copilot Agent', grok: 'Grok Agent' } as Record<string, string>)[program as string] || 'Claude Agent';
 export function onSelEnd(el: HTMLElement, fn: (e: MouseEvent) => void) {
   el.addEventListener('mousedown', () => document.addEventListener('mouseup', fn, { capture: true, once: true }), true);

@@ -1,6 +1,7 @@
 import { api } from './model.ts';
 import { notify } from './notify.ts';
 import { esc } from './text.ts';
+import { baseName } from './util.ts';
 
 type AcctSetup = { id: string; dir?: string; share?: 'main' | 'all' | 'own'; running?: number; repair?: { fixed: string[]; kept: string[]; waits: string[] } | null; [k: string]: any };
 
@@ -23,7 +24,7 @@ export function repairLine(a: AcctSetup) {
   const r = a.repair;
   if (!r) return '';
   if (r.waits.length) return `merge waits for its chats to stop (${r.waits.join(', ')})`;
-  if (r.kept.length) return `kept its differing copies: ${r.kept.map((k) => k.split(/[\\/]/).pop()).join(', ')}`;
+  if (r.kept.length) return `kept its differing copies: ${r.kept.map(baseName).join(', ')}`;
   return '';
 }
 
@@ -34,7 +35,7 @@ export async function setShare(id: string, share: string) {
     share === 'own' ? 'Its own setup now, copied from the main one.' : 'Shared with main now.',
     r.busy ? `${r.busy === 1 ? '1 chat' : r.busy + ' chats'} answering switch after their turn.` : '',
     r.terms ? `${r.terms === 1 ? '1 claude terminal keeps' : r.terms + ' claude terminals keep'} the old setup until restarted.` : '',
-    d.kept.length ? `Its differing files are kept next to the main ones: ${d.kept.map((k: string) => k.split(/[\\/]/).pop()).join(', ')}.` : '',
+    d.kept.length ? `Its differing files are kept next to the main ones: ${d.kept.map(baseName).join(', ')}.` : '',
     d.waits.length ? `The merge of ${d.waits.join(', ')} finishes when its chats stop; nothing is lost.` : '',
   ].filter(Boolean);
   notify(esc(parts.join(' ')), { ms: d.kept.length || d.waits.length ? 12000 : 5000 });

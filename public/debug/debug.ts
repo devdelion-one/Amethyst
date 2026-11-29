@@ -5,7 +5,7 @@ import { api, atWs, S } from '../base/model.ts';
 import { notify, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
-import { placeKey, showErr, store } from '../base/util.ts';
+import { placeKey, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { goLineOf } from '../app/tabs.ts';
@@ -252,7 +252,7 @@ onDebug((why) => {
     const f = D.frames[D.frame];
     const typing = document.hasFocus() && !!(document.activeElement as HTMLElement | null)?.closest?.('.chat, .ch-box, .cm-chat, [data-chat], .deck, #decks');
     if (typing) {
-      const n = notify(`<b>Stopped</b> ${esc(f?.file ? `at ${f.file.split(/[\\/]/).pop()}:${f.line}` : D.session?.stop?.text || '')}`, { ms: 15000 });
+      const n = notify(`<b>Stopped</b> ${esc(f?.file ? `at ${baseName(f.file)}:${f.line}` : D.session?.stop?.text || '')}`, { ms: 15000 });
       const b = document.createElement('button');
       b.className = 'outline';
       b.textContent = 'go to it';
@@ -281,9 +281,9 @@ function placeDebug() {
 onPlace(placeDebug);
 
 if (WIN === 1) {
-  addEventListener('storage', (e) => {
-    if (e.key !== 'mind.debug:cmd' || !e.newValue) return;
-    const { k, arg, to } = JSON.parse(e.newValue) as { k: string; arg: any; to: string };
+  store.watch('debug:cmd', (raw) => {
+    if (!raw) return;
+    const { k, arg, to } = JSON.parse(raw) as { k: string; arg: any; to: string };
     if (to !== placeKey(S.wid, S.pid)) return;
     if (k === 'start') start(String(arg || 'editor'));
     else if (k === 'go') stopped() ? go() : live() ? runsAlready() : start('editor');

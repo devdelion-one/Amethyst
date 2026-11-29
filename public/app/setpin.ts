@@ -7,6 +7,7 @@ import { chatsOn, pref } from '../base/prefs.ts';
 import { selBarHtml } from '../base/quote.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
+import { andList } from '../base/words.ts';
 
 const PLACE: Record<string, [string, string]> = {
   top: ['New agent button in the dashboard', "It makes a tab in the Editor, a window in Agents, or a chat in Orchestration's list."],
@@ -29,7 +30,6 @@ const TILE: Record<string, [string, string]> = {
 const nameOf = (k: string) => chatsOn().find(([c]) => c === k)?.[1] || k;
 const differs = () => !pinSame() && new Set(PIN_PLACES.map(pinOf)).size > 1;
 const lower = (n: string) => n.replace(/^The /, 'the ');
-const list = (ns: string[]) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} and ${ns.at(-1)}` : ns[0]);
 
 function stateLine() {
   if (!differs()) {
@@ -41,7 +41,7 @@ function stateLine() {
     const k = pinOf(p);
     by.set(k, [...(by.get(k) || []), lower(PLACE[p][0])]);
   }
-  return [...by].map(([k, ns]) => `${k ? `${nameOf(k)} is pinned for` : 'Nothing is pinned for'} ${list(ns)}.`).join(' ');
+  return [...by].map(([k, ns]) => `${k ? `${nameOf(k)} is pinned for` : 'Nothing is pinned for'} ${andList(ns)}.`).join(' ');
 }
 const does = (p: string) => {
   const k = pinOf(p);

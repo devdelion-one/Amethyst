@@ -9,18 +9,18 @@ import { modelKeys, optFor, seenModels, setModelKey } from './composer.ts';
 import { ESC_KEY, FIXED_KEYS, fixedKeys, keyButton, keyChanged, resetKey } from './keys.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
+import { andList } from '../base/words.ts';
 
 type Opt = { value: string; name: string };
 
 export const KEYS_LEAD = 'Click a key, then press the new one. Esc keeps the old key and Backspace clears it. Press ? anywhere to see every key.';
 
 const AGENTS: [string, string][] = [['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['grok', 'Grok']];
-const and = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0] || '');
 const at = (key: string): At => ({ key, place: 'keys', on: () => true });
 const NO_KEY = 'No key is set.';
 const setTo = (ids: string[]) => {
   const w = ids.map(keyWords).filter(Boolean);
-  return w.length ? `Set to ${and(w)}.` : NO_KEY;
+  return w.length ? `Set to ${andList(w)}.` : NO_KEY;
 };
 
 function keyRow(ids: string | string[]): Row {

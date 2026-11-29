@@ -9,6 +9,7 @@ import { WIN } from '../base/windows.ts';
 import { licenseNow, openLicense } from './license.ts';
 import { openSettings } from './modes.ts';
 import { shows } from './tabs.ts';
+import { plural } from '../base/words.ts';
 
 interface UpState {
   status: string;
@@ -63,7 +64,7 @@ const SAY = {
   updated: (v: string) => `Amethyst is updated to ${esc(v)}`,
 };
 
-const secs = (n: number) => (n < 90 ? `${n} second${n === 1 ? '' : 's'}` : `${Math.round(n / 60)} minutes`);
+const secs = (n: number) => (n < 90 ? `${plural(n, 'second')}` : `${Math.round(n / 60)} minutes`);
 function under(s: UpState) {
   if (s.status === 'failed') return s.error!;
   if (s.status === 'ready') return s.total ? `${Math.round(s.total / MB)} MB downloaded.` : '';

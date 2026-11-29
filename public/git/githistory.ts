@@ -2,14 +2,14 @@ import { filesChanged } from '../app/actions.ts';
 import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import * as groups from '../app/groups.ts';
-import { store, track } from '../base/util.ts';
+import { store, track, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { page } from '../base/page.ts';
 import { G, gitRow, panel, gapi, doing, post, say, draw, okWhileWorking } from './gitstate.ts';
-import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, since, when } from './gitviews.ts';
+import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, when } from './gitviews.ts';
 import type { Commit } from './gitviews.ts';
 
 type Changed = { path: string; x: string; from?: string };
@@ -84,7 +84,7 @@ export function resetHist() {
 const row = (c: Commit, i: number) => {
   const files = H.files.get(c.hash), open = H.files.has(c.hash), merge = c.parents.length > 1;
   const tip = `${c.subject}\nCommit ${c.short} by ${c.author}, ${when(c.at)}.${c.pushed ? '' : ' Not pushed yet.'}${merge ? ' It is a merge.' : ''}\nClick to list its files.`;
-  return `<div class="sc-hc${H.sel.has(c.hash) ? ' sel' : ''}${open ? ' open' : ''}" data-ghc="${esc(c.hash)}" data-i="${i}" title="${esc(tip)}" data-tip-keys="=double-click:open it;=ctrl+click:pick several"><span class="sc-up">${c.pushed ? '' : '↑'}</span><span class="nm">${esc(c.subject)}</span>${refChips(c.refs.slice(0, 1))}<span class="dir">${esc(c.author.split(' ')[0])} · ${since(c.at)}</span></div>${open ? `<div class="sc-hfs" data-ghfs="${esc(c.hash)}">${files ? fileRows(files) || '<p class="dim sc-more">no files changed</p>' : '<p class="dim sc-more">…</p>'}</div>` : ''}`;
+  return `<div class="sc-hc${H.sel.has(c.hash) ? ' sel' : ''}${open ? ' open' : ''}" data-ghc="${esc(c.hash)}" data-i="${i}" title="${esc(tip)}" data-tip-keys="=double-click:open it;=ctrl+click:pick several"><span class="sc-up">${c.pushed ? '' : '↑'}</span><span class="nm">${esc(c.subject)}</span>${refChips(c.refs.slice(0, 1))}<span class="dir">${esc(c.author.split(' ')[0])} · ${agoShort(c.at, true)}</span></div>${open ? `<div class="sc-hfs" data-ghfs="${esc(c.hash)}">${files ? fileRows(files) || '<p class="dim sc-more">no files changed</p>' : '<p class="dim sc-more">…</p>'}</div>` : ''}`;
 };
 
 export function drawHist() {

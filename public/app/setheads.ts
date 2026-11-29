@@ -16,6 +16,7 @@ import { esc } from '../base/text.ts';
 import type { Agent } from '../base/stream.ts';
 import { addPart, bigPic, box, isOn, mark, pic, rowHtml, subh, tipOf } from './setstd.ts';
 import type { At, Kit, Row } from './setstd.ts';
+import { upFirst } from '../base/words.ts';
 
 export const WIN2_LEAD = 'What shows in the bar of Window 2, Window 3 and so on. Click a switch, or a button in a picture, to hide or show it.';
 export const QUICK_LEAD = 'What shows in the bar of the small windows. Click a switch, or a button in a picture, to hide or show it.';
@@ -178,7 +179,7 @@ export function quickHtml() {
   return box('small', 'Quick windows', smallRows().map(rowHtml).join(''), QUICK_CAP);
 }
 export function win2Html() {
-  return box('win2', 'Window 2, 3…', win2Rows().map(rowHtml).join(''), `${PLACES.win2[2][0].toUpperCase()}${PLACES.win2[2].slice(1)}.`);
+  return box('win2', 'Window 2, 3…', win2Rows().map(rowHtml).join(''), `${upFirst(PLACES.win2[2])}.`);
 }
 
 const orderName = (s: HTMLElement) => (s.dataset.ho ? PREFS[s.dataset.ho].label : foldLabel(s.dataset.fo!));

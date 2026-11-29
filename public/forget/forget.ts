@@ -509,7 +509,7 @@ if (POP) {
   open = true;
   const toAdd = () => ((adding = true), paint(), input.focus());
   setTheme(store.text('theme3')!);
-  addEventListener('storage', (e) => (e.key === 'mind.' + addKey() ? toAdd() : e.key === 'mind.forget:pop' ? paint() : e.key === 'mind.forget:colors' ? paintColors() : e.key === 'mind.solid' ? setSolid(e.newValue!) : e.key === 'mind.theme3' && setTheme(e.newValue!)));
+  store.watch(/^/, (raw, k) => (k === addKey() ? toAdd() : k === 'forget:pop' ? paint() : k === 'forget:colors' ? paintColors() : k === 'solid' ? setSolid(raw!) : k === 'theme3' && setTheme(raw!)));
   placeForget();
   if (Date.now() - store.get(addKey(), 0) < 5000) toAdd();
 } else if (OUT) {
@@ -522,7 +522,7 @@ if (!POP && WIN === 1) desk?.onForgetAct?.(listAct);
 if (WIN === 1) {
   addEventListener('resize', () => !win.hidden && !POP && fit());
   every(10000, () => loaded && paint());
-  addEventListener('storage', (e) => e.key === 'mind.forget:saved' && loaded && fetchNotes());
+  store.watch('forget:saved', () => loaded && fetchNotes());
   addEventListener('focus', () => {
     if (loaded) fetchNotes();
   });

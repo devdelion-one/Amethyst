@@ -15,7 +15,7 @@ export const spark = (st: string) => {
 export const clearedOf = (chat: string) => new Set<string>(store.get('subagents:cleared', {})[chat] || []);
 const clearWatch = new Set<() => void>();
 export const onCleared = (fn: () => void) => (clearWatch.add(fn), () => void clearWatch.delete(fn));
-addEventListener('storage', (e) => e.key === 'mind.subagents:cleared' && clearWatch.forEach((fn) => fn()));
+store.watch('subagents:cleared', () => clearWatch.forEach((fn) => fn()));
 export function setCleared(chat: string, ids: Iterable<string>) {
   const all = store.get('subagents:cleared', {});
   store.set('subagents:cleared', { ...all, [chat]: [...ids] });

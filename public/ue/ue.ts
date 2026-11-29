@@ -12,13 +12,14 @@ import { isOff, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { follow } from '../base/stream.ts';
 import { setTheme } from '../base/theme.ts';
-import { $, addrPlace, amTag, placeKey, setSave, showErr, store } from '../base/util.ts';
+import { $, addrPlace, amTag, placeKey, setSave, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { askAgent, refreshChecks, setBuildProblems, setUht } from './checks.ts';
 import type { Uht } from './checks.ts';
 import { onPlace } from '../app/places.ts';
 import './ask.ts';
+import { upFirst, plural } from '../base/words.ts';
 
 const POP = location.pathname === '/ue.html';
 const desk = window.amethyst;
@@ -94,7 +95,6 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 const countOf = (sev: string) => st.problems.filter((p) => p.sev === sev).length;
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function whyText(): Note | null {
   const i = st.info;
@@ -468,7 +468,7 @@ const ACT_ROWS: Record<string, [string, string, string]> = {
 export function ueMenu(e: MouseEvent) {
   e.preventDefault();
   const i = st.info, ok = i && !i.why, run = live(st.run), { t, config } = cfg();
-  const mi = (attrs: string, ic: string, text: string, tip: string, key = '', off = false) => `<button class="mi" ${attrs}${off ? ' disabled' : ''} title="${esc(`${text.charAt(0).toUpperCase() + text.slice(1)}
+  const mi = (attrs: string, ic: string, text: string, tip: string, key = '', off = false) => `<button class="mi" ${attrs}${off ? ' disabled' : ''} title="${esc(`${upFirst(text)}
 ${tip}`)}"><i class="tb-ic">${ic}</i><span class="mi-n">${esc(text)}</span>${key}</button>`;
   const groups: string[] = [];
   let cfgs = '';
@@ -571,7 +571,6 @@ export const toggleUe = () => (winShown() ? hideWindow() : showWindow());
 export const ueWinTip = () => "Build window\nThe Unreal build's output, problems and logs, in a window of its own.";
 
 let W: Win | null = null;
-const baseOf = (p: string) => p.split(/[\\/]/).pop() || p;
 const LOG_FILE = (name = 'Open as file') => `<button class="ue-lfile" data-ue="asfile" data-tip-mono title="Open as file&#10;Opens the log as a file tab in the Editor.">${I_FILES}<span class="ue-lfname">${esc(name)}</span></button>`;
 const LOG_REF = `<button class="ue-lic" data-ue="refresh" aria-label="Refresh" title="Refresh&#10;Reads the log again, from its file.">${I_AGAIN}</button>`;
 const UE_TOP = (go = '', play = '') => `<div class="ue-top"><button class="ue-pick ue-eng" data-ue="engines"></button><button class="ue-pick ue-cfg" data-ue="cfgs"></button><span class="grow"></span><button class="ue-ed" data-ue="editor">${I_EXT}<span>Editor</span></button><button class="ue-play" data-ue="play">${play}</button><button class="ue-sq" data-ue="more" aria-label="More actions">${I_MORE}</button><button class="primary ue-go" data-ue="go">${go}</button></div>`;
@@ -758,7 +757,7 @@ function markLine(p: Problem) {
   a.className = 'ue-at';
   a.dataset.at = `${p.file}|${p.line}`;
   a.dataset.tipMono = '';
-  a.textContent = (p.file.split(/[\\/]/).pop() || p.file) + (p.line ? `:${p.line}` : '');
+  a.textContent = (baseName(p.file) || p.file) + (p.line ? `:${p.line}` : '');
   const parts: (Node | string)[] = [mk, a];
   if (p.code) {
     const c = document.createElement('span');
@@ -814,7 +813,7 @@ function drawProblems() {
   }
   const row = (p: Problem) => `<div class="ue-prow ${p.sev}" ${p.file && isPath(p.file) ? `data-at="${esc(p.file)}|${p.line}"` : ''}><span class="ue-sev">${p.sev === 'error' ? '✕' : '▲'}</span><span class="ue-ln">${p.line ? `${p.line}${p.col ? ':' + p.col : ''}` : ''}</span><span class="ue-code">${esc(p.code)}</span><span class="ue-txt">${esc(p.text)}</span>${pref('ue:ask') && p.text ? `<button class="ue-ask" data-ueask="${st.problems.indexOf(p)}" title="Ask the agent&#10;Puts this ${p.sev === 'error' ? 'error' : 'warning'} into the chat you used last in this project, or a new one, to ask the agent to fix it.">Ask agent</button>` : '<span></span>'}</div>`;
   const keys = [...by.keys()].sort((a, b) => ((!a) as unknown as number) - ((!b) as unknown as number) || a.localeCompare(b));
-  const groups = keys.map((k) => `<div class="ue-pfile" ${k ? `title="${esc(k)}" data-tip-mono data-tip-cut=".dim"` : ''}><b>${esc(k ? k.split(/[\\/]/).pop() : 'no file')}</b><span class="dim">${esc(k ? k.split(/[\\/]/).slice(0, -1).join('\\') : '')}</span><span class="ue-c">${by.get(k)!.length}</span></div>${by.get(k)!.map(row).join('')}`).join('');
+  const groups = keys.map((k) => `<div class="ue-pfile" ${k ? `title="${esc(k)}" data-tip-mono data-tip-cut=".dim"` : ''}><b>${esc(k ? baseName(k) : 'no file')}</b><span class="dim">${esc(k ? k.split(/[\\/]/).slice(0, -1).join('\\') : '')}</span><span class="ue-c">${by.get(k)!.length}</span></div>${by.get(k)!.map(row).join('')}`).join('');
   W.plist.innerHTML = (groups || `<div class="empty">${st.run ? (pf === 'all' ? 'No errors or warnings.' : `No ${pf}s.`) : 'Nothing built yet.'}</div>`);
 }
 
@@ -827,7 +826,7 @@ async function readLog(which: string, again = false) {
     const r = await call('POST', '/api/ue/log', { which, uproject: st.choice.uproject, engine: st.choice.engine });
     W.logs[which] = r;
     const fb = pane.querySelector<HTMLElement>('.ue-lfile')!;
-    fb.querySelector('.ue-lfname')!.textContent = r.path ? baseOf(r.path) : 'Log.txt';
+    fb.querySelector('.ue-lfname')!.textContent = r.path ? baseName(r.path) || r.path : 'Log.txt';
     fb.title = r.path ? `Open as file\n${r.path}` : 'Open as file\nOpens the log as a file tab in the Editor.';
     const txt = pane.querySelector('.ue-ltext')!;
     txt.textContent = r.missing ? `No log yet at ${r.path}.` : r.why ? whyLine() : (r.cut ? '(the start is cut: only the last 2 MB)\n' : '') + r.text;
@@ -877,7 +876,7 @@ function paintElogBar() {
   const hid = f.off.filter((c) => cats.has(c)).length;
   pane.querySelector('.ue-lcat > span')!.textContent = `Categories ${cats.size - hid}/${cats.size} ▾`;
   const fb = pane.querySelector<HTMLElement>('.ue-lfile')!;
-  fb.querySelector('.ue-lfname')!.textContent = st.elogPath ? baseOf(st.elogPath) : 'Editor.log';
+  fb.querySelector('.ue-lfname')!.textContent = st.elogPath ? baseName(st.elogPath) || st.elogPath : 'Editor.log';
   fb.title = st.elogPath ? `Open as file\n${st.elogPath}` : 'Open as file\nOpens the log as a file tab in the Editor.';
 }
 function drawElog() {
@@ -1089,13 +1088,13 @@ if (POP) {
   document.title = amTag + 'build · Amethyst';
   attach(here());
   paint();
-  addEventListener('storage', (e) => {
-    if (e.key === 'mind.' + nameKey()) {
+  store.watch(/^/, (raw, k) => {
+    if (k === nameKey()) {
       if (st.where) st.where.name = here().name;
       paint();
-    } else if (e.key === 'mind.ue:changed') load();
-    else if (e.key === 'mind.' + tabKey() || e.key === 'mind.ue:warn') paint();
-    else if (e.key === 'mind.theme3') setTheme(e.newValue as string);
+    } else if (k === 'ue:changed') load();
+    else if (k === tabKey() || k === 'ue:warn') paint();
+    else if (k === 'theme3') setTheme(raw as string);
   });
   addEventListener('keydown', (e) => is(e, UEKEY) && (e.preventDefault(), live(st.run) || act('build')));
 } else if (WIN === 1) {
@@ -1115,15 +1114,15 @@ if (POP) {
     });
     desk!.quickWindow('ue').then((kinds: string[]) => (outNow = kinds.includes('ue')));
   }
-  addEventListener('storage', (e) => {
-    if (e.key === 'mind.ue:changed' && st.key) load();
-    else if (e.key === 'mind.ue:engines' && engs) lookEngines();
-    else if (e.key === 'mind.' + winKey()) page.layout();
-    else if (e.key === 'mind.ue:ask' && e.newValue) {
-      const o = JSON.parse(e.newValue);
+  store.watch(/^/, (raw, k) => {
+    if (k === 'ue:changed' && st.key) load();
+    else if (k === 'ue:engines' && engs) lookEngines();
+    else if (k === winKey()) page.layout();
+    else if (k === 'ue:ask' && raw) {
+      const o = JSON.parse(raw);
       if (o?.p && o.to === placeNow()) askAgent(o.p).then(() => window.focus());
-    } else if (e.key === 'mind.ue:open' && e.newValue) {
-      const o = JSON.parse(e.newValue);
+    } else if (k === 'ue:open' && raw) {
+      const o = JSON.parse(raw);
       if (o?.abs && o.to === placeNow()) openHere(o.abs, o.line).then(() => window.focus());
     }
   });

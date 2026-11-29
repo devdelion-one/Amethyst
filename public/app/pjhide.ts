@@ -32,7 +32,7 @@ undoer('pjhide', { undo: (d: PjStep) => putIn(d.wid, d.before), redo: (d: PjStep
 export function onPjHidden(fn: () => void) {
   subs.push(fn);
 }
-addEventListener('storage', (e) => e.key === 'mind.' + KEY && fire());
+store.watch(KEY, () => fire());
 
 const dockOrdered = (list: Project[]): Project[] => {
   const at: string[] = store.get('dockOrder', {})[S.wid] || [];

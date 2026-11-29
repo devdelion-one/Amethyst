@@ -2,6 +2,7 @@ import { ask, barMenu } from '../base/controls.ts';
 import { esc } from '../base/text.ts';
 import type { DiffNotes, DiffParts, FileDiff } from '../base/types.ts';
 import { lineDiff, type Op } from '../base/linediff.ts';
+import { baseName } from '../base/util.ts';
 
 type Row = { same?: boolean; ln: number | null; rn: number | null; l: string | null; r: string | null };
 
@@ -74,7 +75,7 @@ export function createDiff(d: FileDiff, { openFile }: { openFile: (rel: string) 
   el.tabIndex = -1;
   let folds: Row[][] = [], gen = d.parts?.gen() ?? 0, busy = false;
   const line = liner(d.notes);
-  el.innerHTML = `<header class="df-head"><b>${esc(d.path.split(/[\\/]/).pop())}</b><span class="dim df-path">${esc(d.path)}</span>
+  el.innerHTML = `<header class="df-head"><b>${esc(baseName(d.path))}</b><span class="dim df-path">${esc(d.path)}</span>
     <span class="df-sum"></span><span class="grow"></span><span class="dim df-said"></span><button class="outline df-undo" data-df-undo hidden>undo</button>
     ${d.rel ? `<button class="outline" data-df-open>open the file</button>` : ''}</header>
     <div class="df-cols"><span>${!d.oldText ? 'new file' : 'before'}</span><span>after</span></div>${d.notes?.hint ? `<p class="dim df-hint">${esc(d.notes.hint)}</p>` : ''}
@@ -126,7 +127,7 @@ export function createDiff(d: FileDiff, { openFile }: { openFile: (rel: string) 
     const drop = t.closest<HTMLElement>('[data-df-drop]');
     if (drop) {
       const k = +drop.dataset.dfDrop!;
-      if (await ask({ title: `Discard this part of ${d.path.split(/[\\/]/).pop()}?`, text: 'Its lines go back to how they are in the last commit, in the file and in the stage. The rest of the file stays. Undo is offered after.', confirm: true })) act('discard', k);
+      if (await ask({ title: `Discard this part of ${baseName(d.path)}?`, text: 'Its lines go back to how they are in the last commit, in the file and in the stage. The rest of the file stays. Undo is offered after.', confirm: true })) act('discard', k);
       return;
     }
     const n = t.closest<HTMLElement>('.df-n[data-line]');

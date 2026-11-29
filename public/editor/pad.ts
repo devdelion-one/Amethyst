@@ -6,7 +6,7 @@ import { gem } from '../base/kinds.ts';
 import { imgUrl } from '../base/model.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { COLORS as TINTS } from '../base/theme.ts';
-import { setSave, showErr, store, track } from '../base/util.ts';
+import { setSave, showErr, store, track, baseName } from '../base/util.ts';
 import { onSize } from '../base/measure.ts';
 
 type Item = { id: string; type: string; x: number; y: number; w: number; h: number; path: string };
@@ -266,7 +266,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     const it = (e.target as Element).closest<HTMLElement>('.pd-image'), n = it && byId(it.dataset.id!);
     if (!n) return;
     const act = (k: string, ic: string, label: string, tip: string, key = '') => miRow(`data-k="${k}"`, ic, label, key, tip), gap = '<div class="sep"></div>';
-    popMenu(e.clientX, e.clientY, menuHead(EDIT_ICONS.image, n.path.split('/').pop() || n.path) + bands({ actions:
+    popMenu(e.clientX, e.clientY, menuHead(EDIT_ICONS.image, baseName(n.path) || n.path) + bands({ actions:
       act('look', VIEW, 'view large', 'Opens the picture over the board; a click closes it.', 'click') + gap +
       act('copy', COPY, 'copy path', 'Copies where the picture is saved, inside the project.') +
       act('show', ICONS.reveal, `show in ${fileManager()}`, 'Opens the folder that holds the picture, with the picture selected.') + gap +

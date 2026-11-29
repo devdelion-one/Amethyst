@@ -6,12 +6,13 @@ import { gem } from '../base/kinds.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, isChanged, isOff, keyed, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
-import { CHATS, setSave, showErr } from '../base/util.ts';
+import { CHATS, setSave, showErr, shortAgent } from '../base/util.ts';
 import { writerLine, writerRowClick, writerRowHtml } from '../base/writer.ts';
 import { marksRowHtml } from './setchat.ts';
 import { pinClick, pinHtml, pinInit } from './setpin.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
+import { andList, upFirst } from '../base/words.ts';
 
 export const AGENTS_LEAD = 'Which agents you use, what a click on + opens, the writing helper, how working and finished chats show, Claude\'s cache, marks, worktrees, Claude accounts and what chats may do with Amethyst\'s tools.';
 
@@ -20,13 +21,11 @@ type Acc = { id: string; email?: string; where?: string; share?: 'main' | 'all' 
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const redraw = () => page.renderSettings();
-const and = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0] || '');
 const at = (key: string, o: Partial<At> = {}): At => ({ key, place: 'ag', ...o });
 const shown = (key: string) => {
   const e = PREFS[key];
   return (!!DESKTOP || !e.desktop) && (!e.when || e.when());
 };
-const short = (label: string) => label.replace(/ Agent$/, '');
 
 const sw = (key: string, old: string, o: Partial<Row> = {}): Row => {
   const e = PREFS[key], on = () => keyed(e.on || ''), off = () => keyed(e.off || '');
@@ -50,14 +49,14 @@ const agentsRow = (): Row => ({
   id: 'ag:agents', key: 'agents:off', sw: 'none', plain: true, noPic: true, at: [at('agents:off')],
   own: { label: PREFS['agents:off'].label, desc: PREFS['agents:off'].desc, find: 'agents in use' },
   state: () => {
-    const on = agentsOn().map(([, l]) => short(l)), off = CHATS.filter(([k]) => isOff('agents:off', k)).map(([, l]) => short(l));
-    return `${and(on)} can start new chats.${off.length ? ` ${and(off)} can't. Their chats stay.` : ''}`;
+    const on = agentsOn().map(([, l]) => shortAgent(l)), off = CHATS.filter(([k]) => isOff('agents:off', k)).map(([, l]) => shortAgent(l));
+    return `${andList(on)} can start new chats.${off.length ? ` ${andList(off)} can't. Their chats stay.` : ''}`;
   },
   list: () => {
     const last = agentsOn().length === 1;
     return CHATS.map(([k, l]): Item => {
       const on = !isOff('agents:off', k);
-      return { id: k, name: short(l), look: gem('ai'), on, set: (v) => setOff('agents:off', k, !v), lock: on && last ? 'At least one agent stays on. Turn another one on first.' : '' };
+      return { id: k, name: shortAgent(l), look: gem('ai'), on, set: (v) => setOff('agents:off', k, !v), lock: on && last ? 'At least one agent stays on. Turn another one on first.' : '' };
     });
   },
   changed: () => isChanged('agents:off'),
@@ -94,7 +93,7 @@ function setMark(n: number, v: string) {
 const marksRow = (): Row => ({
   id: 'ag:marks', key: 'marks:names', sw: 'none', plain: true, noPic: true, at: [at('marks:names')],
   own: { label: 'Mark names', desc: 'What each mark means to you, on chats, files and folders.', find: 'marks' },
-  state: () => `Your marks are called ${and(MARK_NOS.map(markName))}.`,
+  state: () => `Your marks are called ${andList(MARK_NOS.map(markName))}.`,
   list: () => MARK_NOS.map((n): Item => ({ id: String(n), name: `Mark ${n}`, look: markLook(n), field: { get: () => pref('marks:names')[n - 1] ?? '', set: (v) => setMark(n, v), label: `Name of mark ${n}`, ph: `mark ${n}` } })),
   changed: () => isChanged('marks:names'),
 });
@@ -167,7 +166,7 @@ const whoOf = (a: Acc) => (a.id === 'default' ? 'Main account' : a.email ? a.ema
 function accState() {
   const own = added().filter((a) => a.share === 'own').map(whoOf), all = added().filter((a) => a.share !== 'own').map(whoOf);
   if (!added().length) return 'Only the main account is set up.';
-  return [all.length ? `${and(all)} ${all.length > 1 ? 'use' : 'uses'} the main account's CLAUDE.md, settings, rules, skills, plugins and memory.` : '', own.length ? `${and(own)} ${own.length > 1 ? 'have their' : 'has its'} own copies.` : ''].filter(Boolean).join(' ');
+  return [all.length ? `${andList(all)} ${all.length > 1 ? 'use' : 'uses'} the main account's CLAUDE.md, settings, rules, skills, plugins and memory.` : '', own.length ? `${andList(own)} ${own.length > 1 ? 'have their' : 'has its'} own copies.` : ''].filter(Boolean).join(' ');
 }
 const accRows = (): Row[] => (accsNow().length && chatOn('claude') ? [{
   id: 'ag:accounts', key: 'ag:accounts', sw: 'none', plain: true, noPic: true, noReset: true, at: [at('ag:accounts', { on: () => true })],
@@ -175,7 +174,7 @@ const accRows = (): Row[] => (accsNow().length && chatOn('claude') ? [{
   state: accState,
   list: () => accsNow().map((a): Item => {
     const fix = repairLine({ ...a, repair: a.share === 'main' ? null : { fixed: a.fixed || [], kept: a.kept || [], waits: a.waits || [] } });
-    const sub = [a.where || '', fix ? `${fix[0].toUpperCase()}${fix.slice(1)}.` : ''].filter(Boolean).join(' ');
+    const sub = [a.where || '', fix ? `${upFirst(fix)}.` : ''].filter(Boolean).join(' ');
     return {
       id: a.id, name: whoOf(a), sub,
       ...(a.share && a.share !== 'main' ? { pick: { get: () => a.share as string, set: (v: string) => void (a.share !== v && setShare(a.id, v).then(() => ((accsAsked = false), redraw()), showErr)), choices: () => SHARE } } : {}),

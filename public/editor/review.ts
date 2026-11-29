@@ -6,7 +6,7 @@ import { ICONS } from '../base/controls.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { agents, onAgents } from '../base/stream.ts';
-import { $, amTag, onSelEnd, showErr } from '../base/util.ts';
+import { $, amTag, onSelEnd, showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, POP, send, SOLO, toSpare } from '../base/windows.ts';
 import { selHide, selShow } from '../base/quote.ts';
@@ -90,7 +90,7 @@ export function reviewView(chat: string, o: Opts) {
     const host = b.el.querySelector<HTMLElement>('.rv-code')!;
     host.innerHTML = '';
     b.merge = new L.Compartment();
-    const name = b.path.split('/').pop()!;
+    const name = baseName(b.path);
     b.view = new L.EditorView({
       parent: host,
       state: L.EditorState.create({

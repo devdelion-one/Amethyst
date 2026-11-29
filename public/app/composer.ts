@@ -10,13 +10,14 @@ import { span } from '../base/hitch.ts';
 import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse, tell } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { setSave, showErr, store } from '../base/util.ts';
+import { setSave, showErr, store, baseName, folderName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
 import type { FmtBox } from '../base/fmt.ts';
 import { litOnHover } from '../base/roving.ts';
 import { chatsHere, looksLikeCode } from '../base/drive.ts';
+import { upFirst } from '../base/words.ts';
 
 type Opt = { value: string; name: string; description?: string };
 export type Picker = { key: string; name: string; category?: string; description?: string; value: any; options: Opt[]; at?: number; kind?: string };
@@ -144,7 +145,6 @@ const MODE_SAY: Record<string, string> = {
   'grok:always-approve': "Grok's --always-approve (--yolo): approves every tool call without asking. Your deny rules and hooks still apply. Use it only where a mistake can be undone.",
 };
 const LV_SAY: Record<string, string> = { low: 'the quickest answers, with the least thinking', medium: 'a balance of speed and thinking', high: 'more thinking, for harder problems', max: 'the most thinking this model can do, and the slowest answers' };
-const upFirst = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 const sentence = (x: string | undefined) => (x ? upFirst(x.trim()).replace(/([^.!?])$/, '$1.') : '');
 const lvTip = (o: Opt) => `${o.name}\nSets the effort to ${o.name}${LV_SAY[o.value] ? ': ' + LV_SAY[o.value] : ''}.`;
 const modelAdvice = (agent: string) => {
@@ -466,7 +466,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
   }
   const imagesIn = (list: DataTransferItemList | undefined) => [...(list || [])].filter((f) => f.kind === 'file' && f.type.startsWith('image/')).map((f) => f.getAsFile()).filter(Boolean);
 
-  const chips = () => [...refs.map((path) => ({ key: 'ref', path, label: path.split('/').pop(), title: path })), ...picks.map((p) => ({ key: 'pick', ...p }))];
+  const chips = () => [...refs.map((path) => ({ key: 'ref', path, label: baseName(path), title: path })), ...picks.map((p) => ({ key: 'pick', ...p }))];
   const nameOf = (c: Chip) => (c.path ? `<button type="button" class="ch-rl" data-ropen="${esc(c.path)}" title="${esc(`${c.title}\nClick to open it.`)}" data-tip-mono>${esc(c.label)}</button>` : `<span class="ch-rl${c.key === 'pick' ? ' ch-pk' : ''}" title="${esc(c.title)}"${c.key === 'pick' ? ' data-tip-mono' : ''}>${esc(c.label)}</span>`);
   function renderRefs() {
     const box = $('.ch-refs')!, all = chips();
@@ -529,7 +529,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       const q = m[2].toLowerCase();
       const used = [...new Set(sent().flatMap((t) => fileLinks(t, isLink).map((l) => l.rel).reverse()))], isUsed = new Set(used);
       const all = files(), known = new Set(all), has = (p: string) => p.toLowerCase().includes(q);
-      const rest = all.filter((p) => !isUsed.has(p) && has(p)), named = (p: string) => p.replace(/\/$/, '').split('/').pop()!.toLowerCase().startsWith(q);
+      const rest = all.filter((p) => !isUsed.has(p) && has(p)), named = (p: string) => folderName(p).toLowerCase().startsWith(q);
       const mine: string[] = [], others: string[] = [];
       for (const p of [...used.filter((p) => known.has(p) && has(p)), ...rest.filter(named), ...rest.filter((p) => !named(p))]) {
         const ags = agentsOn(p);

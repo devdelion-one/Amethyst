@@ -9,13 +9,6 @@ export function ghapi(method: string, url: string, body?: object): Promise<any> 
   return api(method, url, repo ? { ...body, repo } : body || {});
 }
 
-export function ago(at: number) {
-  const m = Math.floor((Date.now() - at) / 60e3);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  if (m < 48 * 60) return `${Math.floor(m / 60)}h`;
-  return `${Math.floor(m / 1440)}d`;
-}
 
 const CHECK: Record<string, [string, string]> = { pass: ['✓', 'Checks: pass\nEvery check on this pull request passes.'], fail: ['✗', 'Checks: failing\nAt least one check on this pull request fails.'], running: ['●', 'Checks: running\nThe checks on this pull request are still running.'] };
 const REVIEW: Record<string, [string, string]> = { approved: ['✓', 'Review: approved\nA reviewer approved this pull request.'], changes: ['✗', 'Review: changes asked\nA reviewer asked for changes.'], waiting: ['○', 'Review: waiting\nIt waits for a review.'] };

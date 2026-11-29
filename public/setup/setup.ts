@@ -1,7 +1,7 @@
 import { ask, offClasses, popMenu } from '../base/controls.ts';
 import { api, atLaunch, levelKey } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
-import { $, setSave, showErr, store } from '../base/util.ts';
+import { $, setSave, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, onPref } from '../base/prefs.ts';
 
@@ -13,7 +13,6 @@ const shown = () => {
   return !document.documentElement.classList.contains('xwin') && !a.classList.contains('ws') && !a.classList.contains('launch') && !a.classList.contains('side-hidden') && a.classList.contains('setup');
 };
 const nameOf = () => AGENTS.find(([k]) => k === U.agent)?.[1] || U.agent;
-const base = (p: string) => p.split(/[\\/]/).pop()!;
 
 let seq = 0;
 async function load() {
@@ -63,7 +62,7 @@ function section(key: string, count: number, acts: string, rows: string) {
 }
 
 function instructions(i: any) {
-  const file = (w: Scope, f: any) => (f.exists ? row(w, f.abs, base(f.abs), '', '', '', 'instructions') : make(w, `data-su="file" data-su-w="${f.which}" data-su-f="${esc(base(f.abs))}"`, `create ${base(f.abs)}`));
+  const file = (w: Scope, f: any) => (f.exists ? row(w, f.abs, baseName(f.abs), '', '', '', 'instructions') : make(w, `data-su="file" data-su-w="${f.which}" data-su-f="${esc(baseName(f.abs))}"`, `create ${baseName(f.abs)}`));
   const g = i.instructions.find((f: any) => f.which === 'global'), p = i.instructions.find((f: any) => f.which === 'project');
   const gRules = (i.rules || []).map((r: any) => row('global', r.abs, r.name, 'rule', '', '', 'rules'));
   const pRules = (i.projectRules || []).map((r: any) => row('project', r.abs, r.name, 'rule', '', '', 'rules'));
@@ -90,7 +89,7 @@ function skills(i: any) {
 function config(i: any) {
   const list = i.configs || [];
   if (!list.length) return '';
-  const item = (c: any) => (c.exists ? row(c.which, c.abs, base(c.abs), c.label, '', c.about) : make(c.which, `data-su="file" data-su-w="${c.which}" data-su-k="${esc(c.kind)}" data-su-f="${esc(base(c.abs))}"`, `create ${base(c.abs)}`, c.label));
+  const item = (c: any) => (c.exists ? row(c.which, c.abs, baseName(c.abs), c.label, '', c.about) : make(c.which, `data-su="file" data-su-w="${c.which}" data-su-k="${esc(c.kind)}" data-su-f="${esc(baseName(c.abs))}"`, `create ${baseName(c.abs)}`, c.label));
   const rows = list.map(item);
   if (!i.project) rows.push(none('project', 'open a project to see its own'));
   const n = list.filter((c: any) => c.exists).length;

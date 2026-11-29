@@ -1,6 +1,6 @@
 import { every } from './life.ts';
 import { onPref, pref, PREFS } from './prefs.ts';
-import { showErr, sinceShort, store } from './util.ts';
+import { showErr, sinceShort, store, shortAgent } from './util.ts';
 import { esc } from './text.ts';
 import { busyNow, gem, workCorner, workGem } from './kinds.ts';
 import { clearedOf, codeOf, markOf, providerOf } from './agentlook.ts';
@@ -187,7 +187,7 @@ export function agentRow(a: Agent, o: RowOpts): Row {
   const topic = a.title ? esc(a.title) : `<i>${a.kind === 'term' ? `${esc(a.program || 'terminal')} · ready` : 'Ready'}</i>`;
   const line = a.status === 'ended' ? `ended${a.line ? ' · ' + a.line : ''}` : a.line;
   const text = line && line !== 'ready' && !(a.title && line.startsWith(a.title)) ? line : a.title || a.kind === 'term' ? '' : 'waiting for a message';
-  const code = crystalOf(a.id).code, who = a.model || providerOf(a).replace(/ Agent$/, ''), on = (k: string) => !!o.show?.includes(k) || !!pref(k), info = on('deck:rowInfo');
+  const code = crystalOf(a.id).code, who = a.model || shortAgent(providerOf(a)), on = (k: string) => !!o.show?.includes(k) || !!pref(k), info = on('deck:rowInfo');
   const subs = subsOf(a), shut = subs.length > 0 && subsShut().has(a.id);
   const n = o.mark && a.kind === 'chat' && a.session && pref('marks:on') ? markNo(a) : 0;
   const rc = on('deck:rowCode'), nb = noteBadge(a), two = pref('deck:title2') && !pref('deck:rowInfo');

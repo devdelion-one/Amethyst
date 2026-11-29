@@ -28,9 +28,7 @@ paint();
 const head = document.querySelector<HTMLElement>('#dbg .dhd');
 if (head) dragWindow(head);
 
-addEventListener('storage', (e) => {
-  if (e.key === 'mind.theme3') setTheme(e.newValue as string);
-});
+store.watch('theme3', (raw) => setTheme(raw as string));
 onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}debugger · Amethyst`));
 
 const KEYS: [string, string, unknown?][] = [['debugGo', 'go'], ['debugPause', 'pause'], ['debugStop', 'stop', false], ['debugOver', 'step', 'over'], ['debugInto', 'step', 'into'], ['debugOut', 'step', 'out']];

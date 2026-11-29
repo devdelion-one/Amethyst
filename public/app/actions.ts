@@ -5,7 +5,7 @@ import { web } from '../minds/minds.ts';
 import { page } from '../base/page.ts';
 import { isOff, onPref, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { record, undoer } from '../base/undo.ts';
-import { $, parentOf, quietly, setSave, showErr, store } from '../base/util.ts';
+import { $, parentOf, quietly, setSave, showErr, store, baseName } from '../base/util.ts';
 import { NAME } from '../base/kinds.ts';
 import { refuse } from '../base/notify.ts';
 import type { Folder, Pin, Project } from '../base/types.ts';
@@ -71,11 +71,10 @@ async function putText(path: string, now: string, to: string) {
   if (content !== now) throw changed();
   await api('PUT', '/api/file', { path, content: to });
 }
-const nameOf = (p: string) => p.split('/').pop()!;
 async function runOp(op: Op, back: boolean) {
   const at = (op.at ?? op.path ?? op.to)!;
   if (op.op === 'move') op.at = await relocate(at, parentOf((back ? op.from : op.to)!));
-  else if (op.op === 'rename') op.at = await renameTo(at, nameOf((back ? op.from : op.to)!), true);
+  else if (op.op === 'rename') op.at = await renameTo(at, baseName((back ? op.from : op.to)!), true);
   else if (op.op === 'archive') back ? (op.at = await restore(op.id!)) : (op.id = await archive(at));
   else if (op.op === 'made') back ? (op.id = await archive(at)) : (op.at = await restore(op.id!));
   else if (op.op === 'ranks') await api('PUT', '/api/ranks', { paths: back ? op.before : op.after });
@@ -136,7 +135,7 @@ export async function copyIn(paths: string[], to: string) {
   await touching([], async () => {
     const made: string[] = [];
     for (const p of paths) made.push((await api('POST', '/api/ext/copy', { path: p, project: S.pid, dir: to }, '')).path);
-    step(`copied ${made.length > 1 ? `${made.length} files` : `“${made[0].split('/').pop()}”`} → ${dirLabel(to)}`, made.map((path) => ({ op: 'made', path })));
+    step(`copied ${made.length > 1 ? `${made.length} files` : `“${baseName(made[0])}”`} → ${dirLabel(to)}`, made.map((path) => ({ op: 'made', path })));
     setSave(`copied → ${dirLabel(to)}`);
     return made;
   });
@@ -147,7 +146,7 @@ const osFiles = async () => (await quietly(window.amethyst?.clipboardFiles?.() ?
 export async function copyItems(paths: string[], cut: boolean) {
   if (!paths.length) return;
   clip = { mode: cut ? 'cut' : 'copy', project: S.pid, paths, os: JSON.stringify(await osFiles()) };
-  setSave(`${cut ? 'cut' : 'copied'} ${paths.length > 1 ? paths.length + ' items' : `“${nameOf(paths[0])}”`}`);
+  setSave(`${cut ? 'cut' : 'copied'} ${paths.length > 1 ? paths.length + ' items' : `“${baseName(paths[0])}”`}`);
 }
 async function pasteInto(to: string, body: Record<string, unknown>, label: string) {
   let ok = false;
@@ -160,7 +159,7 @@ async function pasteInto(to: string, body: Record<string, unknown>, label: strin
   });
   return ok;
 }
-const pasteFromOS = (paths: string[], to: string) => S.dirs.has(to) && paths.length && pasteInto(to, { abs: paths }, paths.length > 1 ? `${paths.length} items` : `“${nameOf(paths[0].replace(/\\/g, '/'))}”`);
+const pasteFromOS = (paths: string[], to: string) => S.dirs.has(to) && paths.length && pasteInto(to, { abs: paths }, paths.length > 1 ? `${paths.length} items` : `“${baseName(paths[0].replace(/\\/g, '/'))}”`);
 export async function pasteItems(to: string) {
   if (!S.dirs.has(to)) return;
   const os = await osFiles();
@@ -174,7 +173,7 @@ export async function pasteItems(to: string) {
     clip = null;
     return paths.length > 1 ? moveMany(paths, to) : moveItem(paths[0], to);
   }
-  const ok = await pasteInto(to, { items: paths.map((path) => ({ project, path })) }, paths.length > 1 ? `${paths.length} items` : `“${nameOf(paths[0])}”`);
+  const ok = await pasteInto(to, { items: paths.map((path) => ({ project, path })) }, paths.length > 1 ? `${paths.length} items` : `“${baseName(paths[0])}”`);
   if (ok && mode === 'cut') {
     clip = null;
     for (const path of paths) await api('POST', '/api/archive', { path }, project).catch(showErr);
@@ -363,7 +362,7 @@ export async function newFolder(where = S.ctx, pos: { x: number; y: number } | n
     if (S.dirs.has(path)) throw new Error(`“${dirLabel(path)}” already exists`);
     if (pos) await saveSpot(path, pos, where);
     const r = await api('POST', '/api/dir', { path });
-    step(`made ${where ? NAME.subfolder : NAME.folder} “${nameOf(r.path)}”`, [{ op: 'made', path: r.path }]);
+    step(`made ${where ? NAME.subfolder : NAME.folder} “${baseName(r.path)}”`, [{ op: 'made', path: r.path }]);
     S.ctx = r.path;
   } catch (e) {
     showErr(e);
@@ -383,7 +382,7 @@ export async function renameDir(path: string, name: string) {
   if (!path || !name) return;
   try {
     const now = await renameTo(path, name);
-    if (now !== path) step(`renamed “${nameOf(path)}” → “${nameOf(now)}”`, [{ op: 'rename', from: path, to: now }]);
+    if (now !== path) step(`renamed “${baseName(path)}” → “${baseName(now)}”`, [{ op: 'rename', from: path, to: now }]);
   } catch (e) {
     showErr(e);
   }
@@ -398,7 +397,7 @@ export async function renameFile(path: string) {
   if (!name || name === t.name) return;
   await touching([path], async () => {
     const now = await renameTo(path, name, true);
-    if (now !== path) step(`renamed “${t.name}” → “${nameOf(now)}”`, [{ op: 'rename', from: path, to: now }]);
+    if (now !== path) step(`renamed “${t.name}” → “${baseName(now)}”`, [{ op: 'rename', from: path, to: now }]);
     return [now];
   });
 }

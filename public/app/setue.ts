@@ -7,15 +7,14 @@ import { S } from '../base/model.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { addPart, box, rowHtml, wordsOf } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
+import { andList, plural } from '../base/words.ts';
 
 export const UE_LEAD = 'Unreal Engine projects: the engines, the build button and its window, help while you write C++, and the debugger.';
 
 const DESKTOP = !!window.amethyst?.desktop;
-const and = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0] || '');
 const at = (key: string, o: Partial<At> = {}): At => ({ key, place: 'ue', ...o });
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const ueName = (id: string) => (/^\d/.test(id) ? 'UE ' + id : 'UE (source)');
-const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const words = (k: string) => wordsOf(k);
 const sw = (k: string, o: Partial<Row> = {}): Row => ({
@@ -43,7 +42,7 @@ function enginesState() {
   const list = ueEngines() as Engine[] | null;
   if (list === null) return 'Looking for engines.';
   if (!list.length) return 'No engines found.';
-  return `${list.length === 1 ? '1 engine' : `${list.length} engines`} found: ${and(list.map((e) => ueName(e.id)))}.`;
+  return `${list.length === 1 ? '1 engine' : `${list.length} engines`} found: ${andList(list.map((e) => ueName(e.id)))}.`;
 }
 const engineItems = (): Item[] => ((ueEngines() || []) as Engine[]).map((e) => ({
   id: e.dir, name: ueName(e.id), sub: e.dir,
@@ -89,7 +88,7 @@ function uhtNow() {
   if (!l) return '';
   if (l.state === 'error') return `It last ran at ${clock(l.at)} and didn't finish.`;
   const n = l.messages.filter((m) => m.sev === 'error').length, w = l.messages.length - n;
-  const found = n || w ? and([n ? many(n, 'error') : '', w ? many(w, 'warning') : ''].filter(Boolean)) : 'no problems';
+  const found = n || w ? andList([n ? plural(n, 'error') : '', w ? plural(w, 'warning') : ''].filter(Boolean)) : 'no problems';
   return `It last ran at ${clock(l.at)}, took ${(l.ms / 1000).toFixed(1)} seconds and found ${found}.`;
 }
 const uhtRow = () => sw('ue:uht', {

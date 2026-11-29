@@ -3,7 +3,7 @@ import { isOff, onPref } from '../base/prefs.ts';
 import { dirIcon, extMenu, fileIcon, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { $, showErr, store } from '../base/util.ts';
+import { $, showErr, store, baseName, sepOf } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 
 interface WsDir {
@@ -25,7 +25,7 @@ const key = (p: string) => String(p).replace(/[\\/]+/g, '/').replace(/\/$/, '').
 const parentRel = (rel: string) => rel.slice(0, Math.max(rel.lastIndexOf('/'), 0));
 const absOf = (rel: string) => {
   const d = dirs.get(parentRel(rel))?.dir || '';
-  return d + (d.includes('\\') ? '\\' : '/') + rel.split('/').pop();
+  return d + sepOf(d) + baseName(rel);
 };
 
 async function fetchDir(rel: string) {

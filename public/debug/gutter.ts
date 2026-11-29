@@ -13,6 +13,7 @@ import { acts, bpsIn, call, changed, D, fold, frameNow, isLib, live, onDebug, st
 import { cardFor } from './stopcards.ts';
 import type { Card } from './stopcards.ts';
 import type { Bp } from './state.ts';
+import { plural } from '../base/words.ts';
 
 type L = typeof CM;
 const KEYS = ['debugBp', 'debugBpOff', 'debugBpCond', 'debugRunTo', 'debugGoto'];
@@ -48,7 +49,7 @@ function lookOf(b: Bp): Look {
   else if (on) (cls += ' pend'), (state = 'Not sent to the debugger yet.');
   if (b.cond) cls += ' cond';
   if (b.by === 'agent') cls += ' agent';
-  const tip = `Breakpoint${b.off ? ': off' : ''}\n${state} Set by ${b.by === 'agent' ? 'an agent' : 'you'}${l?.hits ? `, ${l.hits} hit${l.hits === 1 ? '' : 's'}` : ''}. Click to remove it.\n\nDouble-click for a condition, or drag it to another line.`;
+  const tip = `Breakpoint${b.off ? ': off' : ''}\n${state} Set by ${b.by === 'agent' ? 'an agent' : 'you'}${l?.hits ? `, ${plural(l.hits, 'hit')}` : ''}. Click to remove it.\n\nDouble-click for a condition, or drag it to another line.`;
   return { line: b.line, cls, tip, keys: '=alt+click:turn off or on', bp: b };
 }
 

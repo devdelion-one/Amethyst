@@ -17,7 +17,7 @@ import { showPath } from '../base/follow.ts';
 import { api, edShown, isSelected, mode, S, seenWhenPicked } from '../base/model.ts';
 import { fullPath, inProject, quotePieces, quoteSplit, quoteToken, refLabel, streamed, youLinks } from '../base/chattext.ts';
 import { agents, follow as stream, forgetAgent, onAgents, started } from '../base/stream.ts';
-import { agentName, bigStore, chatProgram, chatTabOf, quietly, setSave, showErr, store, uid } from '../base/util.ts';
+import { agentName, bigStore, chatProgram, chatTabOf, quietly, setSave, showErr, store, uid, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { on, POP, send, WIN } from '../base/windows.ts';
 import { editsStrip } from './editstrip.ts';
@@ -554,7 +554,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     b.before = lastAi;
     const lines = ctx?.lines ? ` · ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
-    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), i.path.split('/').pop()!, i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${tab.type === 'codex' ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
+    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${tab.type === 'codex' ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
     return b;
   }

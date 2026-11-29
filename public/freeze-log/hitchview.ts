@@ -98,7 +98,8 @@ desk.hitchTail().then((text) => {
 });
 
 setTheme(store.text('theme3')!);
-addEventListener('storage', (e) => (e.key === 'mind.theme3' ? setTheme(e.newValue!) : e.key === 'mind.solid' && setSolid(e.newValue!)));
+store.watch('theme3', (raw) => setTheme(raw!));
+store.watch('solid', (raw) => setSolid(raw!));
 if (desk.onSize) desk.onSize(sizeBar(head, (k) => desk.sizeWindow(k), 'hitch'));
 dragWindow(head);
 document.documentElement.classList.add('wbar');

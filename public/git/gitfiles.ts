@@ -14,9 +14,9 @@ import { G, gitRow, panel, files, rows, total, sizeOf, chats, chatCode, okWhileW
 import type { GitFile } from './gitstate.ts';
 import { api } from '../base/model.ts';
 import type { DiffParts } from '../base/types.ts';
+import { folderName } from '../base/util.ts';
 
 const inProject = (p: string) => (G.repo ? `${G.repo}/${p}` : p);
-const nameOf = (p: string) => p.replace(/\/$/, '').slice(p.replace(/\/$/, '').lastIndexOf('/') + 1);
 export const rowOf = (p: string) => rows().find((f) => f.path === p);
 
 export async function showDiff(f: GitFile, side?: 'mine' | 'theirs') {
@@ -25,7 +25,7 @@ export async function showDiff(f: GitFile, side?: 'mine' | 'theirs') {
   try {
     const d = await gapi('GET', `/api/git/diff?path=${encodeURIComponent(f.path)}${f.from ? '&from=' + encodeURIComponent(f.from) : ''}${side ? '&side=' + side : f.x === 'M' && !G.info?.state ? '&parts=1' : ''}`);
     if (d.binary) return say(`${f.path} isn't text: no diff to show`);
-    if (d.eol) return say(`${nameOf(f.path)}: only its line endings changed (CRLF and LF), so there is nothing to show`);
+    if (d.eol) return say(`${folderName(f.path)}: only its line endings changed (CRLF and LF), so there is nothing to show`);
     const open = groups.openDiff || ((x: any) => x.rel && tabs.openInTab(x.rel));
     const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
     open({ path: side ? `${at.slice(0, cut)}${side === 'mine' ? 'yours' : 'theirs'} · ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...(d.parts && !isOff('scm:off', 'parts') ? { parts: partsOf(f.path, d) } : {}) });
@@ -179,18 +179,18 @@ async function discard(list: GitFile[], what = '') {
   if (!mine.length) return;
   const fresh = mine.filter((f) => f.fresh).reduce((n, f) => n + sizeOf(f), 0), old = mine.filter((f) => !f.fresh).length, one = mine.length === 1 && !mine[0].dir;
   const text = [
-    old ? `${old === 1 && one ? nameOf(mine[0].path) : plural(old, 'changed file')} ${old === 1 ? 'goes' : 'go'} back to the last commit. This can't be undone.` : '',
-    fresh ? `${fresh === 1 && one ? nameOf(mine[0].path) + ' is new: it goes' : plural(fresh, 'new file') + (fresh === 1 ? ' goes' : ' go')} to the archive, not deleted.` : '',
+    old ? `${old === 1 && one ? folderName(mine[0].path) : plural(old, 'changed file')} ${old === 1 ? 'goes' : 'go'} back to the last commit. This can't be undone.` : '',
+    fresh ? `${fresh === 1 && one ? folderName(mine[0].path) + ' is new: it goes' : plural(fresh, 'new file') + (fresh === 1 ? ' goes' : ' go')} to the archive, not deleted.` : '',
   ].filter(Boolean).join('\n\n');
   const all = old + fresh;
-  if (!(await ask({ title: one ? `Discard the changes to ${nameOf(mine[0].path)}?` : `Discard ${what || `all ${all}`} changes?`, text, confirm: true }))) return;
+  if (!(await ask({ title: one ? `Discard the changes to ${folderName(mine[0].path)}?` : `Discard ${what || `all ${all}`} changes?`, text, confirm: true }))) return;
   if (!(await okWhileWorking('Discarding'))) return;
   doing('discarding…', post('/api/git/discard', { paths: mine.map((f) => f.path) }), filesChanged);
 }
 async function toChat(f: GitFile) {
   const i = G.info, text = `a ${i.state || 'merge'} conflict in ${inProject(f.path)} (branch ${i.branch}): resolve it so both sides' changes are kept where they can be, and say what you chose`;
   try {
-    say(`${nameOf(f.path)} → ${await groups.pickToChat({ label: nameOf(f.path), title: inProject(f.path), text })}`);
+    say(`${folderName(f.path)} → ${await groups.pickToChat({ label: folderName(f.path), title: inProject(f.path), text })}`);
   } catch (e: any) {
     say(e.message, true);
   }
@@ -202,7 +202,7 @@ function ignore(f: GitFile, kind: string) {
 }
 async function untrack(f: GitFile) {
   const text = `Git forgets ${f.path} at the next commit, and adds it to .gitignore so it stays out. The file stays on your disk. For everyone who pulls that commit, git deletes their copy, so keep one if they need it.`;
-  if (!(await ask({ title: `Stop tracking ${nameOf(f.path)}?`, text, confirm: true }))) return;
+  if (!(await ask({ title: `Stop tracking ${folderName(f.path)}?`, text, confirm: true }))) return;
   doing('untracking…', async () => {
     await gapi('POST', '/api/git/ignore', { path: f.path, kind: 'file' });
     return gapi('POST', '/api/git/untrack', { path: f.path });
@@ -212,7 +212,7 @@ const FILE_IC: Record<string, () => string> = { open: () => icon('folder'), diff
 const mi = (act: string, label: string, note = '', off = false) => gitRow(`data-gm="${act}"`, (FILE_IC[act] || (act.startsWith('ignore') ? () => icon('eyeOff') : act.startsWith('only:') ? () => icon('agent') : () => ICONS.blank))(), label, note, off);
 function ignoreRows(f: GitFile) {
   if (f.sub || f.x === 'C' || f.x === 'D') return '';
-  const name = nameOf(f.path), ext = /\.[\w-]{1,16}$/.exec(name)?.[0], parent = f.path.replace(/\/$/, '').split('/').slice(0, -1).pop();
+  const name = folderName(f.path), ext = /\.[\w-]{1,16}$/.exec(name)?.[0], parent = f.path.replace(/\/$/, '').split('/').slice(0, -1).pop();
   if (!f.fresh) return mi('untrack', 'stop tracking…', 'Stop tracking\nGit forgets the file; the file stays.');
   return (
     (f.dir ? mi('ignore-dir', 'ignore this folder', 'adds it to .gitignore') : mi('ignore-file', 'ignore this file', 'adds it to .gitignore')) +
@@ -232,7 +232,7 @@ function rowMenu(f: GitFile, x: number, y: number) {
         (lock ? (f.mine ? mi('unlock', 'unlock', 'others can push it again', busy) : mi('lock', 'lock', 'only you can push it', busy)) : '') +
         (ignores ? `<div class="sep"></div>` + ignores : '') +
         (f.x === 'C' ? '' : `<div class="sep"></div>` + mi('discard', 'discard changes…', state ? `not during a ${state}` : f.fresh ? `the new ${f.dir ? 'folder' : 'file'} goes to the archive` : 'Discard changes\nThe file goes back to the last commit.', busy || !!state)));
-  const html = menuHead(gem(f.dir || f.sub ? 'folder' : 'file'), nameOf(f.path)) + bands({ actions: rows });
+  const html = menuHead(gem(f.dir || f.sub ? 'folder' : 'file'), folderName(f.path)) + bands({ actions: rows });
   popMenu(x, y, html, (el: HTMLElement) => {
     const act = el.dataset.gm;
     if (act === 'open' || act === 'diff') showDiff(f);

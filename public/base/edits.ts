@@ -2,7 +2,7 @@ import { api } from './model.ts';
 import { lineDiff } from './linediff.ts';
 import { ask } from './controls.ts';
 import { notify, tell } from './notify.ts';
-import { showErr } from './util.ts';
+import { showErr, baseName } from './util.ts';
 import { esc } from './text.ts';
 import { on, send } from './windows.ts';
 import { plural } from './words.ts';
@@ -117,8 +117,7 @@ export function noteOf(chat: string): { from: string; text: string } | null {
   const m = notes.get(chat);
   if (!m?.size) return null;
   const n = [...m.values()].reduce((s, x) => s + x.n, 0);
-  const name = (p: string) => p.split('/').pop();
-  const from = m.size === 1 ? `↺ rejected ${n} change${n > 1 ? 's' : ''} · ${name([...m.keys()][0])}` : `↺ rejected ${n} changes in ${m.size} files`;
+  const from = m.size === 1 ? `↺ rejected ${n} change${n > 1 ? 's' : ''} · ${baseName([...m.keys()][0])}` : `↺ rejected ${n} changes in ${m.size} files`;
   const text = 'Since your last turn I rejected some of your changes; these files are back to how they were:\n' + [...m].map(([p, x]) => `\n${p}:\n${x.parts.join('\n')}`).join('\n');
   return { from, text };
 }
@@ -141,7 +140,7 @@ export function rowLabel(f: EditRow) {
 export async function rejectAll(chat: string, files: EditRow[], over: HTMLElement) {
   const can = files.filter((f) => !f.none);
   if (!can.length) return;
-  const made = can.filter((f) => f.fresh).map((f) => f.path.split('/').pop());
+  const made = can.filter((f) => f.fresh).map((f) => baseName(f.path));
   const n = plural(can.length, 'file');
   const ok = await ask({ title: `Reject ${n}?`, text: `Each file goes back to how it was before this chat changed it${made.length ? `, and ${made.join(', ')}, which this chat created, ${made.length > 1 ? 'are' : 'is'} deleted` : ''}. The notice afterwards can undo it.`, confirm: true });
   if (!ok) return;
@@ -152,7 +151,7 @@ export async function rejectSome(chat: string, paths: string[], over: HTMLElemen
     const r = await rejectFiles(chat, paths);
     if (r.skipped.length) tell(over, { title: `${plural(r.skipped.length, 'file')} left as ${r.skipped.length > 1 ? 'they are' : 'it is'}`, line: 'a link or a submodule: Amethyst doesn’t write through those', ms: 3000 });
     if (!r.done.length) return;
-    const n = notify(`rejected ${r.done.length > 1 ? plural(r.done.length, 'file') : esc(r.done[0].split('/').pop())} <button class="nact" data-undo>undo</button>`, { ms: 10000 });
+    const n = notify(`rejected ${r.done.length > 1 ? plural(r.done.length, 'file') : esc(baseName(r.done[0]))} <button class="nact" data-undo>undo</button>`, { ms: 10000 });
     n.querySelector('[data-undo]')!.addEventListener('click', async () => {
       n.close?.();
       try {

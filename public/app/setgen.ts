@@ -12,11 +12,11 @@ import { dockPic, forgetHtml } from './setdock.ts';
 import { phoneHtml, phoneRows } from './setphone.ts';
 import { addPart, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
+import { andList } from '../base/words.ts';
 
 export const GEN_LEAD = "Closing and starting, don't forget's reminders, the timer, the welcome page, the tutorial and phone remote control.";
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
-const and = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0] || '');
 const at = (key: string, place: string, o: Partial<At> = {}): At => ({ key, place, on: () => true, ...o });
 
 let tray: { on: boolean; login: boolean } | null = null, asked = false;
@@ -60,8 +60,8 @@ const listRow = (): Row => ({
   id: 'g:list', key: 'g:list', sw: listUsable() ? 'onoff' : 'none', plain: true,
   own: { label: "Show your don't forget list at set times", desc: `${LIST_HOW}, then press Enter.`, find: 'Your whole list comes up every day. Your list never comes up by itself.' },
   at: [at('g:list', 'g-list', { on: forgetListOn, set: setForgetListOn, def: true })],
-  state: () => (!pref('forget:on') ? "Don't forget is turned off, so its list can't come up. Turn it on in Layout and bars, Dock." : !forgetListHere() ? 'Open a workspace to set its times: each workspace has its own.' : forgetListOn() ? `Your whole list comes up every day at ${and(forgetListTimes())}.` : 'Your list never comes up by itself.'),
-  alt: () => (!listUsable() ? '' : forgetListOn() ? 'Your list never comes up by itself.' : `Your whole list comes up every day at ${and(forgetListTimes())}.`),
+  state: () => (!pref('forget:on') ? "Don't forget is turned off, so its list can't come up. Turn it on in Layout and bars, Dock." : !forgetListHere() ? 'Open a workspace to set its times: each workspace has its own.' : forgetListOn() ? `Your whole list comes up every day at ${andList(forgetListTimes())}.` : 'Your list never comes up by itself.'),
+  alt: () => (!listUsable() ? '' : forgetListOn() ? 'Your list never comes up by itself.' : `Your whole list comes up every day at ${andList(forgetListTimes())}.`),
   note: () => (listUsable() ? "These times are this workspace's." : ''),
   ctl: () => (listUsable() ? `<input class="hr-in" data-forget-list value="${esc(typed('list', '[data-forget-list]', forgetListText()))}" aria-label="times">` : ''),
   reset: resetForgetList, changed: () => listUsable() && forgetListChanged(),
@@ -90,7 +90,7 @@ const timerRow = (): Row => ({
   id: 'g:timer', key: 'g:timer', sw: 'none', plain: true,
   own: { label: 'Times a click on the timer goes through', desc: `${TIMER_HOW}, then press Enter.` },
   at: [at('g:timer', 'g-timer')],
-  state: () => `Each click goes to the next time: ${and(stepsShown())}, then back to 0:00. It starts 1.5 seconds after your last click.`,
+  state: () => `Each click goes to the next time: ${andList(stepsShown())}, then back to 0:00. It starts 1.5 seconds after your last click.`,
   ctl: () => `<input class="hr-in" data-timer-steps value="${esc(typed('timer', '[data-timer-steps]', stepsText()))}" aria-label="timer times">`,
   reset: resetSteps, changed: stepsChanged,
 });

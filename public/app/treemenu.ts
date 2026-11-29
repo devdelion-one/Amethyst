@@ -19,6 +19,7 @@ import { fileBlame, fileHistory } from '../git/git.ts';
 import type { Where } from './open.ts';
 import type { Pin } from '../base/types.ts';
 import { focusItem } from '../focus/focusmenu.ts';
+import { upFirst } from '../base/words.ts';
 
 interface Target {
   kind: string;
@@ -61,7 +62,7 @@ function opens(x: Target): Row[] {
   const here = hereOf();
   const rows: Row[] = ORDER[here].filter((w) => w !== 'browser' || isPage(x)).map((w) => {
     const [label, icon, tip] = PLACES[w === 'tab' && here !== 'tab' ? 'editor' : w];
-    return { label, icon, tip: `${label.charAt(0).toUpperCase() + label.slice(1)}\n${tip.charAt(0).toUpperCase() + tip.slice(1)}${how(x, w)}.`, def: w === here, key: w === here ? 'double-click' : w === 'window' ? 'middle click' : '', pageOnly: w === 'browser', run: (t: Target) => openFile(t.path, w, { text: w !== 'browser' && text }) };
+    return { label, icon, tip: `${upFirst(label)}\n${upFirst(tip)}${how(x, w)}.`, def: w === here, key: w === here ? 'double-click' : w === 'window' ? 'middle click' : '', pageOnly: w === 'browser', run: (t: Target) => openFile(t.path, w, { text: w !== 'browser' && text }) };
   });
   return isPage(x) ? ['as', ...rows] : rows;
 }

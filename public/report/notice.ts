@@ -18,7 +18,8 @@ const act = (what: 'size' | 'close' | 'go', n = 0) => {
 
 setTheme(store.text('theme3')!);
 setSolid(store.text('solid')!);
-addEventListener('storage', (e) => (e.key === 'mind.theme3' ? setTheme(e.newValue!) : e.key === 'mind.solid' && setSolid(e.newValue!)));
+store.watch('theme3', (raw) => setTheme(raw!));
+store.watch('solid', (raw) => setSolid(raw!));
 
 async function load(): Promise<Got> {
   try {

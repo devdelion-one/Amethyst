@@ -2,6 +2,7 @@ import { tell } from '../base/notify.ts';
 import { isOff, keyed, PLACES, pref, PREFS, setAt, setOff, setPref } from '../base/prefs.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
+import { andList } from '../base/words.ts';
 
 export type At = { place: string; key: string; id?: string; on?: () => boolean; tip?: () => string; set?: (v: boolean) => void; def?: boolean; fix?: boolean; why?: string };
 export type Choice = [string, string, string, string?];
@@ -111,10 +112,7 @@ function examples(r: Row, p: Part) {
     return `<figure class="rail-fig"><figcaption><b>${esc(title)}</b> ${esc(keyed(how))}${extra}</figcaption>${ctl}<div class="rail-pic-ro">${p.example(a)}</div></figure>`;
   }).join('');
 }
-const names = (as: At[]) => {
-  const w = as.map((a) => PLACES[a.place][0]);
-  return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0];
-};
+const names = (as: At[]) => andList(as.map((a) => PLACES[a.place][0]));
 const pickOf = (a: At) => choicesOf(a.key).find(([v]) => v === pref(a.key)) || ['', '', ''];
 const same = (r: Row) => r.at.every((a) => pref(a.key) === pref(r.at[0].key));
 function choiceState(r: Row) {

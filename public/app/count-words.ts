@@ -1,4 +1,5 @@
 import { esc } from '../base/text.ts';
+import { two } from '../base/words.ts';
 
 export const COUNT = {
   ask: 'Can I count you?',
@@ -17,7 +18,6 @@ export const SENT: [string, string, string][] = [
 
 const PRIVACY = 'https://amethyst.run/privacy';
 
-const two = (n: number) => String(n).padStart(2, '0');
 function when(at: number, now = Date.now()) {
   const d = new Date(at), t = `${two(d.getHours())}:${two(d.getMinutes())}`;
   const day = (x: Date) => x.toDateString();

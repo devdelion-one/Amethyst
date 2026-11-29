@@ -3,13 +3,13 @@ import { ask, popMenu } from '../base/controls.ts';
 import { markdown } from '../base/markdown.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { setSave, showErr } from '../base/util.ts';
+import { setSave, showErr, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { ghapi, ago, link } from './ghbase.ts';
+import { ghapi, link } from './ghbase.ts';
 import { openPr } from './ghpr.ts';
 
 const md = (s: string) => (s.trim() ? markdown(s) : '<p class="dim">no description</p>');
-const when = (at: number) => (ago(at) === 'now' ? 'just now' : `${ago(at)} ago`);
+const when = (at: number) => (agoShort(at) === 'now' ? 'just now' : `${agoShort(at)} ago`);
 const labelHtml = (l: { name: string; color: string }) => `<span class="gh-lab"${/^[0-9a-f]{6}$/i.test(l.color) ? ` style="--lc:#${l.color}"` : ''}>${esc(l.name)}</span>`;
 
 async function startOn(i: any) {

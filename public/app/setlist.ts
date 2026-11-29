@@ -23,15 +23,15 @@ const SEL: Record<string, string> = {
 };
 const sel = (a: At) => SEL[shortOf(a.key)] || '';
 
-const ago = (s: number) => Date.now() - s * 1000;
-const sub = (id: string, name: string, status: string, s: number) => ({ id, name, status, start: ago(s) });
+const secsAgo = (s: number) => Date.now() - s * 1000;
+const sub = (id: string, name: string, status: string, s: number) => ({ id, name, status, start: secsAgo(s) });
 const FORM = (message: string, opts: string[]) => ({ id: 'hr-ask', q: '', why: '', what: '', files: [], options: [], form: { message, schema: { properties: { pick: { type: 'string', enum: opts } } } } });
 const ORCH_SAMPLES = (): Sample[] => [
-  { id: 'hr-1079-o1', kind: 'chat', program: 'claude', status: 'asks', title: 'Name the new settings page', line: '', ask: FORM('Which name should the page use?', ['Show and hide', 'Look']), at: ago(90), pos: 2 },
-  { id: 'hr-1079-o2', kind: 'chat', program: 'claude', status: 'working', title: 'Move the chat list switches', line: 'Reading the settings code', wtBranch: 'task/list-switches', subs: [sub('s7', 'Find every list switch', 'running', 48), sub('s8', 'Check the tooltips', 'done', 200)], at: ago(8), pos: 0 },
-  { id: 'hr-1079-o3', kind: 'chat', program: 'claude', status: 'idle', title: 'Draw the preview', line: '', at: ago(7200), pos: 1 },
-  { id: 'hr-1079-o4', kind: 'chat', program: 'codex', status: 'done', title: 'Check the menu words', line: '', note: 'Ask about the order', at: ago(300), pos: 3 },
-  { id: 'hr-1079-o5', kind: 'chat', program: 'claude', status: 'idle', title: 'Write the change notes', line: '', at: ago(2 * 86400), pos: 4, folder: true },
+  { id: 'hr-1079-o1', kind: 'chat', program: 'claude', status: 'asks', title: 'Name the new settings page', line: '', ask: FORM('Which name should the page use?', ['Show and hide', 'Look']), at: secsAgo(90), pos: 2 },
+  { id: 'hr-1079-o2', kind: 'chat', program: 'claude', status: 'working', title: 'Move the chat list switches', line: 'Reading the settings code', wtBranch: 'task/list-switches', subs: [sub('s7', 'Find every list switch', 'running', 48), sub('s8', 'Check the tooltips', 'done', 200)], at: secsAgo(8), pos: 0 },
+  { id: 'hr-1079-o3', kind: 'chat', program: 'claude', status: 'idle', title: 'Draw the preview', line: '', at: secsAgo(7200), pos: 1 },
+  { id: 'hr-1079-o4', kind: 'chat', program: 'codex', status: 'done', title: 'Check the menu words', line: '', note: 'Ask about the order', at: secsAgo(300), pos: 3 },
+  { id: 'hr-1079-o5', kind: 'chat', program: 'claude', status: 'idle', title: 'Write the change notes', line: '', at: secsAgo(2 * 86400), pos: 4, folder: true },
 ] as unknown as Sample[];
 const ALL_PARTS = ['live', 'all', 'folder'];
 
@@ -64,9 +64,9 @@ function listPic(parts = ALL_PARTS) {
 const edgePic = () => `<div class="deck hr-edge" data-rail="hidden"><div class="hr-edge-in"><i></i><i></i><i></i><i></i></div><aside class="dk-rail"><div class="dk-grip">${SHOW_BTN}</div></aside></div>`;
 
 const TERMS = () => [
-  { id: 'hr-1079-t1', kind: 'term', program: 'claude', status: 'done', title: 'Fix the build', line: 'The build passes now.', at: ago(120) },
-  { id: 'hr-1079-t2', kind: 'term', program: 'shell', status: 'working', title: 'npm run dev', line: '', at: ago(3) },
-  { id: 'hr-1079-t3', kind: 'term', program: 'codex', status: 'idle', title: 'Check the login form on mobile and the sign-up page', line: '', at: ago(3600) },
+  { id: 'hr-1079-t1', kind: 'term', program: 'claude', status: 'done', title: 'Fix the build', line: 'The build passes now.', at: secsAgo(120) },
+  { id: 'hr-1079-t2', kind: 'term', program: 'shell', status: 'working', title: 'npm run dev', line: '', at: secsAgo(3) },
+  { id: 'hr-1079-t3', kind: 'term', program: 'codex', status: 'idle', title: 'Check the login form on mobile and the sign-up page', line: '', at: secsAgo(3600) },
 ] as unknown as Agent[];
 const termHead = () => `<header class="dk-rhead"><span class="grow"></span>${HIDE_BTN}${TERM_NEW}</header>`;
 function termPic(rows = true) {

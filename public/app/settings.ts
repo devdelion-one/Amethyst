@@ -35,6 +35,7 @@ import { capturingKey, keyNote } from './keys.ts';
 import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from './license.ts';
+import { upFirst } from '../base/words.ts';
 
 type HideFolder = { name: string; hidden: boolean; built: boolean; flip: boolean };
 type Field = Event & { target: HTMLInputElement };
@@ -86,15 +87,14 @@ const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
 const visible = (k: string) => { const e = PREFS[k]; return (!!DESKTOP || !e.desktop) && (!e.when || e.when()); };
 const nameOf = (e: Pref) => String((typeof e.label === 'function' ? e.name : e.label) || '');
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ended = (s: string) => (/[.!?)]$/.test(s) ? s : s + '.');
-const pillName = (s: string) => cap(s.replace(/\s*▾$/, '').replace(/^[⇥✦]\s*/, ''));
+const pillName = (s: string) => upFirst(s.replace(/\s*▾$/, '').replace(/^[⇥✦]\s*/, ''));
 function pillTip(e: Pref, label: string, hid: boolean) {
   const fn = typeof e.label === 'function', m = fn ? String(e.label(label)).match(/^(.*?[^,])\s+((?:in|on|under)\s.*)$/) : null;
   const where = fn ? m?.[2] || '' : (hid ? e.off : e.on) || '';
-  return `${pillName(m ? m[1] : fn ? String(e.label(label)) : label)}: ${hid ? 'hidden' : 'shown'}\n${where ? cap(ended(where)) + ' ' : ''}Click to ${hid ? 'show' : 'hide'} it.`;
+  return `${pillName(m ? m[1] : fn ? String(e.label(label)) : label)}: ${hid ? 'hidden' : 'shown'}\n${where ? upFirst(ended(where)) + ' ' : ''}Click to ${hid ? 'show' : 'hide'} it.`;
 }
-const choiceTip =(label: unknown, tip: unknown) => (!tip ? '' : String(tip).includes('\n') ? String(tip) : `${cap(String(label))}\n${cap(ended(String(tip)))}`);
+const choiceTip =(label: unknown, tip: unknown) => (!tip ? '' : String(tip).includes('\n') ? String(tip) : `${upFirst(String(label))}\n${upFirst(ended(String(tip)))}`);
 const descOf = (e: Pref) => e.desc ?? (e.choices ? e.tip || '' : Array.isArray(e.def) ? 'Click a button below to hide or show it.' : e.on ? `${e.on}; off: ${e.off}` : e.off ? `off: ${e.off}` : '');
 function prefRow(key: string) {
   const e = PREFS[key], v = pref(key), at = `data-pref="${key}"`, name = nameOf(e);

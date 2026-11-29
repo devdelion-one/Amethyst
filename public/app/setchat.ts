@@ -15,7 +15,7 @@ import { pref, PREFS, setPref } from '../base/prefs.ts';
 import type { Artifact } from '../base/types.ts';
 import type { Agent } from '../base/stream.ts';
 import { esc } from '../base/text.ts';
-import { tokens } from '../base/words.ts';
+import { tokens, upFirst } from '../base/words.ts';
 import { addPart, bigPic, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
 
@@ -28,7 +28,7 @@ const boxRows = (): Row[] => [
   one('chat:hint', 'box'),
   item('chrow:off', 'attach', 'box'),
   ...CHIPS.map((id) => item('chrow:chips', id, 'box')),
-  ...extraChips().map(([id, name]) => item('chrow:chips', id, 'box', name.charAt(0).toUpperCase() + name.slice(1))),
+  ...extraChips().map(([id, name]) => item('chrow:chips', id, 'box', upFirst(name))),
   one('chat:shrinkRow', 'box'),
   item('chrow:off', 'usage', 'box'),
   item('chat:off', 'color', 'box'),
@@ -116,10 +116,10 @@ function msgEx(k: string) {
   return chat('', M.ai('The tests pass now.'), M.edits() + '<div class="hr-msg">Message…</div>');
 }
 
-const ago = (s: number) => Date.now() - s * 1000;
+const secsAgo = (s: number) => Date.now() - s * 1000;
 const AGENTS = () => [
-  { id: 'sample-1074-a', kind: 'chat', program: 'claude', status: 'done', title: 'Fix the login page', model: 'Opus 5.5 · Medium', line: 'The tests pass now.', note: 'Check the form on mobile', session: 'sample-1074-a', at: ago(120) },
-  { id: 'sample-1074-b', kind: 'chat', program: 'claude', status: 'working', title: 'Check the login form on mobile and the sign-up page', model: 'Opus 5.5 · High', line: 'Running the tests on a small screen', session: 'sample-1074-b', at: ago(5) },
+  { id: 'sample-1074-a', kind: 'chat', program: 'claude', status: 'done', title: 'Fix the login page', model: 'Opus 5.5 · Medium', line: 'The tests pass now.', note: 'Check the form on mobile', session: 'sample-1074-a', at: secsAgo(120) },
+  { id: 'sample-1074-b', kind: 'chat', program: 'claude', status: 'working', title: 'Check the login form on mobile and the sign-up page', model: 'Opus 5.5 · High', line: 'Running the tests on a small screen', session: 'sample-1074-b', at: secsAgo(5) },
 ] as unknown as Agent[];
 
 function marksEx() {

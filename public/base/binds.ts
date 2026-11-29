@@ -1,4 +1,5 @@
 import { store } from './util.ts';
+import { upFirst } from './words.ts';
 
 type Keyish = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean };
 
@@ -207,7 +208,7 @@ function shared(id: string, o: string, combo: string): boolean {
 export const taken = (id: string, combo: string): string | undefined => BINDS.find(([o]) => shared(id, o, combo))?.[0];
 export const labelOf = (id: string): string => BY.get(id)![2];
 const WORD: Record<string, string> = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', arrowleft: 'Left arrow', arrowright: 'Right arrow', arrowup: 'Up arrow', arrowdown: 'Down arrow', ' ': 'Space', escape: 'Esc', delete: 'Delete' };
-const wordOf = (t: string) => WORD[t] || (t.length === 1 ? t.toUpperCase() : t[0].toUpperCase() + t.slice(1));
+const wordOf = (t: string) => WORD[t] || (t.length === 1 ? t.toUpperCase() : upFirst(t));
 export const comboWords = (combo: string, id = ''): string => {
   if (!combo) return '';
   if (combo === TWICE) return 'Ctrl twice';
@@ -216,7 +217,7 @@ export const comboWords = (combo: string, id = ''): string => {
 };
 export const howOf = (id: string): string | undefined => BY.get(id)![4];
 export const defaultOf = (id: string): string => BY.get(id)![3];
-export const modeBind = (m: string): string => 'mode' + m[0].toUpperCase() + m.slice(1);
+export const modeBind = (m: string): string => 'mode' + upFirst(m);
 
 function readKeys() {
   try {

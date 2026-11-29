@@ -424,11 +424,10 @@ setTheme(saved as string);
 setSolid(solid);
 for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
 if ((saved === 'ink-blue' || saved === 'paper-blue') && !look.accent) setLook('accent', ACCENTS.blue);
-addEventListener('storage', (e) => {
-  if (e.key === 'mind.solid') return void setSolid(e.newValue as string);
-  if (e.key !== 'mind.look') return;
+store.watch('solid', (raw) => setSolid(raw as string));
+store.watch('look', (raw) => {
   try {
-    const v = JSON.parse(e.newValue || 'null');
+    const v = JSON.parse(raw || 'null');
     for (const k of ['bright', 'accent', 'strength', 'winbar']) setLook(k, v?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
   } catch {}
 });

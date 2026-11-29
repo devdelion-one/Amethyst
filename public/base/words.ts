@@ -1,8 +1,10 @@
-export const plural = (n: number | undefined, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number | undefined, word: string, many = word + 's'): string => `${n} ${n === 1 ? word : many}`;
+export const andList = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] || '');
+export const upFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const tokens = (n: number): string => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(Math.round(n)));
 
-const two = (n: number) => String(n).padStart(2, '0');
+export const two = (n: number): string => String(n).padStart(2, '0');
 export const runTime = (s: number): string => (s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + two(s % 60) + 's' : Math.floor(s / 3600) + 'h ' + two(Math.floor(s / 60) % 60) + 'm');
 export function sentTime(at: number, now = Date.now()): string {
   const d = new Date(at), n = new Date(now), hm = `${two(d.getHours())}:${two(d.getMinutes())}`;

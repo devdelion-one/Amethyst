@@ -4,6 +4,7 @@ import { esc } from '../base/text.ts';
 import { nextFrame, onSize } from '../base/measure.ts';
 import { NOTE_IC } from '../base/agentrow.ts';
 import { gem } from '../base/kinds.ts';
+import { andList } from '../base/words.ts';
 
 type Head = HTMLElement & { _fw?: Element[]; _folded?: HTMLButtonElement[]; _rows?: HTMLButtonElement[]; _fdMenu?: Element | null };
 
@@ -163,7 +164,7 @@ function rows(hd: Head, out: HTMLButtonElement[], data?: RowData) {
   const only = !!hd.querySelector('.dk-tools.nomore');
   menu.classList.toggle('dk-only', only);
   const words = [...new Set([...(only ? [] : d.own), ...all.map(labelOf)].map((l) => GENERAL[l.replace(/…$/, '').trim().toLowerCase()]).filter(Boolean))];
-  more.title = `More\nEverything else for this chat${words.length ? `: ${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0]}` : ''}.`;
+  more.title = `More\nEverything else for this chat${words.length ? `: ${andList(words)}` : ''}.`;
 }
 
 document.addEventListener('click', (e) => {

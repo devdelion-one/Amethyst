@@ -3,6 +3,7 @@ import { api } from '../base/model.ts';
 import { esc } from '../base/text.ts';
 import { tokens } from '../base/words.ts';
 import { when } from './shape.ts';
+import { baseName } from '../base/util.ts';
 
 type Item = { name: string; tokens: number; kind?: string };
 type Memory = { path: string; tokens: number; kind?: string; name?: string; real?: string; shared?: boolean };
@@ -23,7 +24,7 @@ const memoryName = (m: Memory) => {
     case 'project-rule': return `This project's rule ${n}`;
     case 'folder': return `Instructions for ${n}`;
     case 'auto': return 'Auto memory for this project';
-    default: return m.path.split(/[\\/]/).pop() || m.path;
+    default: return baseName(m.path) || m.path;
   }
 };
 const memoryRow = (m: Memory) => {

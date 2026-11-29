@@ -1,12 +1,12 @@
 import { api, S } from '../base/model.ts';
 import { ask, popMenu } from '../base/controls.ts';
-import { quietly, setSave, showErr } from '../base/util.ts';
+import { quietly, setSave, showErr, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 
 type Mine = { name: string; private: boolean; at: number; desc: string };
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
-const under = (parent: string, name: string) => parent.replace(/[\\/]+$/, '') + (parent.includes('\\') ? '\\' : '/') + name.replace(/[\\/:*?"<>|]/g, ' ').trim();
+const under = (parent: string, name: string) => joinPath(parent, name.replace(/[\\/:*?"<>|]/g, ' ').trim());
 const nameOf = (addr: string) =>
   addr
     .trim()

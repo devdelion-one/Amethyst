@@ -11,7 +11,7 @@ import { fileLinks, imgLink, imgsIn, linkAt } from '../base/links.ts';
 import { api, dirLabel, imgUrl, inboxLoc, levelKey, projectOf, S } from '../base/model.ts';
 import { col } from '../base/theme.ts';
 import { record, undoer } from '../base/undo.ts';
-import { $, ago, onSelEnd, quietly, saved, setSave, showErr, store, unsaved } from '../base/util.ts';
+import { $, ago, onSelEnd, quietly, saved, setSave, showErr, store, unsaved, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { gem } from '../base/kinds.ts';
@@ -409,7 +409,6 @@ const atts = (text: string) => ({
   imgs: imgsIn(text),
   files: fileLinks(text, (rel) => S.thoughts.has(rel)),
 });
-const nameOf = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1);
 let attsShown = null as string | null;
 function renderAtts() {
   const o = S.open, el = $('#ed-atts');
@@ -419,8 +418,8 @@ function renderAtts() {
   attsShown = now;
   const x = (kind: string, i: number) => `<button type="button" class="x" data-edunatt="${kind}${i}" aria-label="remove">✕</button>`;
   el.innerHTML =
-    imgs.map((a, i) => `<span class="ed-att"><button type="button" class="nm" data-edview="${esc(a.rel)}" title="${esc(nameOf(a.rel))}" data-tip-cut="span"><img src="${esc(imgUrl(a.rel))}" alt=""><span>${esc(nameOf(a.rel))}</span></button>${x('i', i)}</span>`).join('') +
-    files.map((a, i) => `<span class="ed-att"><button type="button" class="nm" data-open="${esc(a.rel)}" data-tip-mono title="${esc(`${a.rel}\nA file linked in this note. Click to open it.`)}"><i class="g">${gem('file')}</i><span>${esc(nameOf(a.rel))}</span></button>${x('f', i)}</span>`).join('');
+    imgs.map((a, i) => `<span class="ed-att"><button type="button" class="nm" data-edview="${esc(a.rel)}" title="${esc(baseName(a.rel))}" data-tip-cut="span"><img src="${esc(imgUrl(a.rel))}" alt=""><span>${esc(baseName(a.rel))}</span></button>${x('i', i)}</span>`).join('') +
+    files.map((a, i) => `<span class="ed-att"><button type="button" class="nm" data-open="${esc(a.rel)}" data-tip-mono title="${esc(`${a.rel}\nA file linked in this note. Click to open it.`)}"><i class="g">${gem('file')}</i><span>${esc(baseName(a.rel))}</span></button>${x('f', i)}</span>`).join('');
   el.hidden = !imgs.length && !files.length;
 }
 

@@ -9,12 +9,11 @@ import { winBar } from './setgen.ts';
 import { addPart, box, pic, rowHtml, selectRow } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
 import { themeCards } from './themecards.ts';
+import { andList, upFirst } from '../base/words.ts';
 
 export const LOOK_LEAD = 'The theme, the accent colour, the title bar, brightness, corners and chat text size for every window. Also the colours offered in colour menus, and the colours new editors and terminals get.';
 
 const at = (key: string, place: string): At => ({ key, place, on: () => true });
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const and = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0] || '');
 const HEX = /^#[0-9a-f]{6}$/i;
 const dot = (c: string) => `<span class="tsw"><i style="background:${esc(c)}"></i></span>`;
 const pickOf = (r: Row, id: string, def: string, choices: () => Choice[], get: () => string, set: (v: string) => void): Row => ({
@@ -48,7 +47,7 @@ const themeRow = (): Row => ({
   id: 'look:theme', key: 'look:theme', sw: 'none', plain: true, noPic: true, wide: true,
   own: { label: 'Theme', desc: 'It sets the colours of every window. Each theme comes in dark and light, and paper is warm light.', find: Object.values(THEMES).map((t) => t.label).join(' ') },
   at: [at('look:theme', 'lk-theme')],
-  state: () => `${cap(THEMES[themeName()].label)} is used.`,
+  state: () => `${upFirst(THEMES[themeName()].label)} is used.`,
   ctl: () => themeCards('data-set-theme', Object.keys(THEMES)),
   reset: () => useTheme('ink'), changed: () => themeName() !== 'ink',
 });
@@ -62,7 +61,7 @@ const accentChoices = (): Choice[] => {
   const a = lookOf().accent, any = a && accentNow() === 'any' ? a : '#888888';
   return [
     ['', "Theme's own", "The theme's own accent is used.", dot(tokens().accent)],
-    ...Object.entries(ACCENTS).map(([n, h]): Choice => [n, cap(n), `${cap(n)} is used in every theme.`, dot(h)]),
+    ...Object.entries(ACCENTS).map(([n, h]): Choice => [n, upFirst(n), `${upFirst(n)} is used in every theme.`, dot(h)]),
     ['any', 'Any colour', ACCENT_ANY, dot(any)],
   ];
 };
@@ -147,7 +146,7 @@ function addColor(hex: string) {
 }
 const trayItems = (): Item[] => colorTray().map((c) => ({
   id: c.hex, name: c.hex, sub: BUILT.has(c.hex) ? 'Built in' : '', grip: true,
-  look: `<input type="color" class="ct-dot" data-ct-color="${esc(c.hex)}" value="${esc(c.hex)}" title="${esc(`${cap(c.name)}\nClick to change this colour.`)}" aria-label="${esc(c.name)} colour">`,
+  look: `<input type="color" class="ct-dot" data-ct-color="${esc(c.hex)}" value="${esc(c.hex)}" title="${esc(`${upFirst(c.name)}\nClick to change this colour.`)}" aria-label="${esc(c.name)} colour">`,
   field: {
     get: () => colorTray().find((x) => x.hex === c.hex)?.name || c.hex, label: `${c.hex} name`,
     set: (v) => void (setColorTray(colorTray().map((x) => (x.hex === c.hex ? { ...x, name: v.trim().slice(0, 40) || x.hex } : x))), page.paintSwitch()),
@@ -163,7 +162,7 @@ const trayRow = (): Row => {
     state: trayState,
     list: trayItems,
     add: { label: '+ Add a colour', tip: 'Add a colour\nPick a colour to add at the end.', run: (el) => pickHex(el, '#888888', addColor) },
-    btn: gone.length ? { label: `Bring back the built-in colours (${gone.length})`, tip: 'Bring back the built-in colours\nThe built-in colours you removed or changed come back at the end. Your own colours stay.', run: () => saveTray([...colorTray(), ...missing()], `Colours you can pick: ${and(gone.map((c) => c.name))} back`) } : undefined,
+    btn: gone.length ? { label: `Bring back the built-in colours (${gone.length})`, tip: 'Bring back the built-in colours\nThe built-in colours you removed or changed come back at the end. Your own colours stay.', run: () => saveTray([...colorTray(), ...missing()], `Colours you can pick: ${andList(gone.map((c) => c.name))} back`) } : undefined,
     move: (id, to) => {
       const t = colorTray(), from = t.findIndex((c) => c.hex === id);
       if (from < 0) return;
@@ -183,13 +182,13 @@ const nameOf = (hex: string) => (hex ? trayName(hex) : 'grey');
 function scStrip(k: string, word: string) {
   const c = setColors(k);
   const inner = c.same
-    ? `<button class="sc-one" data-sc-at="one" style="--ly-c:${esc(shown(c.one))}" title="${esc(`${cap(word)} colour\nThe one colour every new ${word} gets. Click to change it.`)}" aria-label="the one colour of new ${word}s"></button>`
-    : `<span class="sc-row">${c.order.map((x: string, i: number) => `<button class="sc-n" data-sc-at="${i}" style="--ly-c:${esc(shown(x))}" title="${esc(`${cap(word)} ${i + 1}: ${nameOf(x)}\nClick to change its colour.\nDrag it to change the order.`)}" aria-label="${esc(`${word} ${i + 1}`)}"></button>`).join('')}</span>`;
+    ? `<button class="sc-one" data-sc-at="one" style="--ly-c:${esc(shown(c.one))}" title="${esc(`${upFirst(word)} colour\nThe one colour every new ${word} gets. Click to change it.`)}" aria-label="the one colour of new ${word}s"></button>`
+    : `<span class="sc-row">${c.order.map((x: string, i: number) => `<button class="sc-n" data-sc-at="${i}" style="--ly-c:${esc(shown(x))}" title="${esc(`${upFirst(word)} ${i + 1}: ${nameOf(x)}\nClick to change its colour.\nDrag it to change the order.`)}" aria-label="${esc(`${word} ${i + 1}`)}"></button>`).join('')}</span>`;
   return `<span class="sc-line" data-sc-kind="${k}">${inner}</span>`;
 }
 function scTurn(k: string, word: string) {
   const o = setColors(k).order.map(nameOf);
-  return o.length > 4 ? `The first ${word} is ${o[0]}, then ${o.slice(1, 4).join(', ')} and the rest in turn.` : o.length > 1 ? `The first ${word} is ${o[0]}, then ${and(o.slice(1))} in turn.` : `Every new ${word} is ${o[0] || 'grey'}.`;
+  return o.length > 4 ? `The first ${word} is ${o[0]}, then ${o.slice(1, 4).join(', ')} and the rest in turn.` : o.length > 1 ? `The first ${word} is ${o[0]}, then ${andList(o.slice(1))} in turn.` : `Every new ${word} is ${o[0] || 'grey'}.`;
 }
 const scRow = ([k, word]: [string, string]): Row => pickOf({
   id: `look:sc:${k}`, key: `look:sc:${k}`, plain: true, noPic: true, wide: true,
@@ -244,7 +243,7 @@ export function lookClick(t: Element): boolean {
   if (th) {
     selectRow('look:theme');
     useTheme(th.dataset.setTheme!);
-    setSave(`Theme: ${cap(THEMES[themeName()].label)}`);
+    setSave(`Theme: ${upFirst(THEMES[themeName()].label)}`);
     return true;
   }
   const sc = t.closest<HTMLElement>('#settings [data-sc-at]');

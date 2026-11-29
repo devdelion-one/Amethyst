@@ -7,6 +7,7 @@ import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
+import { upFirst } from '../base/words.ts';
 
 export const CODE_LEAD = 'The size of code, and the colours code shows in, for each theme and language.';
 
@@ -25,8 +26,7 @@ const SWATCH_ROLES = ['keyword', 'function', 'string', 'number', 'macro'];
 let ccTheme: string | null = null;
 let ccLang = 'all';
 const ccName = (): string => (THEMES[ccTheme as string] ? ccTheme! : themeName());
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const themeLabel = (name: string) => cap(THEMES[name].label);
+const themeLabel = (name: string) => upFirst(THEMES[name].label);
 const langLabel = (l: string) => (l === 'all' ? 'all languages' : CODE_LANGS.find((x) => x.id === l)!.label);
 const langOwn = (l: string) => (l === 'all' ? "all languages'" : `${langLabel(l)}'s`);
 const changedAt = (name: string, l: string) => CODE_ROLES.some((r) => Object.keys(codeChanged(name, l, r.id)).length);
@@ -71,7 +71,7 @@ async function choose(id: string) {
 }
 const setChips = (name: string) => `<span class="seg hr-seg">${CODE_PRESETS.map((p) => {
   const on = codePresetOf(name) === p.id;
-  return `<button class="chip${on ? ' on' : ''}" data-cc-preset="${esc(p.id)}" aria-pressed="${on}" title="${esc(`${p.label}\n${cap(SET_WORDS[p.id] || p.note)}${changedAny(name) ? '\nIt replaces the colours you changed for this theme.' : ''}`)}"><span class="tsw">${SWATCH_ROLES.map((r) => `<i style="background:${codePresetColor(name, p.id, r)}"></i>`).join('')}</span>${esc(p.label)}</button>`;
+  return `<button class="chip${on ? ' on' : ''}" data-cc-preset="${esc(p.id)}" aria-pressed="${on}" title="${esc(`${p.label}\n${upFirst(SET_WORDS[p.id] || p.note)}${changedAny(name) ? '\nIt replaces the colours you changed for this theme.' : ''}`)}"><span class="tsw">${SWATCH_ROLES.map((r) => `<i style="background:${codePresetColor(name, p.id, r)}"></i>`).join('')}</span>${esc(p.label)}</button>`;
 }).join('')}</span>`;
 const setRow = (): Row => ({
   id: 'c:set', key: 'c:set', sw: 'none', plain: true, noPic: true,
@@ -118,10 +118,10 @@ function roleHtml(name: string, r: (typeof CODE_ROLES)[number]) {
   </div>`;
 }
 function forHtml(name: string) {
-  const themes = Object.entries(THEMES).map(([k, t]) => `<option value="${k}" ${k === name ? 'selected' : ''}>${esc(cap(t.label))}${k === themeName() ? ' (in use)' : ''}</option>`).join('');
+  const themes = Object.entries(THEMES).map(([k, t]) => `<option value="${k}" ${k === name ? 'selected' : ''}>${esc(upFirst(t.label))}${k === themeName() ? ' (in use)' : ''}</option>`).join('');
   const langs = ['all', ...CODE_LANGS.map((l) => l.id)].map((l) => {
     const on = l === ccLang, mine = changedAt(name, l);
-    return `<button class="chip${on ? ' on' : ''}" data-cc-lang="${l}" aria-pressed="${on}" title="${esc(`${cap(langLabel(l))}\n${l === 'all' ? 'Change the colours every language starts from.' : `Change ${langLabel(l)} only, on top of all languages' colours.`}${mine ? '\nYou changed some of its colours.' : ''}`)}">${esc(cap(langLabel(l)))}<i class="cc-dot ${mine ? '' : 'off'}"></i></button>`;
+    return `<button class="chip${on ? ' on' : ''}" data-cc-lang="${l}" aria-pressed="${on}" title="${esc(`${upFirst(langLabel(l))}\n${l === 'all' ? 'Change the colours every language starts from.' : `Change ${langLabel(l)} only, on top of all languages' colours.`}${mine ? '\nYou changed some of its colours.' : ''}`)}">${esc(upFirst(langLabel(l)))}<i class="cc-dot ${mine ? '' : 'off'}"></i></button>`;
   }).join('');
   const themeState = name === themeName() ? `You're changing ${themeLabel(name)}'s code colours. It's the theme in use.` : "You're changing the code colours of the theme you picked. It isn't the one in use.";
   const langState = ccLang === 'all' ? "You're changing the colours of all languages." : `You're changing ${langLabel(ccLang)} only. It starts from all languages' colours.`;

@@ -29,7 +29,7 @@ export function setExtColors(map: Record<string, string> | null) {
   else store.del(KEY);
   for (const fn of subs) fn();
 }
-addEventListener('storage', (e) => e.key === 'mind.' + KEY && subs.forEach((fn) => fn()));
+store.watch(KEY, () => subs.forEach((fn) => fn()));
 
 export const extOf = (name: string): string => {
   const i = name.lastIndexOf('.');

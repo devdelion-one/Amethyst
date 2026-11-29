@@ -1,3 +1,4 @@
+import { plural } from '../base/words.ts';
 const MACROS = new Set(['UCLASS', 'UINTERFACE', 'USTRUCT', 'UENUM', 'UFUNCTION', 'UDELEGATE', 'UPROPERTY', 'UPARAM']);
 const REFLECT = new Set(['UCLASS', 'UINTERFACE', 'USTRUCT', 'UENUM', 'UFUNCTION', 'UDELEGATE', 'UPROPERTY']);
 const BYREF = new Set(['FString', 'TArray', 'TOptional', 'FAnsiString', 'FUtf8String']);
@@ -1113,7 +1114,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
           }
           const at = mine.name!;
           if (event && !mine.event) add(at.from, at.to, 'error', `'${fname}' must be a Blueprint event, as in ${b}`);
-          if (mine.params.length !== params) add(at.from, at.to, 'error', `'${fname}' has ${mine.params.length} parameter${mine.params.length === 1 ? '' : 's'}; ${b}'s has ${params}`);
+          if (mine.params.length !== params) add(at.from, at.to, 'error', `'${fname}' has ${plural(mine.params.length, 'parameter')}; ${b}'s has ${params}`);
           else if (mine.ret !== !!ret) add(at.from, at.to, 'error', `'${fname}' ${mine.ret ? 'returns a value' : 'returns nothing'}; ${b}'s ${ret ? 'returns one' : "doesn't"}`);
         }
       }

@@ -5,7 +5,7 @@ import { notify, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
 import { record } from '../base/undo.ts';
-import { showErr } from '../base/util.ts';
+import { showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { setCreate, ueProjectFiles, ueState } from './ue.ts';
 
@@ -401,7 +401,7 @@ async function pluginDialog() {
     res.classList.remove('idle');
     if (stop) return void (res.innerHTML = stopBox(stop.replace(/:.*$/, ''), stop.includes(':') ? stop.replace(/^[^:]*:\s*/, '') : ''));
     if (!plan) return;
-    res.innerHTML = `<div class="nw-rl">${gem('folder')}<span class="nw-p"><span class="nw-f">${esc(plan.dir)}/</span></span><span class="nw-k ok">${plan.made.length} files</span></div><div class="nw-gets">${plan.made.map((p: string) => `<span title="${esc(`${p}\nOne of the files this makes.`)}" data-tip-mono>${gem('file')}${esc(p.split('/').pop()!)}</span>`).join('')}</div>` + (plan.enable ? fileRow(plan.owner, 'changed', 'ch') : '');
+    res.innerHTML = `<div class="nw-rl">${gem('folder')}<span class="nw-p"><span class="nw-f">${esc(plan.dir)}/</span></span><span class="nw-k ok">${plan.made.length} files</span></div><div class="nw-gets">${plan.made.map((p: string) => `<span title="${esc(`${p}\nOne of the files this makes.`)}" data-tip-mono>${gem('file')}${esc(baseName(p))}</span>`).join('')}</div>` + (plan.enable ? fileRow(plan.owner, 'changed', 'ch') : '');
   };
   const req = (dry: boolean) => body({ kind: 'plugin', dry, name: name.value.trim(), template: t.id, description: desc.value.trim(), enable: en.checked });
   const dry = async () => {

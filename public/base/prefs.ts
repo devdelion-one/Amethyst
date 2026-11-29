@@ -1,7 +1,8 @@
 import { bound, show } from './binds.ts';
 import { page } from './page.ts';
 import type { Page } from './page.ts';
-import { CHATS, store } from './util.ts';
+import { CHATS, store, shortAgent } from './util.ts';
+import { upFirst } from './words.ts';
 
 
 export interface Pref {
@@ -89,7 +90,7 @@ const PILLS: [string, string][] =[['history', 'earlier chats'], ['signin', 'sign
 const PILL_HEAD = "A button in every chat's header.";
 const PILL_MENU = "A row in the chat's ⋯ menu.";
 export const PREFS: Record<string, Pref> = {
-  'agents:off': { desc: 'Turning an agent off removes it from every + list, tile and picker. Its chats stay. At least one agent stays on.', def: CHATS.map(([k]) => k).filter((k) => !STARTS_ON.includes(k)), box: 'agents', items: CHATS.map(([k, label]) => [k, label] as [string, string]), label: 'Agents you can start', on: 'It can start new chats.', off: "This agent can't start new chats. Its chats stay.", pill: (l, off) => (off ? `${l}: off\nNo new ${l.replace(/ Agent$/, '')} chats in any menu, tile or picker. The chats you have stay. Click to bring it back.` : `${l}: in use\n${l.replace(/ Agent$/, '')} shows in every new agent menu, tile and picker. Click to hide it from all of them.`), redraw: 'render' },
+  'agents:off': { desc: 'Turning an agent off removes it from every + list, tile and picker. Its chats stay. At least one agent stays on.', def: CHATS.map(([k]) => k).filter((k) => !STARTS_ON.includes(k)), box: 'agents', items: CHATS.map(([k, label]) => [k, label] as [string, string]), label: 'Agents you can start', on: 'It can start new chats.', off: "This agent can't start new chats. Its chats stay.", pill: (l, off) => (off ? `${l}: off\nNo new ${shortAgent(l)} chats in any menu, tile or picker. The chats you have stay. Click to bring it back.` : `${l}: in use\n${shortAgent(l)} shows in every new agent menu, tile and picker. Click to hide it from all of them.`), redraw: 'render' },
   'writer:use': { def: { agent: 'claude', models: {} }, quiet: true, label: 'Writing helper' },
   'agent:pin': { def: { same: true, all: '', at: {} }, quiet: true },
   'clear:ask': { def: true, box: 'agents', label: 'Ask before clearing a chat', on: 'Clearing a chat, by its key, the clear button or its menu, asks first.', off: 'Clearing a chat happens at once. Ctrl z brings it back.', desc: "Clearing empties the chat and starts it over. The question has a don't ask again tick, and this switch turns asking back on. Typing /clear never asks." },
@@ -324,7 +325,7 @@ export const PREFS: Record<string, Pref> = {
   'deck:code': { item: 'code', group: 'part', def: true, box: 'show', part: 'chat', places: ['win', 'oc'], menu: ['head', 'ochead'], label: "Chat's code", on: 'The code is shown, like K42.', off: 'The code is hidden.', desc: 'Shows the short code that names the chat, like K42, in its color.', redraw: 'render' },
   'deck:title': { item: 'title', group: 'part', def: false, box: 'show', part: 'chat', places: ['win', 'oc'], menu: ['head', 'ochead'], label: "Chat's title", on: "The title is shown next to the chat's code.", off: "The title is hidden. Point at the chat's code to read it.", desc: "Shows the chat's title beside its code. Pointing at the code shows it either way.", redraw: 'render' },
   'marks:on': { desc: 'A mark is a colored sign you give a chat, to tell it apart. The mark names are just above this row.', def: true, box: 'agents', label: 'Marks on chats', on: 'You can mark a chat. Its mark shows in the agents list, in its header and in orchestration.', off: 'Chats have no mark button and show no marks. The marks you set are kept and come back when you turn this on.', redraw: 'render' },
-  'chpill:off': { group: 'own', def: ['history', 'signin', 'clear', 'swap'], box: 'show', part: 'chat', menu: ['head', 'ochead'], items: PILLS, each: Object.fromEntries(PILLS.map(([id, l]) => [id, { label: l.charAt(0).toUpperCase() + l.slice(1), on: PILL_HEAD, off: PILL_MENU }])), tips: { history: 'Opens the chats you had before in this folder, so you can pick one up again.', signin: "Shows how this chat's agent signs in.", clear: 'Empties the chat and forgets it, to start over.', swap: 'Carries this chat on with another agent, such as Codex, or copies it as a handoff to paste anywhere.' }, label: (x: string) => x, on: PILL_HEAD, off: PILL_MENU, offWhen: ['deck:more', "A row in the header's right-click menu, as the ⋯ button is hidden."], picks: [['head', 'Header button', PILL_HEAD], ['menu', 'Menu row', PILL_MENU], ['hid', 'Hidden', 'Hidden, so a chat stays with the agent it started with. Nothing in the chat changes.']], picked: (id: string) => id === 'swap' && setOff('chat:off', 'switch', false), redraw: 'render' },
+  'chpill:off': { group: 'own', def: ['history', 'signin', 'clear', 'swap'], box: 'show', part: 'chat', menu: ['head', 'ochead'], items: PILLS, each: Object.fromEntries(PILLS.map(([id, l]) => [id, { label: upFirst(l), on: PILL_HEAD, off: PILL_MENU }])), tips: { history: 'Opens the chats you had before in this folder, so you can pick one up again.', signin: "Shows how this chat's agent signs in.", clear: 'Empties the chat and forgets it, to start over.', swap: 'Carries this chat on with another agent, such as Codex, or copies it as a handoff to paste anywhere.' }, label: (x: string) => x, on: PILL_HEAD, off: PILL_MENU, offWhen: ['deck:more', "A row in the header's right-click menu, as the ⋯ button is hidden."], picks: [['head', 'Header button', PILL_HEAD], ['menu', 'Menu row', PILL_MENU], ['hid', 'Hidden', 'Hidden, so a chat stays with the agent it started with. Nothing in the chat changes.']], picked: (id: string) => id === 'swap' && setOff('chat:off', 'switch', false), redraw: 'render' },
   'chrow:off': { def: [], box: 'show', part: 'chat', menu: 'chrow', items: [['attach', 'add an image button'], ['usage', 'usage meter'], ['mode', 'mode']], tips: { attach: 'It picks an image from your disk and puts it in your message where the cursor is.', usage: 'How much of what the model can hold at once this chat fills, like 42k. Click it to see what fills it, in Claude chats. Right-click it to see the last compaction.', mode: 'How much the agent may do without asking you first, such as plan, accept edits or auto.' }, each: {
     attach: { label: 'Add an image button', on: 'The button is shown.', off: 'The button is hidden. You can still paste an image, or drop one onto the box.' },
     usage: { label: 'Usage meter', on: 'The usage meter shows how full the chat is.', off: 'The usage meter is hidden. The chat still compacts itself when it gets full.' },
@@ -593,8 +594,8 @@ export function setPref(key: string, v: unknown) {
   for (const fn of subs[key] || []) fn(v);
 }
 
-addEventListener('storage', (e) => {
-  const key = e.key?.startsWith('mind.') ? e.key.slice(5) : '', en = PREFS[key];
+store.watch(/^/, (_raw, key) => {
+  const en = PREFS[key];
   if (!en) return;
   if (en.redraw) (page[en.redraw] as () => void)?.();
   for (const fn of subs[key] || []) fn(pref(key));

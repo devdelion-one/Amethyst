@@ -114,7 +114,7 @@ onPlace(placeQuick);
 if (POP) {
   document.body.classList.add('qt-pop');
   setTheme(store.text('theme3')!);
-  addEventListener('storage', (e) => e.key === 'mind.theme3' && setTheme(e.newValue!));
+  store.watch('theme3', (raw) => setTheme(raw!));
   let mounted = false;
   const mountPop = (kind: string, place: { wid: string; pid: string }, am = 0) => {
     if (mounted || !PROG[kind]) return;
@@ -162,5 +162,5 @@ if (POP) {
     desk.onQuickPop(fix);
     desk.quickWindow('term').then(fix);
   }
-  addEventListener('storage', (e) => /^mind\.qterm:(term|pwsh):/.test(e.key || '') && page.layout());
+  store.watch(/^qterm:(term|pwsh):/, () => page.layout());
 }

@@ -4,7 +4,7 @@ import { withHint } from '../base/links.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { shellLine } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
-import { quietly } from '../base/util.ts';
+import { quietly, baseName, sepOf } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import type { Line } from './steps.ts';
 
@@ -23,7 +23,7 @@ const bareOf = (h: string) => {
 };
 const isRel = (h: string) => !!h && !/^([a-z]:|~|[\\/]|[a-z][a-z\d+.-]+:)/i.test(h);
 const joinIn = (dir: string, rel: string) => {
-  const sep = dir.includes('\\') ? '\\' : '/';
+  const sep = sepOf(dir);
   return dir.replace(/[\\/]+$/, '') + sep + rel.replace(/^\.[\\/]/, '').replace(/[\\/]/g, sep);
 };
 const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
@@ -95,7 +95,7 @@ export const imgSrc = (rel: string, pid: string) => {
 };
 export const imgChip = (src: string, name: string, rel = '', inline = false) =>
   `<span class="ch-imgw${inline ? ' in' : ''}"><button type="button" class="ch-img" ${rel ? `data-img="${esc(rel)}"` : ''}>${icon('image')}<span>${esc(name)}</span><img class="pv" src="${esc(src)}" alt="" loading="lazy"></button>${rel ? imgCopy(rel) : ''}</span>`;
-export const imgInText = (rel: string, pid: string) => imgChip(imgSrc(rel, pid), rel.slice(rel.lastIndexOf('/') + 1), rel, true);
+export const imgInText = (rel: string, pid: string) => imgChip(imgSrc(rel, pid), baseName(rel), rel, true);
 export const whereIn = (pid: string): ChatCtx => ({ root: projectOf(pid)?.path || '', here: pid === S.pid, has: (rel: string) => S.thoughts.has(rel), icon, img: (rel: string) => imgInText(rel, pid) });
 
 const CALLS: Record<string, string> = { note: 'info', info: 'info', important: 'info', tip: 'info', hint: 'info', warning: 'warn', caution: 'warn', attention: 'warn', error: 'error', danger: 'error', failure: 'error', bug: 'error' };

@@ -1,6 +1,6 @@
 import { copyPicture } from './controls.ts';
 import { icon } from './icon.ts';
-import { setSave } from './util.ts';
+import { setSave, baseName, folderName } from './util.ts';
 import { esc } from './text.ts';
 
 type CopyBtn = Element & { was?: string; back?: number };
@@ -40,6 +40,6 @@ export const imgCopy = (rel: string) => copyLink(`data-copy-img="${esc(rel)}"`);
 export const chipCopy = (what: string) => copyLink('tabindex="-1"', what);
 export const chipX = `<button type="button" class="chip-x" tabindex="-1" aria-label="remove">${icon('close')}</button>`;
 export const imgTag = (rel: string, url: string) =>
-  `<span class="img-chip" data-imgchip="${esc(rel)}"><span class="in">${chipX}<img src="${esc(url)}" alt=""><span>${esc(rel.slice(rel.lastIndexOf('/') + 1))}</span>${copyLink('tabindex="-1"')}</span></span>`;
+  `<span class="img-chip" data-imgchip="${esc(rel)}"><span class="in">${chipX}<img src="${esc(url)}" alt=""><span>${esc(baseName(rel))}</span>${copyLink('tabindex="-1"')}</span></span>`;
 export const fileTag = (rel: string) =>
-  `<span class="img-chip file-chip" data-filechip="${esc(rel)}"><span class="in">${chipX}${icon(rel.endsWith('/') ? 'folder' : 'file')}<span>${esc(rel.replace(/\/$/, '').split('/').pop())}</span>${copyLink('tabindex="-1"', 'path')}</span></span>`;
+  `<span class="img-chip file-chip" data-filechip="${esc(rel)}"><span class="in">${chipX}${icon(rel.endsWith('/') ? 'folder' : 'file')}<span>${esc(folderName(rel))}</span>${copyLink('tabindex="-1"', 'path')}</span></span>`;

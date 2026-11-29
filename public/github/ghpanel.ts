@@ -1,9 +1,9 @@
 import { atLaunch, levelKey, api } from '../base/model.ts';
-import { $, setSave, showErr, store } from '../base/util.ts';
+import { $, setSave, showErr, store, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
-import { ghapi, ago, checkMark, reviewMark, link } from './ghbase.ts';
+import { ghapi, checkMark, reviewMark, link } from './ghbase.ts';
 import { openPr, newPr } from './ghpr.ts';
 import { openIssue, newIssue } from './ghissue.ts';
 
@@ -72,9 +72,9 @@ export function refreshGithub(fresh = false) {
 addEventListener('focus', () => refreshGithub());
 
 const prRow = (p: Row) =>
-  `<button class="gh-row" data-ghpr="${p.n}"><span class="gh-n">#${p.n}</span><span class="gh-t"><span class="nm">${esc(p.title)}</span><span class="dir">${esc(p.author)} · ${esc(p.head)} → ${esc(p.base)}${p.draft ? ' · draft' : ''}</span></span>${reviewMark(p.review)}${checkMark(p.checks)}<span class="gh-age">${ago(p.at)}</span></button>`;
+  `<button class="gh-row" data-ghpr="${p.n}"><span class="gh-n">#${p.n}</span><span class="gh-t"><span class="nm">${esc(p.title)}</span><span class="dir">${esc(p.author)} · ${esc(p.head)} → ${esc(p.base)}${p.draft ? ' · draft' : ''}</span></span>${reviewMark(p.review)}${checkMark(p.checks)}<span class="gh-age">${agoShort(p.at)}</span></button>`;
 const issueRow = (i: IssueRow) =>
-  `<button class="gh-row" data-ghis="${i.n}"><span class="gh-n">#${i.n}</span><span class="gh-t"><span class="nm">${esc(i.title)}</span><span class="dir">${i.labels.map((l) => `<span class="gh-lab">${esc(l.name)}</span>`).join('')}${esc(i.author)}</span></span><span class="gh-cm">${i.comments || ''}</span><span class="gh-age">${ago(i.at)}</span></button>`;
+  `<button class="gh-row" data-ghis="${i.n}"><span class="gh-n">#${i.n}</span><span class="gh-t"><span class="nm">${esc(i.title)}</span><span class="dir">${i.labels.map((l) => `<span class="gh-lab">${esc(l.name)}</span>`).join('')}${esc(i.author)}</span></span><span class="gh-cm">${i.comments || ''}</span><span class="gh-age">${agoShort(i.at)}</span></button>`;
 
 function draw() {
   const w = P.where;

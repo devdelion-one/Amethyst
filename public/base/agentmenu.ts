@@ -3,10 +3,9 @@ import { bound, show } from './binds.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
 import { chatOn, chatsOn, pref, setOff, setPref } from './prefs.ts';
-import { $, CHATS, store } from './util.ts';
+import { $, CHATS, store, shortAgent } from './util.ts';
 import { esc } from './text.ts';
 
-const short = (label: string) => label.replace(/ Agent$/, '');
 
 export const PIN_PLACES = ['top', 'list', 'agents', 'text', 'tochat', 'quick'];
 type Pins = { same: boolean; all: string; at: Record<string, string> };
@@ -44,7 +43,7 @@ export function setPinSame(on: boolean) {
   p.same = on;
   setPref('agent:pin', p);
 }
-export const agentShort = (k: string): string => short(CHATS.find(([c]) => c === k)?.[1] || k);
+export const agentShort = (k: string): string => shortAgent(CHATS.find(([c]) => c === k)?.[1] || k);
 export const ringSvg = (on: boolean) => `<svg class="ic am-ring" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/>${on ? '<circle class="am-dot" cx="8" cy="8" r="2.6"/>' : ''}</svg>`;
 
 export const newHint = (one: string) => `<p>Pick a ${esc(one)} on the right, or</p><button class="outline" data-dk-new>+ new</button>`;
@@ -57,12 +56,12 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
   const ring = (k: string, label: string) => {
     if (!place) return '';
     const mine = cur === k, where = pinSame() ? ' in every place' : ' here';
-    const tip = mine ? `Unpin ${short(label)}\nA click on + shows this list again.` : `Pin ${short(label)}\nA click on + starts ${label}${where}.`;
+    const tip = mine ? `Unpin ${shortAgent(label)}\nA click on + shows this list again.` : `Pin ${shortAgent(label)}\nA click on + starts ${label}${where}.`;
     return `<button class="am-pin${mine ? ' on' : ''}" data-pin="${esc(k)}" title="${esc(tip)}" aria-label="${esc(tip.split('\n')[0])}" aria-pressed="${mine}">${ringSvg(mine)}</button>`;
   };
   const item = ([k, label, hint]: string[]) => {
     const n = CHATS.findIndex(([c]) => c === k) + 1, key = bound('newChatN') && n ? chip(`${show(bound('newChatN'))} ${n}`) : '';
-    const row = `<button class="mi" data-k="${esc(pre + k)}" title="${esc(`${label}\nA new chat with ${short(label)}, on ${hint.replace(/^use /, '')}.${on.length > 1 ? '\n\nRight-click to turn it off.' : ''}`)}"><i class="tb-ic">${gem('ai')}</i><span class="mi-n">${esc(label)}</span>${key}</button>`;
+    const row = `<button class="mi" data-k="${esc(pre + k)}" title="${esc(`${label}\nA new chat with ${shortAgent(label)}, on ${hint.replace(/^use /, '')}.${on.length > 1 ? '\n\nRight-click to turn it off.' : ''}`)}"><i class="tb-ic">${gem('ai')}</i><span class="mi-n">${esc(label)}</span>${key}</button>`;
     return place ? `<div class="am-row">${row}${ring(k, label)}</div>` : row;
   };
   const mo = o.more, more = mo ? `<div class="sep"></div><button class="mi" data-more${mo.none ? ` disabled title="${esc(mo.none)}"` : ' data-sub aria-haspopup="menu" aria-expanded="false"'}><i class="tb-ic">${mo.icon}</i><span class="mi-n">${esc(mo.label)}</span><span class="pk-ar">›</span></button>` : '';
@@ -105,7 +104,7 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
       popMenu(
         e.clientX,
         e.clientY,
-        menuHead(gem('ai'), label) + bands({ actions: `<button class="mi" data-off="${esc(k)}" title="${esc(`Turn off\nNo new ${short(label)} chats in any menu, tile or picker. The chats you have stay. Settings, Agents and chat, Agents you use, brings it back.`)}"><i class="tb-ic">${ICONS.unlist}</i><span class="mi-n">turn off</span></button>` }),
+        menuHead(gem('ai'), label) + bands({ actions: `<button class="mi" data-off="${esc(k)}" title="${esc(`Turn off\nNo new ${shortAgent(label)} chats in any menu, tile or picker. The chats you have stay. Settings, Agents and chat, Agents you use, brings it back.`)}"><i class="tb-ic">${ICONS.unlist}</i><span class="mi-n">turn off</span></button>` }),
         (oo) => {
           if (!oo.dataset.off) return;
           setOff('agents:off', oo.dataset.off, true);

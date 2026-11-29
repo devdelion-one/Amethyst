@@ -11,11 +11,11 @@ import { BTN_OF, isOff, pref, PREFS, setPref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { addPart, box, isOn, mark, markAll, pic, rowHtml, subh, wordsOf } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
+import { upFirst } from '../base/words.ts';
 
 export const TOP_LEAD = 'What shows in the rail and the dashboard, and which edge the rail sits at. Click a switch to hide or show a button. Right-clicking the rail does the same, and dragging a button moves it to another cell, also into the dashboard and back.';
 type Tray = (typeof TOPBAR)[number];
 type TopRow = Tray['rows'][number];
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const TRAYS: Record<string, [string, string]> = {
   strip: ['Panels', 'They start at the top of the rail.'],
   modes: ['Modes', 'They start under the panels. Each layout and set has a button of its own under its mode.'],
@@ -30,7 +30,7 @@ const trays = () => TOPBAR.filter((g) => TRAYS[g.g]).map((g) => ({ g: g.g, rows:
 
 const shownNow = (r: TopRow) => (r.id ? !isOff(r.k, r.id) : !!pref(r.k));
 const barTip = (r: TopRow) => () => {
-  const name = cap(r.label);
+  const name = upFirst(r.label);
   if (r.fixed) return `${name}: always shown\nThis one can't be hidden.`;
   return shownNow(r) ? `${name}: shown\nClick to hide it.` : `${name}: hidden\nClick to show it.`;
 };
@@ -149,7 +149,7 @@ const makePic = () => {
 const modeNav = (k: string, inner: string) => `<nav class="sets sv" data-kind="${k}">${inner}</nav>`;
 const wkPic = (place: string, on: boolean) => cells(place === 'edbtn'
   ? [modeNav('editor', `<button data-mode="editor" class="on" aria-label="Editor">${modeGem('editor')}${workMark()}</button>`), modeNav('editor', `<button class="ly" aria-label="layout 2">${modeGem('editor')}${on ? workMark() : ''}</button>`)]
-  : [modeNav('orch', `<button data-mode="orch" aria-label="${esc(cap(MODES.orch.label!))}">${MODES.orch.icon!()}<b class="md-n" data-st="done">2</b>${workMark()}</button>`)]);
+  : [modeNav('orch', `<button data-mode="orch" aria-label="${esc(upFirst(MODES.orch.label!))}">${MODES.orch.icon!()}<b class="md-n" data-st="done">2</b>${workMark()}</button>`)]);
 const LOG_IDS = ['refresh', 'asfile'];
 const ueBar = (id = '') => {
   const f = frag(LOG_IDS.includes(id) ? ueBars().log : ueBars().top);

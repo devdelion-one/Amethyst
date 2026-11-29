@@ -9,7 +9,7 @@ import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { WIN } from '../base/windows.ts';
 import { repairLine, setShare, shareChips } from '../base/accounts.ts';
-import { plural, tokens } from '../base/words.ts';
+import { plural, tokens, upFirst } from '../base/words.ts';
 
 type Lim = { key: string; name: string; pct: number; resets?: number; at: number; agent: string; [k: string]: any };
 type Acct = { id: string; signedIn?: boolean; email?: string; plan?: string; [k: string]: any };
@@ -44,7 +44,7 @@ function tokenLine(l: Lim, list: [number, number][]) {
 
 const groupOf = (l: Lim) => l.key.split(' ').slice(0, -1).join(' ');
 const spanName = (l: Lim) => (l.key.endsWith(' session') ? '5-hour limit' : l.key.endsWith(' week') ? 'Weekly limit' : '');
-const limitName = (l: Lim) => (l.agent === 'antigravity' && spanName(l) ? `${groupOf(l)} ${spanName(l).toLowerCase()}`.trim() : (NAMES as Record<string, string>)[l.name] || l.name[0].toUpperCase() + l.name.slice(1) + ' limit');
+const limitName = (l: Lim) => (l.agent === 'antigravity' && spanName(l) ? `${groupOf(l)} ${spanName(l).toLowerCase()}`.trim() : (NAMES as Record<string, string>)[l.name] || upFirst(l.name) + ' limit');
 function leftShort(ms?: number) {
   if (!ms || ms <= Date.now()) return '';
   const m = Math.ceil((ms - Date.now()) / 60e3), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
@@ -56,7 +56,7 @@ function row(l: Lim, name = limitName(l)) {
   return `<div class="uw-row"${live ? ` title="${esc(resetLine(l.resets!))}"` : ''}><div class="uw-n"><span>${esc(name)}</span><small>${esc(reset)}</small><b class="uw-pct">${pct}%</b></div><i class="uw-bar ${level(pct)}" style="--p:${pct}"></i></div>`;
 }
 
-const planOf = (a: Acct) => (a.plan ? a.plan[0].toUpperCase() + a.plan.slice(1) : 'Claude');
+const planOf = (a: Acct) => (a.plan ? upFirst(a.plan) : 'Claude');
 const nameOf = (a: Acct) => `${planOf(a)}${a.email ? ' · ' + a.email.split('@')[0] : ''}`;
 export const userOf = (a: Acct) => (!a.signedIn ? 'sign in…' : a.email ? a.email.split('@')[0] : planOf(a));
 const CHEVRON = '<svg class="ic uw-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
@@ -823,11 +823,9 @@ onPref('usage:name', draw);
 every(60e3, () => allButtons().some((el) => cfgOf(el).meter) && paintButtons());
 onPref('bar:off', () => !win.hidden && isOff('bar:off', anchorBtn.dataset.dk || 'usage') && toggle(false));
 watchLimits(() => (popSteps(), draw()));
-addEventListener('storage', (e) => {
-  if (e.key === 'mind.usage:pop') draw();
-  if (e.key === 'mind.' + PICK) paintButtons();
-  if (e.key === 'mind.' + EXTRAS) reconcileExtras();
-});
+store.watch('usage:pop', () => draw());
+store.watch(PICK, () => paintButtons());
+store.watch(EXTRAS, () => reconcileExtras());
 onPref('usage:accounts', draw);
 onPref('usage:wake', draw);
 onPref('usage:popBtn', draw);

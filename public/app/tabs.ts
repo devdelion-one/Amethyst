@@ -11,12 +11,13 @@ import { col } from '../base/theme.ts';
 import { agents } from '../base/stream.ts';
 import { record, resave, undoer } from '../base/undo.ts';
 import { sortOf } from '../base/files.ts';
-import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, showErr, store, uid } from '../base/util.ts';
+import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, showErr, store, uid, baseName, shortAgent } from '../base/util.ts';
 import { beside, without } from '../base/split.ts';
 import { busyNow, gem, workCorner, workGem } from '../base/kinds.ts';
 import { askEnd, crystalOf, stillAt, titleOf } from '../base/agentlook.ts';
 import { openAway, popWith, reach, send, share, WIN } from '../base/windows.ts';
 import type { Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
+import { upFirst } from '../base/words.ts';
 
 interface TabKind {
   label: string;
@@ -296,11 +297,10 @@ export function renamed(from: string, to: string) {
 }
 export const tabsState = () => W;
 
-const upFirst = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 export function look(t: Tab) {
   const T = TYPES[t.type];
   if (t.type === 'text' || t.type === 'ext' || t.type === 'file') {
-    const name = (t.abs ?? t.path)!.split(/[\\/]/).pop()!, th = (!t.abs && S.thoughts.get(t.path!)) as Note | undefined;
+    const name = baseName((t.abs ?? t.path)!), th = (!t.abs && S.thoughts.get(t.path!)) as Note | undefined;
     const ags = agentsOn(t.abs ? (projectRel(t.abs) ?? name) : t.path!);
     const path = (t.abs ?? t.path)!, read = ags.length ? `Read by ${agentWords(ags)}.` : '';
     const tip = t.abs || path.includes('/') ? `${path}\nThe file this tab shows, and the folder it is in.${read ? '\n' + read : ''}` : read ? `${name}\n${read}` : '';
@@ -322,7 +322,7 @@ export function look(t: Tab) {
   const busy = !!id && busyNow({ status: now }), mark = !busy ? gem(T.gem) : T.gem === 'ai' ? workGem() : gem(T.gem) + workCorner();
   if (t.chat && isChatTab(t.type)) {
     const state = now === 'asks' ? ' It is waiting for your answer.' : busy ? ' It is working.' : now === 'done' ? ' It is done.' : '';
-    return { name, mark, color: 'var(--accent)', st, tip: `${t.title || T.label}\nA chat with ${T.label.replace(/ Agent$/, '')}.${state}\n\nType @${crystalOf(t.chat).code} in another chat to point that chat at this one.` };
+    return { name, mark, color: 'var(--accent)', st, tip: `${t.title || T.label}\nA chat with ${shortAgent(T.label)}.${state}\n\nType @${crystalOf(t.chat).code} in another chat to point that chat at this one.` };
   }
   return { name, mark, color: 'var(--accent)', st, tip: st ? `${tip}\n\n${st === 'asks' ? 'waiting for you' : 'done'}` : busy ? `${tip}\n\nworking` : tip };
 }
@@ -496,7 +496,7 @@ export function openInTab(path: string, { beside = false, side = false, into = n
   const hit = url ? pageTab(path) : docTab(path);
   if (hit) return activate(hit.g, hit.t);
   const th = S.thoughts.get(path);
-  if (!th) return void setSave(`“${path.split('/').pop()}” is not in the file list: moved or deleted?`, true);
+  if (!th) return void setSave(`“${baseName(path)}” is not in the file list: moved or deleted?`, true);
   if (!preview) unfoldTo(path);
   const pv = preview && !into && groups().find((x) => x.tabs.some((t) => t.preview));
   const g = into || pv || (side ? placeBeside(activeGroup(), group([]), 'right') : targetGroup(beside));
@@ -575,7 +575,7 @@ export async function makeFile(dir: string | null = null, ext = '') {
 export async function fileNamed(dir: string, name: string, content = '') {
   try {
     const r = await api('POST', '/api/file', { dir, name, content });
-    record('files', `made “${r.path.split('/').pop()}”`, { ops: [{ op: 'made', path: r.path }] });
+    record('files', `made “${baseName(r.path)}”`, { ops: [{ op: 'made', path: r.path }] });
     await page.reload();
     return r.path;
   } catch (e) {
@@ -895,7 +895,7 @@ async function goType(d: { path: string; line: number }) {
   const hit = docTab(d.path);
   if (!hit) return false;
   textTabs.get(hit.t.id)?.goLine(d.line);
-  return `in “${d.path.split('/').pop()}” at line ${d.line}: ctrl z again undoes the typing there`;
+  return `in “${baseName(d.path)}” at line ${d.line}: ctrl z again undoes the typing there`;
 }
 undoer('typing', { undo: goType, redo: goType, merge: (a: { path: string }, b: { path: string }) => a.path === b.path && b });
 

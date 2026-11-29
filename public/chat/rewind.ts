@@ -1,11 +1,12 @@
 import { ask as askUser } from '../base/controls.ts';
 import { api } from '../base/model.ts';
 import { agents } from '../base/stream.ts';
-import { setSave, showErr } from '../base/util.ts';
+import { setSave, showErr, shortAgent } from '../base/util.ts';
 import { refuse, tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { DECLINED, record, undoer } from '../base/undo.ts';
 import type { Line } from './steps.ts';
+import { andList, upFirst } from '../base/words.ts';
 
 type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean };
 type NewRec = { to: string | null | undefined; session: string | null | undefined; draft: string };
@@ -74,7 +75,7 @@ export function createRewind({ tab, name, busy, rewound, put, focus, from }: Rew
     if (busy()) return refuse(over, { title: `${name()} is working`, line: 'Stop it first, then go back' });
     const id = tab().chat;
     const plan = pref('rewind:files') ? await api('POST', '/api/agent/rewind', { id, messageId: box.before || null }).catch((e) => ({ none: e.message })) : { none: 'Bring files back when you go back in a chat is off, in Settings, Agents and chat, Providers and tools.' };
-    const copied = (tab().type === 'antigravity' || tab().type === 'cursor' || tab().type === 'copilot' || tab().type === 'grok') && !!box.before, short = name().replace(/ Agent$/, '');
+    const copied = (tab().type === 'antigravity' || tab().type === 'cursor' || tab().type === 'copilot' || tab().type === 'grok') && !!box.before, short = shortAgent(name());
     const base = `The chat goes on from before it, with the message in the text box to change and send.${copied ? ` ${name()} can't cut its own chat, so it goes on as a new ${name()} chat that is given the messages before this one.` : ''}`;
     const items: RewindItem[] = plan.items || [];
     const unsure = items.filter((x) => !x.tick).length;
@@ -84,7 +85,7 @@ export function createRewind({ tab, name, busy, rewound, put, focus, from }: Rew
     const wtTip = plan.worktree ? '' : ' Next time, turn on Worktree before starting the chat for clean undo alongside other chats.';
     const others = (xs: string[]) => {
       const q = xs.map((t) => `"${t}"`);
-      return q.length === 1 ? `Another chat is working in this folder: ${q[0]}.` : `${q.length} other chats are working in this folder: ${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}.`;
+      return q.length === 1 ? `Another chat is working in this folder: ${q[0]}.` : `${q.length} other chats are working in this folder: ${andList(q)}.`;
     };
     let ask;
     if (plan.none) {
@@ -112,7 +113,7 @@ export function createRewind({ tab, name, busy, rewound, put, focus, from }: Rew
         title: 'Go back to this message?',
         text: `${base} The ticked files go back to how they were then. Changes made after ${short}'s turns stay.`,
         ...(warn ? { warn } : { safe: "Safe to go back: only this chat's changes will be undone, and edits made after it stay." }),
-        checks: { label: `files back as they were (${items.length})`, rows: true, open: true, items: items.map((x) => ({ id: x.path, group: x.tick ? `${short}'s changes` : 'check these', name: `${x.path} · ${x.how}`, on: x.tick, busy: x.why ? `Check this file\n${x.why[0].toUpperCase() + x.why.slice(1)}.` : '' })) },
+        checks: { label: `files back as they were (${items.length})`, rows: true, open: true, items: items.map((x) => ({ id: x.path, group: x.tick ? `${short}'s changes` : 'check these', name: `${x.path} · ${x.how}`, on: x.tick, busy: x.why ? `Check this file\n${upFirst(x.why)}.` : '' })) },
         choices: [{ label: 'go back', value: true }],
       };
     }

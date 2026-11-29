@@ -1,7 +1,7 @@
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { qrSvg } from '../base/qr.ts';
-import { ago } from '../base/util.ts';
+import { agoLong } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
@@ -55,10 +55,6 @@ async function act(url: string, body: unknown, from?: Element) {
   page.renderSettings();
 }
 
-const seen = (ms: number) => {
-  const m = Math.floor((Date.now() - ms) / 60e3);
-  return m < 1 ? 'just now' : m < 60 ? `${m} minute${m > 1 ? 's' : ''} ago` : m < 24 * 60 ? `${Math.floor(m / 60)} hour${m >= 120 ? 's' : ''} ago` : ago(ms);
-};
 
 const codeHtml = (s: State) => (s.code
   ? `<div class="sp-body"><div class="sp-pair"><div class="sp-qr">${qrSvg(s.code.url, 4)}</div><div class="sp-info"><b>Pair a phone</b><code class="sp-addr">${esc(s.code.url.replace(/\/#pair=.*/, ''))}</code><span class="sp-exp">The code works once, for 5 minutes.</span></div></div></div>`
@@ -78,7 +74,7 @@ const phonesRow = (s: State): Row => ({
   at: [at('g:rphones')],
   state: () => `${paired(s.phones.length)} Each one shows its name and when it was last seen.`,
   note: () => 'A phone you forget has to pair again. Nothing on this PC is deleted.',
-  list: () => s.phones.map((p) => ({ id: p.id, name: p.name, sub: `Last seen ${seen(p.seen)}`, remove: { label: `Forget ${p.name}`, tip: `Forget ${p.name}\nIt has to pair again. Nothing on this PC is deleted.`, run: (el: HTMLElement) => void act('/api/remote/forget', { id: p.id }, el) } })),
+  list: () => s.phones.map((p) => ({ id: p.id, name: p.name, sub: `Last seen ${agoLong(p.seen)}`, remove: { label: `Forget ${p.name}`, tip: `Forget ${p.name}\nIt has to pair again. Nothing on this PC is deleted.`, run: (el: HTMLElement) => void act('/api/remote/forget', { id: p.id }, el) } })),
   add: { label: 'Forget all phones', tip: `Forget all phones\n${FORGET}`, run: (el) => void act('/api/remote/forget', { id: '' }, el) },
 });
 

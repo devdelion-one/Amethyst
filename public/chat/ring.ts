@@ -2,7 +2,7 @@ import { buttonMenu, ICONS } from '../base/controls.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { openContext } from './context.ts';
-import { tokens } from '../base/words.ts';
+import { tokens, upFirst } from '../base/words.ts';
 import { when } from './shape.ts';
 import type { recentRows } from './recent.ts';
 import type { stick } from './stick.ts';
@@ -36,7 +36,7 @@ buttonMenu('.ch-usage', {
   icon: () => ICONS.usageRing,
   rows: (el) => {
     const r = RINGS.get(el), id = r?.chat();
-    const ctx = r?.agent() !== 'claude' || !id ? `<button class="mi" disabled title="Show what the context is made of&#10;${ONLY.charAt(0).toUpperCase() + ONLY.slice(1)}."><i class="tb-ic">${ICONS.info}</i><span class="mi-n">show what the context is made of</span></button>` : `<button class="mi" data-bm="context" title="Show what the context is made of&#10;Opens a breakdown of what fills this chat's context."><i class="tb-ic">${ICONS.info}</i><span class="mi-n">show what the context is made of</span></button>`;
+    const ctx = r?.agent() !== 'claude' || !id ? `<button class="mi" disabled title="Show what the context is made of&#10;${upFirst(ONLY)}."><i class="tb-ic">${ICONS.info}</i><span class="mi-n">show what the context is made of</span></button>` : `<button class="mi" data-bm="context" title="Show what the context is made of&#10;Opens a breakdown of what fills this chat's context."><i class="tb-ic">${ICONS.info}</i><span class="mi-n">show what the context is made of</span></button>`;
     const last = r?.hasCompact() ? `<button class="mi" data-bm="compact" title="Show the last compaction&#10;Scrolls to the last compaction in the chat and opens its summary."><i class="tb-ic">${ICONS.history}</i><span class="mi-n">show the last compaction</span></button>` : '';
     return ctx + last;
   },
@@ -81,7 +81,7 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     u.classList.toggle('full', pct >= 80);
     u.classList.toggle('has-compact', lastShown);
     const say = `This chat fills ${pct}% of what the model can hold at once.${agent() === 'claude' ? ' Click to see what fills it.' : ''}${cost ? ` It has cost ${cost} so far.` : ''}`;
-    const tip = more ? more.replace(/^./, (c) => c.toUpperCase()) + (more.endsWith('…') ? '' : '.') : 'When it gets full, the agent compacts the chat into a summary and carries on.';
+    const tip = more ? upFirst(more) + (more.endsWith('…') ? '' : '.') : 'When it gets full, the agent compacts the chat into a summary and carries on.';
     u.title = `Context: ${tokens(usage.used)} of ${tokens(usage.size)}\n${say}\n\n${tip}`;
     u.innerHTML = usageInner();
     const num = u.lastElementChild!, put = (n: number) => (num.textContent = tokens(Math.round(n)) + (cost ? ` · ${cost}` : ''));

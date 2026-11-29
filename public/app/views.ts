@@ -26,7 +26,7 @@ import { api, atLaunch, atWs, dirGem, dirLabel, gemOf, HOME, inboxLoc, inboxTint
 import { page } from '../base/page.ts';
 import { deselect, placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
-import { $, ago, amKey, amTag, parentOf, setSave, showErr, store, uid } from '../base/util.ts';
+import { $, ago, amKey, amTag, parentOf, setSave, showErr, store, uid, baseName, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, NAME, NAMES } from '../base/kinds.ts';
 import { archiveTop } from './archlook.ts';
@@ -38,6 +38,7 @@ import type { Cb } from '../minds/paint.ts';
 import type { Folder, Note, Project, WorkspaceEntry } from '../base/types.ts';
 import { dropGoneFocus, focused } from '../focus/focus.ts';
 import { paintFocusButton } from '../focus/focusbtn.ts';
+import { upFirst, plural } from '../base/words.ts';
 
 type GitEv = { type: 'git'; n: number; branch: string | null };
 type Held = { paths: Set<string>; all?: boolean; count?: GitEv };
@@ -98,7 +99,7 @@ const sideKey = (p = sidePlace()) => `${atLaunch() ? '' : levelKey()}${amKey}${W
 barMenu('#editor > .foot', 'edfoot', {
   make: () => {
     const o = S.open, board = !!o?.board, wide = board && !o?.tab;
-    const name = o?.scratch ? (o.mode === 'board' ? 'sketch board' : 'scratch pad') : o?.title || o?.path?.split('/').pop() || (board ? 'board' : 'file');
+    const name = o?.scratch ? (o.mode === 'board' ? 'sketch board' : 'scratch pad') : o?.title || (o?.path && baseName(o.path)) || (board ? 'board' : 'file');
     return { name, ic: gem(o?.scratch ? (o.mode === 'board' ? 'sketch' : 'scratch') : board ? 'board' : 'file'), items: wide ? [['tab', 'tab'], ['wide', 'wide']] : [['tab', 'tab']] };
   },
 });
@@ -703,7 +704,7 @@ export function wsTile(w: WorkspaceEntry, pin = !isOff('launch:off', 'pin')) {
   const tip = `${w.path}\nThe folder this workspace keeps its projects in.\n\nRight-click to rename it, color it or remove it.`;
   return `<div class="ws-tile${w.missing ? ' missing' : ''}" data-wssel="${esc(w.id)}" tabindex="0" title="${esc(tip)}" data-tip-mono>
     <div class="wt-top">${top || '<span class="wt-none">no projects yet</span>'}</div>
-    <div class="wt-b"><b>${esc(w.name)}</b>${w.home ? '<span class="tag" title="Home&#10;The workspace that earlier versions of the app made by themselves.">home</span>' : ''}<span class="wt-path">${esc(w.path)}</span><span class="wt-n">${[`${n} project${n === 1 ? '' : 's'}`, wrong].filter(Boolean).join(' · ')}</span></div>${!pin ? '' : `<button class="ib wt-pin${w.pin ? ' on' : ''}" tabindex="-1" data-wspin="${esc(w.id)}" title="${w.pin ? 'Unpin&#10;The workspace goes back among the last opened.' : 'Pin&#10;Keeps this workspace in its place, instead of moving with the last opened.'}">${ICONS.pin}</button>`}</div>`;
+    <div class="wt-b"><b>${esc(w.name)}</b>${w.home ? '<span class="tag" title="Home&#10;The workspace that earlier versions of the app made by themselves.">home</span>' : ''}<span class="wt-path">${esc(w.path)}</span><span class="wt-n">${[`${plural(n, 'project')}`, wrong].filter(Boolean).join(' · ')}</span></div>${!pin ? '' : `<button class="ib wt-pin${w.pin ? ' on' : ''}" tabindex="-1" data-wspin="${esc(w.id)}" title="${w.pin ? 'Unpin&#10;The workspace goes back among the last opened.' : 'Pin&#10;Keeps this workspace in its place, instead of moving with the last opened.'}">${ICONS.pin}</button>`}</div>`;
 }
 function renderLaunch() {
   const opened = store.get('wsOpened', {});
@@ -747,7 +748,7 @@ $<HTMLElement>('#launch').addEventListener('contextmenu', (e) => {
   hideMenu(e.clientX, e.clientY, 'launch');
 });
 
-const noteAbs = () => S.ws && S.ws.dir.replace(/[\\/]+$/, '') + (S.ws.dir.includes('\\') ? '\\' : '/') + 'workspace.md';
+const noteAbs = () => S.ws && joinPath(S.ws.dir, 'workspace.md');
 let noteText: string | null | undefined, noteFor = '', noteBusy = false;
 let noteShown = false, noteAsked = '', noteAgain = false;
 function followNote() {
@@ -890,7 +891,7 @@ const topLabel = () => (atWs() ? 'WORKSPACE' : `${projectOf(S.pid)?.name || 'pro
 function renderArchive() {
   if (!shows('archive')) return;
   const groups = [
-    ['folder', `<i class="g">${gem('folder')}</i> ${NAMES.folder}`, `${NAMES.folder[0].toUpperCase() + NAMES.folder.slice(1)} come back with everything that was inside them.`],
+    ['folder', `<i class="g">${gem('folder')}</i> ${NAMES.folder}`, `${upFirst(NAMES.folder)} come back with everything that was inside them.`],
     ['thought', `<i class="g">${gem('file')}</i> files`, ''],
   ];
   let h = archiveTop();
@@ -901,7 +902,7 @@ function renderArchive() {
       ? list
           .map((a) => {
             const was = a.known ? a.from.split('/').slice(0, -1).join(' › ') || topLabel() : 'unknown (old trash)';
-            const info = [type === 'folder' ? `${a.count} file${a.count === 1 ? '' : 's'}` : a.board ? 'board' : 'file', `archived ${ago(a.at)}`].filter(Boolean).join(' · ');
+            const info = [type === 'folder' ? `${plural(a.count, 'file')}` : a.board ? 'board' : 'file', `archived ${ago(a.at)}`].filter(Boolean).join(' · ');
             return `<div class="arc-row">
               <i class="gl">${gem(type === 'folder' ? 'folder' : a.board ? 'board' : 'file')}</i>
               <span class="arc-main"><span class="tt">${esc(a.title)}</span><span class="pv">${esc(info)}</span>

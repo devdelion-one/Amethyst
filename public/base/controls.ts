@@ -14,10 +14,11 @@ import { holdFor } from './settle.ts';
 import { BAR_LAST, BAR_ORDER, BAR_SHARE, BTN_OF, chatOn, isOff, MENUS, onPref, peek, pref, PREFS, saved, savedOff, setAt, setOff, setPref } from './prefs.ts';
 import { onPrefUndo } from './prefundo.ts';
 import { col, COLORS } from './theme.ts';
-import { $, parentOf, setSave, store, track } from './util.ts';
+import { $, parentOf, setSave, store, track, baseName, folderName } from './util.ts';
 import { agentsOf, esc } from './text.ts';
 import type { Pref } from './prefs.ts';
 import type { Folder, Note } from './types.ts';
+import { upFirst } from './words.ts';
 
 type Swatch = { hex: string; name: string };
 type HideOpts = { name?: string; ic?: string; only?: (key: string) => boolean; items?: string[][]; fixed?: string[]; acts?: string; opts?: string; pick?: [string, string] | [string, string][]; other?: string; onPick?: (b: HTMLElement) => unknown; up?: boolean; again?: boolean; from?: Element | null; place?: string; seq?: string[]; move?: (keys: string[]) => unknown; remake?: () => HideOpts };
@@ -89,12 +90,11 @@ function toSetColors() {
 }
 export const trayName = (hex: string): string => tray().find((c) => c.hex === hex)?.name || hex;
 type ColorPick = { k: string; label: string; tip: string; chip: string; now: string; title?: string; attr: string; cls: string; dfltCls: string; dfltTip: string; dfltStyle: string; style: (hex: string) => string; icon: string; name?: (c: Swatch) => string; pre?: string; foot?: string; line?: boolean; ic?: string; grid?: string };
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function colorRow(o: ColorPick, own: string | null | undefined, fly: string): string {
   const cell = (cls: string, on: boolean, v: string, tip: string, style: string) => `<button class="${cls}${on ? ' on' : ''}" data-${o.attr}="${esc(v)}" aria-label="${esc(tip)}"${style ? ` style="${esc(style)}"` : ''}>${o.icon}</button>`;
   const grid = o.grid ?? cell(`${o.dfltCls} dft`, !own, '', o.dfltTip, o.dfltStyle) + tray().map((c) => cell(o.cls, c.hex === own, c.hex, o.name ? o.name(c) : c.name, o.style(c.hex))).join('') + trayAdd();
   const open = fly === o.k, pop = `<div class="pk-fly"><div class="mh pk-h"><span class="mh-n">${esc(o.label)}</span></div>${o.pre || ''}<div class="pk-grid">${grid}</div>${o.foot || ''}</div>`;
-  const tip = `${cap(o.label)}&#10;${esc(cap(o.tip))}${/[.!?]$/.test(o.tip) ? '' : '.'}`;
+  const tip = `${upFirst(o.label)}&#10;${esc(upFirst(o.tip))}${/[.!?]$/.test(o.tip) ? '' : '.'}`;
   return `<div class="pk-row"><button class="mi pk pk-line${open ? ' open' : ''}" data-fly="${o.k}" title="${tip}"><i class="tb-ic">${o.ic ?? ICONS.drop}</i><span class="mi-n">${esc(o.label)}</span><span class="pk-cur" title="${esc(o.now)}">${o.chip}</span><span class="pk-ar">›</span></button>${open ? pop : ''}</div>`;
 }
 export function setSwatches(icon: string, own: string | null | undefined, mark: string | null | undefined, base: string, place: string, fly = ''): string {
@@ -552,8 +552,8 @@ export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButt
     if (t.length <= NOTE_MAX) continue;
     const b = d.parentElement!;
     d.remove();
-    b.title ||= `${cap(b.textContent!.trim())}
-${cap(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
+    b.title ||= `${upFirst(b.textContent!.trim())}
+${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
   }
   m.hidden = false;
   raise(m);
@@ -895,7 +895,7 @@ export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
     const n = o.tray ? null : countFn(r);
     const on = rowOn(r) || !!r.fixed;
     const badge = n != null && n >= 2 ? `<span class="tb-n" title="${n} copies on screen">×${n}</span>` : '';
-    const html = topRow(on, `data-tk="${r.k}" data-ti="${r.id}"${say ? ` title="${esc(cap(r.label))}&#10;${esc(say)}"` : ''}`, r.icon(), esc(r.label), badge, r.fixed);
+    const html = topRow(on, `data-tk="${r.k}" data-ti="${r.id}"${say ? ` title="${esc(upFirst(r.label))}&#10;${esc(say)}"` : ''}`, r.icon(), esc(r.label), badge, r.fixed);
     const putLabel = o.onPut ? '+ here' : '+ copy';
     const putTip = o.onPut ? `Add another copy\nPuts one more ${r.label} here. Right-click any copy to remove it.` : `Add another copy\nPuts one more ${r.label} on the rail. Right-click any copy to remove it.`;
     const putBtn = n != null && n >= 1 ? `<button class="tb-open sub" data-tk="${r.k}" data-ti="${r.id}" data-put title="${esc(putTip)}">${putLabel}</button>` : '';
@@ -1641,7 +1641,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       if (!r || m.hidden) return;
       path!.value = r;
       own = true;
-      if (!inp.value.trim()) inp.value = r.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+      if (!inp.value.trim()) inp.value = folderName(r);
       follow();
       inp.focus();
     };
@@ -1833,7 +1833,7 @@ export function viewImage(src: string, link?: string | null, open?: Record<strin
   img.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const row = (k: string, ic: string, label: string, tip: string) => `<button class="mi" data-k="${k}" title="${label}&#10;${tip}"><i class="tb-ic">${ic}</i><span class="mi-n">${label}</span></button>`;
-    const url = new URL(src, location.href), path = url.searchParams.get('path') || '', name = path.split(/[\/]/).pop() || 'picture';
+    const url = new URL(src, location.href), path = url.searchParams.get('path') || '', name = baseName(path) || 'picture';
     const html = menuHead(icon('image'), name) + bands({ actions: row('copy', icon('copy'), 'copy image', 'Copies the picture to paste elsewhere.') + (open ? '<div class="sep"></div>' + row('tab', icon('file'), 'open in a tab', 'Opens the picture as a tab of its own.') + row('out', icon('folder'), `show in ${fileManager()}`, 'Opens the folder that holds the picture, with the picture selected.') : '') });
     popMenu(e.clientX, e.clientY, html, (b) => {
       if (b.dataset.k === 'copy') return doCopy();

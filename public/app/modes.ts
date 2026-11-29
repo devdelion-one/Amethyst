@@ -38,6 +38,7 @@ import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
 import type { ChatPlace, ChatSpot, Project } from '../base/types.ts';
+import { andList, upFirst, plural } from '../base/words.ts';
 
 type ModeDef = { label?: string; what?: string; icon?: () => string };
 type Info = { chats?: number; asks?: number; done?: number; working?: number; [k: string]: any };
@@ -99,7 +100,6 @@ function orchFile(path: string) {
 }
 
 export const ORCH_CAN: HeadCan = { mark: true, pin: true, set: true, bench: false, closeKey: 'orch:closeBtn', closeTip: "Close\nAsks where to close it from.", done: false, where: 'Orchestration' };
-const joined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 let closing = false;
 async function orchClose(a: Agent, sure = false): Promise<'end' | 'left' | 'stay' | null> {
   if (closing) return null;
@@ -112,7 +112,7 @@ async function orchClose(a: Agent, sure = false): Promise<'end' | 'left' | 'stay
     ];
     const all = rows.map((r) => r.id), nameOf = (k: string) => rows.find((r) => r.id === k)!.name;
     const say = (n: number, total: number, on: string[]) =>
-      !n ? 'Tick where to close it from.' : (still ? still + ' ' : '') + (n === total ? 'It ends everywhere; it stays in its history and the Closed list.' : `It keeps running in ${joined(all.filter((k) => !on.includes(k)).map(nameOf))}; it only leaves the ticked ${n === 1 ? 'place' : 'places'}.`);
+      !n ? 'Tick where to close it from.' : (still ? still + ' ' : '') + (n === total ? 'It ends everywhere; it stays in its history and the Closed list.' : `It keeps running in ${andList(all.filter((k) => !on.includes(k)).map(nameOf))}; it only leaves the ticked ${n === 1 ? 'place' : 'places'}.`);
     const r = sure ? { ticked: all } : await ask({
       title: `Close “${titleOf(a)}”?`,
       text: say(all.length, all.length, all),
@@ -255,10 +255,10 @@ export function paintSwitch() {
     const shown = !isOff('modesHidden', k) || m === k;
     const { list, on } = sets(k), infoAt = infosOf(k, tabbed), left = m !== k && list.length > 1, first = infoAt(list[0].id), label = MODES[k].label!;
     const more = k === 'orch' ? '=tab:the next chat, top to bottom' : '';
-    view(k, list[0].id, main(k, m === k && on === list[0].id, MODES[k].icon!(), label[0].toUpperCase() + label.slice(1), `${MODES[k].what}${said2(first)}`, marks(first), keys(k, label, '', more), setColor(0, k, list[0].color), left && on === list[0].id, !first.chats, true, list[0].mark as string), shown);
+    view(k, list[0].id, main(k, m === k && on === list[0].id, MODES[k].icon!(), upFirst(label), `${MODES[k].what}${said2(first)}`, marks(first), keys(k, label, '', more), setColor(0, k, list[0].color), left && on === list[0].id, !first.chats, true, list[0].mark as string), shown);
     list.slice(1).forEach((x, j) => {
       const i = j + 1, info = infoAt(x.id), empty = !info.chats, st = said(info);
-      const tip = `Set ${i + 1}\n${empty ? `No ${MODES[k].label} yet.` : `${info.chats} ${NOUN[k]}${info.chats === 1 ? '' : 's'}${st ? `: ${st}` : ''}.`}${x.id === on ? (m === k ? ' On screen.' : ' Last used.') : ''}\n\n${tip2}`;
+      const tip = `Set ${i + 1}\n${empty ? `No ${MODES[k].label} yet.` : `${plural(info.chats, NOUN[k])}${st ? `: ${st}` : ''}.`}${x.id === on ? (m === k ? ' On screen.' : ' Last used.') : ''}\n\n${tip2}`;
       view(k, x.id, `<button class="ly${m === k && x.id === on ? ' cur' : ''}${left && x.id === on ? ' last' : ''}${empty ? ' empty' : ''}${x.mark ? ' mk' : ''}${paleOnFlip(setColor(i, k, x.color)) ? ' pale' : ''}" style="${style(setColor(i, k, x.color), x.mark as string)}" data-set="${esc(x.id)}" data-n="${i + 1}" title="${esc(tip)}" aria-label="set ${i + 1}">${MODES[k].icon!()}${marks(info)}</button>`, shown);
     });
   }
@@ -521,7 +521,7 @@ async function closeSet(kind: string, id: string, n: number) {
   if (main && !chats) return;
   const keeps = kind === 'term', away = keeps ? awaySay(kind, id) : '';
   if (chats && keeps && setAgents(kind, id).length) return closeKeeping(kind, id, n);
-  if (chats && !(await ask({ title: `Close set ${n}?`, text: away || `It ends its ${chats} ${what}${chats === 1 ? '' : 's'} and what runs in them.`, confirm: true }))) return;
+  if (chats && !(await ask({ title: `Close set ${n}?`, text: away || `It ends its ${plural(chats, what)} and what runs in them.`, confirm: true }))) return;
   dropDeckSet(kind, id);
 }
 function awaySay(kind: string, id: string) {
@@ -530,7 +530,7 @@ function awaySay(kind: string, id: string) {
   return `${k} ${NOUN[kind]}${k === 1 ? ' is' : 's are'} open in ${one.length === 1 ? `Amethyst ${one[0]}` : `Amethysts ${one.sort((x, y) => x - y).join(', ')}`} and stay${k === 1 ? 's' : ''} there. `;
 }
 async function closeKeeping(kind: string, id: string, n: number) {
-  const list = setAgents(kind, id), what = NOUN[kind], many = (k: number) => `${k} ${what}${k === 1 ? '' : 's'}`, away = awaySay(kind, id);
+  const list = setAgents(kind, id), what = NOUN[kind], many = (k: number) => plural(k, what), away = awaySay(kind, id);
   const them = (k: number) => (k === 1 ? 'it' : 'them');
   const say = (k: number, all: number) => away + (k === all ? `It has *${many(all)}*, still running: move ${them(all)} to another set, here or in another Amethyst.` : k ? `Move the *${k} ticked*. The other ${many(all - k)} end${all - k === 1 ? 's' : ''}.` : `No ${what} is ticked: tick the ones to move, or end them all.`);
   const r = await ask({
@@ -563,7 +563,7 @@ async function moveThere(kind: string, id: string, n: number, list: Agent[], to:
 async function closeLayout(id: string, n: number) {
   const main = eds[0].id === id, { tabs, agents: ends } = editorLoad(id);
   if (main && !tabs) return;
-  if (tabs && !(await ask({ title: `Close layout ${n}?`, text: `Its ${tabs} tab${tabs === 1 ? '' : 's'} close${ends ? `, and its ${ends} chat${ends === 1 ? '' : 's'} and terminals end` : ''}${main ? '' : ' (ctrl z brings the layout back)'}.`, confirm: true }))) return;
+  if (tabs && !(await ask({ title: `Close layout ${n}?`, text: `Its ${plural(tabs, 'tab')} close${ends ? `, and its ${plural(ends, 'chat')} and terminals end` : ''}${main ? '' : ' (ctrl z brings the layout back)'}.`, confirm: true }))) return;
   dropEditor(id);
 }
 export function closeHere() {
@@ -638,7 +638,7 @@ ${CLOSES[kind]}`)}"><i class="tb-ic">${X_ICON}</i><span class="mi-n">close</span
   const read = (mine.length ? `<button class="mi tb-read" data-read="1" title="Mark ${mine.length} as read&#10;Clears the green count. Chats that need you stay."><i class="tb-ic">${READ_ICON}</i><span class="mi-n">mark ${mine.length} as read</span></button>` : '') +
     (unread ? `<button class="mi tb-read" data-read="all" title="Mark all as read&#10;Every set, tab and window in this project."><i class="tb-ic">${READ_ICON}</i><span class="mi-n">mark all ${unread} as read</span></button>` : '');
   const acts = [newRows, read, own].filter(Boolean).join('<div class="sep"></div>');
-  const wk = (k: string) => `title="${esc(`${PREFS[k].item!.charAt(0).toUpperCase() + PREFS[k].item!.slice(1)}
+  const wk = (k: string) => `title="${esc(`${upFirst(PREFS[k].item!)}
 ${PREFS[k].desc}`)}"`;
   const work = atWs() ? '' : topRow(!!pref('edWork'), `data-edwork ${wk('edWork')}`, modeGem('editor'), PREFS.edWork.item!) + topRow(!!pref('switch:wkOn'), `data-wkon ${wk('switch:wkOn')}`, workGem(), PREFS['switch:wkOn'].item!);
   topBarMenu(x, y, { tray: 'modes', head, acts, opts: work, onPick: (p) => {

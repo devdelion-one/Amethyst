@@ -33,7 +33,9 @@ if (location.pathname === '/forget-guide.html') {
   barMenu('.fggwin .fw-head', '');
   setTheme(store.text('theme3')!);
   paintColors();
-  addEventListener('storage', (e) => (e.key === 'mind.theme3' ? setTheme(e.newValue!) : e.key === 'mind.solid' ? setSolid(e.newValue!) : e.key === 'mind.forget:colors' && paintColors()));
+  store.watch('theme3', (raw) => setTheme(raw!));
+  store.watch('solid', (raw) => setSolid(raw!));
+  store.watch('forget:colors', () => paintColors());
   dragWindow(head);
   document.documentElement.classList.add('wbar');
   head.addEventListener('click', (e) => (e.target as Element).closest('[data-fggx]') && desk.forgetGuide(null));

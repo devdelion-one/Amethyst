@@ -4,7 +4,7 @@ import { gem } from './kinds.ts';
 import { api, edShown, projectOf, S } from './model.ts';
 import { page } from './page.ts';
 import { onPref, pref } from './prefs.ts';
-import { showErr } from './util.ts';
+import { showErr, baseName } from './util.ts';
 import type { Target } from './links.ts';
 
 const outMod = (e: KeyboardEvent | MouseEvent) => {
@@ -68,7 +68,7 @@ export function linkMenu(e: MouseEvent, t: Target | null | undefined, { openFile
     ...(web || file ? [['window', ICONS.newWin, 'open in a new window', `Opens the ${what} in a tab in a new window of the app.`, ''] as [string, string, string, string, string]] : []),
     ...(web || (file && t!.sort !== 'other') ? [['out', ICONS.outBrowser, 'open in your web browser', `Opens the ${what} in the web browser your system uses (Chrome, Edge…).`, web ? 'ctrl shift click' : ''] as [string, string, string, string, string]] : []),
   ];
-  const name = web ? t!.url!.replace(/^[a-z]+:\/\/(www\.)?/i, '').replace(/\/$/, '') : t?.kind === 'mail' ? t.url!.replace(/^mailto:/i, '') : t!.abs!.split(/[\\/]/).pop() || t!.abs!;
+  const name = web ? t!.url!.replace(/^[a-z]+:\/\/(www\.)?/i, '').replace(/\/$/, '') : t?.kind === 'mail' ? t.url!.replace(/^mailto:/i, '') : baseName(t!.abs!) || t!.abs!;
   e.preventDefault();
   const html = menuHead(web || t?.kind === 'mail' ? ICONS.page : gem('file'), name) + bands({ actions: items.map(([k, ic, l, tip, key]) => miRow(`data-k="${k}"`, ic, l, key, tip)).join('') });
   popMenu(e.clientX, e.clientY, html, (b) => {

@@ -1,5 +1,6 @@
 import { IMG_MD } from './links.ts';
 import { esc } from './text.ts';
+import { upFirst } from './words.ts';
 
 function frontRows(lines: string[]) {
   const rows: [string, string][] = [];
@@ -140,7 +141,7 @@ export function markdown(src: unknown, opt: MdOptions = {}, base = 0, seen = new
       const c = CALLOUT.exec(q[0]);
       if (c) {
         const kind = c[1].toLowerCase();
-        out.push(`<blockquote class="callout" data-kind="${esc(kind)}" data-line="${at}"><b class="callout-t">${c[2] ? inline(c[2], opt) : esc(kind[0].toUpperCase() + kind.slice(1))}</b>${markdown(['', ...q.slice(1)].join('\n'), opt, at, seen)}</blockquote>`);
+        out.push(`<blockquote class="callout" data-kind="${esc(kind)}" data-line="${at}"><b class="callout-t">${c[2] ? inline(c[2], opt) : esc(upFirst(kind))}</b>${markdown(['', ...q.slice(1)].join('\n'), opt, at, seen)}</blockquote>`);
       } else out.push(`<blockquote data-line="${at}">${markdown(q.join('\n'), opt, at, seen)}</blockquote>`);
     } else if (l.includes('|') && RULE_ROW.test(L[i + 1] || '')) {
       flush();

@@ -31,6 +31,7 @@ import { clearSearch, lastWorkspace, render } from './views.ts';
 import { DEFAULT, gem, NAME } from '../base/kinds.ts';
 import { WIN } from '../base/windows.ts';
 import { openCounterpart } from '../editor/pairopen.ts';
+import { upFirst } from '../base/words.ts';
 
 type Key = [string, string, (() => unknown)?, string[]?];
 
@@ -142,7 +143,7 @@ export function keyButton(id: string) {
   const t = keyWords(id);
   return `<button class="kb${capturing === id ? ' on' : ''}" data-bind="${id}" title="${esc(`${labelFor(id)}\n${t ? `Set to ${t}.` : 'No key is set.'} Click, then press a new key.`)}" data-tip-keys="=esc:keep it;=backspace:clear it">${capturing === id ? 'press a key…' : kbds(keyText(id) || 'none')}</button>`;
 }
-export const fixedKeys = (k: string) => `<span class="kb fixed" title="${esc(k.replace(/^./, (c) => c.toUpperCase()))}&#10;Always this key. It can't be changed.">${kbds(k)}</span>`;
+export const fixedKeys = (k: string) => `<span class="kb fixed" title="${esc(upFirst(k))}&#10;Always this key. It can't be changed.">${kbds(k)}</span>`;
 const MOUSE = [
   ['click', `open it: in the explorer or the list a file opens in a tab, in the mind in the small panel; a project goes inside`],
   ['tabs', 'drag a tab (or a file from the explorer) onto a group to open it there, onto a group\'s edge to split; drag the gap between groups to resize; right-click a tab for more'],
@@ -166,7 +167,7 @@ function renderKeys() {
   const row = ([k, what, , ids]: Key) =>
     ids
       ? `<div class="ky"><span class="k">${ids.map(keyButton).join('')}</span><span>${what}</span><button class="bd-reset${ids.some(keyChanged) ? ' on' : ''}" data-bind-reset="${ids}" title="${esc(`Reset\nBack to ${ids.map(defaultText).join(' and ')}.`)}">reset</button></div>`
-      : `<div class="ky"><span class="k" title="Key: ${esc(k.replace(/^./, (c) => c.toUpperCase()))}&#10;A fixed key: it can't be changed.">${kbds(k)}</span><span>${what}</span></div>`;
+      : `<div class="ky"><span class="k" title="Key: ${esc(upFirst(k))}&#10;A fixed key: it can't be changed.">${kbds(k)}</span><span>${what}</span></div>`;
   const mark = (glyph: string, color: string, word: string) => `<span class="km"><i style="color:${esc(col(color))}">${glyph}</i>${word}</span>`;
   const marks = [...(['inbox', 'folder'] as const).map((k) => mark(gem(k), DEFAULT[k], NAME[k])), mark(gem('board'), DEFAULT.board, 'board'), mark(gem('file'), fileColor('.md'), 'file')];
   $('#keys-grid').innerHTML =

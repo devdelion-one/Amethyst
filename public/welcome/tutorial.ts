@@ -8,8 +8,9 @@ import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { toggleBottomBar } from '../base/bottombar.ts';
 import { pref, chatOn } from '../base/prefs.ts';
-import { $, CHATS, store } from '../base/util.ts';
+import { $, CHATS, store, shortAgent } from '../base/util.ts';
 import { esc } from '../base/text.ts';
+import { upFirst } from '../base/words.ts';
 
 type Step = {
   title: string;
@@ -43,7 +44,7 @@ const pill = () => {
   return [...document.querySelectorAll<HTMLElement>('.ch-pill[data-pick]')].find((b) => b.getClientRects().length) || null;
 };
 const firstChat = () => CHATS.findIndex(([k]) => chatOn(k)) + 1;
-const chatName = () => (CHATS[firstChat() - 1]?.[1] || '').replace(/ Agent$/, '');
+const chatName = () => shortAgent(CHATS[firstChat() - 1]?.[1] || '');
 
 const STEPS: Step[] = [
   { title: 'Hide the bottom bar', line: 'The same for the bar at the bottom: once to hide it, again to bring it back.', key: 'bottomBarKey', flip: bottomHidden },
@@ -61,7 +62,7 @@ let flipped = false, ticked = 0, modeAt = '', seen = new Set<HTMLElement>(), pol
 let model: { el: HTMLElement | null; text: string } = { el: null, text: '' };
 const TICK = { name: 'tutorial', write: () => (el ? place() : maybeStart()) };
 
-const capsOf = (id: string) => show(bound(id)).split(' ').filter(Boolean).map((k) => k[0].toUpperCase() + k.slice(1));
+const capsOf = (id: string) => show(bound(id)).split(' ').filter(Boolean).map((k) => upFirst(k));
 const keysOf = (s: Step) => {
   const k = capsOf(s.key || '');
   return k.length && s.digit ? [...k, String(s.digit())] : k;

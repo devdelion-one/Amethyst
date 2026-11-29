@@ -7,7 +7,7 @@ import { col } from '../base/theme.ts';
 import { DEFAULT } from '../base/kinds.ts';
 import { dirIcon, extOf, fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
 import { fit, rank as rankRows, type Rankable } from '../base/rank.ts';
-import { $, showErr } from '../base/util.ts';
+import { $, showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 import { agents, chatOfSession, onAgents, type Agent } from '../base/stream.ts';
@@ -16,6 +16,7 @@ import { pref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
 import { icon } from '../base/icon.ts';
 import { treeMenu } from './treemenu.ts';
+import { plural } from '../base/words.ts';
 
 type Key = [string, string, (() => unknown)?, string[]?];
 interface Row extends Rankable {
@@ -186,11 +187,11 @@ function commands(): Row[] {
 const note = (cls: string, text: string): Row => ({ name: '', rest: '', cls, skip: true, html: () => esc(text), run: () => {} });
 function textRows(h: Hit): Row[] {
   const t = S.thoughts.get(h.path);
-  const name = h.path.split('/').pop()!, dir = h.path.split('/').slice(0, -1).join('/');
+  const name = baseName(h.path), dir = h.path.split('/').slice(0, -1).join('/');
   const go = (line: number) => (side: boolean) => openFile(h.path, side, line);
   const rows: Row[] = [{ name, rest: h.path, path: h.path, cls: 'fh', html: () => `${t ? noteIcon(t) : pageIcon()}<span class="nm">${nameHtml(name)}</span><span class="pa">${esc(dir)}</span>`, run: go(h.lines[0].line) }];
   for (const l of h.lines) rows.push({ name, rest: h.path, cls: 'ln', html: () => `<b class="no">${l.line}</b><code>${marked(l.text, l.at, q.length)}</code>`, run: go(l.line) });
-  if (h.more) rows.push({ name, rest: h.path, cls: 'more', html: () => `${h.more} more line${h.more === 1 ? '' : 's'} in ${esc(name)}`, run: go(h.next) });
+  if (h.more) rows.push({ name, rest: h.path, cls: 'more', html: () => `${plural(h.more, 'more line')} in ${esc(name)}`, run: go(h.next) });
   return rows;
 }
 const wantsText = () => !cmd && q.length >= MIN_TEXT && !!S.pid && !!S.data;
