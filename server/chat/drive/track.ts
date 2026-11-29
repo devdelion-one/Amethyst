@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import * as live from '../../base/live.ts';
 import { within } from '../../base/paths.ts';
+import { network } from '../../base/open.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/http.ts';
 import { ago, byUser, chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';
@@ -210,11 +211,11 @@ export async function attachOf(list: unknown, base: string, guard?: AttachGuard)
   const images: { name: string; mimeType: string; data: string }[] = [], refs: string[] = [];
   const entries = (Array.isArray(list) ? list : list ? [list] : []).map(String);
   if (!entries.length) return { images, refs };
-  if (live.network(base)) throw new HttpError(400, 'network paths are not attached');
+  if (network(base)) throw new HttpError(400, 'network paths are not attached');
   const resolved = entries.map((p) => {
-    if (live.network(p)) throw new HttpError(400, 'network paths are not attached');
+    if (network(p)) throw new HttpError(400, 'network paths are not attached');
     const abs = path.resolve(base, p);
-    if (live.network(abs)) throw new HttpError(400, 'network paths are not attached');
+    if (network(abs)) throw new HttpError(400, 'network paths are not attached');
     return abs;
   });
   const rawRoots = guard?.roots ? guard.roots.filter(Boolean).map((r) => path.resolve(r)) : null;

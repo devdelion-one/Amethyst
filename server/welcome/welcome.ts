@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { HttpError } from '../base/http.ts';
 import { MAX_PATHS } from '../../public/base/files.ts';
-import { network } from '../base/live.ts';
+import { network } from '../base/open.ts';
 import { claudeDirs, codexDir } from '../base/agentdirs.ts';
 import { folders as agyFolders } from '../base/agystore.ts';
 import { folders as copilotFolders } from '../base/copilotstore.ts';

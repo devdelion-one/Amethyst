@@ -1,6 +1,8 @@
 import type { FileInfo, TreeNode } from '../../public/base/types.ts';
 import { BOARD_EXT, MAX_PATHS, TEXT_EXT } from '../../public/base/files.ts';
-import { HttpError, ID, limiter, newId } from './http.ts';
+import { readFile } from 'fs/promises';
+import { HttpError, ID, limiter, newId, raw as fileReply } from './http.ts';
+import { show } from './open.ts';
 import { DOT, guard } from './paths.ts';
 import type { ArchiveStore, Disk, DiskEntry } from './disk.ts';
 import { BINARY_EXT, CODE_EXT, MAX_TEXT, baseName, extOf, join, kindOf, parentOf, titleOf, treeCache, type CachedFile } from './tree.ts';
@@ -317,6 +319,15 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   }
 
   const ROUTES: Record<string, (...a: any[]) => any> = {
+    'GET /api/raw': async (_, q) => {
+      const p = await disk.real!(guard(q.get('path')));
+      return fileReply(await readFile(p), p, "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; sandbox", { type: 'text/plain; charset=utf-8' });
+    },
+
+    'POST /api/reveal': async ({ path: rel }) => show(await disk.real!(guard(rel))),
+
+    'POST /api/archive/show': async () => show(store.abs('')),
+
     'GET /api/tree': async () => ({ root: await scan(''), order: meta.order, layout: meta.layout, dirs: meta.dirs, pins: cleanPins(meta.pins), marks: cleanMarks(meta.marks) }),
 
     'PUT /api/pins': async ({ pins }) => {
@@ -620,7 +631,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     },
   };
 
-  const NO_META = new Set(['PUT /api/file', 'POST /api/dir', 'PUT /api/scratch', 'PUT /api/hidden']);
+  const NO_META = new Set(['PUT /api/file', 'POST /api/dir', 'PUT /api/scratch', 'PUT /api/hidden', 'POST /api/reveal', 'POST /api/archive/show']);
   for (const [key, f] of Object.entries(ROUTES))
     if (!key.startsWith('GET ') && !NO_META.has(key))
       ROUTES[key] = async (...a) => {
@@ -644,5 +655,5 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return changed;
   }
 
-  return { ROUTES, disk, archivePlace: () => store.abs(''), walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
+  return { ROUTES, disk, walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
 }

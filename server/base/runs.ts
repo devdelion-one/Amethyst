@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { HttpError } from './http.ts';
+import { channel } from './stream.ts';
 import type { Routes } from '../../public/base/types.ts';
 
 type Out = (e: Record<string, unknown>) => void;
@@ -72,6 +73,8 @@ export async function mayRun(body: Body, what: (who: string) => What, seconds = 
   const how = await ask(w, seconds);
   if (how !== 'yes') throw new HttpError(403, SAID[how]);
 }
+
+channel('runask', (_, out) => follow(out));
 
 export const ROUTES: Routes = {
   'POST /api/runs/ask': async ({ id, yes }) => ({ ok: answer(Number(id), yes === true) }),
