@@ -1,138 +1,25 @@
 import fs from 'fs';
 import path from 'path';
 import { HttpError } from '../base/http.ts';
-import { isUser } from '../base/user.ts';
-import * as runs from '../base/runs.ts';
-import type { Routes } from '../../public/base/types.ts';
 import { startDap } from './dap.ts';
-import type { Dap } from './dap.ts';
-import { adapterCommand, engineState, install, uninstall } from './engine.ts';
-import { absOf, fold, readBps, relOf, setFile, writeBps } from './store.ts';
-import type { Bp } from './store.ts';
-import { placeOf, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.ts';
+import { adapterCommand, engineState } from './engine.ts';
+import { absOf, fold, readBps, setFile, writeBps } from './store.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-
-type Ev = Record<string, unknown>;
-type Out = (e: Ev) => void;
-type Msg = Record<string, any>;
-type Who = { agent: boolean; chat: string; root: string | null; outside: boolean };
-type Hooks = { chatOf: (a: Msg) => { id: string; root: string } | null; control: () => boolean };
-
-let hooks: Hooks = { chatOf: () => null, control: () => true };
-export const init = (h: Partial<Hooks>) => void (hooks = { ...hooks, ...h });
-
-export function whoOf(body: Msg, root: string | null): Who {
-  const by = String(body?.by || '');
-  if (by === 'cli') return { agent: !isUser(), chat: '', root, outside: true };
-  if (!by || by === 'you') return { agent: !isUser(), chat: '', root, outside: false };
-  if (by === 'agent') return { agent: true, chat: '', root, outside: false };
-  const c = hooks.chatOf(body);
-  if (!c) throw new HttpError(403, 'the debugger answers chats Amethyst started, the amethyst command and the page');
-  return { agent: true, chat: c.id, root: c.root, outside: true };
-}
-
-const READING = 'Reading still works: amethyst debug status, amethyst debug stack, amethyst debug vars, amethyst debug wait, amethyst debug break with no arguments, and amethyst debug eval without calls or assignments.';
-export function allow(w: Who, what: string, more = '') {
-  if (w.agent && !hooks.control()) throw new HttpError(403, `${what} is refused: the user turned off "agents can control the debugger" (Settings → Agents → Amethyst tools).${more} ${READING}`);
-}
-export const changes = (e: string) => /\(|\+\+|--|<<=|>>=|(^|[^=!<>])=($|[^=])|\b(new|delete|throw)\b/.test(e);
-
-interface Config {
-  name: string;
-  kind: string;
-  mode: 'launch' | 'attach';
-  program?: string;
-  args?: string[];
-  cwd?: string;
-  pid?: number;
-  symbolPath?: string[];
-  sources?: string[];
-  sourceModules?: string[];
-  map?: { marker: string; to: string }[];
-  libs?: string[];
-  exceptions?: string[];
-  note?: string;
-}
-interface Frame {
-  id: number;
-  name: string;
-  file: string;
-  line: number;
-  col: number;
-  lib: boolean;
-  source: boolean;
-  module: string;
-  bp?: boolean;
-  blueprint?: string;
-  fn?: string;
-  object?: string;
-}
-interface Stop {
-  reason: string;
-  text: string;
-  threadId: number;
-  hit: number[];
-  at: number;
-  by: string;
-  where: Frame | null;
-  mine: number;
-  kind: string;
-  change: { name: string; old: string; now: string } | null;
-  exception: { id: string; text: string } | null;
-  nulls: string[];
-  line: string;
-}
-interface LiveBp {
-  id: number | null;
-  verified: boolean;
-  line: number;
-  why: string;
-  pending: boolean;
-  hits: number;
-}
-interface Session {
-  key: string;
-  root: string;
-  dap: Dap;
-  config: Config;
-  state: string;
-  started: number;
-  stop: Stop | null;
-  pid: number;
-  output: string[];
-  ended: { code: number | null; why: string } | null;
-  ids: Map<number, string>;
-  live: Map<string, LiveBp>;
-  by: string;
-  thread: number;
-  leaving: boolean;
-  waiters: Set<() => void>;
-  frames: Frame[];
-  framesOf: number;
-  steps: number;
-  temp: { abs: string; line: number; id?: number | null } | null;
-  data: DataBp[];
-  caps: Msg;
-}
-interface DataBp {
-  dataId: string;
-  name: string;
-  expr: string;
-  old: string;
-  id: number | null;
-  hits: number;
-}
+import { explain } from './crash.ts';
+import * as bps from './bps.ts';
+import type { Config, Ev, Frame, Msg, Out, Session } from './types.ts';
 
 const sessions = new Map<string, Session>();
 const subs = new Map<string, Set<Out>>();
 const KEEP_OUT = 2000;
 const SEND_OUT = 300;
 const keyOf = (root: string) => fold(root);
-const bpKey = (abs: string, line: number) => `${fold(abs)}#${line}`;
-const alive = (s: Session | undefined): s is Session => !!s && s.state !== 'ended';
+export const alive = (s: Session | undefined): s is Session => !!s && s.state !== 'ended';
 
 const send = (key: string, e: Ev) => subs.get(key)?.forEach((out) => out(e));
+bps.onTell(send);
+
 
 function pub(s: Session | undefined) {
   if (!s) return null;
@@ -171,13 +58,9 @@ export function prepare(root: string, info: { name: string; kind: string; text: 
   tellKey(key);
 }
 
-function bpsOf(root: string) {
+export function bpsOf(root: string) {
   const s = sessions.get(keyOf(root));
-  return readBps(root).map((b) => {
-    const abs = absOf(root, b.file);
-    const l = alive(s) ? s.live.get(bpKey(abs, b.line)) : undefined;
-    return { ...b, abs, ...(l ? { live: { verified: l.verified, line: l.line, why: l.why, pending: l.pending, hits: l.hits } } : {}) };
-  });
+  return bps.listOf(root, alive(s) ? s : undefined);
 }
 
 const tellState = (s: Session) => {
@@ -228,88 +111,6 @@ function addOutput(s: Session, text: string, cat = 'console') {
   send(s.key, { type: 'output', lines, cat });
 }
 
-function sendable(b: Bp) {
-  return { line: b.line, ...(b.cond ? { condition: b.cond } : {}) };
-}
-
-async function sendFile(s: Session, abs: string) {
-  const mine = readBps(s.root).filter((b) => fold(absOf(s.root, b.file)) === fold(abs) && !b.off);
-  const hitsWas = new Map<string, number>();
-  for (const k of [...s.live.keys()])
-    if (k.startsWith(fold(abs) + '#')) {
-      hitsWas.set(k, s.live.get(k)!.hits);
-      s.live.delete(k);
-    }
-  const temp = s.temp && fold(s.temp.abs) === fold(abs) && !mine.some((b) => b.line === s.temp!.line) ? s.temp : null;
-  const lines = [...mine.map(sendable), ...(temp ? [{ line: temp.line }] : [])];
-  let r: Msg;
-  try {
-    r = await s.dap.req('setBreakpoints', { source: { path: abs, name: path.basename(abs) }, breakpoints: lines, lines: lines.map((b) => b.line) }, 30e3);
-  } catch (e) {
-    for (const b of mine) s.live.set(bpKey(abs, b.line), { id: null, verified: false, line: b.line, why: (e as Error).message, pending: false, hits: 0 });
-    return;
-  }
-  const got = (r.body?.breakpoints || []) as Msg[];
-  if (temp) temp.id = typeof got[mine.length]?.id === 'number' ? got[mine.length].id : null;
-  mine.forEach((b, i) => {
-    const g = got[i] || {};
-    const l: LiveBp = { id: typeof g.id === 'number' ? g.id : null, verified: !!g.verified, line: Number(g.line) || b.line, why: String(g.message || ''), pending: g.reason === 'pending', hits: hitsWas.get(bpKey(abs, b.line)) || 0 };
-    s.live.set(bpKey(abs, b.line), l);
-    if (l.id != null) s.ids.set(l.id, bpKey(abs, b.line));
-  });
-  await settle(s, abs);
-}
-
-async function settle(s: Session, abs: string) {
-  const all = readBps(s.root), f = fold(abs);
-  const mine = all.filter((b) => fold(absOf(s.root, b.file)) === f);
-  const taken = new Map<number, Bp>();
-  let moved = false, dropped = false;
-  for (const b of mine) {
-    const l = s.live.get(bpKey(abs, b.line));
-    if (!l || !l.verified || l.line === b.line) {
-      taken.set(b.line, b);
-      continue;
-    }
-    moved = true;
-    if (taken.has(l.line) || mine.some((o) => o !== b && o.line === l.line)) {
-      dropped = true;
-      continue;
-    }
-    s.live.delete(bpKey(abs, b.line));
-    s.live.set(bpKey(abs, l.line), l);
-    if (l.id != null) s.ids.set(l.id, bpKey(abs, l.line));
-    send(s.key, { type: 'moved', abs, from: b.line, to: l.line });
-    b.line = l.line;
-    taken.set(b.line, b);
-  }
-  if (!moved) return;
-  await writeBps(s.root, [...all.filter((b) => fold(absOf(s.root, b.file)) !== f), ...taken.values()]);
-  if (dropped) await sendFile(s, abs);
-}
-
-async function sendAll(s: Session) {
-  const files = new Map<string, string>();
-  for (const b of readBps(s.root)) {
-    const abs = absOf(s.root, b.file);
-    files.set(fold(abs), abs);
-  }
-  for (const abs of files.values()) await sendFile(s, abs);
-}
-
-function onBreakpoint(s: Session, b: Msg) {
-  const key = typeof b.id === 'number' ? s.ids.get(b.id) : undefined;
-  const l = key ? s.live.get(key) : undefined;
-  if (!l) return;
-  l.verified = !!b.verified;
-  if (b.line) l.line = Number(b.line);
-  l.why = String(b.message || '');
-  l.pending = b.reason === 'pending' || (!b.verified && /waits for/i.test(l.why));
-  const real = readBps(s.root).find((x) => bpKey(absOf(s.root, x.file), x.line) === key);
-  if (real) settle(s, absOf(s.root, real.file)).finally(() => tellBps(s)).catch(() => {});
-  else tellBps(s);
-}
-
 async function onStopped(s: Session, body: Msg) {
   const threadId = Number(body.threadId) || s.thread;
   if (threadId) s.thread = threadId;
@@ -344,7 +145,7 @@ async function onStopped(s: Session, body: Msg) {
     const st = s.stop;
     st.where = s.frames.find((f) => f.source) || s.frames.find((f) => !f.bp) || s.frames[0] || null;
     st.mine = s.frames.findIndex((f) => f.source && !f.lib);
-    if (st.reason === 'exception') await explain(s, st).catch(() => {});
+    if (st.reason === 'exception') await explain(s, st, kids).catch(() => {});
     const d = s.data.find((x) => x.id != null && st.hit.includes(x.id)) || (/data/i.test(st.reason) && s.data.length === 1 ? s.data[0] : undefined);
     if (d) {
       d.hits++;
@@ -356,55 +157,7 @@ async function onStopped(s: Session, body: Msg) {
   }
   tellState(s);
   if (hit.length) tellBps(s);
-  if (temp) await sendFile(s, temp.abs).catch(() => {});
-}
-
-const ASSERT = /FDebug::(CheckVerifyFailed|AssertFailed|ProcessFatal|LogAssertFailedMessage)|CheckVerifyFailedImpl|DispatchCheckVerify/;
-const ENSURE = /FDebug::(EnsureFailed|OptionallyLogFormattedEnsureMessageReturningFalse)|EnsureFailed/;
-
-function lineOf(file: string, n: number) {
-  try {
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/)[n - 1]?.trim().slice(0, 300) || '';
-  } catch {
-    return '';
-  }
-}
-
-async function explain(s: Session, st: Stop) {
-  const names = s.frames.map((f) => f.name);
-  const at = (re: RegExp) => names.findIndex((n) => re.test(n));
-  const info = await s.dap.req('exceptionInfo', { threadId: st.threadId }, 10e3).then((r) => r.body || {}, () => ({}) as Msg);
-  const code = String(info.exceptionId || /0x[0-9a-f]{8}/i.exec(st.text)?.[0] || '');
-  st.exception = { id: code, text: String(info.description || info.details?.message || st.text || '') };
-  const a = at(ASSERT), e = at(ENSURE);
-  st.kind = a >= 0 ? 'check' : e >= 0 ? 'ensure' : /80000003/i.test(code) ? 'break' : 'crash';
-  if (st.kind === 'check' || st.kind === 'ensure') {
-    const from = Math.max(a, e) + 1;
-    const mine = s.frames.findIndex((f, i) => i >= from && f.source && !f.lib);
-    const any = s.frames.findIndex((f, i) => i >= from && f.source);
-    const pick = mine >= 0 ? mine : any;
-    if (pick >= 0) {
-      st.where = s.frames[pick];
-      st.mine = pick;
-    }
-  }
-  if (st.where?.source) st.line = lineOf(st.where.file, st.where.line);
-  if (st.kind !== 'crash' || !st.where) return;
-  const sc = await s.dap.req('scopes', { frameId: st.where.id }, 20e3).catch(() => null);
-  const locals = ((sc?.body?.scopes || []) as Msg[]).find((x) => x.name === 'Locals');
-  if (!locals) return;
-  const vars = await kids(s, Number(locals.variablesReference)).catch(() => []);
-  const words = new Set(st.line.match(/[A-Za-z_]\w*/g) || []);
-  const isNull = (v: { value: string }) => /^(nullptr|0x0+|0000000000000000)$/i.test(v.value.trim());
-  const out: string[] = [];
-  for (const v of vars) {
-    if (isNull(v) && words.has(v.name)) out.push(v.name);
-    if (v.name === 'this' && v.ref && out.length < 4) {
-      const members = await kids(s, v.ref).catch(() => []);
-      for (const m of members) if (isNull(m) && words.has(m.name)) out.push(m.name);
-    }
-  }
-  st.nulls = out.slice(0, 4);
+  if (temp) await bps.sendFile(s, temp.abs).catch(() => {});
 }
 
 function end(s: Session, code: number | null, why: string) {
@@ -463,7 +216,7 @@ export async function start(root: string, config: Config, by = 'you') {
       s.frames = [];
       tellState(s);
     } else if (event === 'output') addOutput(s, String(body.output || ''), String(body.category || 'console'));
-    else if (event === 'breakpoint') onBreakpoint(s, body.breakpoint || {});
+    else if (event === 'breakpoint') bps.onBreakpoint(s, body.breakpoint || {}, () => tellBps(s));
     else if (event === 'process' && body.systemProcessId) s.pid = Number(body.systemProcessId);
     else if (event === 'thread' && body.reason === 'started' && !s.thread) s.thread = Number(body.threadId) || 0;
     else if (event === 'exited') s.ended = { code: Number(body.exitCode), why: 'exited' };
@@ -482,7 +235,7 @@ export async function start(root: string, config: Config, by = 'you') {
       : dap.req('launch', { program: config.program, args: config.args || [], cwd: config.cwd || path.dirname(config.program || root), stopAtEntry: false, ...common }, 300e3);
     go.catch(() => {});
     await Promise.race([initialized, go.then(() => initialized), new Promise((_, no) => setTimeout(() => no(new Error('the debug adapter did not get ready in 2 minutes')), 120e3))]);
-    await sendAll(s);
+    await bps.sendAll(s);
     await dap.req('setExceptionBreakpoints', { filters: config.exceptions || [] }).catch(() => {});
     await dap.req('configurationDone', {}, 30e3);
     await go;
@@ -571,7 +324,7 @@ async function runTo(root: string | null, { file, line, by }: Msg) {
   const n = Math.floor(Number(line));
   if (typeof file !== 'string' || !file || !(n >= 1)) throw new HttpError(400, 'run to where? give file and line');
   s.temp = { abs: absOf(s.root, file), line: n };
-  await sendFile(s, s.temp.abs);
+  await bps.sendFile(s, s.temp.abs);
   return resume(root, 'continue', by === 'agent' ? 'agent' : 'you');
 }
 
@@ -703,56 +456,6 @@ async function frameAt(root: string | null, n: unknown) {
   return frames[i].id;
 }
 
-const SKIP_DIRS = new Set(['.git', '.amethyst', 'node_modules', 'Intermediate', 'Binaries', 'Saved', 'DerivedDataCache', 'Content', '.vs']);
-function findFile(root: string, tail: string) {
-  const want = '/' + tail.replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase();
-  const hits: string[] = [];
-  let dirs = 0;
-  const walk = (dir: string, depth: number) => {
-    if (depth < 0 || dirs++ > 4000 || hits.length > 5) return;
-    let ents: fs.Dirent[];
-    try {
-      ents = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of ents) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) walk(p, depth - 1);
-      } else if (('/' + path.relative(root, p).replace(/\\/g, '/').toLowerCase()).endsWith(want)) hits.push(p);
-    }
-  };
-  walk(root, 10);
-  return hits;
-}
-
-function spot(root: string, word: unknown, cwd: unknown, known = false) {
-  const m = /^(.+):(\d+)$/.exec(String(word ?? '').trim());
-  if (!m) throw new HttpError(400, `where? give file:line, e.g. Source/Game/Pix.cpp:10 (got "${word ?? ''}")`);
-  const f = m[1].trim(), line = Number(m[2]);
-  if (path.isAbsolute(f)) return { abs: path.resolve(f), line };
-  for (const base of [typeof cwd === 'string' && cwd ? cwd : '', root].filter(Boolean)) {
-    const p = path.resolve(base, f);
-    if (fs.existsSync(p)) return { abs: p, line };
-  }
-  const tail = '/' + f.replace(/\\/g, '/').toLowerCase();
-  const stored = [...new Set(readBps(root).map((b) => absOf(root, b.file)).filter((a) => a.replace(/\\/g, '/').toLowerCase().endsWith(tail)))];
-  if (known && stored.length === 1) return { abs: stored[0], line };
-  const hits = findFile(root, f);
-  if (hits.length === 1) return { abs: hits[0], line };
-  if (hits.length > 1) throw new HttpError(400, `${f} is more than one file: ${hits.slice(0, 5).map((h) => relOf(root, h)).join(', ')}. Give more of its path.`);
-  if (stored.length === 1) return { abs: stored[0], line };
-  if (known) return { abs: path.resolve(root, f), line };
-  throw new HttpError(404, `no file ${f} in the project`);
-}
-
-const stopped = async (root: string | null, w: Who, ms = 10e3) => {
-  if (!w.outside || !root) return '';
-  const r = (await wait(root, { ms })) as { session: Msg | null; timedOut: boolean };
-  return r.timedOut ? `still running after ${ms / 1000} s. debug wait returns at the next stop.` : sayState(root, r.session, bpsOf(root));
-};
-
 async function vars(root: string | null, { ref, depth }: Msg) {
   const s = needStopped(root);
   const n = Number(ref);
@@ -828,7 +531,7 @@ async function breakpoints(root: string | null, { file, lines, add, remove, by, 
       touched.add(abs);
     }
   }
-  if (alive(s)) for (const abs of touched) await sendFile(s, abs);
+  if (alive(s)) for (const abs of touched) await bps.sendFile(s, abs);
   const out = bpsOf(root);
   send(keyOf(root), { type: 'bps', bps: out });
   return { bps: out };
@@ -849,158 +552,10 @@ export const engineMissing = () => {
 };
 export const debugging = (root: string) => alive(sessions.get(keyOf(root))) || (preps.has(keyOf(root)) && !preps.get(keyOf(root))!.ended);
 export const sessionOf = (root: string) => shown(keyOf(root));
-
-const ROUTES: Routes = {
-  'POST /api/debug/state': async (body, __, root: string | null) => {
-    root = whoOf(body, root).root;
-    const s = root ? sessions.get(keyOf(root)) : undefined, session = root ? shown(keyOf(root)) : null, bps = root ? bpsOf(root) : [], engine = engineState();
-    const text = engine.ready || session ? sayState(root || '', session, bps) : `the debugger isn't downloaded: the user downloads it in Settings → Unreal → debugger (about 17 MB, with Microsoft's licence to accept).`;
-    return { session, bps, engine, frames: alive(s) && s.state === 'stopped' ? s.frames : [], text };
-  },
-  'POST /api/debug/engine': async () => engineState(),
-  'POST /api/debug/install': async (body) => {
-    if (!isUser()) throw new HttpError(403, "only the user downloads the debugger: it comes with Microsoft's licence to accept (Settings → Unreal → debugger)");
-    const r = await install(body || {});
-    for (const [key] of subs) send(key, { type: 'engine', engine: r });
-    return r;
-  },
-  'POST /api/debug/uninstall': async (_body) => {
-    if (!isUser()) throw new HttpError(403, 'only the user removes the debugger (Settings → Unreal → debugger)');
-    const busy = [...sessions.values()].find(alive);
-    if (busy) throw new HttpError(409, `stop debugging ${busy.config.name} first: the debugger is in use`);
-    const r = await uninstall();
-    for (const [key] of subs) send(key, { type: 'engine', engine: r });
-    return r;
-  },
-  'POST /api/debug/breakpoints': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b: Msg = { ...(body || {}) }, r0 = w.root;
-    if (!r0) throw new HttpError(400, 'no project');
-    let said = '';
-    if (typeof b.at === 'string' && b.at) {
-      const p = spot(r0, b.at, b.cwd);
-      b.file = p.abs;
-      b.add = { line: p.line, ...(b.if ? { cond: String(b.if) } : {}) };
-      said = `set ${relOf(r0, p.abs)}:${p.line}${b.if ? ` if ${b.if}` : ''}.`;
-    }
-    if (typeof b.remove === 'string' && !(typeof b.file === 'string' && b.file) && /:\d+$/.test(b.remove)) {
-      const p = spot(r0, b.remove, b.cwd, true);
-      const had = readBps(r0).some((x) => fold(absOf(r0, x.file)) === fold(p.abs) && x.line === p.line);
-      if (!had) throw new HttpError(404, `no breakpoint at ${relOf(r0, p.abs)}:${p.line}. ${sayBps(r0, bpsOf(r0))}`);
-      b.file = p.abs;
-      b.remove = p.line;
-      said = `removed ${relOf(r0, p.abs)}:${p.line}.`;
-    }
-    if (b.clear || (typeof b.file === 'string' && b.file && (Array.isArray(b.lines) || b.add || b.remove))) allow(w, 'Setting or removing breakpoints');
-    const r = await breakpoints(r0, { ...b, by: w.agent ? 'agent' : 'you' });
-    return { ...r, text: `${said ? said + '\n' : ''}${sayBps(r0, r.bps)}` };
-  },
-  'POST /api/debug/continue': async (body, _, root: string | null) => {
-    const w = whoOf(body, root);
-    allow(w, 'Continuing');
-    return { ...(await resume(w.root, 'continue', w.agent ? 'agent' : 'you')), text: 'it runs. debug wait returns at the next stop; debug pause stops it now.' };
-  },
-  'POST /api/debug/step': async (body, _, root: string | null) => {
-    const w = whoOf(body, root);
-    allow(w, 'Stepping');
-    const r = await resume(w.root, String(body?.how || 'over'), w.agent ? 'agent' : 'you');
-    return { ...r, text: await stopped(w.root, w) };
-  },
-  'POST /api/debug/watchpoint': async (body, _, root: string | null) => {
-    const w = whoOf(body, root);
-    allow(w, 'Watching a value');
-    return watchpoint(w.root, body || {});
-  },
-  'POST /api/debug/runto': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b: Msg = { ...(body || {}) };
-    allow(w, 'Running to a line');
-    if (typeof b.at === 'string' && b.at && w.root) {
-      const p = spot(w.root, b.at, b.cwd);
-      b.file = p.abs;
-      b.line = p.line;
-    }
-    const r = await runTo(w.root, { ...b, by: w.agent ? 'agent' : 'you' });
-    return { ...r, text: `it runs to ${w.root ? relOf(w.root, absOf(w.root, String(b.file))) : b.file}:${b.line}. debug wait returns when it gets there, or stops anywhere else first.` };
-  },
-  'POST /api/debug/goto': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b: Msg = { ...(body || {}) };
-    allow(w, 'Setting the next statement');
-    if (typeof b.at === 'string' && b.at && w.root) {
-      const p = spot(w.root, b.at, b.cwd);
-      b.file = p.abs;
-      b.line = p.line;
-    }
-    const r: Msg = await gotoLine(w.root, { ...b, by: w.agent ? 'agent' : 'you' });
-    if (r.error && w.outside) throw new HttpError(409, r.error);
-    return { ...r, text: r.error || `the next statement is line ${r.line}: it runs from there, and nothing that was skipped or repeated is undone.` };
-  },
-  'POST /api/debug/pause': async (body, _, root: string | null) => {
-    const w = whoOf(body, root);
-    allow(w, 'Pausing');
-    const r = await pause(w.root, w.agent ? 'agent' : 'you');
-    return { ...r, text: await stopped(w.root, w, 5e3) };
-  },
-  'POST /api/debug/stop': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), endIt = body?.end === true;
-    allow(w, endIt ? 'Ending the program' : 'Stopping the debugger', endIt ? ' Ending it would lose any unsaved work in Unreal Editor.' : '');
-    const s = w.root ? sessions.get(keyOf(w.root)) : undefined, name = alive(s) ? s.config.name : '';
-    const r: Msg = await leave(w.root, endIt);
-    const text = r.cancelled ? 'the build was cancelled; nothing started.' : r.already ? 'not debugging.' : endIt ? `${name}: the program was ended. Unsaved work in Unreal Editor is lost.` : `detached from ${name}: the program keeps running.`;
-    return { ...r, text };
-  },
-  'POST /api/debug/threads': async (body, _, root: string | null) => threads(whoOf(body, root).root),
-  'POST /api/debug/stack': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b = body || {};
-    const r = await stack(w.root, { ...b, threadId: b.threadId ?? b.thread });
-    return { ...r, text: sayStack(w.root || '', r.frames, b.all === true) };
-  },
-  'POST /api/debug/scopes': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b = body || {};
-    const frameId = b.frameId || (await frameAt(w.root, b.frame));
-    const r = await scopes(w.root, { frameId, depth: b.depth ?? (w.outside ? 2 : 0) }, w.outside);
-    const f = sessions.get(keyOf(w.root!))?.frames.find((x) => x.id === r.frameId);
-    return { ...r, text: sayScopes(r.scopes, f ? `${f.bp ? `Blueprint ${f.blueprint}${f.fn ? ` · ${f.fn}` : ''}` : f.name.replace(/\+0x[0-9a-f]+$/i, '')}${f.file ? ` (${placeOf(w.root || '', f, true)})` : ''}` : `frame ${r.frameId}`) };
-  },
-  'POST /api/debug/vars': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), r = await vars(w.root, body || {});
-    return { ...r, text: sayVars(r.vars, '').join('\n') || '(none)' };
-  },
-  'POST /api/debug/eval': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), b = { ...(body || {}) }, e = String(b.expr ?? '').trim();
-    if (changes(e)) {
-      allow(w, 'An evaluate with a call or an assignment', ' It could change the program.');
-      const call = /\(/.test(e);
-      await runs.mayRun(body, (who) => ({ title: `Allow ${call ? 'a call' : 'a change'} in the program you're debugging?`, text: `${who} wants to evaluate this, which ${call ? 'calls a function' : 'changes a value'}.`, code: e }));
-    }
-    if (w.agent) b.context = 'watch';
-    if (b.frame != null && !b.frameId) b.frameId = await frameAt(w.root, b.frame);
-    const r = await evaluate(w.root, b);
-    if (!r.ok && w.outside) throw new HttpError(400, `${e}: ${r.error}`);
-    if (!r.ok) return { ...r, text: `${e}: ${r.error}` };
-    const head = `${e} = ${r.value}${r.type ? `  · ${r.type}` : ''}`;
-    if (!w.outside || !r.ref) return { ...r, text: head };
-    const kids = await vars(w.root, { ref: r.ref, depth: Math.min(Number(b.depth) || 0, 3) }).catch(() => ({ vars: [] }));
-    return { ...r, text: [head, ...sayVars(kids.vars)].join('\n') };
-  },
-  'POST /api/debug/set': async (body, _, root: string | null) => {
-    const w = whoOf(body, root);
-    allow(w, 'Changing a value');
-    return setValue(w.root, body || {});
-  },
-  'POST /api/debug/wait': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), r = (await wait(w.root, body || {})) as { session: Msg | null; timedOut: boolean };
-    const ms = Math.max(100, Math.min(Number(body?.ms) || 30e3, 900e3));
-    const now = sayState(w.root || '', r.session, w.root ? bpsOf(w.root) : []);
-    return { ...r, text: r.timedOut ? `still ${r.session?.state || 'running'} after ${Math.round(ms / 100) / 10} s: call debug wait again to keep waiting.\n${now}` : now };
-  },
-  'POST /api/debug/exceptions': async (body, _, root: string | null) => {
-    const w = whoOf(body, root), { ensure, cpp } = body || {};
-    allow(w, 'Changing what the debugger stops on');
-    root = w.root;
-    const s = need(root);
-    s.config.exceptions = [...(ensure === false ? [] : ['ensure']), ...(cpp === true ? ['cpp'] : [])];
-    await s.dap.req('setExceptionBreakpoints', { filters: s.config.exceptions }).catch(() => {});
-    return { ok: true, filters: s.config.exceptions };
-  },
+export const sessionAt = (root: string) => sessions.get(keyOf(root));
+export const inUse = () => [...sessions.values()].find(alive);
+export const tellAll = (e: Ev) => {
+  for (const [key] of subs) send(key, e);
 };
 
-export { ROUTES, follow, explain };
+export { follow, need, resume, watchpoint, runTo, gotoLine, pause, leave, threads, stack, frameAt, scopes, vars, evaluate, setValue, wait, breakpoints };

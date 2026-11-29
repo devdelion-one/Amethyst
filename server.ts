@@ -16,6 +16,8 @@ import * as branchnames from './server/base/branchnames.ts';
 import * as setup from './server/setup/setup.ts';
 import * as ue from './server/ue/ue.ts';
 import * as debug from './server/debug/debug.ts';
+import * as debugWho from './server/debug/who.ts';
+import * as debugRoutes from './server/debug/routes.ts';
 import * as voice from './server/voice/voice.ts';
 import * as dictate from './server/voice/dictate.ts';
 import * as clips from './server/clips/clips.ts';
@@ -330,7 +332,7 @@ setup.init({ archiveAt, moveAcross });
 clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
   dataDir: path.join(WS_DIR, DOT),
-  debugger: { start: debug.start, debugging: debug.debugging, sessionOf: debug.sessionOf, ready: debug.engineMissing, prepare: debug.prepare, who: debug.whoOf, allow: debug.allow },
+  debugger: { start: debug.start, debugging: debug.debugging, sessionOf: debug.sessionOf, ready: debug.engineMissing, prepare: debug.prepare, who: debugWho.whoOf, allow: debugWho.allow },
   projects: {
     resolveWorkspace: (a) => {
       const w = resolveWorkspace(a);
@@ -375,7 +377,7 @@ const projectDir = (pid: string) => {
   }
   return '';
 };
-debug.init({
+debugWho.init({
   chatOf: (a) => {
     const c = drive.callerOf(a);
     return c ? { id: c.id, root: (c.pid && projectDir(c.pid)) || c.root } : null;
@@ -1118,7 +1120,7 @@ welcome.init({
 
 
 const APP_TABLES = [APP_ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES];
-const PART_TABLES = [agents.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debug.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];
+const PART_TABLES = [agents.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];
 const routeIn = (tables: Routes[], key: string): RouteHandler | undefined => tables.find((t) => t[key])?.[key];
 if (args.includes('--routes')) {
   const routes = [...new Set([...[...APP_TABLES, WS_ROUTES, ...PART_TABLES, HOME_ROOT.ROUTES as Routes].flatMap((t) => Object.keys(t)), 'GET /api/stream', 'POST /api/stream'])];
