@@ -157,7 +157,7 @@ const OWNERS = {
   'model.ts': ['workspaces', 'wsNewSuggest', 'wsSuggest', 'data', 'roots', 'inbox', 'thoughts', 'dirs', 'cut', 'hidden'],
   'actions.ts': ['pins', 'marks', 'side', 'sideView', 'ctx', 'solo'],
   'controls.ts': ['collapsed', 'expanded', 'picked', 'marked'],
-  'editor.ts': ['open', 'boardWide', 'saving', 'saveTimer'],
+  'editor.ts': ['open', 'boardWide'],
   'float.ts': ['pages'],
   'modes.ts': ['settingsOpen'],
   'views.ts': ['archive', 'query', 'hits'],
@@ -249,7 +249,8 @@ for (const [src, out, from] of [[docsDir + 'LICENSE', 'public/license.html', 'am
   if (!a.includes(from) || b.slice(b.indexOf(from)) !== a.slice(a.indexOf(from))) problems.push(`${out} does not match ${src}: run node doc-pages.ts`);
 }
 
-const packList = JSON.parse(fs.readFileSync(here('desktop/package.json'), 'utf8')).build.extraResources[0].filter;
+const deskBuild = JSON.parse(fs.readFileSync(here('desktop/package.json'), 'utf8')).build;
+const packList = deskBuild.extraResources[0].filter;
 const isPacked = (f: string) => packList.includes(f) || packList.some((g: string) => g.endsWith('/**/*') && f.startsWith(g.slice(0, -4)));
 for (const f of [...rootCode(''), ...serverFiles].filter(isPacked)) {
   const src = fs.readFileSync(here(f), 'utf8');
@@ -263,7 +264,7 @@ for (const f of [...rootCode(''), ...serverFiles].filter(isPacked)) {
   }
 }
 
-const deskList: string[] = JSON.parse(fs.readFileSync(here('desktop/package.json'), 'utf8')).build.files;
+const deskList: string[] = deskBuild.files;
 for (const f of deskList.filter((g) => /\.[jt]s$/.test(g))) {
   for (const [, spec] of fs.readFileSync(here('desktop/' + f), 'utf8').matchAll(/(?:require\(|from\s+|import\()'\.\/([^']+\.[jt]s)'/g)) {
     if (!deskList.includes(spec)) problems.push(`desktop/${f} imports ${spec}, which desktop/package.json "files" does not pack into the installer`);

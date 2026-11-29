@@ -74,7 +74,7 @@ export const filesUnder = () => !!pref('orch:files') && (!!pref('orch:under') ||
 export function setAutoUnder(on: boolean) {
   auto = on;
 }
-export const filesShare = () => {
+const filesShare = () => {
   const f = Number(store.get('orch:filesH', 0.5));
   return f >= 0.1 && f <= 0.9 ? f : 0.5;
 };

@@ -18,7 +18,7 @@ const freePort = () => new Promise<number>((res, rej) => {
   });
 });
 
-export function limitsOfSummary(r: any): AgyLimit[] | null {
+function limitsOfSummary(r: any): AgyLimit[] | null {
   const groups = r?.response?.groups;
   if (!Array.isArray(groups)) return null;
   return groups.flatMap((g: any) => (Array.isArray(g?.buckets) ? g.buckets : []).flatMap((b: any) => {

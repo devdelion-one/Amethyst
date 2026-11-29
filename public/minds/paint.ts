@@ -90,7 +90,7 @@ interface Cam extends CamSpot {
   ty: number | null;
   tz: number | null;
 }
-export interface Drag {
+interface Drag {
   n: GNode | null;
   branch: GNode[] | null;
   before: Snap[] | null;

@@ -34,7 +34,6 @@ interface WorkflowRun {
   title: string;
   before: Set<string>;
   ended: boolean;
-  endAt: number;
 }
 interface Timer {
   cond: string;
@@ -317,13 +316,12 @@ function map(c: AgyChat, u: U, out: Out) {
   if (name === 'run_workflow') {
     let wf = A.workflows.get(id);
     if (!wf) {
-      wf = { call: id, title: workflowTitle(a), before: currentSubIds(c), ended: false, endAt: 0 };
+      wf = { call: id, title: workflowTitle(a), before: currentSubIds(c), ended: false };
       A.workflows.set(id, wf);
       watch(c);
     }
     if (u.status === 'failed') {
       wf.ended = true;
-      wf.endAt = Date.now();
       const why = reason(textOf(u));
       for (const k of A.kids.values()) {
         if (k.parentCall === id && !k.ended) end(A, k, 'failed', k.result || k.reply || why);
@@ -334,7 +332,6 @@ function map(c: AgyChat, u: U, out: Out) {
         if (k.parentCall === id && k.id) steps(c, A, k);
       }
       wf.ended = true;
-      wf.endAt = Date.now();
       for (const k of A.kids.values()) {
         if (k.parentCall === id && !k.ended) end(A, k, 'done', k.result || k.reply);
       }
@@ -669,4 +666,4 @@ function stopAll(c: AgyChat) {
   A.busy.clear();
 }
 
-export { map, poll, waiting, cancel, stopAll, span };
+export { map, poll, waiting, cancel, stopAll };

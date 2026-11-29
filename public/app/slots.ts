@@ -9,7 +9,7 @@ type Spots = Record<string, number>;
 export type Side = 'rail' | 'dash';
 export type Spot = { s: number; side: Side };
 
-export const PITCH = 32;
+const PITCH = 32;
 const viewKey = () => `switch:rail:${levelKey()}${amKey}`;
 const BTN_KEY = `switch:rail${amKey}`;
 const dashViewKey = () => `switch:dash:${levelKey()}${amKey}`;
@@ -136,7 +136,7 @@ function freeFrom(taken: Map<string, string>, r: string, e: string, from: number
   while (!ok(spotOf(e, i))) i++;
   return spotOf(e, i);
 }
-export const absCells = (r: string, s: number, n: number, x = false) => Array.from({ length: spanOf(r, x) }, (_, k) => (s < 0 ? n - 1 - local(s) - k : s + k));
+const absCells = (r: string, s: number, n: number, x = false) => Array.from({ length: spanOf(r, x) }, (_, k) => (s < 0 ? n - 1 - local(s) - k : s + k));
 
 let aimed: { kind: string; slot: number | null; side: Side } | null = null;
 export const aim = (kind: string, slot: number | null, side: Side = 'rail') => (aimed = { kind, slot, side });
@@ -183,7 +183,7 @@ function migrate(at: Spots) {
   return true;
 }
 
-export function placeAll(views: SlotView[], dry = false, sf: Surf = RAIL_S): { at: Spots; first: boolean; fresh: string[] } {
+function placeAll(views: SlotView[], dry = false, sf: Surf = RAIL_S): { at: Spots; first: boolean; fresh: string[] } {
   const rail = sf === RAIL_S, first = rail && store.get(viewKey(), null) == null, had = sf.get(), at: Spots = { ...had }, refs = views.map((v) => v.ref), known = new Set(refs), n = sf.n();
   const was = rail && migrate(at);
   if (first) for (const [k, s] of Object.entries(VIEW_AT)) {
@@ -383,33 +383,6 @@ const navOf = (v: SlotView, style: string, x = false) => {
   return `<nav class="${cls}" data-kind="${v.kind}" data-ref="${v.ref}"${v.g ? ` data-g="${v.g}"` : ''}${span > 1 ? ` data-span="${span}"` : ''} style="${style}${span > 1 ? `;--span:${span}` : ''}" aria-label="${v.kind === 'btn' ? v.ref.slice(4) : v.kind}">${v.html}</nav>`;
 };
 
-export function slotHtml(views: SlotView[], at: Spots, side: Side = 'rail') {
-  const sf = surf(side), x = sf.x;
-  if (!x && !cells) cells = Math.floor($('#switch').clientHeight / PITCH);
-  const shown = views.filter((v) => v.shown && Number.isInteger(at[v.ref])), n = Math.max(x ? sf.n() : cells, 1);
-  const { live, folded, more } = fit(shown, at, n, x);
-  const [A, B] = x ? ['left', 'right'] : ['top', 'bottom'];
-  sf.last.clear();
-  for (const [r, cs] of live) for (const c of cs) sf.last.set(c, r);
-  if (more != null) sf.last.set(more, 'btn:fold');
-  const low = (r: string | undefined) => (r && live.has(r) ? Math.max(...live.get(r)!) >= n / 2 : false);
-  const boxPos = (c: number) => {
-    const r = sf.last.get(c);
-    return (r && r !== 'btn:fold' ? low(r) : c >= n / 2) ? `${B}:${(n - 1 - c) * PITCH + 3}px` : `${A}:${c * PITCH + 3}px`;
-  };
-  const navPos = (r: string) => {
-    const cs = live.get(r)!;
-    return low(r) ? `${B}:${(n - 1 - Math.max(...cs)) * PITCH}px` : `${A}:${Math.min(...cs) * PITCH}px`;
-  };
-  const boxes = Array.from({ length: n }, (_, c) => `<i class="sl-box" data-i="${c}" style="${boxPos(c)}"></i>`).join('');
-  const navs = shown.filter((v) => live.has(v.ref)).map((v) => navOf(v, navPos(v.ref), x)).join('');
-  const byRank = folded.map((r) => shown.find((v) => v.ref === r)!);
-  const where = x ? 'dashboard. Make the window wider' : 'rail. Make the window taller';
-  const fold = more == null ? '' : `<nav class="sv sb rf-at" data-kind="btn" data-ref="btn:fold" style="${posOf(spotAt(more, n), x)}" aria-label="more"><button id="${x ? 'btn-dfold' : 'btn-fold'}" class="rf-btn${sf.fold ? ' on' : ''}" title="More&#10;The buttons that don't fit in the ${where} to see them in it." aria-label="more of the ${x ? 'dashboard' : 'rail'}" aria-expanded="${sf.fold}">⋯</button></nav><div class="rf-box"${sf.fold ? '' : ' hidden'}>${byRank.map((v) => navOf(v, '', x)).join('')}</div>`;
-  if (more == null) sf.fold = false;
-  return boxes + navs + fold;
-}
-
 export function paintSlots(sw: HTMLElement, views: SlotView[], at: Spots, side: Side = 'rail', force = false) {
   const sf = surf(side), x = sf.x;
   if (!x && !cells) cells = Math.floor($('#switch').clientHeight / PITCH);
@@ -453,13 +426,13 @@ export function paintSlots(sw: HTMLElement, views: SlotView[], at: Spots, side: 
 }
 
 const home = () => $('#rail-home');
-export function pullBtns(sw: HTMLElement) {
+function pullBtns(sw: HTMLElement) {
   for (const [, sel] of RAIL) {
     const el = $<HTMLElement>(sel);
     if (sw.contains(el)) home().append(el);
   }
 }
-export function homeBtns(sw: HTMLElement) {
+function homeBtns(sw: HTMLElement) {
   for (const [ref, sel] of RAIL) {
     const el = $<HTMLElement>(sel), at = sw.querySelector<HTMLElement>(`.sv[data-ref="${ref}"]`) || DASH_S.el().querySelector<HTMLElement>(`.sv[data-ref="${ref}"]`) || home();
     if (el.parentNode !== at) at.append(el);
@@ -539,7 +512,6 @@ export function watchSlots(sw: HTMLElement, repaint: () => void) {
   for (const [, sel] of RAIL) look.observe($(sel), { attributes: true, attributeFilter: ['class', 'hidden'] });
   sig = now();
 }
-export const railCells = () => cells;
 let again = () => {};
 export const railChanged = () => again();
 export const dragging = () => SURFS.some((s) => s.el().classList.contains('dragging'));

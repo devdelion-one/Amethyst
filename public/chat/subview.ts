@@ -17,7 +17,7 @@ export const subDur = (s: { status: string; start: number; end: number }) => {
   return runTime(n);
 };
 
-export type Follow = {
+type Follow = {
   m: ReturnType<typeof subagents>;
   runs: ReturnType<typeof cmdRuns>;
   boxes: Map<string, HTMLDivElement>;

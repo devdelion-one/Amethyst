@@ -4,10 +4,10 @@ import { gem } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
 import { esc } from '../base/text.ts';
 
-export type Ask = { ask: string; kind: string; q?: string; what?: string; why?: string; message?: string; options?: { id: string; name: string }[]; fields?: { key: string; title: string; choices: string[] | null }[] };
+type Ask = { ask: string; kind: string; q?: string; what?: string; why?: string; message?: string; options?: { id: string; name: string }[]; fields?: { key: string; title: string; choices: string[] | null }[] };
 export type Got = { id: string; chat: string; title: string; agent?: string; status: string; am: number; pid: string; wid?: string; report: boolean; cacheOff?: boolean; text: string; asked: string; asks: Ask[] };
 export type Why = 'done' | 'error' | 'asks' | 'cold';
-export type NoticeHooks = { close(): void; go(): void };
+type NoticeHooks = { close(): void; go(): void };
 
 const WORD: Record<Why, string> = { done: 'is ready', error: 'failed', asks: 'asks you', cold: 'runs out of cache' };
 const ARROW = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"/></svg>';
@@ -15,7 +15,7 @@ const askLine = (k: Ask) => (k.kind === 'form' ? k.message || '' : [k.q, k.what]
 const fence = (t: string) => (/^\s*`{3}/.test(t) ? '' : t);
 const plain = (t: string) => t.replace(/```[^\n]*\n?([\s\S]*?)```/g, ' $1 ').replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '').replace(/[`*_#>|]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 const coldTip = (code: string, on: boolean) => (on ? `Cache notices from ${code}: on\nA notice like this one before ${code}'s cache runs out. Click to stop them for this chat.` : `Cache notices from ${code}: off\nNo cache notices come from ${code}. Click to turn them on again.`);
-export const coldLine = (until: number, now = Date.now()) => `Its cache runs out in ${Math.max(1, Math.ceil((until - now) / 60e3))} min. A message after that costs more.`;
+const coldLine = (until: number, now = Date.now()) => `Its cache runs out in ${Math.max(1, Math.ceil((until - now) / 60e3))} min. A message after that costs more.`;
 const bellTip = (code: string, on: boolean) => (on ? `Notices from ${code}: on\nYou get notices like this one from ${code}. Click to stop them.` : `Notices from ${code}: off\nNo notices come from ${code}. Click to turn them on again.`);
 
 async function call(method: string, url: string, g: Got, body?: unknown) {

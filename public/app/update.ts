@@ -37,7 +37,7 @@ const news = (s: UpState, v: string | undefined, cls = '') => `<a${cls ? ` class
 const starting = (s: UpState) => s.status === 'downloading' && !s.total;
 const pct = (s: UpState) => Math.round(s.percent || 0);
 
-export const SAY = {
+const SAY = {
   line: ({
     dev: () => 'This Amethyst runs from the code.',
     idle: (s) => (s.checked ? 'You have the latest version.' : 'Amethyst has not looked for updates yet.'),

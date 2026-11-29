@@ -69,8 +69,8 @@ function nameMarked(name: string) {
   if (!e || i + q.length > cut) return marked(name, i, q.length);
   return marked(name.slice(0, cut), i, q.length) + nameHtml(name).slice(esc(name.slice(0, cut)).length);
 }
-const pageIcon = (name: string, own: string | null = null, board = false) => `<i class="gl" style="${fileTint(name, own)}">${fileIcon(board)}</i>`;
-const noteIcon = (t: any) => pageIcon(t.name || t.title, t.meta?.color ? col(t.meta.color as string) : t.board ? col(DEFAULT.board) : null, t.board);
+const pageIcon = (own: string | null = null, board = false) => `<i class="gl" style="${fileTint(own)}">${fileIcon(board)}</i>`;
+const noteIcon = (t: any) => pageIcon(t.meta?.color ? col(t.meta.color as string) : t.board ? col(DEFAULT.board) : null, t.board);
 
 let rowsOf: typeof S.data | undefined, fileRows: Row[] = [], folderRows: Row[] = [];
 function treeRows() {
@@ -111,7 +111,7 @@ const memory = (): Row[] =>
     html: () => rowHtml(m.name, 'Claude memory'),
     run: () => openExternal(m.abs),
   }));
-const rowHtml = (name: string, where: string) => `${pageIcon('x.md')}<span class="nm">${nameMarked(name)}</span><span class="pa">${esc(where)}</span>`;
+const rowHtml = (name: string, where: string) => `${pageIcon()}<span class="nm">${nameMarked(name)}</span><span class="pa">${esc(where)}</span>`;
 const globals = (): Row[] =>
   globalRows.map((m) => {
     const where = m.rule ? 'Claude global rules' : 'Claude global';
@@ -188,7 +188,7 @@ function textRows(h: Hit): Row[] {
   const t = S.thoughts.get(h.path);
   const name = h.path.split('/').pop()!, dir = h.path.split('/').slice(0, -1).join('/');
   const go = (line: number) => (side: boolean) => openFile(h.path, side, line);
-  const rows: Row[] = [{ name, rest: h.path, path: h.path, cls: 'fh', html: () => `${t ? noteIcon(t) : pageIcon(name)}<span class="nm">${nameHtml(name)}</span><span class="pa">${esc(dir)}</span>`, run: go(h.lines[0].line) }];
+  const rows: Row[] = [{ name, rest: h.path, path: h.path, cls: 'fh', html: () => `${t ? noteIcon(t) : pageIcon()}<span class="nm">${nameHtml(name)}</span><span class="pa">${esc(dir)}</span>`, run: go(h.lines[0].line) }];
   for (const l of h.lines) rows.push({ name, rest: h.path, cls: 'ln', html: () => `<b class="no">${l.line}</b><code>${marked(l.text, l.at, q.length)}</code>`, run: go(l.line) });
   if (h.more) rows.push({ name, rest: h.path, cls: 'more', html: () => `${h.more} more line${h.more === 1 ? '' : 's'} in ${esc(name)}`, run: go(h.next) });
   return rows;

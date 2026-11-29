@@ -1,6 +1,6 @@
 import { track, uid } from './util.ts';
 
-export interface Split {
+interface Split {
   id?: string;
   split: string;
   kids: SplitNode[];

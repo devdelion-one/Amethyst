@@ -7,7 +7,7 @@ import { onPref, pref } from '../base/prefs.ts';
 import { quietly } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 
-export type VoiceState = { os: boolean; ready: boolean; program: boolean; models: Record<string, { have: boolean; mb: number }>; live: { os: boolean; have: boolean; mb: number }; installing: boolean; got: number; total: number; error: string; bytes: number };
+type VoiceState = { os: boolean; ready: boolean; program: boolean; models: Record<string, { have: boolean; mb: number }>; live: { os: boolean; have: boolean; mb: number }; installing: boolean; got: number; total: number; error: string; bytes: number };
 type Box = HTMLElement & { setRangeText(t: string, a: number, b: number): void; readonly selectionStart: number; readonly selectionEnd: number; value: string; focus(): void };
 
 const MIC_TIP = 'Speak your message\nClick to start, click again to stop. Whisper turns it into text on this computer, so nothing you say leaves it.';

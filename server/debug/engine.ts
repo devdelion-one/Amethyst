@@ -6,8 +6,8 @@ import { execFile } from 'child_process';
 import { HttpError } from '../base/routes.ts';
 
 const WIN = process.platform === 'win32';
-export const ADAPTER = { name: 'dap-dbgeng', version: '0.3.0-unreal.3', url: 'https://github.com/devdelion-one/dap-dbgeng-unreal/releases/download/v0.3.0-unreal.3/dap-dbgeng-0.3.0-unreal.3-win-x64.zip', sha256: '79028a20efd0888d930af813f3a440d7e2a228466cc060f015c9166143278354', exe: 'dap-dbgeng.exe', licence: 'MIT', home: 'https://github.com/devdelion-one/dap-dbgeng-unreal' };
-export const DBGENG = { id: 'Microsoft.Debugging.Platform.DbgEng', version: '20260319.1511.0', sha256: '875678516f9ceed4a1c8b9b106d165106fcaa38723ad7c584c47b95b231600de', licence: 'https://aka.ms/WinSDKLicenseURL', mb: 15 };
+const ADAPTER = { name: 'dap-dbgeng', version: '0.3.0-unreal.3', url: 'https://github.com/devdelion-one/dap-dbgeng-unreal/releases/download/v0.3.0-unreal.3/dap-dbgeng-0.3.0-unreal.3-win-x64.zip', sha256: '79028a20efd0888d930af813f3a440d7e2a228466cc060f015c9166143278354', exe: 'dap-dbgeng.exe', licence: 'MIT', home: 'https://github.com/devdelion-one/dap-dbgeng-unreal' };
+const DBGENG = { id: 'Microsoft.Debugging.Platform.DbgEng', version: '20260319.1511.0', sha256: '875678516f9ceed4a1c8b9b106d165106fcaa38723ad7c584c47b95b231600de', licence: 'https://aka.ms/WinSDKLicenseURL', mb: 15 };
 const DLLS = ['dbgeng.dll', 'dbgmodel.dll', 'dbghelp.dll', 'dbgcore.dll', 'msdia140.dll'];
 const nugetUrl = () => `https://www.nuget.org/api/v2/package/${DBGENG.id}/${DBGENG.version}`;
 
@@ -15,7 +15,7 @@ const base = () => process.env.MIND_DEBUG_DIR || path.join(process.env.APPDATA |
 const folder = () => path.join(base(), `${ADAPTER.version}+${DBGENG.version}`);
 const MARK = 'installed.json';
 
-export interface EngineState {
+interface EngineState {
   ready: boolean;
   os: boolean;
   dir: string;

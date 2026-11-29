@@ -11,7 +11,8 @@ import { gh, ghState, ghForget } from '../base/ghcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { hands, inRepo, said, but, relArg, leaveOut, remoteOf, remotes, status, repoStatus, forget, forgetLocks, done, lfsOf } from './status.ts';
 import { push } from './sync.ts';
-import { free, keepOut } from '../base/agentfiles.ts';
+import { keepOut } from '../base/agentfiles.ts';
+import { free } from '../base/runs.ts';
 
 const MAX_BELOW = 300;
 const SKIP = new Set(['node_modules', '.git']);

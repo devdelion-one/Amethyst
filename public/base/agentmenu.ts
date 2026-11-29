@@ -49,8 +49,8 @@ export const ringSvg = (on: boolean) => `<svg class="ic am-ring" viewBox="0 0 16
 
 export const newHint = (one: string) => `<p>Pick a ${esc(one)} on the right, or</p><button class="outline" data-dk-new>+ new</button>`;
 
-export type AgentMore = { label: string; icon: string; rows: () => string; pick: (b: HTMLButtonElement) => unknown; none?: string };
-export type AgentOpts = { place?: string; tail?: [string, () => unknown, string?]; more?: AgentMore | null; newBtn?: boolean; bigId?: string };
+type AgentMore = { label: string; icon: string; rows: () => string; pick: (b: HTMLButtonElement) => unknown; none?: string };
+type AgentOpts = { place?: string; tail?: [string, () => unknown, string?]; more?: AgentMore | null; newBtn?: boolean; bigId?: string };
 
 export function agentMenu(x: number, y: number, pick: (program: string) => unknown, head = '', pre = 'chat:', focus: boolean | string = false, o: AgentOpts = {}, fly = '') {
   const on = chatsOn(), place = o.place && on.length > 1 && pref('agent:pinRings') ? o.place : '', cur = place ? pinnedAt(place) : '';

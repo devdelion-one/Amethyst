@@ -11,10 +11,10 @@ import { runTime } from '../../../public/base/words.ts';
 import type { Live } from '../../base/live.ts';
 import type { Chat } from '../agents.ts';
 
-export type Settings = { chats: boolean; asks: boolean };
+type Settings = { chats: boolean; asks: boolean };
 type Cli = { command: string; script: string; env: Record<string, string>; dir: string };
 export type Init = { url: string; cli: Cli; settings: () => Settings; projectName: (pid: string) => string; workspaceOf: (pid: string, cwd: string) => string };
-export type Scope = { pid: string; root: string };
+type Scope = { pid: string; root: string };
 export type Caller = { id: string; pid: string; root: string; am: number } | null;
 export type Args = Record<string, any>;
 

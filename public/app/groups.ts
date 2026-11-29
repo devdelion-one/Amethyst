@@ -314,7 +314,7 @@ export function openReviewTab(chat: string) {
   const hit = findTab((t) => t.type === 'review' && t.rev === chat && reviews.has(t.id));
   if (hit) return activate(hit.g, hit.t);
   const t = { ...tab('review'), rev: chat, title: `Review · ${agents.all.get(chat)?.title || 'chat'}` };
-  reviews.set(t.id, reviewView(chat, { docked: true, dock: () => (closeTab(t.id), openReview(chat)), close: () => closeTab(t.id) }));
+  reviews.set(t.id, reviewView(chat, { docked: true, dock: () => (closeTab(t.id), openReview(chat)) }));
   put(findTab((x) => x.type === 'review')?.g || targetGroup(true), t);
   return commit();
 }

@@ -4,7 +4,7 @@ import type { Tok } from './check.ts';
 export type Val = { type: string; arg?: string; ptr?: boolean; qual?: string };
 export type Member = { name: string; kind: 'fn' | 'var' | 'type' | 'value'; line: number; access: string; decl: string; val?: Val; tparams?: string[]; static?: boolean; virtual?: boolean; deprecated?: boolean; refl?: string; specs?: string[]; params?: string[] };
 export type Cls = { name: string; kind: string; line: number; ns: string; outer: string; bases: string[]; macro: string; specs: string[]; decl: string; members: Member[] };
-export type Alias = { name: string; line: number; ns: string; outer: string; to: Val };
+type Alias = { name: string; line: number; ns: string; outer: string; to: Val };
 export type Read = { classes: Cls[]; aliases: Alias[] };
 
 const ALLCAPS = /^[A-Z][A-Z0-9_]*$/;
@@ -56,7 +56,7 @@ function split(s: Tok[]) {
   return out;
 }
 
-export function valOf(tt: Tok[]): Val | null {
+function valOf(tt: Tok[]): Val | null {
   let j = 0;
   while (j < tt.length && tt[j].t === 'id' && (QUAL.has(tt[j].v) || /_API$/.test(tt[j].v))) j++;
   if (sym(tt[j], ':') && sym(tt[j + 1], ':')) j += 2;
@@ -440,9 +440,9 @@ export function members(src: string, uht = false): Read {
   return { classes, aliases };
 }
 
-export type Step = { op: string; name: string };
+type Step = { op: string; name: string };
 export type Recv = { from: Val & { super?: boolean }; steps: Step[]; op: string; self: string };
-export type Local = { at: number; to: number; val: Val | null };
+type Local = { at: number; to: number; val: Val | null };
 
 const CASTS = new Set(['Cast', 'CastChecked', 'ExactCast', 'NewObject', 'CreateDefaultSubobject', 'SpawnActor', 'SpawnActorDeferred', 'GetComponentByClass', 'FindComponentByClass', 'FindComponentByInterface', 'GetSubsystem', 'GetGameInstance', 'GetWorldSubsystem', 'GetGameInstanceSubsystem', 'GetLocalPlayerSubsystem', 'GetEngineSubsystem', 'GetEditorSubsystem', 'LoadObject', 'FindObject', 'DuplicateObject', 'GetOwner', 'GetPawn', 'GetController', 'GetPlayerState', 'GetGameState', 'GetAuthGameMode', 'GetTypedOuter', 'GetOuterOfType', 'StaticLoadObject', 'MakeShared', 'MakeUnique', 'FindFirstObject', 'GetDefault', 'GetMutableDefault', 'AddComponentByClass']);
 const NOT_TYPE = new Set(['return', 'new', 'delete', 'case', 'goto', 'else', 'throw', 'co_return', 'co_yield', 'sizeof', 'do', 'if', 'while', 'for', 'switch', 'operator', 'typename', 'template', 'public', 'private', 'protected', 'using', 'namespace']);

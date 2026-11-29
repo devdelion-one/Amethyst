@@ -34,5 +34,5 @@ function due(u: Usage, version: string, at = Date.now()) {
   return { query: parts.join('&'), next: { day, week, month, version } };
 }
 
-export { dayOf, due, FLAGS, monthOf, weekOf };
+export { due, FLAGS, weekOf };
 export type { Usage };

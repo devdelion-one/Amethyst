@@ -95,8 +95,8 @@ const HIDE = 'hide.json';
 const GONE_FOR = 30 * 24 * 3600e3;
 const UE_HIDE = ['Intermediate', 'Binaries', 'Saved', 'DerivedDataCache', '.vs'];
 
-export const kindOf = (name: string) => (TEXT_EXT.test(name) ? 'code' : BOARD_EXT.test(name) ? 'board' : 'file');
-export const titleOf = (name: string) => name.replace(BOARD_EXT, '');
+const kindOf = (name: string) => (TEXT_EXT.test(name) ? 'code' : BOARD_EXT.test(name) ? 'board' : 'file');
+const titleOf = (name: string) => name.replace(BOARD_EXT, '');
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 const baseName = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1);
@@ -423,6 +423,10 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   const unsaved = () => new HttpError(409, `${META} doesn't parse (${broken}): fix it and try again`);
 
   let metaWrite: Promise<unknown> = Promise.resolve(), writing = 0, known: number | null | undefined, checking: Promise<void> | null = null;
+  async function appendScratch(add: string) {
+    const was = (await data.read(SCRATCH_TEXT)) ?? '';
+    await data.write(SCRATCH_TEXT, was.trim() ? `${was.replace(/\s+$/, '')}\n\n${add}\n` : `${add}\n`, { atomic: true });
+  }
   function saveMeta() {
     if (broken) return Promise.reject(unsaved());
     const json = JSON.stringify(meta, null, 1);
@@ -433,8 +437,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       .then(async () => {
         if (!add) return;
         try {
-          const was = (await data.read(SCRATCH_TEXT)) ?? '';
-          await data.write(SCRATCH_TEXT, was.trim() ? `${was.replace(/\s+$/, '')}\n\n${add}\n` : `${add}\n`, { atomic: true });
+          await appendScratch(add);
         } catch (e) {
           moved = [add, ...(moved || [])];
           throw e;
@@ -849,14 +852,14 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       return { ok: true, mtime: (await disk.stat(r))!.mtime };
     },
 
-    'POST /api/file': async ({ dir = '', title, name, content = '', kind, meta: m }) => {
+    'POST /api/file': async ({ dir = '', title, name, content = '', kind }) => {
       const d = guard(dir);
       await disk.mkdir(d).catch(() => {});
       if (!(await isDir(d))) throw new HttpError(404, 'no such folder');
       const whole = name != null && fileName(name), ext = whole ? extOf(whole) : kind === 'board' ? '.svg' : '.md';
       const rel = await uniquePath(d, (whole ? whole.slice(0, whole.length - ext.length) : cleanName(title)) || 'untitled', ext);
       await disk.write(rel, String(content), { fresh: true });
-      meta.files[rel] = { ...pickMeta(m), created: Date.now() };
+      meta.files[rel] = { created: Date.now() };
       await saveMeta();
       return { path: rel, title: titleOf(baseName(rel)), mtime: (await disk.stat(rel))!.mtime };
     },
@@ -876,7 +879,6 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
         const ext = srcIsDir ? '' : extOf(name);
         r = await relocate(src, await uniquePath(dir, name.slice(0, name.length - ext.length), ext));
       }
-      await saveMeta();
       return r;
     },
 
@@ -1022,8 +1024,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const texts = Array.isArray(d?.items) ? d.items.filter((n) => n?.type === 'text') : [];
       if (!texts.length) return { content };
       const add = texts.map((n) => String(n.text ?? '').trim()).filter(Boolean).join('\n\n');
-      const was = (await data.read(SCRATCH_TEXT)) ?? '';
-      if (add) await data.write(SCRATCH_TEXT, was.trim() ? `${was.replace(/\s+$/, '')}\n\n${add}\n` : `${add}\n`, { atomic: true });
+      if (add) await appendScratch(add);
       d!.items = d!.items!.filter((n) => n?.type !== 'text');
       const next = JSON.stringify(d);
       await data.write(SCRATCH, next, { atomic: true });

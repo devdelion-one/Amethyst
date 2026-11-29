@@ -254,9 +254,6 @@ export function span<R>(name: string, fn: () => R): R {
 export function report(text: string) {
   if (on) say(text);
 }
-export function mark(name: string) {
-  if (on) bump(tallyNow().parts, name);
-}
 export function tag(text: string) {
   if (!on) return;
   if (!act) begin(null);

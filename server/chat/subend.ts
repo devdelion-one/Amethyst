@@ -131,4 +131,4 @@ function leftover(c: EndChat, events: U[], at = Date.now()) {
   return out;
 }
 
-export { watch, poll, stopAll, leftover };
+export { watch, stopAll, leftover };

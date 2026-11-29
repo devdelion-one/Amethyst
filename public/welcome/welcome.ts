@@ -39,7 +39,7 @@ const BASICS: [string, string[], string[]?][] = [
   ['barend:off', ['pins', 'win']],
   ['act:off', ['github', 'agent setup', 'site']],
 ];
-export function startWith(basics: boolean) {
+function startWith(basics: boolean) {
   for (const [k, ids, shown = []] of BASICS) {
     const out = basics ? shown : [...ids, ...shown];
     setPref(k, [...new Set([...pref(k), ...(basics ? ids : [])])].filter((x: string) => !out.includes(x)));

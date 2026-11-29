@@ -20,13 +20,13 @@ rowIcons({
   'chpill:off:history': () => icon('history'), 'chpill:off:signin': () => icon('key'), 'chpill:off:clear': () => icon('clear'), 'chpill:off:swap': () => icon('move'),
   'orch:termBtn': () => gem('term'), 'orch:folderBtn': () => icon('folder'), 'orch:closeBtn': () => ICONS.x,
 });
-export const WORD: Record<string, string> = { starting: 'starting', working: 'working', asks: 'Waiting for you', done: 'done', idle: 'idle', ended: 'ended' };
+const WORD: Record<string, string> = { starting: 'starting', working: 'working', asks: 'Waiting for you', done: 'done', idle: 'idle', ended: 'ended' };
 export const ORCH_TIP = 'Move to orchestration\nTakes the chat out of this set. It keeps running in the orchestration list.';
 
 const headTitle = (a: Agent) => (a.kind === 'chat' ? a.title || '' : titleOf(a));
-export type HeadOpts = { place?: string; all?: boolean; show?: string[]; free?: boolean };
+type HeadOpts = { place?: string; all?: boolean; show?: string[]; free?: boolean };
 const headOn = (k: string, o: HeadOpts = {}) => !!o.all || !!o.show?.includes(k) || !!pref(k, o.place || 'win');
-export function idHead(a: Agent, o: HeadOpts = {}) {
+function idHead(a: Agent, o: HeadOpts = {}) {
   const bare = a.kind === 'chat' && !headOn('deck:model', o);
   const who = bare ? '' : a.kind === 'chat' ? `<i class="dk-provider dk-who"${a.model ? ` title="${esc(modelTip(a.model))}" data-tip-icon="model"` : ''}>${esc(a.model || providerOf(a))}</i>` : `<i class="dk-provider">${esc(providerOf(a))}</i>`;
   const word = (busyNow(a) && stepWord(a.step, a.program)) || WORD[a.status as string] || a.status as string, title = headTitle(a);
@@ -88,7 +88,7 @@ export function spotHtml(on: boolean, n: number, any: boolean) {
   const tip = n < 2 ? 'Spotlight\nGives this cell a full-height column of its own. The set needs a second cell first.' : on ? 'Leave the spotlight\nPuts this cell back in the grid with the others.\n\nDouble-clicking the header does the same.' : any ? 'Swap into the spotlight\nThis cell takes the full-height column, and the one there now takes its place.\n\nDouble-clicking the header does the same.' : 'Spotlight\nGives this cell a full-height column of its own, beside the rest of the set.\n\nDouble-clicking the header does the same.';
   return `<button class="dk-spotb${on ? ' on' : ''}" data-dk-spot title="${esc(tip)}" aria-label="${on ? 'out of the spotlight' : 'spotlight'}"${n < 2 ? ' disabled' : ''}>${SPOT_IC}</button>`;
 }
-export function pinOf(a: Agent, cls = '') {
+function pinOf(a: Agent, cls = '') {
   if (a.kind === 'chat' && !a.session) return '';
   const on = isPinned(agentPin(a, ''));
   return `<button class="pin-d ${cls}${on ? ' on' : ''}" data-dk-pin="${esc(a.id)}" title="${on ? `Unpin&#10;This ${a.kind === 'chat' ? 'chat' : 'terminal'} no longer stays at the top of the list.` : `Pin&#10;Keeps this ${a.kind === 'chat' ? 'chat' : 'terminal'} at the top of the list.`}" aria-label="${on ? 'unpin' : 'pin'}">${ICONS.pin}</button>`;
@@ -110,7 +110,7 @@ export async function reportMenu(a: Agent, over: HTMLElement | null) {
   }
 }
 export type HeadCan = HeadOpts & { orch?: boolean; spot?: string; mark?: boolean; pin?: boolean; set?: boolean; setTip?: string; tab?: boolean; bench?: boolean; close?: boolean | 'menu'; closeTip?: string; closeKey?: string; done?: boolean; info?: string; where?: string; tools?: string };
-export const headPlace = (c: HeadCan) => c.place || (c.where?.toLowerCase() === 'orchestration' ? 'oc' : 'win');
+const headPlace = (c: HeadCan) => c.place || (c.where?.toLowerCase() === 'orchestration' ? 'oc' : 'win');
 export function agentHead(a: Agent, c: HeadCan) {
   const place = headPlace(c), o = { ...c, place }, chat = a.kind === 'chat', on = (k: string) => headOn(k, o), where = c.where || 'window';
   const done = c.done !== false && a.status === 'done' && on('deck:doneBadge') ? `<span class="dk-done">${doneInner(a, 'data-dk-down')}</span>` : '';
@@ -145,7 +145,7 @@ export function paintHead(hd: HeadEl, html: string, o: { bar?: HTMLElement | nul
   }
 }
 
-export type HeadActs = { agent: () => Agent | null | undefined; out?: (b: HTMLElement, sure?: boolean) => unknown; bench?: (b: HTMLElement) => unknown; set?: (b: HTMLElement) => unknown; orch?: (b: HTMLElement) => unknown; tab?: (b: HTMLElement) => unknown; spot?: (b: HTMLElement) => unknown; pin?: (a: Agent) => unknown; mark?: (a: Agent, x: number, y: number) => unknown; down?: (b: HTMLElement) => unknown };
+type HeadActs = { agent: () => Agent | null | undefined; out?: (b: HTMLElement, sure?: boolean) => unknown; bench?: (b: HTMLElement) => unknown; set?: (b: HTMLElement) => unknown; orch?: (b: HTMLElement) => unknown; tab?: (b: HTMLElement) => unknown; spot?: (b: HTMLElement) => unknown; pin?: (a: Agent) => unknown; mark?: (a: Agent, x: number, y: number) => unknown; down?: (b: HTMLElement) => unknown };
 export const HEAD_SEL = '[data-dk-spot],[data-dk-out],[data-dk-bench],[data-dk-orch],[data-dk-tab],[data-dk-set],[data-dk-pin],[data-dk-mark],[data-dk-report],[data-dk-down]';
 export function headClick(b: HTMLElement, acts: HeadActs, e?: MouseEvent) {
   const d = b.dataset, cell = b.closest('.dk-cell, .qawin, .oc-main') || document;

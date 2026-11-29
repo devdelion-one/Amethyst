@@ -4,7 +4,7 @@ import { record, undoer } from './undo.ts';
 type Vals = Record<string, unknown>;
 const redraws: (() => void)[] = [];
 export const onPrefUndo = (fn: () => void) => redraws.push(fn);
-export const prefUndone = () => redraws.forEach((fn) => fn());
+const prefUndone = () => redraws.forEach((fn) => fn());
 
 const put = (vals: Vals) => {
   for (const [k, v] of Object.entries(vals)) setPref(k, v);

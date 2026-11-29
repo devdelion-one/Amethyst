@@ -104,7 +104,7 @@ barMenu('#editor > .foot', 'edfoot', {
 });
 barMenu('#editor > #ed-head', '');
 rowIcons({ 'edfoot:off:tab': () => '<b class="tb-tx">⇥</b>', 'edfoot:off:wide': () => '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h13M4 5.5 1.5 8 4 10.5M12 5.5l2.5 2.5-2.5 2.5"/></svg>' });
-export function sideNow() {
+function sideNow() {
   const app = $('#app');
   sideHere(sideKey());
   const wsed = S.wsEditor && mode() === 'editor';
@@ -807,7 +807,6 @@ $('#la-reset').addEventListener('click', () => resetOrder());
 
 sortable($('#la-grid'), {
   item: '[data-wssel]',
-  end: '.new',
   skip: '.wt-pin',
   drop(all, to) {
     const pinned = S.workspaces.filter((x) => x.pin).length;

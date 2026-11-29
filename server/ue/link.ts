@@ -115,8 +115,6 @@ function init(dir: string) {
   });
   s.unref();
 }
-
-const linkFile = () => file;
 const launch = () => ({ script: SCRIPT, file });
 
 function shut() {
@@ -175,7 +173,6 @@ async function state(dir: string, wait = 2500) {
 }
 const console_ = (dir: string, cmd: string) => py(dir, `unreal.SystemLibrary.execute_console_command(None, ${JSON.stringify(cmd)})`);
 const liveCompile = (dir: string) => console_(dir, 'LiveCoding.Compile');
-const liveCancel = (dir: string) => console_(dir, 'LiveCoding.Cancel');
 const play = (dir: string) => py(dir, `${LES}.editor_request_begin_play()`);
 const stop = (dir: string) => py(dir, `${LES}.editor_request_end_play()`);
 const isPlaying = async (dir: string) => yes(await evalPy(dir, `${LES}.is_in_play_in_editor()`));
@@ -191,17 +188,6 @@ type ExecMode = 'ExecuteFile' | 'ExecuteStatement' | 'EvaluateStatement';
 
 async function execPython(dir: string, code: string, { mode = 'ExecuteFile', ms = 15e3 }: { mode?: ExecMode; ms?: number } = {}) {
   return py(dir, code, { mode, ms });
-}
-
-async function execPythonJson<T = unknown>(dir: string, script: string, ms = 15e3): Promise<T> {
-  const r = await execPython(dir, script, { mode: 'ExecuteFile', ms });
-  if (!r.success) {
-    const detail = r.output.map((o) => o.output).filter(Boolean).join('\n') || r.result || 'Python execution failed';
-    throw new Error(detail);
-  }
-  const lines = r.output.map((o) => String(o.output || '').trim()).filter(Boolean);
-  const raw = lines.length ? lines[lines.length - 1] : String(r.result || '').trim();
-  return JSON.parse(raw) as T;
 }
 
 async function readFromOffset(file: string, offset: number) {
@@ -259,5 +245,5 @@ async function execConsole(dir: string, logPath: string, cmd: string, { ms = 15e
   return { success: r.success, lines: out, raw: out.join('\n'), output: r.output, result: r.result };
 }
 
-export { init, linkFile, launch, state, py, verifyNode, execPython, execPythonJson, execConsole, liveCompile, liveCancel, play, stop, isPlaying, save, quit, shut };
+export { init, launch, state, py, verifyNode, execPython, execConsole, liveCompile, play, stop, isPlaying, save, quit, shut };
 export type { Result, ExecMode };

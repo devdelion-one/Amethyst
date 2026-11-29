@@ -6,9 +6,9 @@ import { crystalOf } from '../base/codes.ts';
 import { onSize } from '../base/measure.ts';
 
 export type GitFile = { path: string; from?: string; x: string; secret?: boolean; staged?: true | 'part'; fresh?: boolean; sub?: boolean; dir?: boolean; n?: number; secrets?: string[]; eol?: boolean; lock?: string; mine?: boolean; by?: string[]; kid?: string };
-export type Chat = { id: string; title: string; working: boolean };
+type Chat = { id: string; title: string; working: boolean };
 export type Wt = { path: string; branch?: string; exists?: boolean; changes?: number; ahead?: number; locked?: boolean };
-export type Repo = { path: string; name: string; kind: 'own' | 'sub' | 'below' };
+type Repo = { path: string; name: string; kind: 'own' | 'sub' | 'below' };
 
 export const G = {
   key: null as string | null,
@@ -121,7 +121,7 @@ export function gapi(method: string, url: string, body?: object): Promise<any> {
 }
 
 let seq = 0, wseq = 0, soon = 0, cseq = 0;
-export async function loadWts(paint = true) {
+async function loadWts(paint = true) {
   const key = G.key, repo = G.repo, n = ++wseq;
   if (!key) return;
   const wts = await quietly(gapi('GET', '/api/git/worktrees'), null);
@@ -168,7 +168,7 @@ export async function load(all = false) {
 }
 const BASES = new Set(['main', 'master', 'develop', 'dev', 'trunk']);
 let prSeq = 0;
-export async function prChip(force = false) {
+async function prChip(force = false) {
   const i = G.info;
   const can = i?.repo && i.remote?.github && i.gh === 'in' && !i.detached && i.commits && i.branch && !BASES.has(i.branch);
   if (!can) {
@@ -270,7 +270,7 @@ export function stage(body: { paths?: string[]; on?: boolean; only?: boolean; al
       if (--G.staging === 0 && key === G.key && repo === G.repo) dirsAgain().then(() => load());
     });
 }
-export async function dirsAgain() {
+async function dirsAgain() {
   for (const d of G.open) {
     const r = await quietly(gapi('GET', `/api/git/folder?path=${encodeURIComponent(d)}`), null);
     if (r) G.kids.set(d, r.files);

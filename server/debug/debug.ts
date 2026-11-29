@@ -15,7 +15,7 @@ import { placeOf, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.t
 type Ev = Record<string, unknown>;
 type Out = (e: Ev) => void;
 type Msg = Record<string, any>;
-export type Who = { agent: boolean; chat: string; root: string | null; outside: boolean };
+type Who = { agent: boolean; chat: string; root: string | null; outside: boolean };
 type Hooks = { chatOf: (a: Msg) => { id: string; root: string } | null; control: () => boolean };
 
 let hooks: Hooks = { chatOf: () => null, control: () => true };
@@ -37,7 +37,7 @@ export function allow(w: Who, what: string, more = '') {
 }
 export const changes = (e: string) => /\(|\+\+|--|<<=|>>=|(^|[^=!<>])=($|[^=])|\b(new|delete|throw)\b/.test(e);
 
-export interface Config {
+interface Config {
   name: string;
   kind: string;
   mode: 'launch' | 'attach';
@@ -621,7 +621,7 @@ async function pause(root: string | null, by: string) {
   return { ok: true };
 }
 
-export async function leave(root: string | null, endIt = false) {
+async function leave(root: string | null, endIt = false) {
   const p = root ? preps.get(keyOf(root)) : undefined;
   if (p && !p.ended) {
     await p.cancel();
@@ -1002,4 +1002,4 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, follow, relOf };
+export { ROUTES, follow };

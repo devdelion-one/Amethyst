@@ -7,7 +7,7 @@ import type { Args, Caller } from './caller.ts';
 import type { Live } from '../../base/live.ts';
 import type { Chat } from '../agents.ts';
 
-export function kindOf(c: Chat | undefined, k: any) {
+function kindOf(c: Chat | undefined, k: any) {
   const req = c?.asks.get(k.id) ?? [...(c?.asks.entries() || [])].find(([id]) => String(id) === String(k.id))?.[1];
   if (k.form || req?.form) return 'form';
   if (req?.questions || req?.cursor === 'question') return 'question';

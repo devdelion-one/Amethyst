@@ -779,4 +779,4 @@ async function forget(root: string) {
   if (p) p.scanned = 0;
 }
 
-export { init, ask, index, settle, readTree, where, complete, membersOf, about, parents, parentOf, moduleOfDir, forget };
+export { init, ask, index, settle, where, complete, membersOf, about, parents, parentOf, moduleOfDir, forget };

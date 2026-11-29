@@ -20,7 +20,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'n
 const HEAD = /^(\d+)\. ([A-Z][A-Z ;,-]+)$/;
 const sentence = (s: string) => (s.charAt(0) + s.slice(1).toLowerCase()).replace(/\bai\b/gi, 'AI');
 
-export function licenseHtml(text: string) {
+function licenseHtml(text: string) {
   const parts = text.replace(/\r\n/g, '\n').trim().split(/\n\s*\n/);
   parts.shift();
   return parts.map((b) => {

@@ -603,4 +603,4 @@ async function tidyNow(alive: Set<string>) {
 
 const nameOfChat = (id: string) => nameOf(id);
 export { init, busy, see, begin, end, cut, plan, apply, unapply, carry, tidy, overlaps, REVIEW_MODES, storeOf, serial, ready, g, must, z, blobs, write, remember, key, nameOfChat };
-export type { Store, Entry, FileRef, Point, PointChat, Review, RevFile };
+export type { Store, Entry, PointChat, Review, RevFile };

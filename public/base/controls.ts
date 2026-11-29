@@ -88,7 +88,7 @@ function toSetColors() {
   });
 }
 export const trayName = (hex: string): string => tray().find((c) => c.hex === hex)?.name || hex;
-export type ColorPick = { k: string; label: string; tip: string; chip: string; now: string; title?: string; attr: string; cls: string; dfltCls: string; dfltTip: string; dfltStyle: string; style: (hex: string) => string; icon: string; name?: (c: Swatch) => string; pre?: string; foot?: string; line?: boolean; ic?: string; grid?: string };
+type ColorPick = { k: string; label: string; tip: string; chip: string; now: string; title?: string; attr: string; cls: string; dfltCls: string; dfltTip: string; dfltStyle: string; style: (hex: string) => string; icon: string; name?: (c: Swatch) => string; pre?: string; foot?: string; line?: boolean; ic?: string; grid?: string };
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function colorRow(o: ColorPick, own: string | null | undefined, fly: string): string {
   const cell = (cls: string, on: boolean, v: string, tip: string, style: string) => `<button class="${cls}${on ? ' on' : ''}" data-${o.attr}="${esc(v)}" aria-label="${esc(tip)}"${style ? ` style="${esc(style)}"` : ''}>${o.icon}</button>`;
@@ -330,7 +330,7 @@ export type TreeRow = { key: string; depth: number; html: () => string };
 
 function fileRow(t: Note, depth: number, lit: string | null | undefined): string {
   const drag = `data-th="${esc(t.path)}" draggable="true" data-drag="file:${esc(t.path)}"`;
-  return `<div class="ti tt ${hid(t.title)} ${S.open?.path === t.path || lit === t.path ? 'on' : ''} ${(S.marked.size > 1 ? marked(t.path) : S.picked === t.path) ? 'sel' : ''}" data-open="${esc(t.path)}" ${drag} title="${esc(t.title)}" data-tip-cut=".nm" style="--d:${depth};--tc:${esc(col(t.color))}"><b class="tg"></b><i class="gl" style="${fileTint(t.name, hexOr(t.meta?.color, null) ? col(t.meta!.color as string) : t.board ? col(DEFAULT.board) : null)}">${fileIcon(t.board)}</i><span class="nm">${nameHtml(t.title)}</span>${agentsOf(parentOf(t.path) + '/').length ? '' : agentMark(t.path)}${markBadge(styleMark(t))}</div>`;
+  return `<div class="ti tt ${hid(t.title)} ${S.open?.path === t.path || lit === t.path ? 'on' : ''} ${(S.marked.size > 1 ? marked(t.path) : S.picked === t.path) ? 'sel' : ''}" data-open="${esc(t.path)}" ${drag} title="${esc(t.title)}" data-tip-cut=".nm" style="--d:${depth};--tc:${esc(col(t.color))}"><b class="tg"></b><i class="gl" style="${fileTint(hexOr(t.meta?.color, null) ? col(t.meta!.color as string) : t.board ? col(DEFAULT.board) : null)}">${fileIcon(t.board)}</i><span class="nm">${nameHtml(t.title)}</span>${agentsOf(parentOf(t.path) + '/').length ? '' : agentMark(t.path)}${markBadge(styleMark(t))}</div>`;
 }
 
 function inboxRow(ib: Folder, depth: number): string {
@@ -645,8 +645,8 @@ ${cap(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
 
 export const menuHead = (icon: string, name: string, style = '') => `<div class="mh">${icon ? `<i class="mh-ic"${style ? ` style="${esc(style)}"` : ''}>${icon}</i>` : ''}<span class="mh-n">${esc(name)}</span></div>`;
 export const band = (name: string) => `<div class="ml tb-rule">${esc(name)}</div>`;
-export const subLabel = (name: string) => `<div class="ml tb-rule sublbl">${esc(name)}</div>`;
-export type Bands = { actions?: string; options?: string; buttons?: string; pick?: [string, string] | [string, string][]; other?: string };
+const subLabel = (name: string) => `<div class="ml tb-rule sublbl">${esc(name)}</div>`;
+type Bands = { actions?: string; options?: string; buttons?: string; pick?: [string, string] | [string, string][]; other?: string };
 export const bands = ({ actions, options, buttons, pick, other }: Bands): string =>
   ([['actions', actions], ['options', options], ['buttons', buttons], ...(Array.isArray(pick?.[0]) ? (pick as [string, string][]) : [pick as [string, string] | undefined]).map((p) => [p?.[0] || '', p?.[1]]), ['other', other]] as [string, string | undefined][]).map(([n, h]) => (h ? band(n) + h : '')).join('');
 export const chip = (text: string | string[]): string => {
@@ -770,7 +770,6 @@ function orderOf(menu: string): string[] {
   return [...rest, ...saved.filter((k) => last.includes(k))];
 }
 export const menuButtons = (menu: string): string[] => orderOf(menu);
-export const btnIcon = (key: string): string => iconOf(key);
 type HideRow = { key: string; html: string; raw: string; group: string; sub: string; btn: boolean; grip: boolean };
 export function hideMenu(x: number, y: number, menu: string, opts: HideOpts = {}) {
   const { fixed = [], onPick, up, again = true, place, only } = opts;
@@ -942,10 +941,10 @@ export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
   keepMenu(() => topBarMenu(x, y, o));
   if (o.tray) for (const g of TOPBAR) if (g.move) moveMenu(g.g, g.move);
 }
-export const dashRow = () => topRow(!!pref('dash:on'), `data-dashhide title="Dashboard&#10;The row above the windows. Untick to hide it."`, ICONS.topDash, 'dashboard', keyChip('dashKey'));
-export const dashPick = (b: HTMLElement) => 'dashhide' in b.dataset && (setPref('dash:on', !pref('dash:on')), true);
-export const railRow = () => topRow(!!pref('rail:right'), `data-railside title="Rail on the right&#10;Puts the rail on the right edge of the window. Untick for the left. You can also drag an empty spot of the rail there."`, ICONS.stripR, 'rail on the right');
-export const railPick = (b: HTMLElement) => 'railside' in b.dataset && (setPref('rail:right', !pref('rail:right')), true);
+const dashRow = () => topRow(!!pref('dash:on'), `data-dashhide title="Dashboard&#10;The row above the windows. Untick to hide it."`, ICONS.topDash, 'dashboard', keyChip('dashKey'));
+const dashPick = (b: HTMLElement) => 'dashhide' in b.dataset && (setPref('dash:on', !pref('dash:on')), true);
+const railRow = () => topRow(!!pref('rail:right'), `data-railside title="Rail on the right&#10;Puts the rail on the right edge of the window. Untick for the left. You can also drag an empty spot of the rail there."`, ICONS.stripR, 'rail on the right');
+const railPick = (b: HTMLElement) => 'railside' in b.dataset && (setPref('rail:right', !pref('rail:right')), true);
 const railActs: { rows: () => string; pick: (b: HTMLElement, at: number | null) => unknown } = { rows: () => '', pick: () => {} };
 export const railActions = (rows: () => string, pick: (b: HTMLElement, at: number | null) => unknown) => Object.assign(railActs, { rows, pick });
 export const topBarRows = (g: string, pre: TopPre) => void (TOPBAR.find((t) => t.g === g)!.pre = pre);
@@ -988,7 +987,7 @@ function orderBar(bar: Element, menu: string, flat = false) {
 type Slot = { box: Element; at: Element | null };
 const SLOTS = new WeakMap<Element, Slot[]>(), HOME_GROUP: Record<string, Record<string, number>> = {};
 const skipped = (n: Element) => n.classList.contains('pj-ghost') || n.classList.contains('dg-drop') || (n as HTMLElement).hidden;
-export function wallOf(n: Element, isItem: (x: Element) => boolean): Element | null {
+function wallOf(n: Element, isItem: (x: Element) => boolean): Element | null {
   for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (!skipped(p) && !isItem(p)) return p;
   return null;
 }
@@ -1041,7 +1040,7 @@ function setBarGroups(bar: Element, box: Element, moved: string[][]) {
   store.set('bar:order', { ...store.get('bar:order', {}), [menu]: groups.flatMap((g, i) => (i ? ['|', ...g] : g)) });
   orderAll(menu);
 }
-export const barSlots = (box: Element): (Element | null)[] | null => {
+const barSlots = (box: Element): (Element | null)[] | null => {
   const o = ORDERS.find((x) => box.closest(x.sel)), bar = o && box.closest(o.sel);
   if (!o || !bar) return null;
   return slotsOf(bar, o.menu).filter((s) => s.box === box).map((s) => s.at);
@@ -1213,7 +1212,7 @@ onPref('newbtn:big', () => {
 onPref('ue:big', () => clearBigFamily((k) => k === 'btn:ue' || k.startsWith('btn:ue~')));
 onPref('slot:big', paintNewBtn);
 onPref('accentTurnLines', accents);
-export const placeClass = (key: string, place: string) => `off-${key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${place}`;
+const placeClass = (key: string, place: string) => `off-${key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${place}`;
 const PLACED = Object.keys(PREFS).filter((k) => PREFS[k].places);
 const paintPlaces = () => PLACED.forEach((k) => PREFS[k].places!.forEach((p) => document.documentElement.classList.toggle(placeClass(k, p), !pref(k, p))));
 paintPlaces();
@@ -1860,13 +1859,13 @@ let noClick = 0;
 window.addEventListener('click', (e) => Date.now() < noClick && (e.stopPropagation(), e.preventDefault()), true);
 export const sorting = (box: Element): boolean => box.classList.contains('sorting');
 type Box = { left: number; top: number; right: number; bottom: number };
-export const layoutBox = (t: HTMLElement): Box => {
+const layoutBox = (t: HTMLElement): Box => {
   const o = t.offsetParent as HTMLElement | null, own = !!o && o !== document.body;
   const r = own ? o!.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
   const x = r.left + (own ? o!.clientLeft - o!.scrollLeft : 0) + t.offsetLeft, y = r.top + (own ? o!.clientTop - o!.scrollTop : 0) + t.offsetTop;
   return { left: x, top: y, right: x + t.offsetWidth, bottom: y + t.offsetHeight };
 };
-export function flipMove(els: HTMLElement[], change: () => void, skip?: HTMLElement) {
+function flipMove(els: HTMLElement[], change: () => void, skip?: HTMLElement) {
   const before = new Map(els.map((t) => [t, t.getBoundingClientRect()]));
   change();
   for (const t of els) {
@@ -1914,7 +1913,7 @@ function shapeOf(all: HTMLElement[]): Shape {
   return bs.some((b) => b.top >= a.bottom || b.bottom <= a.top) ? 'grid' : 'row';
 }
 const docOrder = (a: Element | null, b: Element | null) => (a === b ? 0 : !a ? -1 : !b ? 1 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
-export function sortable(root: HTMLElement | Document, { item, skip, grip, groups: groupsFor, drop, away, moved: onMove }: { item: string; end?: string; skip?: string; grip?: string; lift?: boolean; line?: boolean; moved?: (el: HTMLElement, all: HTMLElement[], state: 'in' | 'out' | 'end') => void; groups?: (box: Element) => (Element | null)[] | null; drop: (all: any[], to: number, groups: any[][]) => void; away?: (ev: PointerEvent | null) => void }) {
+export function sortable(root: HTMLElement | Document, { item, skip, grip, groups: groupsFor, drop, away, moved: onMove }: { item: string; skip?: string; grip?: string; moved?: (el: HTMLElement, all: HTMLElement[], state: 'in' | 'out' | 'end') => void; groups?: (box: Element) => (Element | null)[] | null; drop: (all: any[], to: number, groups: any[][]) => void; away?: (ev: PointerEvent | null) => void }) {
   (root as HTMLElement).addEventListener('pointerdown', (e) => {
     const el = (e.target as Element).closest?.<HTMLElement>(item);
     if (!el || e.button !== 0 || (skip && (e.target as Element).closest(skip)) || (grip && !(e.target as Element).closest(grip))) return;

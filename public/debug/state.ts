@@ -1,12 +1,12 @@
-import { api, projectOf, S } from '../base/model.ts';
+import { api, projectOf } from '../base/model.ts';
 import { follow } from '../base/stream.ts';
 
 export type Frame = { id: number; name: string; module: string; file: string; line: number; col: number; lib: boolean; source: boolean; bp?: boolean; blueprint?: string; fn?: string; object?: string };
-export type Stop = { reason: string; text: string; threadId: number; hit: number[]; at: number; by: string; where: Frame | null; mine: number; kind: string; change: { name: string; old: string; now: string } | null; exception: { id: string; text: string } | null; nulls: string[]; line: string };
-export type Session = { data?: { name: string; expr: string; old: string; hits: number }[]; libs?: string[]; name: string; kind: string; mode: string; note: string; state: string; started: number; stop: Stop | null; pid: number; ended: { code: number | null; why: string } | null; by: string; steps: number };
-export type LiveBp = { verified: boolean; line: number; why: string; pending: boolean; hits: number };
+type Stop = { reason: string; text: string; threadId: number; hit: number[]; at: number; by: string; where: Frame | null; mine: number; kind: string; change: { name: string; old: string; now: string } | null; exception: { id: string; text: string } | null; nulls: string[]; line: string };
+type Session = { data?: { name: string; expr: string; old: string; hits: number }[]; libs?: string[]; name: string; kind: string; mode: string; note: string; state: string; started: number; stop: Stop | null; pid: number; ended: { code: number | null; why: string } | null; by: string; steps: number };
+type LiveBp = { verified: boolean; line: number; why: string; pending: boolean; hits: number };
 export type Bp = { file: string; line: number; cond?: string; off?: boolean; by: string; at: number; abs: string; live?: LiveBp };
-export type Engine = { ready: boolean; os: boolean; dir: string; version: string; missing: string[]; published: boolean; mb: number; licence: string; fake: boolean; installing: boolean; bytes: number };
+type Engine = { ready: boolean; os: boolean; dir: string; version: string; missing: string[]; published: boolean; mb: number; licence: string; fake: boolean; installing: boolean; bytes: number };
 export type Var = { name: string; value: string; type: string; ref: number; expr: string; kids: number };
 
 export const D = {
@@ -41,10 +41,6 @@ export const live = () => !!D.session && D.session.state !== 'ended';
 export const stopped = () => D.session?.state === 'stopped';
 export const running = () => D.session?.state === 'running';
 export const rootOf = () => projectOf(D.pid)?.path || '';
-export const absOf = (rel: string) => {
-  const r = rootOf();
-  return /^([a-z]:[\\/]|\/)/i.test(rel) || !r ? rel : r.replace(/[\\/]+$/, '') + '/' + rel;
-};
 
 export const call = (url: string, body: Record<string, unknown> = {}) => api('POST', url, body, D.pid, D.wid);
 
@@ -116,8 +112,6 @@ export function followProject(pid: string, wid: string) {
   if (!key) return;
   stopFollow = follow({ debug: true }, onEvent, { pid, wid, failed: (m) => ((D.err = m), changed('err')) });
 }
-
-export const here = () => ({ pid: S.pid, wid: S.wid });
 export const isLib = (abs: string) => !!abs && D.libs.some((d) => fold(abs).startsWith(fold(d) + '/'));
 export const bpsIn = (abs: string) => D.bps.filter((b) => fold(b.abs) === fold(abs));
 export const frameNow = () => D.frames[D.frame] || null;

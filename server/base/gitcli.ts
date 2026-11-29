@@ -190,5 +190,5 @@ async function placeOf(cwd: string): Promise<Place | null> {
 
 const forgetPlace = (cwd: string) => places.delete(cwd);
 
-export { run, git, guardsAt, runLong, gitLong, doingIn, stopIn, why, reason, must, placeOf, forgetPlace };
+export { run, git, guardsAt, gitLong, doingIn, stopIn, why, reason, must, placeOf, forgetPlace };
 export type { Ran, RunOpts };

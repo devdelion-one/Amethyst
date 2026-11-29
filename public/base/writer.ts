@@ -18,7 +18,7 @@ const short = (agent: string) => agentName(agent).replace(/ Agent$/, '');
 const own = (agent: string): string => `${short(agent)}'s own default`;
 const picked = (agent: string): Model | undefined => use().models[agent];
 
-export const writerAgent = (): string => use().agent;
+const writerAgent = (): string => use().agent;
 export const writerName = (): string => agentName(writerAgent());
 export function writerModel(agent = writerAgent()): string {
   const m = picked(agent);

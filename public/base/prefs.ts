@@ -42,7 +42,7 @@ export interface Pref {
   offWhen?: [string, string];
   blocked?: [string, string];
 }
-export type Words = { label: string; on: string; off: string; fixed?: string; offWhen?: [string, string]; blocked?: [string, string] };
+type Words = { label: string; on: string; off: string; fixed?: string; offWhen?: [string, string]; blocked?: [string, string] };
 export const keyed = (s: string): string => s.replace(/\{(\w+):([^}]*)\}/g, (_m: string, id: string, t: string) => {
   const k = show(bound(id));
   if (!k) return '';
@@ -570,8 +570,6 @@ export function saved(key: string, place?: string): any {
   }
   return v !== null && valid(e, v) ? v : Array.isArray(e.def) ? [...e.def] : e.def;
 }
-export const placesOf = (key: string): string[] => PREFS[key].places || [];
-export const prefAt = (key: string, place: string | null | undefined): boolean => !!(place && PREFS[key].places ? pref(key, place) : pref(key));
 export function setAt(key: string, place: string | null | undefined, v: boolean) {
   const ps = PREFS[key].places;
   if (!ps || !place) return setPref(key, v);

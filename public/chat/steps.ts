@@ -28,7 +28,7 @@ export function setFold(box: Element, open: boolean) {
 }
 export const liveCmds = () => pref('liveCmds');
 export const cmdsWin = () => pref('subagents:chat');
-export type Fill = { text?: string; html?: string; term?: boolean };
+type Fill = { text?: string; html?: string; term?: boolean };
 const HOLE = '\u0001';
 const holes = () => {
   const fills: Fill[] = [];

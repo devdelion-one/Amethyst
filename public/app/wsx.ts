@@ -1,6 +1,6 @@
 import { ask, barMenu, extColors } from '../base/controls.ts';
 import { isOff, onPref } from '../base/prefs.ts';
-import { dirIcon, extMenu, fileIcon, fileTint, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
+import { dirIcon, extMenu, fileIcon, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { $, showErr, store } from '../base/util.ts';
@@ -43,7 +43,7 @@ async function fetchDir(rel: string) {
   renderWsx();
 }
 
-export const wxRow = (e: { name: string; dir?: boolean }, p: string, d: number, on: boolean, isPj = false, cur = false) => `<button class="wx-i${e.dir ? ' dir' : ''}${isPj ? ' pj' : ''}${cur ? ' on' : ''}" style="--d:${d}" data-wx="${esc(p)}" role="treeitem"${e.dir ? ` aria-expanded="${on}"` : ''}${isPj ? ' title="Project&#10;A project of this workspace. Click to show or hide its files here."' : ''}><span class="ch">${e.dir ? (on ? '▾' : '▸') : ''}</span><i class="wx-ic"${e.dir ? '' : ` style="${fileTint(e.name)}"`}>${e.dir ? dirIcon(on) : fileIcon()}</i><span class="nm">${e.dir ? esc(e.name) : nameHtml(e.name)}</span></button>`;
+export const wxRow = (e: { name: string; dir?: boolean }, p: string, d: number, on: boolean, isPj = false, cur = false) => `<button class="wx-i${e.dir ? ' dir' : ''}${isPj ? ' pj' : ''}${cur ? ' on' : ''}" style="--d:${d}" data-wx="${esc(p)}" role="treeitem"${e.dir ? ` aria-expanded="${on}"` : ''}${isPj ? ' title="Project&#10;A project of this workspace. Click to show or hide its files here."' : ''}><span class="ch">${e.dir ? (on ? '▾' : '▸') : ''}</span><i class="wx-ic">${e.dir ? dirIcon(on) : fileIcon()}</i><span class="nm">${e.dir ? esc(e.name) : nameHtml(e.name)}</span></button>`;
 export function renderWsx() {
   if (!S.wid || S.pid || !S.ws) return;
   if (wid !== S.wid) {

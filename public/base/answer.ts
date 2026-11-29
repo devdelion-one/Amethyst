@@ -6,7 +6,7 @@ import type { Field } from './asks.ts';
 import type { Agent } from './stream.ts';
 import type { AskCard } from './types.ts';
 
-export type Ask = AskCard;
+type Ask = AskCard;
 
 const opt = (n: number | string, text: string, data: string, cls = '') => `<button type="button" class="dk-aopt${cls}" ${data}><span class="n">${n}</span><span class="t">${text}</span></button>`;
 const words = (o: { const: unknown; title?: string; description?: string }) => `${esc(o.title ?? String(o.const))}${o.description && o.description !== o.title ? `<span class="d">${esc(o.description)}</span>` : ''}`;

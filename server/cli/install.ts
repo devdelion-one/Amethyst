@@ -6,7 +6,7 @@ import path from 'path';
 type Ran = { ok: boolean; out: string };
 const run = (cmd: string, args: string[]) => new Promise<Ran>((res) => execFile(cmd, args, { windowsHide: true, timeout: 15e3 }, (e, out) => res({ ok: !e, out: String(out || '') })));
 
-export const binDir = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Amethyst', 'bin');
+const binDir = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Amethyst', 'bin');
 const cmdFile = () => path.join(binDir(), 'amethyst.cmd');
 const bare = (p: string) => p.trim().replace(/[\\/]+$/, '').toLowerCase();
 
@@ -16,7 +16,7 @@ async function userPath() {
   return m ? { value: m[2].trim(), type: m[1] } : r.ok ? null : { value: '', type: 'REG_EXPAND_SZ' };
 }
 
-export const cmdText = (exe: string, script: string) => `@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\nset NODE_NO_WARNINGS=1\r\n"${exe}" "${script}" %*\r\nexit /b %errorlevel%\r\n`;
+const cmdText = (exe: string, script: string) => `@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\nset NODE_NO_WARNINGS=1\r\n"${exe}" "${script}" %*\r\nexit /b %errorlevel%\r\n`;
 
 export async function installCli(exe: string, script: string): Promise<string> {
   if (process.platform !== 'win32') return 'not on Windows: nothing to install yet';

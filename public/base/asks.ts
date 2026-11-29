@@ -15,7 +15,7 @@ const ASKS: Record<string, string> = { execute: 'Run this?', edit: 'Edit this?',
 
 const CAP = 20000;
 
-export function inputText(raw: any): string {
+function inputText(raw: any): string {
   const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2) ?? String(v));
   const text = raw == null || raw === '' ? '' : typeof raw !== 'object' || Array.isArray(raw) ? show(raw) : Object.entries(raw).filter(([k, v]) => k !== 'description' && v !== undefined).map(([k, v]) => `${k}: ${show(v).replace(/\n/g, '\n  ')}`).join('\n');
   return text.length > CAP ? `${text.slice(0, CAP)}\n… ${(text.length - CAP).toLocaleString('en-US')} more characters` : text;

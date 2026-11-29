@@ -234,7 +234,7 @@ if (firstKeys && !firstKeys.broken) setMine(firstKeys.keys);
 const twice: [string, () => void][] = [];
 export const onTwice = (id: string | null, fn: () => void) => twice.push([id || '', fn]);
 let downAt = 0, solo = false, upAt = 0;
-export function tappedTwice(e: KeyboardEvent) {
+function tappedTwice(e: KeyboardEvent) {
   const now = performance.now();
   if (e.type === 'keydown') {
     if (e.key === 'Control' && !e.repeat && !e.altKey && !e.shiftKey && !e.metaKey) (downAt = now), (solo = true);

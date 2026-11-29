@@ -8,12 +8,12 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'http'
 import type { Socket } from 'net';
 import type { Routes } from '../../public/base/types.ts';
 
-export type Phone = { id: string; name: string; hash: string; paired: number; seen: number };
+type Phone = { id: string; name: string; hash: string; paired: number; seen: number };
 type Store = { on: boolean; port: number; alerts: boolean; phones: Phone[] };
 export type Via = { phone: Phone | null };
 type Serve = (req: IncomingMessage, res: ServerResponse, via: Via) => unknown;
 
-export const COOKIE = 'am_phone';
+const COOKIE = 'am_phone';
 const PORT = 4778;
 const CODE_LIFE = Number(process.env.MIND_REMOTE_CODE_MS) || 5 * 60e3;
 const TRIES = 5;
@@ -60,7 +60,7 @@ const save = () => {
   fs.writeFileSync(file, JSON.stringify(st, null, 1) + '\n');
 };
 
-export function addresses(): string[] {
+function addresses(): string[] {
   const all: { ip: string; rank: number }[] = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {

@@ -73,5 +73,3 @@ export function setFile(root: string, file: string, lines: { line: number; cond?
   }).filter(Boolean) as Bp[];
   return writeBps(root, [...rest, ...mine]);
 }
-
-export const forget = (root: string) => cache.delete(fold(root));

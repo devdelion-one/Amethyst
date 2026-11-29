@@ -274,7 +274,7 @@ function penalty(m: boolean[][]): number {
   return score;
 }
 
-export function qrMatrix(text: string): boolean[][] {
+function qrMatrix(text: string): boolean[][] {
   const bytes = new TextEncoder().encode(text);
   let v = 1;
   while (v <= BLOCKS.length && bytes.length + (v < 10 ? 2 : 3) > dataCapacity(v)) v++;

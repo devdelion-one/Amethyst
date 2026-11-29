@@ -163,5 +163,4 @@ function stopUht() {
   }
 }
 
-export { uht, stopUht, manifestOf };
-export type { Ctx as UhtCtx };
+export { uht, stopUht };

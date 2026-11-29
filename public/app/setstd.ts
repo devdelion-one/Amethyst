@@ -6,9 +6,9 @@ import { esc } from '../base/text.ts';
 export type At = { place: string; key: string; id?: string; on?: () => boolean; tip?: () => string; set?: (v: boolean) => void; def?: boolean; fix?: boolean; why?: string };
 export type Choice = [string, string, string, string?];
 export type Pick = { get: () => string; set: (v: string) => void; def: string; choices: () => Choice[]; reset: string };
-export type Own = { label: string; desc?: string; find?: string };
-export type Btn = { label: string; tip?: string; run: (el: HTMLElement) => void };
-export type Told = { title: string; line?: string };
+type Own = { label: string; desc?: string; find?: string };
+type Btn = { label: string; tip?: string; run: (el: HTMLElement) => void };
+type Told = { title: string; line?: string };
 export type Item = {
   id: string; name: string; sub?: string; look?: string;
   on?: boolean; set?: (v: boolean) => void; lock?: string;
@@ -18,8 +18,8 @@ export type Item = {
 };
 export type Row = { id: string; key: string; at: At[]; name?: string; linked?: boolean; choice?: boolean; blocked?: () => string; pick?: Pick; prep?: string; tail?: string; note?: () => string; keep?: boolean; adv?: boolean; own?: Own; state?: () => string; alt?: () => string; ctl?: () => string; sw?: 'onoff' | 'none'; plain?: boolean; reset?: () => void; changed?: () => boolean; noReset?: boolean; noPic?: boolean; wide?: boolean; value?: () => string; btn?: Btn; list?: () => Item[]; add?: Btn; move?: (id: string, to: number) => void };
 export type Kit = { rsBtn: (tok: string, on: boolean) => string; redraw: () => void };
-export type StdKit = Kit & { fold: (key: string, rows: string) => { cls: string; more: string } };
-export type Part = {
+type StdKit = Kit & { fold: (key: string, rows: string) => { cls: string; more: string } };
+type Part = {
   rows: () => Row[];
   example: (a: At) => string;
   extra?: (a: At) => string;
@@ -33,12 +33,12 @@ let kit: StdKit | null = null;
 export const addPart = (p: Part) => (PARTS.push(p), p);
 export const selectRow = (id: string) => { selectedRow = id; };
 
-export const fixed = (a: At) => !!a.fix || (!a.id && !!PREFS[a.key]?.fixed);
+const fixed = (a: At) => !!a.fix || (!a.id && !!PREFS[a.key]?.fixed);
 export const isOn = (a: At) => (a.on ? a.on() : fixed(a) || (a.id ? !isOff(a.key, a.id) : !!pref(a.key, a.place)));
 const setOn = (a: At, v: boolean) => (a.set ? (a.set(v), kit?.redraw()) : a.id ? setOff(a.key, a.id, !v) : setAt(a.key, a.place, v));
 const defOf = (a: At) => a.def ?? (a.id ? !PREFS[a.key].def.includes(a.id) : PREFS[a.key].def);
 const ownWords = (o: Own) => ({ label: o.label, on: '', off: '', fixed: '', desc: o.desc || '', offWhen: undefined, blocked: undefined });
-export const tokOf = (a: At) => `${a.key}|${a.place}${a.id ? '|' + a.id : ''}`;
+const tokOf = (a: At) => `${a.key}|${a.place}${a.id ? '|' + a.id : ''}`;
 const atOfTok = (t: string): At => {
   const [key, place, id] = t.split('|');
   return id ? { key, place, id } : { key, place };

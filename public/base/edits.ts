@@ -50,7 +50,7 @@ export function firstChange(base: string | null, now: string | null) {
   }
   return 1;
 }
-export const absOf = (l: EditList, rel: string) => (l.top ? l.top.replace(/[\\/]+$/, '') + '/' + rel : rel);
+const absOf = (l: EditList, rel: string) => (l.top ? l.top.replace(/[\\/]+$/, '') + '/' + rel : rel);
 export function reviewOf(abs: string) {
   const want = norm(abs), hits: { chat: string; row: EditRow }[] = [];
   for (const [chat, l] of lists)
@@ -82,7 +82,7 @@ async function rejectFiles(chat: string, paths: string[]) {
   await loadEdits(chat);
   return r;
 }
-export async function unreject(chat: string, undo: string, paths: string[]) {
+async function unreject(chat: string, undo: string, paths: string[]) {
   await api('POST', '/api/agent/edits/undo', { undo });
   for (const p of paths) unnote(chat, p);
   shout(chat);

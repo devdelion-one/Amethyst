@@ -3,7 +3,7 @@ import { quoteIn, quoteOut, quoteToken } from '../base/chattext.ts';
 import { agentMark, agentsOn } from '../base/controls.ts';
 import { IMG_TYPES, MAX_IMAGES, notPicture, readB64 } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
-import { dirIcon, fileIcon, fileTint } from '../base/filelook.ts';
+import { dirIcon, fileIcon } from '../base/filelook.ts';
 import { isLifted, land, lift, onOutside } from '../base/lift.ts';
 import { attach } from '../base/fmt.ts';
 import { span } from '../base/hitch.ts';
@@ -18,7 +18,7 @@ import type { FmtBox } from '../base/fmt.ts';
 import { litOnHover } from '../base/roving.ts';
 import { chatsHere, looksLikeCode } from '../base/drive.ts';
 
-export type Opt = { value: string; name: string; description?: string };
+type Opt = { value: string; name: string; description?: string };
 export type Picker = { key: string; name: string; category?: string; description?: string; value: any; options: Opt[]; at?: number; kind?: string };
 type Pick = { text: string; label?: string; title?: string };
 type Chip = { key: string; path?: string; label?: string; title?: string; text?: string };
@@ -96,7 +96,8 @@ export function keepModels(agent: string, switches: Picker[]) {
   seen.effort = [...effort, ...seen.effort.filter((x) => !effort.some((o) => o.value === x.value))];
   store.set(perAgent('models', agent), seen);
 }
-export const HINT_LONG = 'Message, @ to add a file, / for commands', HINT_SHORT = 'Message…';
+export const HINT_LONG = 'Message, @ to add a file, / for commands';
+const HINT_SHORT = 'Message…';
 const HINT_FROM = 360;
 const chipCss = document.head.appendChild(document.createElement('style'));
 const hideChips = () => (chipCss.textContent = (pref('chrow:chips') as string[]).map((k) => `.ch-opts [data-pick="${CSS.escape(k)}"]:not(.hr-keep)`).join(',') + (pref('chrow:chips').length ? ' { display: none !important; }' : ''));
@@ -202,7 +203,7 @@ A short chat, or one quiet for over an hour, skips the summary.`;
   return `<button type="button" class="ch-chip ch-tg${on ? ' on' : ''}" data-ch="shrink" aria-pressed="${on}" aria-label="Improved Handoff" title="${esc(tip)}">${icon('shrink')}</button>`;
 }
 
-export const WT_OFF_TIP = "Worktree off\nThis chat works in the project's own folder instead, with your uncommitted changes.";
+const WT_OFF_TIP = "Worktree off\nThis chat works in the project's own folder instead, with your uncommitted changes.";
 export const wtStripOn = (label: string, note = '') => `${icon('branch')}<span class="wts-k">Worktree on:</span><span class="wts-t">new branch from</span><button type="button" class="wts-pk" data-wt="from" aria-haspopup="menu"><span>${esc(label)}</span>${icon('chev')}</button><span class="grow"></span><span class="wts-n">${esc(note)}</span><button type="button" class="wts-x" data-wt="off" title="${esc(WT_OFF_TIP)}" aria-label="worktree off">${icon('close')}</button>`;
 export const wtStripLive = (branch: string, base: string, note = '') => `${icon('branch')}<span class="wts-k">Worktree</span><span class="wts-v wts-b">${esc(branch)}</span><span class="wts-t">from</span><span class="wts-v">${esc(base)}</span><span class="grow"></span><span class="wts-n">${esc(note)}</span>`;
 export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<form class="ch-input">
@@ -537,7 +538,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       }
       const item = (other: boolean) => (p: string) => {
         const dir = p.endsWith('/'), bare = dir ? p.slice(0, -1) : p, k = bare.lastIndexOf('/'), name = bare.slice(k + 1);
-        return { insert: '@' + p + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic" style="${fileTint(name)}">${fileIcon()}</i>` };
+        return { insert: '@' + p + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic">${fileIcon()}</i>` };
       };
       const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'} · ${c.status}`, color: c.color }));
       const found: SugItem[] = [...mine.map(item(false)), ...others.slice(0, 200 - mine.length).map(item(true))];

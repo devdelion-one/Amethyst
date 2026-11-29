@@ -218,4 +218,4 @@ function tidy(all: Ev[]) {
   return { events: kept, changed: changed || !!lost.size || !!queued.size || running };
 }
 
-export { init, add, read, readSlowly, sizeOf, write, forget, flush, flushSync, leave, slimOld, tidy, joins, slim };
+export { init, add, read, readSlowly, sizeOf, write, forget, flushSync, leave, slimOld, tidy, joins, slim };

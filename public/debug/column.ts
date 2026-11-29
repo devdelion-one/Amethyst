@@ -46,9 +46,9 @@ let unfold = new Set<number>();
 
 export const columnOn = () => pref('debug:col') as boolean;
 
-export const POP = location.pathname === '/debug.html';
+const POP = location.pathname === '/debug.html';
 const desk = window.amethyst;
-export const canPop = () => !!desk?.quickWindow;
+const canPop = () => !!desk?.quickWindow;
 let popped = false;
 export const setPopped = (on: boolean) => {
   popped = on;

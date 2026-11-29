@@ -28,4 +28,4 @@ const last = (r: LicenseRecord, version = '') => [...r.accepted].reverse().find(
 const blocks = (got: LicenseText | null | undefined, r: LicenseRecord) => (got && got.version && !accepted(r, got.version) ? got : null);
 
 export { accept, accepted, blocks, last, readRecord, versionOf };
-export type { Acceptance, LicenseRecord, LicenseText };
+export type { LicenseRecord, LicenseText };

@@ -24,8 +24,6 @@ export function chatHere(): string | null {
   return cell?.dataset.chat || null;
 }
 
-export const chatViewOf = (id: string) => [...document.querySelectorAll<HTMLElement>('.chat[data-chat]')].find((x) => x.dataset.chat === id && shownEl(x));
-
 document.addEventListener('pointerdown', (e) => {
   const v = (e.target as Element | null)?.closest?.<HTMLElement>('.chat[data-chat]');
   if (v) lastChat = v;

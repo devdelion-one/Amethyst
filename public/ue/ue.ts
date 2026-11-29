@@ -1036,7 +1036,6 @@ export async function addEngine() {
 
 type Index = { state: string; version: string; done: number; total: number; built: number; names: number; error: string | null; engine?: string };
 let index: Index | null = null, indexKey = '', indexAsked = '', indexSoon = 0;
-export { ueUht } from './checks.ts';
 export async function runUht() {
   try {
     setUht(await call('POST', '/api/ue/uht', { uproject: st.choice.uproject, engine: st.choice.engine, run: true }));

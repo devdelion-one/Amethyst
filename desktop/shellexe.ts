@@ -2,7 +2,7 @@ import fs from 'fs';
 
 export const SHELL_EXES: Record<string, string[]> = { PowerShell: ['pwsh.exe', 'powershell.exe'], 'Command Prompt': ['cmd.exe'] };
 
-export type Find = (exe: string) => Promise<string | null>;
+type Find = (exe: string) => Promise<string | null>;
 
 const realSize = (file: string) => {
   try {

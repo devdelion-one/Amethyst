@@ -99,7 +99,7 @@ export function openAskBox(id: string) {
   paint();
   if (!box.hidden) select(0);
 }
-export function closeAskBox() {
+function closeAskBox() {
   if (box.hidden) return;
   box.hidden = true;
   document.querySelectorAll('#projects [data-pjask].open').forEach((x) => x.classList.remove('open'));

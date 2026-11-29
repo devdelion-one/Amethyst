@@ -18,9 +18,9 @@ import { icon } from '../base/icon.ts';
 import type { Agent } from '../base/stream.ts';
 
 type Sub = NonNullable<Agent['subs']>[number];
-export type RowCtx = { list: string; attr: string; calm: boolean; tight: boolean; live: boolean; cur: string | null; show?: string[] };
+type RowCtx = { list: string; attr: string; calm: boolean; tight: boolean; live: boolean; cur: string | null; show?: string[] };
 type SnapOpts = { grip: HTMLElement; sizes: number[]; at: (ev: PointerEvent) => number; box: (w: number) => { left: number; top: number; width: number; height: number; edge: number }; label: (w: number) => string; apply: (w: number, past: number) => void };
-export type ListOpts = {
+type ListOpts = {
   list: string;
   el: HTMLElement;
   attr: string;
@@ -198,13 +198,12 @@ const placedAt = (key: string): string[] => {
   const v = store.get(key, []);
   return Array.isArray(v) ? v : [];
 };
-export function inListOrder(list: string, xs: Agent[], key = sortKeyOf(list)) {
+function inListOrder(list: string, xs: Agent[], key = sortKeyOf(list)) {
   if (pref(listKey(list, 'sort')) === 'latest') return xs.sort((x, y) => (y.at || 0) - (x.at || 0));
   const rank = new Map(placedAt(key).map((s, i) => [s, i]));
   return xs.sort((x, y) => (rank.get(keyOf(x)) ?? -1) - (rank.get(keyOf(y)) ?? -1) || (y.at || 0) - (x.at || 0));
 }
 export const orchHas = (a: Agent, pid: string) => a.kind === 'chat' && (a.pid || '') === pid && !amElse(a);
-export const orchChats = (pid: string) => inListOrder('orch', [...agents.all.values()].filter((a) => orchHas(a, pid)));
 
 export function createChatList(o: ListOpts) {
   const { list, el, attr } = o, k = (x: string) => listKey(list, x);

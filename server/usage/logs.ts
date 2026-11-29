@@ -5,18 +5,17 @@ import { replace, WIN } from '../base/util.ts';
 import type { Sums } from './prices.ts';
 
 export const AGENTS = ['Claude Code', 'Codex', 'Copilot'] as const;
-export type Agent = (typeof AGENTS)[number];
-export const KEEP = 90 * 864e5;
+const KEEP = 90 * 864e5;
 const CHUNK = 1 << 20, STATS = 64, CACHE = 'usage-cache.json', VERSION = 1;
 
 type Ctx = { s?: string; cwd?: string; model?: string; total?: number[]; sub?: boolean; n?: number };
-export interface FileRec {
+interface FileRec {
   offset: number;
   size: number;
   ctx: Ctx;
 }
-export type Turn = [at: number, folder: number, model: number, agent: number, ...sums: Sums];
-export type Session = [at: number, folder: number, agent: number];
+type Turn = [at: number, folder: number, model: number, agent: number, ...sums: Sums];
+type Session = [at: number, folder: number, agent: number];
 interface Saved {
   v: number;
   files: Record<string, FileRec>;
@@ -25,11 +24,11 @@ interface Saved {
   turns: Record<string, Turn>;
   sessions: Record<string, Session>;
 }
-export interface Opts {
+interface Opts {
   dataDir: string;
   claudeDirs?: () => string[];
 }
-export interface Progress {
+interface Progress {
   done: number;
   total: number;
 }
@@ -208,7 +207,6 @@ export function reader(o: Opts) {
 
   async function save() {
     const s: Saved = { v: VERSION, files, folders, models, turns: Object.fromEntries(turns), sessions: Object.fromEntries(sessions) };
-    await fs.promises.mkdir(o.dataDir, { recursive: true });
     await replace(cacheFile, JSON.stringify(s));
   }
 
@@ -251,7 +249,6 @@ export function reader(o: Opts) {
     reading: (): Progress | null => (job ? { ...progress } : null),
     ready: () => (load(), ever),
     since: () => lastEnd,
-    files: () => files,
     data: () => ({ turns: [...turns.values()], sessions: [...sessions.values()], folders, models }),
   };
 }

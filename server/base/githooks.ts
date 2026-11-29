@@ -21,7 +21,7 @@ function isLfs(name: string, text: string) {
   return lines.length === 3 && m.startsWith(LFS_OPEN) && m.endsWith(LFS_CLOSE) && !/["$`\\]/.test(m.slice(LFS_OPEN.length, -LFS_CLOSE.length));
 }
 
-export async function hooksIn(cwd: string): Promise<string[]> {
+async function hooksIn(cwd: string): Promise<string[]> {
   const r = await git(cwd, ['rev-parse', '--git-path', 'hooks'], { timeout: 15e3 });
   if (r.code) return [];
   const dir = path.resolve(cwd, r.out.trim());

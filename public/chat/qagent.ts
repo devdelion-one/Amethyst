@@ -283,7 +283,7 @@ export function showQuickAgent() {
   requestAnimationFrame(() => w!.cur?.view.focus?.());
 }
 
-export function placeQuickAgent() {
+function placeQuickAgent() {
   if (SOLO === 'qagent') {
     if (!w || !S.pid) return;
     w.el.hidden = false;

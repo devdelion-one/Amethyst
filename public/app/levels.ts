@@ -333,7 +333,7 @@ $('#ws-all').addEventListener('contextmenu', (e: MouseEvent) => {
   e.preventDefault();
   workspacesMenu();
 });
-export async function orderProjects(ids: string[]) {
+async function orderProjects(ids: string[]) {
   const rank = new Map<any, number>(ids.map((id, i) => [id, i]));
   const at = (x: Project) => rank.get(x.id) ?? Infinity;
   const next = [...S.projects].sort((a, b) => at(a) - at(b) || 0);

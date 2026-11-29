@@ -7,7 +7,8 @@ import { gh, ghState } from '../base/ghcli.ts';
 import { filesOf, bothSides } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { nameFor } from '../base/branchnames.ts';
-import { free, keepOut } from '../base/agentfiles.ts';
+import { keepOut } from '../base/agentfiles.ts';
+import { free } from '../base/runs.ts';
 
 type Hands = { ask: (text: string, o: { system?: string; agent?: unknown; model?: unknown; clean?: (said: string) => string }) => Promise<string>; show: (dir: string, ev: Record<string, unknown>) => boolean; napIn: (dir: string) => Promise<unknown> };
 const hands: Hands = {
@@ -383,5 +384,5 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, hands, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, branchOf, threadsOf, names, listArg };
+export { ROUTES, hands, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, names, listArg };
 export type { Target };

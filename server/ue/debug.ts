@@ -98,7 +98,7 @@ export function exeOf(pid: number): Promise<string> {
   return new Promise((res) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue).Path`], { windowsHide: true, timeout: 10e3 }, (_e, out) => res(String(out || '').trim())));
 }
 
-export interface Want {
+interface Want {
   engineDir: string;
   uproject: string;
   name: string;
@@ -155,4 +155,3 @@ export async function debugConfig(w: Want): Promise<{ why: string; detail?: stri
   return { why: '', config: { name: `${w.name} · ${w.mode === 'game' ? 'game' : 'Unreal Editor'}`, kind: w.mode, mode: 'launch', program, args, cwd: path.dirname(program), note, ...base } };
 }
 
-export { engineModules, projectModules };

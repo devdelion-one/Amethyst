@@ -66,7 +66,7 @@ on('gone', (m) => {
   send('freed', { win: m.win });
 });
 async function alive(n: number): Promise<boolean> {
-  if (!window.amethyst?.windowAlive || (await window.amethyst.windowAlive(lead, n))) return true;
+  if (!window.amethyst?.windowAlive || (await window.amethyst.windowAlive(n))) return true;
   if (!isOpen(n)) return false;
   if (WIN === 1) return dead(n), false;
   const at = Date.now();
@@ -124,7 +124,7 @@ export async function reach(n: number, msgs: [string, Record<string, unknown>][]
     waiters.set(k, ws);
   });
   if (ok || (answered.get(k) || 0) >= at) return true;
-  if (window.amethyst?.windowAlive && (await window.amethyst.windowAlive(lead, n))) return true;
+  if (window.amethyst?.windowAlive && (await window.amethyst.windowAlive(n))) return true;
   forgetWin(n);
   return false;
 }

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
 import { WIN } from '../base/util.ts';
-import { fileSteps, json, linesFrom, sizeOf, toolInfo } from './subfile.ts';
+import { fileSteps, json, linesFrom, sizeOf } from './subfile.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
 
 type U = Record<string, any>;
@@ -156,4 +156,4 @@ function leftover(events: U[], at = Date.now()) {
   return [...open].map((id) => ({ type: 'update', update: endUpdate(id, 'stopped'), at }));
 }
 
-export { see, poll, stopAll, leftover, toolInfo };
+export { see, poll, stopAll, leftover };

@@ -7,12 +7,12 @@ import * as editor from './editor.ts';
 import * as link from './link.ts';
 import { inside, projectPlugins } from './make.ts';
 
-export type ProjectRef = { id: string; name: string; path: string };
+type ProjectRef = { id: string; name: string; path: string };
 export type FindProject = (name: string) => ProjectRef | null;
-export type FoundLike = { path: string; name: string; engine: { dir: string } | null };
-export type AssetOp = 'deps' | 'migrate' | 'move' | 'props' | 'new';
+type FoundLike = { path: string; name: string; engine: { dir: string } | null };
+type AssetOp = 'deps' | 'migrate' | 'move' | 'props' | 'new';
 
-export interface ParsedRequest {
+interface ParsedRequest {
   op: AssetOp;
   write: boolean;
   timeoutSec: number | null;
@@ -473,4 +473,4 @@ async function execute(f: FoundLike, req: ParsedRequest) {
   return { ...res, text: formatText(req.op, res) };
 }
 
-export { validatePkgPath, parseRequest, runAssetOp, execute };
+export { parseRequest, execute };

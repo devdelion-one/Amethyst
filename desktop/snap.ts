@@ -1,10 +1,10 @@
-export interface Box {
+interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
 }
-export interface Pt {
+interface Pt {
   x: number;
   y: number;
 }
@@ -51,9 +51,10 @@ export async function portPlan({ packaged, answers, taken, wait, tries = 20 }: P
   return 'start';
 }
 
-export const CORNER = 80, EDGE = 24, WAIT = 200;
+const CORNER = 80, EDGE = 24;
+export const WAIT = 200;
 
-export const partOf = (a: Box, k: number, [minW, minH]: number[]) => ({ width: Math.max(minW, Math.round(a.width / 2)), height: Math.max(minH, k === 4 ? Math.round(a.height / 2) : a.height) });
+const partOf = (a: Box, k: number, [minW, minH]: number[]) => ({ width: Math.max(minW, Math.round(a.width / 2)), height: Math.max(minH, k === 4 ? Math.round(a.height / 2) : a.height) });
 
 export function sizeBox(a: Box, b: Box, k: number, min: number[]): Box {
   if (k === 1) return { x: a.x, y: a.y, width: a.width, height: a.height };
@@ -81,7 +82,7 @@ export function zoneBox(a: Box, z: string, min: number[]): Box {
   return { x: z.includes('w') ? a.x : a.x + a.width - width, y: z.includes('n') ? a.y : a.y + a.height - height, width, height };
 }
 
-export const HEAD = 28, GRIP = 80;
+const HEAD = 28, GRIP = 80;
 
 export function intoView(b: Box, areas: Box[]): Box | null {
   const seen = areas.some((a) => Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x) >= GRIP && b.y >= a.y && b.y + HEAD <= a.y + a.height);
@@ -132,7 +133,7 @@ export function leftBehind(addrs: string[], gone: string): number[] {
 }
 
 export type NoticeAm = { n: number; shown: boolean; open: boolean; disp: number | null };
-export type NoticePlan = { inApp: number[]; toasts: { n: number; disp: number }[]; native: boolean };
+type NoticePlan = { inApp: number[]; toasts: { n: number; disp: number }[]; native: boolean };
 export function noticePlan(ams: NoticeAm[], o: { hushed: boolean; main: boolean; primary: number }): NoticePlan {
   const inApp = ams.filter((x) => x.shown).map((x) => x.n), rest = ams.filter((x) => !x.shown);
   if (!rest.length) return { inApp, toasts: [], native: false };

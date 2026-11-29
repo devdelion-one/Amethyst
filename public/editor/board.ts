@@ -20,14 +20,14 @@ const BACKGROUNDS = [
   { name: 'chalk', hex: '#24332b' },
   { name: 'night', hex: '#0d0d14' },
 ];
-export const INKS = ['#1d1f24', '#ffffff', '#d0474f', '#e8873a', '#e6b450', '#4caf6a', '#3f8fd0', '#8a5cd0', '#e070b0', '#8a6a4a'];
-export const TOOLS: Record<string, Tool> = {
+const INKS = ['#1d1f24', '#ffffff', '#d0474f', '#e8873a', '#e6b450', '#4caf6a', '#3f8fd0', '#8a5cd0', '#e070b0', '#8a6a4a'];
+const TOOLS: Record<string, Tool> = {
   pen: { glyph: '✎', label: 'pen', title: 'Pen\nDraws thin, solid lines.', width: 4, opacity: 1 },
   brush: { glyph: '▬', label: 'brush', title: 'Brush\nPaints wide, see-through strokes.', width: 22, opacity: 0.55 },
   eraser: { glyph: '⌫', label: 'eraser', title: 'Eraser\nRubs out what you drew.', width: 24 },
   hand: { glyph: '✥', label: 'move', title: 'Move\nDrag to move around the board.\n\nYou can also drag with the right or middle mouse button.' },
 };
-export const SIZES = [0.25, 0.5, 1, 2, 4, 8];
+const SIZES = [0.25, 0.5, 1, 2, 4, 8];
 
 export const emptyBoard = (bg = BACKGROUNDS[0].hex) =>
   `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-mind="board">\n<rect class="bg" width="${W}" height="${H}" fill="${bg}"/>\n<g class="ink"></g>\n</svg>\n`;
@@ -110,7 +110,7 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     const boxes: Box[] = [];
     if (ink.children.length) {
       const b = ink.getBBox(), fat = Math.max(0, ...[...ink.children].map((el) => Number(el.getAttribute('stroke-width')) || 0)) / 2;
-      boxes.push(grow({ x: b.x, y: b.y, w: b.x + b.width - b.x, h: b.y + b.height - b.y }, fat));
+      boxes.push(grow({ x: b.x, y: b.y, w: b.width, h: b.height }, fat));
     }
     if (under.children.length) {
       const b = under.getBBox();

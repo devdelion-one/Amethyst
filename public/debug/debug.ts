@@ -11,7 +11,7 @@ import { WIN } from '../base/windows.ts';
 import { goLineOf } from '../app/tabs.ts';
 import { columnOn, columnShown, I, mbOf, paint, setHooks, setPopped } from './column.ts';
 import { cantStopHere, CODE, debugPart } from './gutter.ts';
-import { acts, call, changed, D, fold, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
+import { acts, call, D, fold, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
 import type { Frame } from './state.ts';
 import { onPlace } from '../app/places.ts';
 
@@ -45,7 +45,7 @@ addBarPart((host, name, abs) => {
   return () => (offA(), offB(), offC(), box.remove());
 });
 
-export const DEBUG_KEYS = ['debugGo', 'debugPause', 'debugStop', 'debugOver', 'debugInto', 'debugOut', 'debugColumn', 'debugRunTo', 'debugGoto'];
+const DEBUG_KEYS = ['debugGo', 'debugPause', 'debugStop', 'debugOver', 'debugInto', 'debugOut', 'debugColumn', 'debugRunTo', 'debugGoto'];
 const desk = window.amethyst;
 const here = (): Element => (document.activeElement as Element | null) || document.body;
 const keyFor = (id: string, what: string) => (bound(id) ? `${show(bound(id))} ${what}` : '');
@@ -272,7 +272,7 @@ onDebug((why) => {
   }
 });
 
-export function placeDebug() {
+function placeDebug() {
   if (WIN !== 1) return;
   const on = pref('debug:on') && !!S.pid && !atWs();
   followProject(on ? S.pid : '', S.wid);
@@ -336,4 +336,3 @@ export function breakpointKey(e: KeyboardEvent) {
 }
 
 export const debugStart = (mode: string) => start(mode);
-export { changed };

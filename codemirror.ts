@@ -32,11 +32,11 @@ import { styleTags, tags } from '@lezer/highlight';
 
 export { EditorView, minimalSetup } from 'codemirror';
 export { ChangeSet, Compartment, EditorState, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
-export { acceptCompletion, completionStatus, moveCompletionSelection } from '@codemirror/autocomplete';
+export { moveCompletionSelection } from '@codemirror/autocomplete';
 export { Decoration, gutter, GutterMarker, hoverTooltip, keymap, MatchDecorator, runScopeHandlers, placeholder, showPanel, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view';
 export { historyField, indentLess, insertTab } from '@codemirror/commands';
 export { closeSearchPanel, findNext, findPrevious, getSearchQuery, gotoLine, openSearchPanel, replaceAll, replaceNext, search, SearchQuery, selectMatches, setSearchQuery } from '@codemirror/search';
-export { diagnosticCount, forEachDiagnostic, forceLinting, lintGutter, linter, nextDiagnostic, previousDiagnostic } from '@codemirror/lint';
+export { forEachDiagnostic, lintGutter, linter, nextDiagnostic, previousDiagnostic } from '@codemirror/lint';
 export { foldable, foldedRanges, foldEffect, HighlightStyle, language, syntaxHighlighting, syntaxTree, unfoldEffect } from '@codemirror/language';
 export { acceptChunk, getChunks, getOriginalDoc, originalDocChangeEffect, rejectChunk, unifiedMergeView, updateOriginalDoc } from '@codemirror/merge';
 export { tags };

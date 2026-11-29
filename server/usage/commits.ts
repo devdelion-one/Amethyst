@@ -1,6 +1,6 @@
 import { git } from '../base/gitcli.ts';
 
-export interface Commit {
+interface Commit {
   hash: string;
   at: number;
   files: number;
@@ -22,7 +22,7 @@ async function read(dir: string, days: number): Promise<Commit[]> {
   return out;
 }
 
-export function commitsIn(dir: string, days: number): Promise<Commit[]> {
+function commitsIn(dir: string, days: number): Promise<Commit[]> {
   const key = `${days}\t${dir}`, was = kept.get(key);
   if (was && Date.now() - was.at < KEEP_MS) return was.list;
   const list = read(dir, days).catch(() => []);

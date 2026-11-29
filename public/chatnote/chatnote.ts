@@ -82,7 +82,7 @@ function open(id: string) {
   unOutside = onOutside([box, '[data-dk-note]'], hide);
 }
 
-export function toggleNote(id: string) {
+function toggleNote(id: string) {
   if (!box.hidden && chat === id) return hide();
   open(id);
 }

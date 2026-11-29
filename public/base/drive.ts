@@ -8,7 +8,7 @@ export type Tools = { chats: boolean; asks: boolean; path: boolean; debug: boole
 let tools: Tools = { chats: true, asks: false, path: true, debug: true };
 let asked = false;
 
-export function toolsNow(): Tools {
+function toolsNow(): Tools {
   if (!asked) {
     asked = true;
     quietly(api('GET', '/api/settings').then((r) => r?.tools && (tools = r.tools)));

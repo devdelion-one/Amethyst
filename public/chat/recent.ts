@@ -1,4 +1,4 @@
-export const BUDGET = 4000;
+const BUDGET = 4000;
 
 type Opts = {
   on: () => boolean;

@@ -2,13 +2,13 @@ import * as live from '../base/live.ts';
 import { crystalOf } from '../../public/base/codes.ts';
 import type { Live } from '../base/live.ts';
 
-export const SOON = 45 * 60e3;
-export const GONE = 60 * 60e3;
+const SOON = 45 * 60e3;
+const GONE = 60 * 60e3;
 const WAITING = new Set(['idle', 'done', 'asks']);
 const warned = new Map<string, number>();
 const boot = Date.now();
 
-export const caches = (a: Pick<Live, 'kind' | 'program' | 'status'>) => a.kind === 'chat' && a.program === 'claude' && WAITING.has(a.status);
+const caches = (a: Pick<Live, 'kind' | 'program' | 'status'>) => a.kind === 'chat' && a.program === 'claude' && WAITING.has(a.status);
 
 export function dueNow(list: Live[], now = Date.now(), since = boot) {
   const out: Live[] = [];

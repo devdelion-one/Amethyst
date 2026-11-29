@@ -7,7 +7,7 @@ export const KINDS = [
   ['app', 'app', 'App\nWindows, screens, processes and page loads. Click to show or hide these lines.'],
   ['err', 'errors', 'Errors\nErrors in the code, shown here instead of as a notice. Click to show or hide these lines.'],
 ];
-export const SNAPS = [
+const SNAPS = [
   ['snap', 'snapshot', 'path copied', 'save the last 40 s to a file of its own\n\nits path is copied, to paste to an agent'],
   ['rec', 'record 10 s', 'recording 10 s', 'profile Window 1 and the server for 10 s, then save a snapshot\n\nwith the functions that took the most time'],
 ];

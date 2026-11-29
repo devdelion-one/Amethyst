@@ -193,7 +193,6 @@ export function headsInit(root: HTMLElement, k: Kit) {
   kit = k;
   sortable(root, {
     item: '.hr-slot[data-ho]',
-    line: true,
     moved,
     drop(all) {
       setBarOrder('head', all.map((x) => x.dataset.ho));
@@ -203,7 +202,6 @@ export function headsInit(root: HTMLElement, k: Kit) {
   });
   sortable(root, {
     item: '.hr-slot[data-fo]',
-    line: true,
     moved,
     drop(all) {
       setPref('deck:foldOrder', all.map((x) => x.dataset.fo));

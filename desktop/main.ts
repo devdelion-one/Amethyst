@@ -507,7 +507,7 @@ ipcMain.handle('close-held', (e) => {
   w.close();
   return true;
 });
-ipcMain.handle('claim-spare', (e, _of, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
+ipcMain.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
   const from = BrowserWindow.fromWebContents(e.sender), a = from && wins.get(from);
   const w = a && [...spares].find((x) => !x.isDestroyed() && amOf(wins.get(x)!) === amOf(a));
   if (!ours(e.senderFrame?.url || '') || !from || !w) return false;
@@ -550,7 +550,7 @@ ipcMain.handle('at-project', (e, wid, pid) => {
   }
   remember();
 });
-ipcMain.handle('window-alive', (e, _of, n) => {
+ipcMain.handle('window-alive', (e, n) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
   if (!ours(e.senderFrame?.url || '') || !at) return false;
   return [...wins].some(([w, a]) => !w.isDestroyed() && w !== from && projOf(a) === projOf(at) && Number(new URL(a, BASE).searchParams.get('win')) === Number(n));

@@ -15,7 +15,7 @@ const NAMES = ['.claude', '.mcp.json', '.codex', '.cursor', '.github', '.grok', 
 const SPECS = NAMES.flatMap((n) => [`:(glob,icase)**/${n}`, `:(glob,icase)**/${n}/**`]);
 const DEPTH = 4;
 
-export function listed(file: string) {
+function listed(file: string) {
   const p = file.toLowerCase().split('/'), n = p.length, name = p[n - 1], dir = p[n - 2], up = p[n - 3];
   if (p.slice(0, -1).some((x) => WHOLE.has(x))) return true;
   if (p.slice(0, -2).some((x, i) => x === '.github' && p[i + 1] === 'hooks')) return true;
@@ -113,8 +113,8 @@ async function look(cwd: string, top: string | null, from: string, to: string, b
   if (depth >= DEPTH) return found;
   for (const s of await subsOf(cwd, to)) {
     const there = top ? path.join(top, s.path) : '';
-    const here = !!there && fs.existsSync(path.join(there, '.git')) && !!(await commit(there, 'HEAD'));
-    const was = here ? await commit(there, 'HEAD') : '';
+    const was = there && fs.existsSync(path.join(there, '.git')) ? await commit(there, 'HEAD') : '';
+    const here = !!was;
     if (was === s.sha) continue;
     let got: Found | null = null;
     if (here) {
@@ -135,7 +135,7 @@ async function look(cwd: string, top: string | null, from: string, to: string, b
   return found;
 }
 
-export async function agentFiles(cwd: string, from: string, to: string, { since = false } = {}): Promise<Found> {
+async function agentFiles(cwd: string, from: string, to: string, { since = false } = {}): Promise<Found> {
   const end = await commit(cwd, to);
   if (!end) return { files: [], unchecked: [] };
   let start = from ? await commit(cwd, from) : '';
@@ -147,16 +147,14 @@ export async function agentFiles(cwd: string, from: string, to: string, { since 
 
 const some = (list: string[]) => (list.length <= 3 ? list.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${list.slice(0, 2).join(', ')} and ${list.length - 2} more files`);
 const DO = `Do it from Amethyst's window, or turn on "chats answer other chats' permission asks".`;
-export function refusal({ files, unchecked }: Found) {
+function refusal({ files, unchecked }: Found) {
   if (files.length) return `This would bring in ${some(files)}, which can let chats run commands without asking you. ${DO}`;
   if (unchecked.length) return `This would bring in ${unchecked.length === 1 ? 'the submodule' : 'the submodules'} ${some(unchecked)}, which Amethyst couldn't look into for an agent's settings or hooks. ${DO}`;
   return '';
 }
 
-export const free = (body: Body) => runs.free(body);
-
 export async function keepOut(body: Body, cwd: string, from: string, to: string, how: { since?: boolean } = {}) {
-  if (free(body)) return;
+  if (runs.free(body)) return;
   const why = refusal(await agentFiles(cwd, from, to, how));
   if (why) throw new HttpError(403, why);
 }
@@ -165,7 +163,7 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', 'binaries', 'intermediate', '
 const MAX_DIR_DEPTH = 32;
 const MAX_DIR_ENTRIES = 20000;
 
-export async function scanDir(dir: string): Promise<Found> {
+async function scanDir(dir: string): Promise<Found> {
   const found: Found = { files: [], unchecked: [] };
   let count = 0;
   let capped = false;
@@ -218,14 +216,14 @@ export async function scanDir(dir: string): Promise<Found> {
   return found;
 }
 
-export function refusalDir({ files, unchecked }: Found) {
+function refusalDir({ files, unchecked }: Found) {
   if (files.length) return `This folder has ${some(files)}, which can let chats run commands without asking you. ${DO}`;
   if (unchecked.length) return `Amethyst couldn't check ${some(unchecked)} in this folder for an agent's settings or hooks. ${DO}`;
   return '';
 }
 
 export async function keepOutDir(body: Body, dir: string) {
-  if (free(body)) return;
+  if (runs.free(body)) return;
   const why = refusalDir(await scanDir(dir));
   if (why) throw new HttpError(403, why);
 }

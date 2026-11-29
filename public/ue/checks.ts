@@ -8,7 +8,7 @@ import type { Known as Names, Parent, Rpc } from './check.ts';
 import { bare, receiver } from './members.ts';
 import type { Recv } from './members.ts';
 
-export type BuildProblem = { sev: string; file: string; line: number; col: number; code: string; text: string };
+type BuildProblem = { sev: string; file: string; line: number; col: number; code: string; text: string };
 let build: { run: number; list: BuildProblem[] } = { run: 0, list: [] };
 const anchors = new Map<string, string>();
 const norm = (p: string) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -85,7 +85,7 @@ export async function askAgent(p: BuildProblem) {
   if (who) setSave(`build ${what} added to ${who}: write what you want, then send`);
 }
 
-type Known = { busy?: boolean; unreal?: boolean; tables?: Record<string, string[]> | null; docs?: Docs; engine?: string; failed?: boolean };
+type Known = { busy?: boolean; unreal?: boolean; tables?: Record<string, string[]> | null; docs?: Docs };
 const known = new Map<string, Known>();
 const keyOf = () => `${S.wid || ''}|${S.pid || ''}`;
 
@@ -94,9 +94,9 @@ async function load(key: string, pid: string, wid: string) {
   try {
     const choice = (await api('GET', '/api/ue', undefined, pid, wid))?.ue || {};
     const r = await api('POST', '/api/ue/specs', { uproject: choice.uproject || '', engine: choice.engine || '' }, pid, wid);
-    known.set(key, { unreal: !['none', 'bad-json', 'os'].includes(r.why), tables: r.tables || null, docs: r.docs || {}, engine: r.engine || '' });
+    known.set(key, { unreal: !['none', 'bad-json', 'os'].includes(r.why), tables: r.tables || null, docs: r.docs || {} });
   } catch {
-    known.set(key, { unreal: false, tables: null, failed: true });
+    known.set(key, { unreal: false, tables: null });
   }
   checksChanged();
   page.renderSettings?.();
@@ -222,7 +222,7 @@ const REFLECT = ['UPROPERTY', 'UFUNCTION', 'UCLASS', 'USTRUCT', 'UENUM', 'UINTER
 const LOOK = 2000;
 type At = { macro: string; meta: boolean; name: boolean };
 
-export function specAt(text: string, pos: number): At | null {
+function specAt(text: string, pos: number): At | null {
   const stack: { word: string; meta: boolean }[] = [];
   let i = 0;
   for (; i < pos; i++) {
@@ -332,7 +332,7 @@ function privateAt(before: string) {
   return access === 'private';
 }
 
-export function fitSpecs(names: string[], at: At, before: string, after: string) {
+function fitSpecs(names: string[], at: At, before: string, after: string) {
   if (at.meta) return names.map((n) => ({ n, boost: 0 }));
   const args = argsAround(before, after, at.macro), used = usedIn(args);
   const gone = new Set(used);
@@ -426,7 +426,7 @@ async function openAt(abs: string, line: number) {
   return true;
 }
 
-export async function goToName(word: string, from: string | null) {
+async function goToName(word: string, from: string | null) {
   const p = await projectNow();
   if (!p?.unreal) return false;
   const r = await ue('/api/ue/where', { name: word }).catch(() => null);

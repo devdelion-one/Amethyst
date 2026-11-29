@@ -1,6 +1,6 @@
 import { barMenu, chip, floatBox, ICONS, sizeBar } from '../base/controls.ts';
 import { isOff, onPref } from '../base/prefs.ts';
-import { fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
+import { fileIcon, nameHtml } from '../base/filelook.ts';
 import { flushNow } from '../editor/editor.ts';
 import { tell } from '../base/notify.ts';
 import { gem, NAME } from '../base/kinds.ts';
@@ -11,7 +11,7 @@ import { activate, activeGroup, browsers, fileNamed, makeFile, openBrowser, open
 import { browserOf, openWindow, setWindowClaimer } from './groups.ts';
 import { $, fileUrl, setSave, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { address, isOpen, isSpare, leadId, POP, popWith, reach, send, SOLO, spareWin, WIN } from '../base/windows.ts';
+import { address, isOpen, isSpare, POP, popWith, reach, send, SOLO, spareWin, WIN } from '../base/windows.ts';
 import { tag } from '../base/hitch.ts';
 import type { FloatTabs } from '../base/types.ts';
 import { onSize } from '../base/measure.ts';
@@ -33,7 +33,7 @@ noNew();
 onPref('inbox:off', noNew);
 barMenu('.fwi-list', 'inbox', { order: false, skip: '.fwi-f', make: () => ({ acts: `<button class="mi" data-fwnewrow title="Asks for a name, then makes the file in the ${NAME.inbox}."><i class="tb-ic">${ICONS.newFile}</i><span class="mi-n">new file…</span>${chip('n')}</button>`, onPick: (b) => 'fwnewrow' in b.dataset && nameNew(ibTab) }) });
 const newRow = () => `<div class="fwi-new" data-fwnew role="button" title="New file\nMakes a new file in the ${NAME.inbox}. Type its name, then press enter." data-tip-keys="=n:new file">${NEW_IB}</div>`;
-const fileBtn = (t: { path: string; name: string; board?: unknown }) => `<button class="fwi-f" data-fwopen="${esc(t.path)}"><i class="fwi-ic" style="${fileTint(t.name)}">${fileIcon(!!t.board)}</i><span class="nm">${nameHtml(t.name)}</span></button>`;
+const fileBtn = (t: { path: string; name: string; board?: unknown }) => `<button class="fwi-f" data-fwopen="${esc(t.path)}"><i class="fwi-ic">${fileIcon(!!t.board)}</i><span class="nm">${nameHtml(t.name)}</span></button>`;
 export const inboxPic = () => `<div class="fwi-list">${newRow()}<div class="fwi-files">${[...(S.inbox?.thoughts || [])].slice(0, 2).map(fileBtn).join('')}</div></div>`;
 function drawInbox(el = ibTab) {
   const root = S.dirs.get('');
@@ -59,14 +59,13 @@ function nameNew(el: HTMLElement) {
   if (was) return was.focus();
   box.classList.add('naming');
   box.innerHTML = `<i class="fwi-ic">${fileIcon()}</i><input class="fwi-name" spellcheck="false" autocomplete="off" placeholder="like test.md" aria-label="name of the new file">`;
-  const input = box.querySelector('input')!, ic = box.querySelector<HTMLElement>('.fwi-ic')!;
+  const input = box.querySelector('input')!;
   let done = false;
   const end = () => {
     done = true;
     box.classList.remove('naming');
     box.innerHTML = NEW_IB;
   };
-  input.addEventListener('input', () => ic.setAttribute('style', fileTint(input.value.trim())));
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Escape') {
@@ -109,7 +108,7 @@ ibTab.addEventListener('contextmenu', (e) => {
   tell(b, { title: 'No menu on a file here', line: "open it to work on it; right-click an empty spot for the list's own menu", ms: 2500 });
 });
 
-export const desk = () => !!window.amethyst?.desktop && WIN === 1 && !!S.pid;
+const desk = () => !!window.amethyst?.desktop && WIN === 1 && !!S.pid;
 let quick: { n: number; at: number; lvl: string } | null = null;
 async function liveWin() {
   const own = (await window.amethyst?.quickOf?.()) || 0, kept = quick && quick.lvl === levelKey() && (isOpen(quick.n) || Date.now() - quick.at < 3000) ? quick.n : 0, heard = popWith(levelKey(), 'quick');
@@ -157,7 +156,7 @@ async function fromSpare(msg: Msg, opts?: { pop?: boolean; kind?: string; addr?:
   spareDue = true;
   spareAt = 0;
   const addr = opts?.addr || address(s, S.wid, S.pid, opts?.pop !== false, opts?.kind ? `&solo=${encodeURIComponent(opts.kind)}` : '');
-  if ((await reach(s, [[msg[0], { ...msg[1], ...home() }]])) && (await window.amethyst!.claimSpare(leadId(), { ...opts, addr }))) {
+  if ((await reach(s, [[msg[0], { ...msg[1], ...home() }]])) && (await window.amethyst!.claimSpare({ ...opts, addr }))) {
     nextSpare();
     return s;
   }
@@ -181,7 +180,7 @@ async function quickNew(t: Quick) {
     quick = { n: s, at: Date.now(), lvl: levelKey() };
     spareDue = true;
     spareAt = 0;
-    if ((await reach(s, [['claim', { open: t, ...home() }]])) && (await window.amethyst!.claimSpare(leadId(), { pop: true, kind: 'quick', addr: address(s, S.wid, S.pid, true) }))) {
+    if ((await reach(s, [['claim', { open: t, ...home() }]])) && (await window.amethyst!.claimSpare({ pop: true, kind: 'quick', addr: address(s, S.wid, S.pid, true) }))) {
       nextSpare();
       return true;
     }

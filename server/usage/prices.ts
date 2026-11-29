@@ -1,5 +1,5 @@
 export type Sums = [input: number, cache5m: number, cache1h: number, cacheRead: number, output: number];
-export interface Price {
+interface Price {
   input: number;
   cache5m: number;
   cache1h: number;
@@ -25,7 +25,7 @@ const PRICES: Record<string, Price> = {
 
 const bare = (model: string) => model.toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/-\d{8}$/, '');
 
-export const priceOf = (model: string): Price | null => PRICES[bare(model)] || null;
+const priceOf = (model: string): Price | null => PRICES[bare(model)] || null;
 
 export function costOf(model: string, s: Sums): number | null {
   const p = priceOf(model);

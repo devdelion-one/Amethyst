@@ -19,7 +19,7 @@ import { newQuickAgent, toggleQuickAgent } from '../chat/qagent.ts';
 import { agentRight, agentShort, pinOf } from '../base/agentmenu.ts';
 import { PROG, toggleQuick } from '../terminal/qterm.ts';
 import { I_WIN, showWindow, ueClick, ueMenu, ueTip, ueWinTip } from '../ue/ue.ts';
-import { dirIcon, extLabel, extMenu, fileIcon, fileTint, pickExt } from '../base/filelook.ts';
+import { dirIcon, extLabel, extMenu, fileIcon, pickExt } from '../base/filelook.ts';
 import { gem, NAME } from '../base/kinds.ts';
 import { activeGroup, eds, newFile, newInTab, newOfType, showEditor, shows } from './tabs.ts';
 import { page } from '../base/page.ts';
@@ -101,7 +101,7 @@ onPref('act:off', () => {
 barMenu(':is(#switch, #dash > .slots) > .sv[data-g=strip]', '', { open: (el, e) => stripMenu(el, e.clientX, e.clientY) });
 barMenu('#pins > .bt', '');
 
-export const newWindowKey = () => show(bound('newWindowKey'));
+const newWindowKey = () => show(bound('newWindowKey'));
 act($('#btn-pins'), 'pin', 'pinned');
 actTitle('#btn-pins', 'Pinned\nShows or hides the list of the files and chats you pinned.', 'pinsKey');
 $('#btn-pins').addEventListener('click', togglePanel);
@@ -161,7 +161,7 @@ export function toggleIndex(show = !(sideShown() && S.sideView === 'tree')) {
 export function toggleGit(show = !(sideShown() && S.sideView === 'git')) {
   side('git', show);
 }
-export function toggleGithub(show = !(sideShown() && S.sideView === 'github')) {
+function toggleGithub(show = !(sideShown() && S.sideView === 'github')) {
   side('github', show);
 }
 function toggleSetup(show = !(sideShown() && S.sideView === 'setup')) {
@@ -282,8 +282,7 @@ const upFirst = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 const pinSay = (k: string) => PREFS['quick:pins'].tips?.[k] || upFirst(MAKE[k][2]) + '.';
 const rowTip = (k: string) => ` title="${esc(`New ${MAKE[k][1]}\n${pinSay(k)}`)}"`;
 const tip = (k: string) => `New ${MAKE[k][1]}\n${pinSay(k)}`;
-const tinted = (svg: string, name: string) => svg.replace('class="ol"', `class="ol" style="${fileTint(name)}"`);
-const LOOK: Record<string, () => string> = { folder: () => dirIcon(false), file: () => fileIcon(), md: () => tinted(fileIcon(), 'a.md'), txt: () => tinted(fileIcon(), 'a.txt'), board: () => fileIcon(true) };
+const LOOK: Record<string, () => string> = { folder: () => dirIcon(false), file: () => fileIcon(), md: () => fileIcon(), txt: () => fileIcon(), board: () => fileIcon(true) };
 const icon = (k: string) => (LOOK[k]?.() || gem(MAKE[k][3])) + (MAKE[k][6] ? `<b class="qk-tag">${MAKE[k][6]}</b>` : '');
 let qDrag: HTMLElement | null = null;
 const qBtn = (k: string) => `<button data-qk="${k}" draggable="true" ${MAKE[k][5] ? `data-drag="new:${MAKE[k][5]}"` : ''} title="${esc(tip(k))}" aria-label="${esc(MAKE[k][1])}">${icon(k)}</button>`;

@@ -1,7 +1,6 @@
 type Ev = Record<string, any>;
 interface Where {
   root?: string;
-  path?: string;
   cwd?: string;
   branch?: string;
 }

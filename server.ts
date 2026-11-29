@@ -338,7 +338,7 @@ ue.init({
       return { id: w.id, name: w.name };
     },
     validateProjectDir: (dir, wid, opts) => validateProjectDir(dir, wid ? wsById(wid) : null, opts),
-    registerProject: (dir, opts) => registerProject(dir, { W: wsById(opts.wid), name: opts.name, create: opts.create }),
+    registerProject: (dir, opts) => registerProject(dir, { W: wsById(opts.wid), name: opts.name }),
   },
   findProject: (name: string) => {
     const want = String(name || '').trim();

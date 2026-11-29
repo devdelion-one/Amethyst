@@ -86,7 +86,7 @@ export function follow(what: Record<string, unknown>, on: (ev: any) => void, { a
 }
 
 export const agents = { all: new Map<string, Agent>(), loaded: false, why: '' };
-export type Counts = { asks: number; working: number; done: number };
+type Counts = { asks: number; working: number; done: number };
 export function agentCounts(): Map<string, Counts> {
   const n = new Map<string, Counts>();
   for (const a of agents.all.values()) {

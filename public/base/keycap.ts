@@ -8,12 +8,12 @@ const digits = (id: string) => (howOf(id) === 'n' ? ' 1-9' : '');
 export const keyText = (id: string): string => (fnOf(id) ? modeFns()[fnOf(id)] : bound(id) && show(bound(id)) + digits(id));
 export const labelFor = (id: string) => labelOf(fnOf(id) ? modeBind(fnOf(id)) : id);
 export const keyWords = (id: string): string => (fnOf(id) ? modeFns()[fnOf(id)] || '' : comboWords(bound(id), id));
-export function clash(id: string, combo: string) {
+function clash(id: string, combo: string) {
   const other = taken(id, combo), m = modeOfFn(combo.replace(/^f(\d+)$/, 'F$1'));
   return other ? labelOf(other) : m && m !== fnOf(id) ? labelOf(modeBind(m)) : null;
 }
 const FIXED = /^(tab|enter|home|end|arrow\w+)$/;
-export function refused(id: string, e: Pressed, combo: string) {
+function refused(id: string, e: Pressed, combo: string) {
   const m = mods(e), how = !fnOf(id) && howOf(id);
   if (fnOf(id)) return FKEYS.includes(e.key) && !m.length ? '' : 'use an F key';
   if (how === 'n') return /^[1-9]$/.test(e.key) && m.length ? '' : 'hold ctrl or alt and press a digit';

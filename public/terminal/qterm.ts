@@ -1,4 +1,4 @@
-import { bound, is, show } from '../base/binds.ts';
+import { is } from '../base/binds.ts';
 import { ask, dragWindow, fwHead, ICONS, sizeBar, winX } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { S } from '../base/model.ts';
@@ -54,10 +54,6 @@ function makeWin(kind: string): Win {
   });
   return (wins[kind] = w);
 }
-export const keyHint = (kind: string) => {
-  const k = show(bound(QKEYS[kind]));
-  return k ? ` (${k})` : '';
-};
 
 function attach(w: Win, { wid, pid }: { wid: string; pid: string }) {
   if (!pid) return;
@@ -100,7 +96,7 @@ export function toggleQuick(kind: string) {
   if (!open) requestAnimationFrame(() => wins[kind].cur?.view.focus());
 }
 
-export function placeQuick() {
+function placeQuick() {
   if (POP || WIN !== 1) return;
   for (const kind of KINDS) {
     const w = wins[kind], open = !!S.pid && isOpen(kind);

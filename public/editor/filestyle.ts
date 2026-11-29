@@ -7,7 +7,7 @@ import { col } from '../base/theme.ts';
 import { page } from '../base/page.ts';
 import type { Note } from '../base/types.ts';
 
-export type StyleItem = { kind: string; path: string };
+type StyleItem = { kind: string; path: string };
 type Item = StyleItem;
 
 const target = (it: Item) => (it.kind === 'dir' ? S.dirs.get(it.path) : S.thoughts.get(it.path));

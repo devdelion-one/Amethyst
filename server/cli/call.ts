@@ -3,13 +3,13 @@ import http from 'http';
 import os from 'os';
 import path from 'path';
 
-export type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
+type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
 export type Arg = { name: string; type: ArgType; about: string; required?: boolean; pos?: boolean; rest?: boolean };
 export type Act = { name: string; tool: string; about: string; args: Arg[]; route: string; example?: string; cli?: boolean };
 export type Where = { workspace: string; project: string; name: string; path: string };
 type Reply = { status: number; body: any };
 
-export const NOT_RUNNING = "Amethyst isn't running. Start it and try again.";
+const NOT_RUNNING = "Amethyst isn't running. Start it and try again.";
 
 export class Failed {
   message: string;
@@ -20,9 +20,9 @@ export class Failed {
   }
 }
 
-export const serverFile = () => path.join(process.env.APPDATA || os.homedir(), process.env.APPDATA ? 'Amethyst' : '.amethyst', '.amethyst', 'server.json');
+const serverFile = () => path.join(process.env.APPDATA || os.homedir(), process.env.APPDATA ? 'Amethyst' : '.amethyst', '.amethyst', 'server.json');
 
-export function serverUrl(): string | null {
+function serverUrl(): string | null {
   if (process.env.AMETHYST_URL) return process.env.AMETHYST_URL.replace(/\/+$/, '');
   try {
     const s = JSON.parse(fs.readFileSync(serverFile(), 'utf8'));
@@ -32,7 +32,7 @@ export function serverUrl(): string | null {
   }
 }
 
-export function request(method: string, route: string, body: unknown = null, headers: Record<string, string> = {}): Promise<Reply> {
+function request(method: string, route: string, body: unknown = null, headers: Record<string, string> = {}): Promise<Reply> {
   const base = serverUrl();
   if (!base) return Promise.reject(new Failed(NOT_RUNNING));
   const url = new URL(route, base), data = body == null ? null : Buffer.from(JSON.stringify(body));

@@ -18,7 +18,7 @@ const STYLES = [
   ['link', '[]', '[', ']()', 'Link\nMakes the selected text a link; type the address in the brackets after it.'],
 ];
 
-export function styled(text: Sliceable, from: number, to: number, open: string, close: string): [number, number, string, number, number] {
+function styled(text: Sliceable, from: number, to: number, open: string, close: string): [number, number, string, number, number] {
   const sel = text.slice(from, to), o = open.length, c = close.length;
   if (close !== ']()') {
     if (text.slice(from - o, from) === open && text.slice(to, to + c) === close) return [from - o, to + c, sel, from - o, to - o];

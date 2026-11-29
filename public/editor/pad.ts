@@ -31,7 +31,7 @@ const VIEW = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2
 const MOVE = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M8 1.5L6 3.5M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1.5 8l2-2M1.5 8l2 2M14.5 8l-2-2M14.5 8l-2 2"/></svg>';
 const COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5h7v8h-7zM3.5 10.5v-8h7"/></svg>';
 
-export const padBarHtml = () => `<div class="pd-bar" role="toolbar" aria-label="the sketch board"><button data-pd="move" title="Move\nDrag to move the board and the images." data-tip-keys="=esc:move">${MOVE}<span>move</span></button><button data-pd="paint" title="Paint\nPaint on the board.">${gem('scratch')}<span>paint</span></button><button data-pd="bg" title="Background\nThe board's color."><i class="pd-bgc"></i><span>background</span></button></div>`;
+const padBarHtml = () => `<div class="pd-bar" role="toolbar" aria-label="the sketch board"><button data-pd="move" title="Move\nDrag to move the board and the images." data-tip-keys="=esc:move">${MOVE}<span>move</span></button><button data-pd="paint" title="Paint\nPaint on the board.">${gem('scratch')}<span>paint</span></button><button data-pd="bg" title="Background\nThe board's color."><i class="pd-bgc"></i><span>background</span></button></div>`;
 export const padBarPic = () => padBarHtml().replace('data-pd="move"', 'data-pd="move" class="on"').replace('<i class="pd-bgc">', '<i class="pd-bgc" style="--c:var(--c-violet)">');
 
 export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: () => void; onShow?: (rel: string) => void }) {

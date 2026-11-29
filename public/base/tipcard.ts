@@ -1,5 +1,5 @@
 export type TipKey = { parts: string[]; what: string; id?: string; on?: boolean };
-export type TipOpts = { gem?: boolean; icon?: string; keys?: TipKey[] | null; set?: string; setName?: string; gear?: string; msg?: string };
+type TipOpts = { gem?: boolean; icon?: string; keys?: TipKey[] | null; set?: string; setName?: string; gear?: string; msg?: string };
 
 export function tipCard(text: string, o: TipOpts = {}): string {
   const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);

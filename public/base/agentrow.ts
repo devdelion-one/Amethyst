@@ -3,7 +3,7 @@ import { onPref, pref, PREFS } from './prefs.ts';
 import { showErr, sinceShort, store } from './util.ts';
 import { esc } from './text.ts';
 import { busyNow, gem, workCorner, workGem } from './kinds.ts';
-import { clearedOf, codeOf, markOf, providerOf, setCleared } from './agentlook.ts';
+import { clearedOf, codeOf, markOf, providerOf } from './agentlook.ts';
 import { crystalOf } from './codes.ts';
 import { ask, colorRow, ICONS, MARK_NOS, markName, miRow, popMenu, topRow } from './controls.ts';
 import { tell } from './notify.ts';
@@ -12,7 +12,7 @@ import { runTime } from './words.ts';
 import { icon } from './icon.ts';
 
 export const doneInner = (a: { at?: number | null }, down: string) => `${ICONS.check}<b>Finished</b>${a.at ? `<span class="dk-when" data-at="${a.at}">${sinceShort(a.at)}</span>` : ''}<button type="button" class="dk-down" ${down} aria-label="to the end">${icon('down')}</button>`;
-export const pillTip = (id: string) => `${PREFS['chpill:off'].each![id].label}\n${PREFS['chpill:off'].tips![id]}`;
+const pillTip = (id: string) => `${PREFS['chpill:off'].each![id].label}\n${PREFS['chpill:off'].tips![id]}`;
 export const signinTip = (name: string) => pillTip('signin').replace("this chat's agent", name);
 export const chatHead = (name: string, tools = chatTools(name)) => `<header class="ch-head"><i class="ch-mark">${gem('ai')}</i><button type="button" class="ch-name" data-ch="swap" title="${esc(pillTip('swap'))}" aria-haspopup="menu"><span>${name}</span></button><span class="ch-state"></span>
       <span class="ch-cwd dim"></span><span class="grow"></span>
@@ -31,26 +31,26 @@ export const chatTools = (name: string, o: { rev?: boolean; subs?: string } = {}
 import type { AgentInfo as Agent, SubSummary } from './types.ts';
 
 type Sub = SubSummary;
-export const subsShut = () => new Set<string>(store.get('deck:subs-shut', []));
-export const listOn = () => pref('subagents:on') && pref('subagents:list');
+const subsShut = () => new Set<string>(store.get('deck:subs-shut', []));
+const listOn = () => pref('subagents:on') && pref('subagents:list');
 export const took = (s: Sub) => runTime(Math.max(0, Math.round(((s.end || Date.now()) - s.start) / 1000)));
-export const MARKS: Record<string, string> = {
+const MARKS: Record<string, string> = {
   running: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.6" class="o"/><path d="M5 1.4a3.6 3.6 0 0 1 3.6 3.6"/></svg>',
   done: '<svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg>',
   failed: '<svg viewBox="0 0 10 10"><path d="M2.6 2.6l4.8 4.8M7.4 2.6l-4.8 4.8"/></svg>',
   stopped: '<i></i>',
 };
-export function subsOf(a: Agent): Sub[] {
+function subsOf(a: Agent): Sub[] {
   if (a.kind !== 'chat' || !listOn() || !a.subs?.length) return [];
   const gone = clearedOf(a.id);
   return a.subs.filter((s: Sub) => !gone.has(s.id));
 }
-export function subCount(subs: Sub[]) {
+function subCount(subs: Sub[]) {
   if (!subs.length) return '';
   const run = subs.filter((s) => s.status === 'running').length, tone = run ? 'run' : subs.some((s) => s.status === 'failed') ? 'bad' : 'ok';
   return `<i class="dk-cnt ${tone}" title="${subs.length} subagent${subs.length > 1 ? 's' : ''}${run ? `, ${run} running` : ''}">${subs.length}</i>`;
 }
-export function subLine(s: Sub, chat: string, last: boolean) {
+function subLine(s: Sub, chat: string, last: boolean) {
   const run = s.status === 'running', now = s.now || 'starting…', time = took(s);
   const more = run ? `<span class="x">${esc(now)}</span>` : s.status === 'failed' && s.why ? `<span class="why">${esc(s.why)}</span>` : '';
   return `<div class="dk-sub s-${s.status}${last ? ' end' : ''}" data-dk-sub="${esc(s.id)}" data-dk-of="${esc(chat)}" role="button" tabindex="0"><i class="mk">${MARKS[s.status] || MARKS.stopped}</i><span class="n">${esc(s.name)}</span><span class="t${run ? ' dk-tick' : ''}"${run ? ` data-from="${s.start}"` : ''}>${time}</span>${more}${run ? '' : `<span class="cl" data-dk-subclear="${esc(s.id)}" data-dk-of="${esc(chat)}" title="Clear&#10;Clears it from this list. It stays in the chat.">${ICONS.wx}</span>`}</div>`;
@@ -60,25 +60,15 @@ function subsTail(a: Agent, subs: Sub[]) {
   const b = [done > 1 ? `<button type="button" data-dk-subdone="${esc(a.id)}" title="Clear ${done} finished&#10;Clears them from this list. They stay in the chat.">clear ${done} finished</button>` : '', gone > 0 ? `<button type="button" data-dk-subback="${esc(a.id)}">${gone} cleared · show</button>` : ''].join('');
   return b ? `<div class="dk-subx">${b}</div>` : '';
 }
-export const subsBlock = (a: Agent, subs: Sub[]) => (!subs.length || subsShut().has(a.id) ? '' : `<div class="dk-strip">${subs.map((s, i) => subLine(s, a.id, i === subs.length - 1)).join('')}${subsTail(a, subs)}</div>`);
-export function subClear(t: HTMLElement, agentOf: (id: string) => Agent | null | undefined) {
-  const b = t.closest<HTMLElement>('[data-dk-subclear],[data-dk-subdone],[data-dk-subback]');
-  if (!b) return false;
-  const d = b.dataset, chat = (d.dkOf || d.dkSubdone || d.dkSubback)!, gone = clearedOf(chat);
-  if (d.dkSubclear) gone.add(d.dkSubclear);
-  else if (d.dkSubdone) for (const s of agentOf(chat)?.subs || []) s.status !== 'running' && gone.add(s.id);
-  else gone.clear();
-  setCleared(chat, gone);
-  return true;
-}
+const subsBlock = (a: Agent, subs: Sub[]) => (!subs.length || subsShut().has(a.id) ? '' : `<div class="dk-strip">${subs.map((s, i) => subLine(s, a.id, i === subs.length - 1)).join('')}${subsTail(a, subs)}</div>`);
 const ticks = document.getElementsByClassName('dk-tick') as HTMLCollectionOf<HTMLElement>;
 const put = (e: HTMLElement, text: string) => e.textContent !== text && (e.textContent = text);
 every(1000, () => {
   for (const e of ticks) put(e, runTime(Math.max(0, Math.round((Date.now() - +e.dataset.from!) / 1000))));
 });
 const WAITING = new Set(['idle', 'done', 'asks']);
-export const keepsCache = (a: { kind?: string; program?: string; status?: string }) => a.kind === 'chat' && a.program === 'claude' && WAITING.has(a.status || '');
-export const coolOf = (at: number, now = Date.now()) => (!pref('cache:color') ? '' : now - at >= 60 * 60e3 ? 'gone' : now - at >= 45 * 60e3 ? 'soon' : '');
+const keepsCache = (a: { kind?: string; program?: string; status?: string }) => a.kind === 'chat' && a.program === 'claude' && WAITING.has(a.status || '');
+const coolOf = (at: number, now = Date.now()) => (!pref('cache:color') ? '' : now - at >= 60 * 60e3 ? 'gone' : now - at >= 45 * 60e3 ? 'soon' : '');
 const COOL_TIP: Record<string, string> = {
   soon: "Cache runs out soon\nThis chat's cache lasts an hour after its last turn. A message after that costs more.",
   gone: 'Cache gone\nThe next message sends the whole chat again, which costs more.',
@@ -105,8 +95,8 @@ export async function cacheFlip(a: Agent, over: HTMLElement | null) {
   a.cacheOff = !res.cacheWarn;
   tell(over, { title: res.cacheWarn ? 'Cache notices on for this chat' : 'No cache notices for this chat', ms: 2000, ok: true });
 }
-export const cacheShows = (a: Agent | null | undefined): a is Agent => !!a && a.kind === 'chat' && a.program === 'claude' && a.status !== 'ended' && !!pref('cache:notice');
-export const cacheWords = (a: Agent) => (a.cacheOff ? { label: 'cache notices for this chat', tip: "No notice comes before this chat's cache runs out. Click to get one again, 15 minutes before." } : { label: 'no cache notices for this chat', tip: "A notice comes 15 minutes before this chat's cache runs out. Click to stop it for this chat." });
+const cacheShows = (a: Agent | null | undefined): a is Agent => !!a && a.kind === 'chat' && a.program === 'claude' && a.status !== 'ended' && !!pref('cache:notice');
+const cacheWords = (a: Agent) => (a.cacheOff ? { label: 'cache notices for this chat', tip: "No notice comes before this chat's cache runs out. Click to get one again, 15 minutes before." } : { label: 'no cache notices for this chat', tip: "A notice comes 15 minutes before this chat's cache runs out. Click to stop it for this chat." });
 export const cacheOpt = (a: Agent | null | undefined) => (cacheShows(a) ? topRow(!a.cacheOff, `data-cache-on title="${esc("Cache notices for this chat\nTicked, a notice comes 15 minutes before this chat's cache runs out. Unticked, none comes for this chat.")}"`, icon('history'), 'cache notices for this chat') : '');
 export const cacheRow = (a: Agent) => {
   if (!cacheShows(a)) return '';
@@ -117,17 +107,17 @@ every(6000, () => {
   for (const e of document.getElementsByClassName('dk-when') as HTMLCollectionOf<HTMLElement>) put(e, e.hasAttribute('data-tiny') ? tiny(+e.dataset.at!) : sinceShort(+e.dataset.at!));
   coolAll();
 });
-export function tiny(ms: number) {
+function tiny(ms: number) {
   const s = Math.max(0, (Date.now() - ms) / 1000), d = s / 864e2;
   return s < 45 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 864e2 ? Math.round(s / 3600) + 'h' : d < 14 ? Math.round(d) + 'd' : d < 60 ? Math.round(d / 7) + 'w' : Math.round(d / 30) + 'mo';
 }
 
-export const tileOf = (a: { kind: string; status?: string }) => (!busyNow(a) ? markOf(a) : a.kind === 'term' ? gem('term') + workCorner() : workGem());
+const tileOf = (a: { kind: string; status?: string }) => (!busyNow(a) ? markOf(a) : a.kind === 'term' ? gem('term') + workCorner() : workGem());
 
 export const NOTE_IC = ICONS.note;
 export const noteFirst = (a: { note?: string }) => (a.note || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
-export const clearTip = () => 'Clear this chat\nEmpties the chat and forgets it, to start over.';
-export function noteTip(a: Agent) {
+const clearTip = () => 'Clear this chat\nEmpties the chat and forgets it, to start over.';
+function noteTip(a: Agent) {
   const first = noteFirst(a);
   return first ? `Note\n${first}` : 'Note\nA note on this chat, for you.';
 }
@@ -143,9 +133,9 @@ const NOTE_PX = `<svg viewBox="0 0 8 8" aria-hidden="true">${['#####...', '#####
 const noteBadge = (a: Agent) => (a.kind === 'chat' && a.note ? `<i class="dk-nb">${NOTE_PX}</i>` : '');
 
 export type Row = { key: string; html: string; cmp: string; shape: string; text: string; at: number; a: Agent | null };
-export type Placed = Row & { nodes: Element[] };
+type Placed = Row & { nodes: Element[] };
 export type Drawn = { cmp: string | null; units: Map<string, Placed> };
-export const steady = (h: string) => h.replace(/(<i class="dk-spk"[^>]*>)[^<]*/g, '$1').replace(/(<b class="dk-wd">)[^<]*/g, '$1');
+const steady = (h: string) => h.replace(/(<i class="dk-spk"[^>]*>)[^<]*/g, '$1').replace(/(<b class="dk-wd">)[^<]*/g, '$1');
 const gemStyle = (id: string) => (id ? ` style="--gem-c:${crystalOf(id).color}"` : '');
 
 export function markBtn(a: Agent, cls = '', force = false) {
@@ -159,7 +149,7 @@ export function markSign(a: Agent, mark?: number) {
   const tip = `${markName(n)} · click to change it`;
   return `<button class="mk-d mk-sign on m${n}" data-dk-mark="${esc(a.id)}" aria-label="${esc(tip)}">${ICONS['mark' + n]}</button>`;
 }
-export function markItems(a: Agent) {
+function markItems(a: Agent) {
   const now = markNo(a);
   const cell = (n: number) => {
     const name = n ? markName(n) : 'no mark';
@@ -192,7 +182,7 @@ const modelTip = (m: string) => {
   const [model, effort] = m.split(' · ');
   return effort ? `Model: ${model}, Effort: ${effort}\nThe model this chat runs on, and how much it thinks before it answers.` : `Model: ${model}\nThe model this chat runs on.`;
 };
-export type RowOpts = { attr: string; show?: string[]; cls?: string; benched?: boolean; fold?: boolean; mark?: boolean; pre?: string; xTip?: string; xKeys?: string };
+type RowOpts = { attr: string; show?: string[]; cls?: string; benched?: boolean; fold?: boolean; mark?: boolean; pre?: string; xTip?: string; xKeys?: string };
 export function agentRow(a: Agent, o: RowOpts): Row {
   const topic = a.title ? esc(a.title) : `<i>${a.kind === 'term' ? `${esc(a.program || 'terminal')} · ready` : 'Ready'}</i>`;
   const line = a.status === 'ended' ? `ended${a.line ? ' · ' + a.line : ''}` : a.line;

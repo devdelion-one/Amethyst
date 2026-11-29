@@ -249,7 +249,7 @@ pickAll.addEventListener('change', async () => {
     setSave(`${f.name}: ${(e as Error).message}. Nothing changed.`, true);
   }
 });
-export const LOAD_ASK = { title: 'Load settings from a file?', text: "Replaces your settings with the file's and reloads this window. Folders and branch names stay as they are." };
+const LOAD_ASK = { title: 'Load settings from a file?', text: "Replaces your settings with the file's and reloads this window. Folders and branch names stay as they are." };
 async function loadAsk() {
   if (!(await ask({ ...LOAD_ASK, confirm: true }))) return;
   pickAll.click();

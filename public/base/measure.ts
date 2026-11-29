@@ -5,7 +5,7 @@ type SizeJob<T = unknown> = { name: string; read?: (seen: Seen) => T; write: (go
 export type Sizes = { observe(el: Element): void; unobserve(el: Element): void; disconnect(): void };
 type Job = SizeJob<any> & { els: Set<Element>; held: Map<Element, ResizeObserverEntry> };
 
-export const resizing = () => document.body.classList.contains('resizing-x') || document.body.classList.contains('resizing-y');
+const resizing = () => document.body.classList.contains('resizing-x') || document.body.classList.contains('resizing-y');
 
 const timed = (name: string, ms: number) => ms > 30 && report(`slow size job ${name}: ${ms.toFixed(0)} ms`);
 function run(batch: [{ name: string; read?: (seen: Seen) => unknown; write: (got: any, seen: Seen) => void }, Seen][]) {

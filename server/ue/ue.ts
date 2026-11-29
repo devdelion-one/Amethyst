@@ -111,14 +111,14 @@ type Debugger = {
 type ProjectHooks = {
   resolveWorkspace: (a: { workspace?: unknown; by?: unknown; key?: unknown; pid?: string; wid?: string; cwd?: unknown; targetDir?: string }) => { id: string; name: string };
   validateProjectDir: (dir: string, wid: string | null, opts: { nonUser: boolean }) => Promise<string>;
-  registerProject: (dir: string, opts: { wid: string; name?: unknown; create?: boolean }) => Promise<{ id: string; name: string; path: string }>;
+  registerProject: (dir: string, opts: { wid: string; name?: unknown }) => Promise<{ id: string; name: string; path: string }>;
 };
 let debug: Debugger = { start: async () => ({ why: 'no-debugger' }), debugging: () => false, sessionOf: () => null, ready: () => null, prepare: () => {}, who: (_b, root) => ({ agent: false, chat: '', root, outside: false }), allow: () => {} };
-let projects: ProjectHooks | null = null;
+let projects!: ProjectHooks;
 let findProject: assets.FindProject = () => null;
-const init = ({ dataDir, debugger: d, projects: p, findProject: fp }: { dataDir: string; debugger?: Debugger; projects?: ProjectHooks; findProject?: assets.FindProject }) => {
+const init = ({ dataDir, debugger: d, projects: p, findProject: fp }: { dataDir: string; debugger?: Debugger; projects: ProjectHooks; findProject?: assets.FindProject }) => {
   if (d) debug = d;
-  if (p) projects = p;
+  projects = p;
   if (fp) findProject = fp;
   addedFile = path.join(dataDir, 'ue-engines.json');
   okFile = path.join(dataDir, 'ue-ok.json');
@@ -1080,7 +1080,6 @@ const CMD_ROUTES: Routes = {
       return { ...r, path: path.resolve(root), text: [`made the Unreal project ${r.name} for Unreal Engine ${r.engine}:`, ...r.made.map((m) => `made ${m}`), 'Next: amethyst ue new plugin <Name> adds a plugin; amethyst ue generate, amethyst ue build, then amethyst ue editor.'].join('\n') };
     }
     const shouldAdd = body?.add !== false;
-    if (!projects) throw new HttpError(500, 'project registration is not configured');
     const ws = shouldAdd ? projects.resolveWorkspace({ workspace: body?.workspace, by: body?.by, key: body?.key, pid, wid: q?.get('w') || '', cwd: body?.cwd, targetDir }) : null;
     const real = await projects.validateProjectDir(targetDir, ws ? ws.id : null, { nonUser: !isUser() });
     const st = await fs.promises.stat(targetDir).catch(() => null);

@@ -70,7 +70,6 @@ const infosOf = (k: string, tab?: ((a: Agent) => boolean) | null) => {
   const all = k === 'orch' ? null : setInfos(k, tab);
   return (id: string): Info => all?.get(id) ?? infoOf(k, id, tab);
 };
-export const PLUS = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>';
 const onScreen = (): [any, any] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
 let drawn = '', lastAll: SlotView[] = [], switchDirty = false, projectsDirty = false;
 document.addEventListener('visibilitychange', () => {
@@ -924,7 +923,6 @@ onSize([$('#status'), ...$('#status').children], {
 });
 sortable($('#projects'), {
   item: '.pj-tab:not([hidden])',
-  end: '.pj-more',
   drop(shown) {
     const ids = [...shown, ...$('#projects').querySelectorAll('.pj-tab[hidden]')].map((t: HTMLElement) => t.dataset.pjsel!);
     const all = dockProjects().map((p) => p.id), out = all.filter((id) => !ids.includes(id));

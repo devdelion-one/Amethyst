@@ -97,5 +97,5 @@ const kidTurns = (S: CodexSubs | undefined) => [...(S?.kids || new Map<string, K
 const behind = (S: CodexSubs | undefined) => [...(S?.kids.values() || [])].filter((k) => !k.ended).map((k) => ({ sessionUpdate: 'tool_call_update', toolCallId: k.id, _meta: { sub: { agent: true, bg: true } } }));
 const leftover = (S: CodexSubs) => [...S.kids.values()].flatMap((k) => finish(k, 'stopped'));
 
-export { claudeSub, claudeRan, codexSubs, codexMainItem, codexKid, kidOf, kidTurns, behind, leftover, withSub };
-export type { CodexSubs, Kid };
+export { claudeSub, claudeRan, codexSubs, codexMainItem, codexKid, kidOf, kidTurns, behind, leftover };
+export type { CodexSubs };

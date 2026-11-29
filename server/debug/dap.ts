@@ -9,9 +9,7 @@ export interface Dap {
   on: (fn: (event: string, body: Msg) => void) => void;
   onExit: (fn: (code: number | null, why: string) => void) => void;
   kill: () => void;
-  alive: () => boolean;
   pid: () => number;
-  stderr: () => string[];
 }
 
 const HEAD = '\r\n\r\n';
@@ -22,7 +20,6 @@ export function startDap(exe: string, args: string[], cwd: string): Dap {
   const waiting = new Map<number, Waiter>();
   const handlers: ((event: string, body: Msg) => void)[] = [];
   const exits: ((code: number | null, why: string) => void)[] = [];
-  const errLines: string[] = [];
 
   const write = (m: Msg) => {
     if (dead) return;
@@ -72,10 +69,7 @@ export function startDap(exe: string, args: string[], cwd: string): Dap {
       } catch {}
     }
   });
-  child.stderr.on('data', (d: Buffer) => {
-    for (const l of d.toString('utf8').split(/\r?\n/)) if (l.trim()) errLines.push(l.slice(0, 400));
-    if (errLines.length > 200) errLines.splice(0, errLines.length - 200);
-  });
+  child.stderr.resume();
   const gone = (code: number | null) => {
     if (dead) return;
     dead = true;
@@ -114,8 +108,6 @@ export function startDap(exe: string, args: string[], cwd: string): Dap {
         child.kill();
       } catch {}
     },
-    alive: () => !dead,
     pid: () => child.pid || 0,
-    stderr: () => errLines.slice(),
   };
 }

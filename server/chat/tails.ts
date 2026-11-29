@@ -11,7 +11,6 @@ const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()]
 const root = () => path.join(os.tmpdir(), 'claude');
 
 interface Cmd {
-  id: string;
   on: (data: string) => void;
   file: string | null;
   size: number;
@@ -96,7 +95,7 @@ function poll(c: TailChat) {
 function watch(c: TailChat, id: string, on: (data: string) => void) {
   const T = of(c);
   if (T.cmds.has(id)) return;
-  T.cmds.set(id, { id, on, file: null, size: -1, data: '', bg: false, start: Date.now() });
+  T.cmds.set(id, { on, file: null, size: -1, data: '', bg: false, start: Date.now() });
   T.timer ||= setInterval(() => poll(c), EVERY);
 }
 const has = (c: TailChat, id: string) => !!c.tails?.cmds.has(id);

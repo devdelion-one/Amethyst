@@ -4,9 +4,9 @@ import type { Routes } from '../../public/base/types.ts';
 
 type Out = (e: Record<string, unknown>) => void;
 type Body = Record<string, unknown> | null | undefined;
-export type End = 'yes' | 'no' | 'gone' | 'timeout' | 'nowindow';
-export type What = { title: string; text: string; warn?: string; code?: string };
-export const CODE_MAX = 20000;
+type End = 'yes' | 'no' | 'gone' | 'timeout' | 'nowindow';
+type What = { title: string; text: string; warn?: string; code?: string };
+const CODE_MAX = 20000;
 type Ask = What & { id: number; done: (how: End) => void };
 
 let hooks = { free: (_b: Body) => true, who: (_b: Body) => 'An agent outside Amethyst or a terminal' };
@@ -51,7 +51,7 @@ export function ask(what: What, seconds = 0): Promise<End> {
   });
 }
 
-export function answer(id: number, yes: boolean) {
+function answer(id: number, yes: boolean) {
   const a = asks.get(id);
   if (!a) return false;
   a.done(yes ? 'yes' : 'no');

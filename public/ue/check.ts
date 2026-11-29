@@ -189,7 +189,7 @@ export function items(toks: Tok[], open: number, end: number) {
         if (toks[j].t === 'sym' && toks[j].v === ')') d--;
         j++;
       }
-      value = toks.slice(from, j).map((t) => (t.t === 'str' ? t.v : t.v)).join('');
+      value = toks.slice(from, j).map((t) => t.v).join('');
     }
     if (j < end && !(toks[j].v === ',' && toks[j].t === 'sym')) return null;
     out.push({ name: name.v, low: name.v.toLowerCase(), tok: name, value, at: k });
@@ -597,8 +597,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
         continue;
       }
       if (t.v === ';') {
-        if (pending && !pending.keyword) pending = null;
-        else if (pending?.keyword) pending = null;
+        pending = null;
         if (top.kind === 'type' && after && !top.stmt.length) {
           add(t.from, t.to, 'error', `Unreal Header Tool doesn't allow a ';' after ${after}`, [{ name: "Remove the ';'", changes: [{ from: t.from, to: t.to, insert: '' }] }]);
           top.after = after;

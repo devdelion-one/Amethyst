@@ -9,7 +9,7 @@ interface ToolUpdate {
   content?: any[];
   _meta?: any;
 }
-export interface Step {
+interface Step {
   id: string;
   kind: string;
   title: string;
@@ -159,5 +159,3 @@ export const modelName = (id: unknown) => {
   return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}` : id || '';
 };
 export const chipsOf = (s: Sub) => [s.type, [modelName(s.ran) || s.model, s.effort && `${s.effort} effort`].filter(Boolean).join(' · '), s.bg && 'background'].filter(Boolean) as string[];
-export const ranTip = (s: Sub) => `the model this subagent ran on${s.ranFrom ? ', ' + s.ranFrom : ''}`;
-export const tipOf = (s: Sub, c: string) => (s.ran && c.startsWith(modelName(s.ran) as string) ? ranTip(s) : c === 'background' ? 'runs in the background: the turn can end before it does' : '');

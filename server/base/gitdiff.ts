@@ -61,5 +61,4 @@ function repoDir(root: string, repo: unknown) {
   return abs;
 }
 
-export { commitOf, filesOf, textAt, bothSides, hasGit, repoDir };
-export type { Changed };
+export { commitOf, filesOf, bothSides, hasGit, repoDir };

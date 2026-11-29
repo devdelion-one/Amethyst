@@ -7,7 +7,7 @@ import { HttpError } from './routes.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug } from './branchnames.ts';
 
-export interface Worktree {
+interface Worktree {
   path: string;
   branch?: string;
   locked?: boolean;
@@ -228,8 +228,7 @@ async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) 
     unlink(w.path);
     const r = await git(wts.main, ['worktree', 'remove', w.path], { timeout: 120e3 });
     if (r.code) {
-      if (!fs.existsSync(w.path)) held = [];
-      else {
+      if (fs.existsSync(w.path)) {
         held = fs.readdirSync(w.path).slice(0, 5);
         if (!held.length) held = [path.basename(w.path)];
         retryGone(w.path);
@@ -246,4 +245,3 @@ async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) 
 }
 
 export { worktreesOf, makeWorktree, branchWorktree, removeWorktree, setHome, forgetWorktrees, tagOf };
-export type { Worktrees };

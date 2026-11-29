@@ -21,7 +21,6 @@ interface Sent {
   tool: Tool;
   state: State;
   reason?: string;
-  end?: number;
   seen: boolean;
   told: boolean;
   askTold?: string;
@@ -34,12 +33,11 @@ interface Waiter {
   qid: string | null;
   asks: boolean;
   may: boolean;
-  at: number;
   done: (r: Result) => void;
 }
-export type Result = { status: string; text: string; [k: string]: unknown };
+type Result = { status: string; text: string; [k: string]: unknown };
 
-export const MAX_TURN = 50;
+const MAX_TURN = 50;
 const TELL_AFTER = 1500;
 const IMAGES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
@@ -71,15 +69,15 @@ export function seeEvent(c: Chat, ev: any) {
   } else if (t === 'turn') {
     const s = sent.get(current.get(c.id) || '');
     current.delete(c.id);
-    if (s) Object.assign(s, { state: 'done', reason: ev.stopReason || 'end_turn', end: Date.now() }), changed(s);
+    if (s) Object.assign(s, { state: 'done', reason: ev.stopReason || 'end_turn' }), changed(s);
   } else if (t === 'unqueued') {
     for (const q of ev.qids || []) drop(q);
     for (const q of ev.qids || []) {
       const s = sent.get(q);
-      if (s && s.state === 'queued') Object.assign(s, { state: 'done', reason: 'unsent', end: Date.now() }), changed(s);
+      if (s && s.state === 'queued') Object.assign(s, { state: 'done', reason: 'unsent' }), changed(s);
     }
   } else if (t === 'end') {
-    for (const s of sent.values()) if (s.worker === c.id && s.state !== 'done' && s.state !== 'ended') heldQids.delete(s.qid), Object.assign(s, { state: 'ended', reason: ev.why || 'ended', end: Date.now() }), changed(s);
+    for (const s of sent.values()) if (s.worker === c.id && s.state !== 'done' && s.state !== 'ended') heldQids.delete(s.qid), Object.assign(s, { state: 'ended', reason: ev.why || 'ended' }), changed(s);
   } else return;
   poke();
   recheck();
@@ -205,7 +203,7 @@ function poke() {
   }
 }
 
-export type AttachGuard = { roots?: string[] };
+type AttachGuard = { roots?: string[] };
 
 export async function attachOf(list: unknown, base: string, guard?: AttachGuard) {
   const images: { name: string; mimeType: string; data: string }[] = [], refs: string[] = [];
@@ -322,7 +320,7 @@ function hold(o: Send, a: Live, prompt: string, images: Pics, worktree: boolean)
   const refuse = (reason: string) => {
     heldQids.delete(qid);
     if (s.state !== 'queued') return;
-    Object.assign(s, { state: 'done', reason, end: Date.now() });
+    Object.assign(s, { state: 'done', reason });
     changed(s);
     poke();
   };
@@ -339,7 +337,7 @@ type Wait = { who: Caller; by: string; ids: string[]; qid?: string | null; secs:
 export function waitFor(o: Wait): Promise<Result> {
   const { by, ids } = o;
   return new Promise((done) => {
-    const w: Waiter = { by, ids, qid: o.qid || null, asks: o.asks !== false, may: mayAnswer(o.who), at: Date.now(), done: () => {} };
+    const w: Waiter = { by, ids, qid: o.qid || null, asks: o.asks !== false, may: mayAnswer(o.who), done: () => {} };
     const giveUp = () => {
       if (!waiters.delete(w)) return;
       clearTimeout(timer);

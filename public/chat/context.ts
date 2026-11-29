@@ -26,7 +26,7 @@ const memoryName = (m: Memory) => {
     default: return m.path.split(/[\\/]/).pop() || m.path;
   }
 };
-export const memoryRow = (m: Memory) => {
+const memoryRow = (m: Memory) => {
   const name = memoryName(m);
   return { name, tokens: m.tokens, tip: `${name}\n${m.real || m.path}${m.shared ? '\n\nShared with your main account: the same file.' : ''}`, mono: true };
 };
@@ -75,7 +75,7 @@ function place(box: HTMLElement, ring: HTMLElement) {
   box.style.top = (up ? r.top - 6 - h : r.bottom + 6) + 'px';
 }
 
-export function closeContext() {
+function closeContext() {
   if (!open) return;
   open.off();
   clearTimeout(open.again || undefined);

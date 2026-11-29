@@ -156,7 +156,6 @@ async function risks(key: string, projDir: string) {
 }
 
 const drop = (key: string) => bases.delete(key);
-const has = (key: string) => bases.has(key);
 
 function watchDir(key: string, projDir: string, onChange: (r: Risk[]) => void) {
   const ws: fs.FSWatcher[] = [];
@@ -184,5 +183,5 @@ function watchDir(key: string, projDir: string, onChange: (r: Risk[]) => void) {
   };
 }
 
-export { init, ensure, rebase, risks, drop, has, watchDir, snapshot, sigOf };
+export { init, ensure, rebase, risks, drop, watchDir };
 export type { Risk };

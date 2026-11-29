@@ -32,7 +32,7 @@ type SetEntry = { id: string; label?: string; color?: string; mark?: string; [k:
 type LBox = [number, number, number, number, unknown?, unknown?];
 type SetLayout = { id: string; color?: string; on?: boolean; boxes?: LBox[] };
 type CellView = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop(): void; home?: () => void; bar?: HTMLElement; draft?: () => string; clear?: () => unknown; take?: (e: DragEvent) => unknown; attach?: (rel: string) => unknown; key?: (e: KeyboardEvent) => unknown; find?: () => unknown };
-export type MakeTerm<V> = (agent: { id: string | null }) => V;
+type MakeTerm<V> = (agent: { id: string | null }) => V;
 type Cell = { id: string | null; view: CellView };
 type Back = { i: number; id: string | null; ended?: boolean; pid: string; program?: string; at?: number };
 
@@ -121,7 +121,6 @@ export function markSet(kind: string, id: string, patch: Record<string, unknown>
     return y;
   }), s.on);
 }
-export const SET_GROUPS = [['editor', 'editor'], ['term', 'terminals']];
 const setOrder = () => ['', ...colorTray().slice(0, 7).map((c) => c.hex)];
 export const setColors = (kind: string) => ({ order: setOrder(), same: false, one: colorTray()[0]?.hex || '', ...store.get('setColors', {})[kind] });
 export const setSetColors = (kind: string, patch: Record<string, unknown>) => store.set('setColors', { ...store.get('setColors', {}), [kind]: { ...store.get('setColors', {})[kind], ...patch } });
@@ -147,14 +146,14 @@ export function setColor(i: number, kind: string, own = '') {
   const c = orderHex(i, kind);
   return c ? col(c) : i ? 'var(--text-dim)' : '';
 }
-export const setChip = (icon: string, i: number, word: string, kind: string, own = '') => `<span class="set-ic" style="--ly-c:${setColor(i, kind, own) || 'var(--text-dim)'}">${icon}</span><span class="set-n">${i + 1}</span>${word}`;
-export const newChip = (ic: string) => `<span class="set-ic" style="--ly-c:var(--text-dim)">${ic}</span><span class="set-n set-plus">${icon('plus')}</span>new set`;
-export function setsOfAm(kind: string, n: number, pid = S.pid): SetEntry[] {
+const setChip = (icon: string, i: number, word: string, kind: string, own = '') => `<span class="set-ic" style="--ly-c:${setColor(i, kind, own) || 'var(--text-dim)'}">${icon}</span><span class="set-n">${i + 1}</span>${word}`;
+const newChip = (ic: string) => `<span class="set-ic" style="--ly-c:var(--text-dim)">${ic}</span><span class="set-n set-plus">${icon('plus')}</span>new set`;
+function setsOfAm(kind: string, n: number, pid = S.pid): SetEntry[] {
   const s = store.get(`deck:sets:${kind}:${levelKey(S.wid, pid)}${n > 1 ? '@' + n : ''}`, {});
   return Array.isArray(s.list) && s.list.length ? s.list : [{ id: '' }];
 }
 export type MoveHow = { go: boolean; am: number; label: string; open: boolean; draft?: boolean };
-export type NewChat = { chats: Agent[]; pid: string };
+type NewChat = { chats: Agent[]; pid: string };
 type AmRow = { n: number; open: boolean };
 type Accts = { accounts?: { id: string; email?: string; signedIn?: boolean }[]; ams?: Record<number, string> };
 let amsSeen: AmRow[] = [], acctsSeen: Accts | null = null;
@@ -352,12 +351,6 @@ export function dropSet(kind: string, id: string) {
   freeSet(kind, id);
   shareDeck();
   return back;
-}
-export function restoreSet(kind: string, { entry, at, n }: { entry: SetEntry; at: number; n?: number }) {
-  const list = [...sets(kind).list];
-  list.splice(Math.min(Math.max(at, 1), list.length), 0, entry);
-  if (n) store.set(keyOf(kind, entry.id), { n });
-  saveSets(kind, list, entry.id);
 }
 export const setAgents = (kind: string, id: string) => [...agents.all.values()].filter((a) => mineOf(kind, id)(a) && !openAway(a.id));
 export const setAway = (kind: string, id: string) => [...agents.all.values()].filter((a) => mineOf(kind, id)(a) && !!openAway(a.id)).map((a) => openAway(a.id));

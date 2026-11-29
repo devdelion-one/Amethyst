@@ -15,7 +15,7 @@ export interface Ready {
   kept: string[];
   waits: string[];
 }
-export interface Item {
+interface Item {
   name: string;
   path: string;
   shared: boolean;
@@ -37,7 +37,7 @@ export const accountInUse = (am = 1) => inUse(am);
 export const shareOf = (a: Account): Share | 'main' => (!a.dir ? 'main' : a.share === 'own' ? 'own' : 'all');
 const numberOf = (a: Account) => (a.dir && /-(\d+)$/.exec(a.dir)?.[1]) || a.id;
 export const tagOf = (a: Account) => `account ${numberOf(a)}`;
-export const slug = (p: string) => p.replace(/[^a-zA-Z0-9]/g, '-');
+const slug = (p: string) => p.replace(/[^a-zA-Z0-9]/g, '-');
 const isShared = (a: Account, n: string) => shareOf(a) !== 'own' || ALWAYS.includes(n);
 
 export function homeOf(a: Account) {

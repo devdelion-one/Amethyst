@@ -51,7 +51,7 @@ export function linesFrom(file: string, from: number): { got: any[]; at: number 
     if (fd != null) fs.closeSync(fd);
   }
 }
-export const outText = (c: unknown) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b: any) => (b?.type === 'text' ? b.text : '')).filter(Boolean).join('\n') : '');
+const outText = (c: unknown) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b: any) => (b?.type === 'text' ? b.text : '')).filter(Boolean).join('\n') : '');
 
 function shown(p: string, cwd: string) {
   if (!cwd) return p;
@@ -63,7 +63,7 @@ function grepTitle(i: U) {
   const at = typeof i.path === 'string' ? i.path : typeof i.file_path === 'string' ? i.file_path : '';
   return ['grep', i['-i'] && '-i', i['-n'] && '-n', i['-A'] !== undefined && `-A ${i['-A']}`, i['-B'] !== undefined && `-B ${i['-B']}`, i['-C'] !== undefined && `-C ${i['-C']}`, mode === 'files_with_matches' ? '-l' : mode === 'count' ? '-c' : '', i.head_limit !== undefined && `| head -${i.head_limit}`, i.glob && `--include="${i.glob}"`, i.type && `--type=${i.type}`, i.multiline && '-P', i.pattern && `"${i.pattern}"`, at].filter(Boolean).join(' ');
 }
-export function toolInfo(name: string, i: U, cwd: string): { kind: string; title: string } {
+function toolInfo(name: string, i: U, cwd: string): { kind: string; title: string } {
   const file = typeof i.file_path === 'string' && i.file_path ? shown(i.file_path, cwd) : '';
   if (name === 'Read') {
     const from = i.offset ?? 1, part = i.limit > 0 ? ` (${from} - ${from + i.limit - 1})` : i.offset ? ` (from line ${i.offset})` : '';

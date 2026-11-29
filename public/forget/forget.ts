@@ -78,7 +78,7 @@ function fetchNotes() {
   );
 }
 
-export function placeForget() {
+function placeForget() {
   if (WIN > 1) return;
   const h = here(), at = pref('forget:on') && (POP ? h.wid : !atLaunch()) ? `${h.wid}/${h.pid}` : '';
   if (at !== loaded) {

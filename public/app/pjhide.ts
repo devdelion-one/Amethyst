@@ -9,7 +9,7 @@ const subs: (() => void)[] = [];
 const all = (): Record<string, string[]> => store.get(KEY, {}) || {};
 const fire = () => subs.forEach((fn) => fn());
 
-export const hiddenIds = (wid = S.wid): string[] => (wid ? all()[wid] || [] : []);
+const hiddenIds = (wid = S.wid): string[] => (wid ? all()[wid] || [] : []);
 export const pjHidden = (id: string): boolean => hiddenIds().includes(id);
 function put(ids: string[]) {
   if (!S.wid) return;
@@ -34,7 +34,7 @@ export function onPjHidden(fn: () => void) {
 }
 addEventListener('storage', (e) => e.key === 'mind.' + KEY && fire());
 
-export const dockOrdered = (list: Project[]): Project[] => {
+const dockOrdered = (list: Project[]): Project[] => {
   const at: string[] = store.get('dockOrder', {})[S.wid] || [];
   const rank = (p: Project) => (at.includes(p.id) ? at.indexOf(p.id) : at.length);
   return list.map((p, i): [Project, number] => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);

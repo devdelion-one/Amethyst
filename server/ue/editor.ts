@@ -351,5 +351,5 @@ function stopAll() {
   link.shut();
 }
 
-export { watch, recheck, opened, readRows, filter, parseLines, editorOpen, editorProc, closeEditor, fakePid, logFile, stopAll, PIE_ON, PIE_OFF };
-export type { Row, Proj, Ed };
+export { watch, recheck, opened, readRows, parseLines, editorOpen, editorProc, closeEditor, fakePid, logFile, stopAll };
+export type { Row };

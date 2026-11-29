@@ -7,7 +7,7 @@ import { quietly } from './util.ts';
 type Rev = { chat: string; rel: string; base: string };
 const FOLLOW = ['input', 'delete', 'move'];
 
-export function markButton(type: 'accept' | 'reject', run: (btn: HTMLElement) => void) {
+function markButton(type: 'accept' | 'reject', run: (btn: HTMLElement) => void) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = `ed-b rv-mc${type === 'accept' ? ' pri' : ''}`;

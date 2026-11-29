@@ -7,7 +7,7 @@ import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 import { when } from './shape.ts';
 
-export type Past = { id: string; title?: string; updatedAt?: string; current?: boolean; snip?: string; i?: number };
+type Past = { id: string; title?: string; updatedAt?: string; current?: boolean; snip?: string; i?: number };
 export type Earlier = { session: string; program: string; title: string | undefined; pid: string };
 type Tab = { id: string; type: string; chat?: string | null };
 type HistoryCtx = { el: HTMLElement; tab: () => Tab; pid: () => string; input: { focus(): void }; blank: () => boolean; openBeside: (s: Earlier) => unknown; restart: (resume: string | null) => Promise<void>; retitle: (title: string) => void };

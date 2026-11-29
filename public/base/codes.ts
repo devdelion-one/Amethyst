@@ -1,4 +1,4 @@
-export type Crystal = { code: string; name: string; color: string };
+type Crystal = { code: string; name: string; color: string };
 
 const CRYSTALS = [
   ['ame', 'amethyst', '#a77bff'], ['cit', 'citrine', '#e8b54a'], ['eme', 'emerald', '#3fc48a'], ['sap', 'sapphire', '#5b8cff'],

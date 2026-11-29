@@ -15,7 +15,7 @@ import { plural } from '../base/words.ts';
 
 type Lib = Awaited<ReturnType<typeof codeLib>>;
 type Block = { key: string; path: string; el: HTMLElement; view: EditorView | null; mtime: number; text: string; base: string; ro: boolean; turn?: number; open: boolean; merge: any };
-type Opts = { docked: boolean; dock: () => void; close?: () => void };
+type Opts = { docked: boolean; dock: () => void };
 
 const OWN = !!window.amethyst?.desktop;
 const RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((z) => `<i data-rs="${z}"></i>`).join('');
@@ -75,7 +75,7 @@ export function reviewView(chat: string, o: Opts) {
       b.text = b.view.state.doc.toString();
       noteReject(chat, b.path, back ? `from line ${line}, back to:\n${back}` : `the lines you added at line ${line} are gone again`);
     } catch (e: any) {
-      tell(btn, { title: 'Nothing was rejected', line: e.status === 409 ? e.message : e.message || 'it could not be saved', ms: 4500 });
+      tell(btn, { title: 'Nothing was rejected', line: e.message || 'it could not be saved', ms: 4500 });
       refill(b);
     }
   }
@@ -437,7 +437,7 @@ function shell(chat: string) {
   el.setAttribute('aria-label', 'Review');
   el.innerHTML = `<div class="fw-head"><span class="qt-name"><span class="rv-gem">±</span><span class="nm">Review</span><span class="rv-of dim"></span></span><span class="szs"></span><button class="x" data-rv-close aria-label="close" title="Close&#10;The review stays; ± in the chat's header opens it again.">${ICONS.wx}</button></div><div class="qt-body"></div>${RS}`;
   ($('#app') || document.body).append(el);
-  const v = reviewView(chat, { docked: false, dock: () => dock(chat), close: () => close(chat) });
+  const v = reviewView(chat, { docked: false, dock: () => dock(chat) });
   el.querySelector('.qt-body')!.append(v.el);
   const s: Shell = { el, v, fr: null };
   el.querySelector('[data-rv-close]')!.addEventListener('click', () => close(chat));

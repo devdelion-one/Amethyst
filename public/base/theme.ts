@@ -10,7 +10,7 @@ export const COLORS = [
   { name: 'white', hex: '#d9e0d3' },
 ];
 
-export interface Theme {
+interface Theme {
   label: string;
   light?: boolean;
   ui: { bg: string; text: string; strong: string; dim: string; line: string; accent: string };
@@ -231,7 +231,7 @@ export function setSolid(name: string): string {
 export const CODE_SIZES = [12, 13, 14, 16];
 export const CHAT_SIZES = [70, 80, 90, 100, 110, 120, 130, 140, 150, 160];
 export const BRIGHTS = [70, 75, 80, 85, 90, 95, 100];
-export interface Look {
+interface Look {
   size: number;
   chat: number;
   bright: number;

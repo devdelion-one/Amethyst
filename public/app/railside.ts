@@ -5,7 +5,7 @@ import { $, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { dashSpot, dragging } from './slots.ts';
 
-export type Edge = 'left' | 'right';
+type Edge = 'left' | 'right';
 export const railRight = () => !!pref('rail:right');
 const ICON_OF: Record<string, string> = { tree: 'btn:index', git: 'btn:git', github: 'btn:github', setup: 'btn:setup' };
 const ticked = (): Edge | '' => {

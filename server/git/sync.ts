@@ -232,4 +232,4 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, push, pull, markers, sha, count, submodules, plural };
+export { ROUTES, push, markers, submodules, plural };

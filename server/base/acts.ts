@@ -1,4 +1,4 @@
-export type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
+type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
 
 export interface Arg {
   name: string;

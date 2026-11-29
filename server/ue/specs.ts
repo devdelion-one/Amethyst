@@ -202,4 +202,4 @@ async function specDocs(engine: string): Promise<Docs> {
   return docs;
 }
 
-export { specs, specDocs, readDocs, MACROS };
+export { specs, specDocs };

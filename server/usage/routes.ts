@@ -10,7 +10,7 @@ import type { Routes } from '../../public/base/types.ts';
 import type { Reader } from './logs.ts';
 import type { Sums } from './prices.ts';
 
-export interface Init {
+interface Init {
   dataDir: string;
   projectsOf: (dir: string) => string[];
   worktreesDir: () => string;
@@ -69,7 +69,7 @@ const slotOf = (starts: number[], at: number) => {
   return lo;
 };
 
-export async function dashboard(projects: string[], range: number, now = new Date()) {
+async function dashboard(projects: string[], range: number, now = new Date()) {
   if (!opts || !logs) throw new HttpError(500, 'usage is not started');
   const starts = bucketStarts(range, now), end = now.getTime();
   const [match, commits] = await Promise.all([matcher(projects, opts.worktreesDir()), commitsOf(projects, range + 1)]);
@@ -115,7 +115,7 @@ export async function dashboard(projects: string[], range: number, now = new Dat
   };
 }
 
-export async function answer(projects: string[], range: number) {
+async function answer(projects: string[], range: number) {
   if (!logs) throw new HttpError(500, 'usage is not started');
   if (!logs.ready()) {
     logs.refresh();

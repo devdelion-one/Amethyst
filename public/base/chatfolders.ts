@@ -19,7 +19,7 @@ type Sort = { on: () => boolean; put: (a: Agent, ref: string, after: boolean) =>
 type HostOpts = { list: string; attr: string; agentOf: (id: string) => Agent | null | undefined; repaint: () => void; on?: boolean; sort?: Sort };
 type Block = { key: string; st: string; els: HTMLElement[]; top: number; bottom: number; dock?: boolean };
 
-export const FOLDER_ICONS: [string, string, () => string][] = [
+const FOLDER_ICONS: [string, string, () => string][] = [
   ['folder', 'folder', () => icon('folder')],
   ['bug', 'bugs', () => ICONS.bug],
   ['agents', 'agents', () => gem('ai')],
@@ -29,8 +29,8 @@ export const FOLDER_ICONS: [string, string, () => string][] = [
   ['files', 'files', () => ICONS.explorer],
 ];
 const iconEntry = (k: string) => FOLDER_ICONS.find(([id]) => id === k) || FOLDER_ICONS[0];
-export const folderIcon = (k: string) => iconEntry(k)[2]();
-export const tone = (hex: string) => {
+const folderIcon = (k: string) => iconEntry(k)[2]();
+const tone = (hex: string) => {
   const c = COLORS.find((x) => x.hex.toLowerCase() === String(hex).toLowerCase());
   return c ? `var(--c-${c.name})` : hex;
 };
@@ -69,13 +69,13 @@ export function boxHtml(list: string, f: ChatFolder, kids: { a: Agent }[]) {
 const draftHtml = () => `<div class="cf-box cf-new" data-cf=""><div class="dk-cb cf-h" role="button" aria-expanded="true"><i class="cf-fi">${folderIcon('folder')}</i><i class="cf-chev">${icon('chev')}</i>${nameBox(edit!.start)}</div><div class="cf-in"></div></div>`;
 const unit = (key: string, html: string): Row => ({ key, html, cmp: html, shape: '', text: '', at: 0, a: null });
 
-export function folderRows(list: string, a: Agent) {
+function folderRows(list: string, a: Agent) {
   const now = folderOf(list, a)?.id;
   const rows = folders(list).map((f) => `<button class="mi${f.id === now ? ' on' : ''}" data-cfto="${esc(f.id)}""><i class="tb-ic cf-mi" style="color:${icTone(f)}">${folderIcon(f.icon)}</i><span class="mi-n">${esc(f.name)}</span>${f.id === now ? '<span class="d">in it</span>' : ''}</button>`).join('');
   const out = now ? `<button class="mi" data-cfout>${icon('close')}<span class="mi-n">out of the folder</span></button>` : '';
   return `${rows}${out}${rows || out ? '<div class="sep"></div>' : ''}<button class="mi" data-cfnew>${ICONS.newFolder}<span class="mi-n">new folder…</span></button>`;
 }
-export function folderPick(list: string, a: Agent, b: HTMLElement) {
+function folderPick(list: string, a: Agent, b: HTMLElement) {
   const d = b.dataset;
   if (d.cfto) return fileChat(list, a, d.cfto), true;
   if ('cfout' in d) return fileChat(list, a, null), true;

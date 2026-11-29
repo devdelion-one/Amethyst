@@ -58,22 +58,6 @@ const ICONS: ((g: Ctx) => unknown)[] = [
   (g: Ctx) => stroke(g, 20, [[CX - 52, 74], [CX - 104, 128], [CX - 52, 182]], [[CX + 52, 74], [CX + 104, 128], [CX + 52, 182]], [[CX + 20, 58], [CX - 20, 198]]),
 ];
 
-export const UNIT = { W, H, PITCH, SIZE, X0 };
-export { stroke, spark, mix };
-export type { Ctx };
-
-export function sample(paint: (g: Ctx) => unknown, n: number, shift = 0) {
-  const paper = Object.assign(document.createElement('canvas'), { width: W, height: W }), g = paper.getContext('2d', { willReadFrequently: true })!, on: number[][] = [];
-  g.translate(-shift, 0);
-  g.fillStyle = g.strokeStyle = '#fff';
-  g.lineWidth = 12;
-  g.lineCap = g.lineJoin = 'round';
-  paint(g);
-  const data = g.getImageData(0, 0, W, W).data;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (data[4 * (Math.floor(((j + 0.5) * W) / n) * W + Math.floor(((i + 0.5) * W) / n)) + 3] > 128) on.push([i, j]);
-  return on;
-}
-
 export function crystalPixels(palette = 'purple') {
   let seed = 20261113;
   const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

@@ -101,7 +101,7 @@ async function grokFound(add: (p: string, agent: string, last: number) => void) 
 
 const isWorktree = (p: string) => fs.promises.stat(path.join(p, '.git')).then((s) => s.isFile(), () => false);
 
-export async function found() {
+async function found() {
   const all = new Map<string, Found>();
   const add = (p: string, agent: string, last: number) => {
     if (!path.isAbsolute(p) || network(p)) return;

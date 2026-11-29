@@ -1,8 +1,8 @@
 type Ev = Record<string, any>;
 export type Use = { used: number; base: number };
 
-export const SHRINK_MIN = 50000;
-export const SHRINK_WARM = 3600e3;
+const SHRINK_MIN = 50000;
+const SHRINK_WARM = 3600e3;
 
 export function chatUse(events: Ev[]): Use | null {
   let used: number | null = null, base: number | null = null;
@@ -18,7 +18,7 @@ export function chatUse(events: Ev[]): Use | null {
   return used == null || base == null ? null : { used, base };
 }
 
-export function lastStart(events: Ev[]): number {
+function lastStart(events: Ev[]): number {
   let ended: number | null = null;
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];

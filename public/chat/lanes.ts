@@ -35,7 +35,7 @@ type LanesCtx = {
   onShut: (fn: () => void) => void;
 };
 
-export const subsChat = () => pref('subagents:on') && pref('subagents:chat');
+const subsChat = () => pref('subagents:on') && pref('subagents:chat');
 const openTip = () => (pref('subagents:open') === 'win' ? "Subagent\nClick to open its chat in this chat's Agent activity window.\n\nRight-click to open it here, in the chat, from now on." : 'Subagent\nClick to open its chat here.\n\nRight-click to open it in a window of its own from now on.');
 
 export function createLanes({ el, bar, form, log, flow, st, line, timeline, tools, toolRow, fits, state, busy, ended, working, subs, runs, chat, openSub, onShut }: LanesCtx) {

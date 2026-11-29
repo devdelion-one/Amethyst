@@ -3,8 +3,8 @@ import { configDir } from '../base/agentdirs.ts';
 import { items } from '../base/accounts.ts';
 import type { Account } from '../base/accounts.ts';
 
-export type MemoryKind = 'global' | 'global-rule' | 'project' | 'project-local' | 'project-rule' | 'folder' | 'auto' | 'other';
-export type MemoryFile = { path: string; tokens: number; kind: MemoryKind; name?: string; real: string; shared: boolean };
+type MemoryKind = 'global' | 'global-rule' | 'project' | 'project-local' | 'project-rule' | 'folder' | 'auto' | 'other';
+type MemoryFile = { path: string; tokens: number; kind: MemoryKind; name?: string; real: string; shared: boolean };
 
 const norm = (p: string) => path.resolve(p).replace(/[\\/]+$/, '');
 const key = (p: string) => (process.platform === 'win32' ? norm(p).toLowerCase() : norm(p));

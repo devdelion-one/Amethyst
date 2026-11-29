@@ -51,7 +51,7 @@ const isClassDir = (r: string) => /^Source\/[^/]+/.test(r) || /^Plugins\/(?:.+\/
 const isModuleDir = (r: string) => r === 'Source' || /^Plugins\/(?:.+\/)?[^/]+\/Source$/.test(r);
 const pluginOfDir = (r: string) => /^Plugins\/(?:.+\/)?([^/]+)\/Source$/.exec(r)?.[1] || '';
 
-export function createKinds(dir: string): Kind[] {
+function createKinds(dir: string): Kind[] {
   if (!pref('ue:on') || !ready(true)) return [];
   const r = inProject(dir);
   if (r == null) return [];

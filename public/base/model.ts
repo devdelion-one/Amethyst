@@ -17,8 +17,7 @@ export const atWs = () => S.pid === '';
 export const levelKey = (wid = S.wid, pid = S.pid) => (!wid || wid === HOME ? pid : `${wid}:${pid}`);
 
 export const projectOf = (id: string): Project | undefined => S.projects.find((p) => p.id === id);
-export const isPj = (loc: unknown): boolean => typeof loc === 'string' && loc.startsWith('pj:');
-export const INBOX = 'inbox';
+const INBOX = 'inbox';
 export const inboxLoc = () => S.inbox?.loc ?? INBOX;
 export const pjColor = (p: { color?: string | null } | null | undefined): string => (p?.color ? col(p.color) : mix(col(DEFAULT.project), theme().bg, 0.25));
 export const wsColor = (w: (Partial<Workspace> & { color?: string | null }) | null | undefined): string => (w?.color ? col(w.color) : 'var(--accent)');
@@ -166,8 +165,6 @@ export const S: State = {
 
   open: null,
   boardWide: false,
-  saving: Promise.resolve(),
-  saveTimer: 0,
 
   pages: null,
 
@@ -323,7 +320,7 @@ function noteOf(f: FileInfo, dir = parentOf(f.path)): Note {
 }
 
 
-export function build(d: Tree) {
+function build(d: Tree) {
   S.data = d;
   S.thoughts.clear();
   S.dirs.clear();
@@ -407,8 +404,6 @@ export function soloOf(loc: string): string | null {
   while (S.dirs.get(c.parent as string)?.parent != null) c = S.dirs.get(c.parent as string)!;
   return c.loc;
 }
-
-export const nameOf = (c: Folder): string => (c.kind === 'inbox' || c === S.inbox ? NAME.inbox : c.parent ? NAME.subfolder : NAME.folder);
 export const tintOf = (d: Folder): string => (d.path ? col((d.meta?.color as string) || DEFAULT[d.kind]) : pjColor(projectOf(S.pid)));
 export const dirGem = (d: { path: string; kind: string }): string => gem(d.path ? d.kind : 'project');
 export const inboxTint = () => col(DEFAULT.inbox);

@@ -102,7 +102,6 @@ function agentsSoon() {
 }
 const handTip = (to: string, open: boolean) => (open ? `With the chat so far\nClick to fold what ${agentName(to)} was given.` : `With the chat so far\n${agentName(to)} got the chat so far with this message. Click to see what it was given.`);
 const nameOf = (tab: Tab) => agentName(chatProgram(tab.type));
-const NAME = nameOf;
 const agentOf = (tab: Tab) => chatProgram(tab.type);
 
 const flat = (opts: any[] | undefined) => (opts || []).flatMap((o) => (Array.isArray(o.options) ? o.options : [o]));
@@ -199,7 +198,7 @@ function signTip(line: string) {
 }
 
 function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = null, openBeside, box = null, openSub = null }: ChatOpts) {
-  let name = NAME(tab);
+  let name = nameOf(tab);
   let named = !!tab.title, own = false;
   let starter = box, seed = box?.seed || null, ready = false;
   const waits: { ok: () => void; no: (e: Error) => void }[] = [], agentReady = () => (ready ? Promise.resolve() : new Promise<void>((ok, no) => waits.push({ ok, no })));
@@ -1265,7 +1264,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   const AGENT_IDS = ['claude', 'codex', 'antigravity', 'cursor', 'copilot', 'grok'];
   let swapping = false;
   function paintAgent() {
-    name = NAME(tab);
+    name = nameOf(tab);
     $('.ch-name span').textContent = name;
     el.querySelectorAll<HTMLElement>('[data-ch="signin"]').forEach((b) => (b.hidden = tab.type === 'codex'));
     const si = bar.querySelector<HTMLElement>('[data-ch="signin"]');

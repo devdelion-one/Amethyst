@@ -1,4 +1,4 @@
-export type Kind = 'code' | 'board' | 'file';
+type Kind = 'code' | 'board' | 'file';
 
 export interface FileMeta {
   seen?: number;
@@ -203,8 +203,6 @@ export interface State {
 
   open: OpenFile | null;
   boardWide: boolean;
-  saving: Promise<unknown>;
-  saveTimer: number;
 
   pages: FloatTabs | null;
 
@@ -256,8 +254,8 @@ export type ChatReview = { path: string | null; at: number };
 
 export type ChatModes = { currentModeId?: string; availableModes: { id: string; name: string; description?: string }[] };
 export type ChatConfig = { id: string; name: string; category?: string; description?: string; type: string; currentValue: unknown; options?: any[] };
-export type ChatImage = { path: string; [k: string]: unknown };
-export type AgentContent = { type: 'text'; text: string } | { type: 'image'; data?: string; mimeType?: string } | { type: 'resource' | 'resource_link'; [k: string]: unknown };
+type ChatImage = { path: string; [k: string]: unknown };
+type AgentContent = { type: 'text'; text: string } | { type: 'image'; data?: string; mimeType?: string } | { type: 'resource' | 'resource_link'; [k: string]: unknown };
 export type ChatWorktree = { path: string; cwd: string; root?: string; branch: string; base: string; from?: string; gone?: boolean; copied?: string[]; left?: number; carried?: number };
 export type Artifact = { path: string; name: string; summary: string; requestFeedback: boolean; kind: 'doc' | 'image' };
 type UpdateBase = { messageId?: string; toolCallId?: string; status?: string; _meta?: Record<string, any> };
@@ -301,14 +299,14 @@ export type ChatEvent = At &
 export type RouteHandler = (body: any, query?: URLSearchParams, extra?: any, pid?: string, root?: any, am?: number, gone?: AbortSignal) => unknown;
 export type Routes = Record<string, RouteHandler>;
 
-export interface Box {
+interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface DiffNote {
+interface DiffNote {
   side: 'old' | 'new';
   line: number;
   html: string;
@@ -318,7 +316,7 @@ export interface DiffNotes {
   write?: (side: 'old' | 'new', line: number, text: string) => Promise<string | null>;
   hint?: string;
 }
-export type PartState = boolean | 'part' | null;
+type PartState = boolean | 'part' | null;
 export interface DiffParts {
   list: PartState[];
   runs: number[];
@@ -381,7 +379,7 @@ export interface LicenseNow {
   site: string;
 }
 
-export interface LicenseBridge {
+interface LicenseBridge {
   state(): Promise<LicenseNow>;
   onState(fn: (s: LicenseNow) => void): void;
   accept(version: string): Promise<LicenseNow>;
@@ -429,9 +427,9 @@ interface DesktopBridge {
   onQuickPop(fn: (kinds: string[]) => void): void;
   onQtermClaim?(fn: (d: { kind: string; wid: string; pid: string; am: number }) => void): void;
   minimizeWindow(): Promise<any>;
-  claimSpare(of: string, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Box | null }): Promise<any>;
+  claimSpare(opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Box | null }): Promise<any>;
   atProject(wid: string, pid: string): Promise<any>;
-  windowAlive(of: string, n: number): Promise<any>;
+  windowAlive(n: number): Promise<any>;
   quickOf?(): Promise<number>;
   soloFront?(kind: string): Promise<number>;
   showWindow(kind?: string, focus?: boolean): Promise<any>;

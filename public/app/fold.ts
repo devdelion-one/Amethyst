@@ -40,7 +40,6 @@ const HEAD: Record<string, [string, (icon: (name: string) => string) => string]>
   'deck:more': ['more ⋯', (icon) => icon('more')],
 };
 export const headKeys = (order: string[]) => order.filter((k) => HEAD[k]);
-export const headName = (k: string) => HEAD[k]?.[0] || k;
 export const headIcon = (k: string, icon: (name: string) => string) => HEAD[k]?.[1](icon) || '';
 export const foldOrder = () => {
   const mine = pref('deck:foldOrder').filter((k: string) => SEL[k]);

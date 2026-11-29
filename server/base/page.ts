@@ -12,7 +12,7 @@ const ENTRY = '/app/main.ts';
 const PAGE_ENTRY: Record<string, string> = { '/app.html': '/app/main.ts', '/qterm.html': '/terminal/qtermpage.ts' };
 const isPackaged = () => process.env.AMETHYST_PACKAGED === '1';
 
-export const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.ico': 'image/x-icon' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.ico': 'image/x-icon' };
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.svg']);
 export class Raw {
   body: Uint8Array;
@@ -65,7 +65,7 @@ async function importsOf(url: string) {
   return { s, list };
 }
 
-export async function modules(entry = ENTRY) {
+async function modules(entry = ENTRY) {
   const seen = new Map<string, Stat>(), todo = [entry];
   while (todo.length) {
     const url = todo.pop()!;

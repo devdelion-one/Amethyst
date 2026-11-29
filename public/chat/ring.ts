@@ -47,7 +47,7 @@ buttonMenu('.ch-usage', {
 });
 
 const COMPACT = '<details><summary class="row"><span class="v"></span><span class="o"></span><span class="m"></span></summary><div class="more"></div></details>';
-export function compactWords(st: string | null | undefined, before = 0, after = 0) {
+function compactWords(st: string | null | undefined, before = 0, after = 0) {
   const run = !st || st === 'in_progress', done = st === 'completed';
   return {
     cls: `st compact${run ? ' s-run' : st === 'failed' ? ' s-fail' : ''}`,
@@ -60,7 +60,7 @@ export function compactHtml(st: string, before: number, after: number) {
   const w = compactWords(st, before, after);
   return `<div class="${w.cls}">${COMPACT.replace('<span class="v"></span>', `<span class="v">${esc(w.v)}</span>`).replace('<span class="o"></span>', `<span class="o">${esc(w.o)}</span>`).replace('<span class="m"></span>', `<span class="m">${w.m}</span>`)}</div>`;
 }
-export const noticeInner = (sev: string, title: string, desc?: string) => `<div class="row"><span class="sev">${sev === 'info' ? 'notice' : sev}</span><span class="v">${esc(title)}</span>${desc ? `<span class="d">${esc(desc)}</span>` : ''}</div>`;
+const noticeInner = (sev: string, title: string, desc?: string) => `<div class="row"><span class="sev">${sev === 'info' ? 'notice' : sev}</span><span class="v">${esc(title)}</span>${desc ? `<span class="d">${esc(desc)}</span>` : ''}</div>`;
 export const noticeHtml = (sev: string, title: string) => `<div class="st ch-notice n-${sev}">${noticeInner(sev, title)}</div>`;
 export const usageInner = (text = '') => `<i class="ch-ring"></i><span class="ch-num">${esc(text)}</span>`;
 export function createRing({ u0, recent, st, line, timeline, busy, partOff, onShut, chat, agent }: RingCtx) {

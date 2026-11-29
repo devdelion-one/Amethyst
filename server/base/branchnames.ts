@@ -117,5 +117,4 @@ async function setNames(dir: string, body: Record<string, unknown>) {
   return shown(dir);
 }
 
-export { DEFAULTS, KINDS, LABEL, cleanBranchNames, nameFor, setNames, setStore, shown, slug, chatSlug };
-export type { Kind, Names };
+export { nameFor, setNames, setStore, shown, chatSlug };

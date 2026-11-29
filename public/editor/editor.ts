@@ -185,19 +185,21 @@ export function closeEditorNow() {
 
 const labelOf = (o: OpenFile) => (o.scratch ? (isText(o) ? 'the scratch pad' : 'the sketch board') : effTitle(o) || 'a new board');
 
+let saving: Promise<unknown> = Promise.resolve(), saveTimer = 0;
+
 function scheduleSave() {
-  clearTimeout(S.saveTimer);
+  clearTimeout(saveTimer);
   if (S.open) unsaved(S.open, labelOf(S.open));
   page.keepTab(S.open?.tab as string | undefined);
-  S.saveTimer = setTimeout(flushNow, 600);
+  saveTimer = setTimeout(flushNow, 600);
 }
 
 export function flushNow() {
-  clearTimeout(S.saveTimer);
+  clearTimeout(saveTimer);
   return flushOf(S.open);
 }
 const flushOf = (o: OpenFile | null): Promise<unknown> => queue(() => flush(o));
-const queue = (fn: () => unknown) => (S.saving = S.saving.then(fn));
+const queue = (fn: () => unknown) => (saving = saving.then(fn));
 
 const DIRTY = ['dirtyContent', 'dirtyTitle'];
 async function flush(o: OpenFile | null) {
@@ -312,8 +314,10 @@ async function write(o: OpenFile) {
 const pad = createPad($('#ed-pad'), {
   onChange() {
     const o = S.open, was = o?.content;
-    if (!o?.scratch || isText(o) || pad.serialize() === was) return;
-    o.content = pad.serialize();
+    if (!o?.scratch || isText(o)) return;
+    const now = pad.serialize();
+    if (now === was) return;
+    o.content = now;
     o.dirtyContent = true;
     scheduleSave();
     tell();

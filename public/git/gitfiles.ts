@@ -221,7 +221,7 @@ function ignoreRows(f: GitFile) {
   );
 }
 function rowMenu(f: GitFile, x: number, y: number) {
-  const busy = !!G.busy, state = G.info.state, lock = G.info.locks && !f.dir && !f.fresh && !f.lock;
+  const busy = !!G.busy, state = G.info.state, lock = G.info.locks && !f.dir && !f.fresh && !f.lock, ignores = ignoreRows(f);
   const rows =
     (f.sub
       ? mi('open', 'open this repository', 'its changes and branches, here')
@@ -230,7 +230,7 @@ function rowMenu(f: GitFile, x: number, y: number) {
         (f.x === 'D' || f.dir ? '' : mi('file', 'open the file')) +
         mi('copy', 'copy path') +
         (lock ? (f.mine ? mi('unlock', 'unlock', 'others can push it again', busy) : mi('lock', 'lock', 'only you can push it', busy)) : '') +
-        (ignoreRows(f) ? `<div class="sep"></div>` + ignoreRows(f) : '') +
+        (ignores ? `<div class="sep"></div>` + ignores : '') +
         (f.x === 'C' ? '' : `<div class="sep"></div>` + mi('discard', 'discard changes…', state ? `not during a ${state}` : f.fresh ? `the new ${f.dir ? 'folder' : 'file'} goes to the archive` : 'Discard changes\nThe file goes back to the last commit.', busy || !!state)));
   const html = menuHead(gem(f.dir || f.sub ? 'folder' : 'file'), nameOf(f.path)) + bands({ actions: rows });
   popMenu(x, y, html, (el: HTMLElement) => {
