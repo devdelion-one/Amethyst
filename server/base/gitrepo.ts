@@ -17,13 +17,13 @@ export const needsRepo =
     return root;
   };
 
-export function pickedRoutes(parts: Routes, chatRoot: ChatRoot, whole: Set<string> = new Set()): Routes {
+export function pickedRoutes(parts: Routes, chatRoot: ChatRoot, whole: Set<string> = new Set(), hooked: Map<string, string> = new Map()): Routes {
   const picked =
     (key: string, handler: RouteHandler): RouteHandler =>
     async (body, q, root, ...rest) => {
       const at = root || chatRoot({ by: body?.by ?? q?.get('by'), key: body?.key ?? q?.get('key') });
       const dir = at && !whole.has(key) ? repoDir(at, body?.repo ?? q?.get('repo')) : at;
-      await hooksOk(key, body, dir);
+      await hooksOk(hooked.get(key) || '', body, dir);
       return handler(body, q, dir, ...rest);
     };
   return Object.fromEntries(Object.entries(parts).map(([key, handler]) => [key, picked(key, handler)]));

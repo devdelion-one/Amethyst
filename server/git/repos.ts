@@ -1,13 +1,11 @@
-import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import type { Routes } from '../../public/base/types.ts';
-import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import os from 'os';
 import { git, gitLong, must, placeOf, forgetPlace } from '../base/gitcli.ts';
 import { hasGit, repoDir } from '../base/gitdiff.ts';
-import { gh, ghState, ghForget } from '../base/ghcli.ts';
+import { gh, ghState } from '../base/ghcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { remoteOf, remotes, said } from '../base/gitrepo.ts';
 import { hands, inRepo, but, relArg, leaveOut, status, repoStatus, forget, forgetLocks, done, lfsOf } from './status.ts';
@@ -51,17 +49,6 @@ async function withWho(cwd: string, st: any) {
   for (const c of who) for (const p of c.files) by.set(p, [...(by.get(p) || []), c.id]);
   const under = (f: any) => (f.dir ? who.filter((c) => c.files.some((p) => p.startsWith(f.path))).map((c) => c.id) : by.get(f.path));
   return { ...st, chats: who.map(({ id, title, working }) => ({ id, title, working })), files: st.files.map((f: any) => (under(f)?.length ? { ...f, by: under(f) } : f)) };
-}
-
-function openTerminal(title: string, cmd: string) {
-  try {
-    if (WIN) spawn('cmd.exe', ['/c', `start "${title}" cmd /k ${cmd}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
-    else if (process.platform === 'darwin') spawn('osascript', ['-e', `tell application "Terminal" to do script "${cmd}"`], { detached: true, stdio: 'ignore' }).unref();
-    else spawn('x-terminal-emulator', ['-e', cmd], { detached: true, stdio: 'ignore' }).unref();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const ROUTES: Routes = {
@@ -206,17 +193,6 @@ const ROUTES: Routes = {
     if (root) forget(root);
     return said(`commits are signed ${n} <${e}>${everywhere === false ? ' in this repository' : ''}`);
   },
-  'GET /api/gh/repos': async () => {
-    const state = await ghState();
-    if (state !== 'in') throw new HttpError(state === 'none' ? 424 : state === 'offline' ? 503 : 401, state === 'none' ? 'Your GitHub repositories are listed through the GitHub CLI: cli.github.com' : state === 'offline' ? "Can't reach GitHub right now." : 'Sign in to GitHub first.');
-    const r = await gh(process.cwd(), ['api', 'user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member', '--jq', '.[] | [.full_name, .private, .updated_at, (.description // "")] | @tsv'], { timeout: 30e3 });
-    must(r, 'gh');
-    const list = r.out.split(/\r?\n/).filter(Boolean).map((l) => {
-      const [name, priv, at, desc] = l.split('\t');
-      return { name, private: priv === 'true', at: Date.parse(at) || 0, desc };
-    });
-    return { list, text: list.map((x) => `${x.name}${x.private ? ' (private)' : ''}`).join('\n') || 'no repositories' };
-  },
   'POST /api/git/clone': async (body, _q, _at, pid) => {
     const { url, into, name, add, cwd: from, by, key } = body;
     let u = String(url ?? '').trim();
@@ -265,12 +241,6 @@ const ROUTES: Routes = {
     if (what === 'add') await git(cwd, ['fetch', '--quiet', n], { timeout: 120e3, quiet: true });
     forget(cwd);
     return said(what === 'remove' ? `removed the remote ${n}` : what === 'set' ? `${n} points to ${remoteOf(n, u).label}` : `added ${n} (${remoteOf(n, u).label}) and fetched it`);
-  },
-  'POST /api/git/login': async () => {
-    if ((await ghState()) === 'none') throw new HttpError(424, 'Signing in here needs the GitHub CLI: cli.github.com');
-    ghForget();
-    const cmd = 'gh auth login --web --git-protocol https --hostname github.com';
-    return { cmd, opened: openTerminal('Sign in to GitHub', cmd) };
   },
 };
 

@@ -39,26 +39,7 @@ async function hooksIn(cwd: string): Promise<string[]> {
   return [...new Set(out)].sort();
 }
 
-const DOING: Record<string, string> = {
-  '/api/git/commit': 'a commit',
-  '/api/git/fetch': 'a fetch',
-  '/api/git/pull': 'a pull',
-  '/api/git/push': 'a push',
-  '/api/git/sync': 'a sync',
-  '/api/git/branch': 'a branch change',
-  '/api/git/abort': 'an abort',
-  '/api/git/skip': 'a skip',
-  '/api/git/continue': 'a continue',
-  '/api/git/tag': 'a tag',
-  '/api/gh/pr': 'a push for a pull request',
-  '/api/gh/pr/merge': 'a pull request merge',
-  '/api/gh/release': 'a release push',
-  '/api/gh/pr/checkout': 'a pull request checkout',
-  '/api/gh/issue/start': 'a branch for an issue',
-};
-
-export async function hooksOk(key: string, body: Record<string, unknown> | null | undefined, cwd: string | null) {
-  const doing = key.startsWith('POST ') ? DOING[key.slice(5)] : '';
+export async function hooksOk(doing: string, body: Record<string, unknown> | null | undefined, cwd: string | null) {
   if (!doing || !cwd || runs.free(body)) return;
   const hooks = await hooksIn(cwd);
   if (!hooks.length) return;
