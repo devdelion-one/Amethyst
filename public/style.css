@@ -2367,7 +2367,7 @@ button:is(.sw-ic, .sw-pj):hover { background: none; }
 #colormenu .pk-fly.left { left: auto; right: calc(100% + 10px); }
 :is(#colormenu, .hr-cm) .pk-grid { display: grid; grid-template-columns: repeat(6, 26px); gap: 6px; padding: 6px var(--s2) var(--s2); }
 :is(#colormenu, .hr-cm) .pk-grid > button { width: 26px; height: 26px; }
-#colormenu .pk-grid .sw-ic :is(.ic, .gem), #colormenu .pk-grid .sw-mk :is(.ic, .gem) { width: 15px; height: 15px; }
+:is(#colormenu, .hr-cm) .pk-grid .sw-ic :is(.ic, .gem), #colormenu .pk-grid .sw-mk :is(.ic, .gem) { width: 15px; height: 15px; }
 #colormenu .pk-grid .sw-mk { background: none; }
 #colormenu .pk-grid .sw-mk.mk::before { left: 4px; top: 3px; scale: .75; }
 :is(#colormenu, .hr-cm) .pk-grid .sw-add { width: 26px; height: 26px; border-radius: var(--r-sm); }
