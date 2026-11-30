@@ -154,7 +154,7 @@ for (const loop of loops) problems.push(`public/ imports in a loop: ${loop}`);
 
 const OWNERS = {
   'levels.ts': ['wid', 'pid', 'wsEditor', 'switching', 'ws', 'projects'],
-  'load.ts': ['workspaces', 'wsNewSuggest', 'wsSuggest', 'data', 'roots', 'inbox', 'thoughts', 'dirs', 'cut', 'hidden'],
+  'load.ts': ['workspaces', 'wsNewSuggest', 'wsSuggest', 'data', 'roots', 'thoughts', 'dirs', 'cut', 'hidden'],
   'actions.ts': ['pins', 'marks', 'ctx', 'solo'],
   'side.ts': ['side', 'sideView'],
   'treesel.ts': ['collapsed', 'expanded', 'picked', 'marked'],

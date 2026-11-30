@@ -5,7 +5,7 @@ import { dragKeys } from './treesel.ts';
 import { pickStyle, styleRows } from './filestyle.ts';
 import { pref } from '../base/prefs.ts';
 import { bound, show } from '../base/binds.ts';
-import { api, gemOf, inboxLoc, isPinned, edShown, mode, pageUrl, S } from '../base/model.ts';
+import { api, gemOf, isPinned, edShown, mode, pageUrl, S } from '../base/model.ts';
 import { attachToChat } from './modes.ts';
 import { sortOf } from '../base/files.ts';
 import { copyPath } from './tree.ts';
@@ -13,7 +13,7 @@ import { newFile, newInTab } from './newfile.ts';
 import { showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { floatMake } from './float.ts';
-import { gem, NAME } from '../base/kinds.ts';
+import { gem } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
 import { hereOf, openFile } from './open.ts';
 import { createRows } from '../ue/create.ts';
@@ -45,7 +45,7 @@ const file = (x: Target) => x.kind === 'file';
 const folder = (x: Target) => x.kind === 'folder';
 const isPage = (x: Target) => file(x) && !!pageUrl(x.path) && sortOf(x.path) === 'page';
 const pinOf = (x: Target): Pin => ({ kind: 'file', path: x.path });
-const styled = (x: Target) => dragKeys(x.path).flatMap((k) => (S.thoughts.has(k) ? [{ kind: 'file', path: k }] : S.dirs.get(k)?.kind === 'folder' && S.dirs.get(k) !== S.inbox ? [{ kind: 'dir', path: k }] : []));
+const styled = (x: Target) => dragKeys(x.path).flatMap((k) => (S.thoughts.has(k) ? [{ kind: 'file', path: k }] : S.dirs.get(k)?.kind === 'folder' ? [{ kind: 'dir', path: k }] : []));
 
 const UE_KEY: Record<string, string> = { ueClass: 'ueNewClass', ueModule: 'ueNewModule', uePlugin: 'ueNewPlugin' };
 const PLACES: Record<string, [string, string, string]> = {
@@ -107,7 +107,6 @@ function targetOf(el: MenuTarget | null | undefined): Target | undefined {
     const t = S.thoughts.get(openPath);
     return t && { kind: 'file', path: t.path, dir: t.dir, name: t.name };
   }
-  if (el instanceof HTMLElement && 'inbox' in el.dataset) return { kind: 'inbox', path: inboxLoc(), dir: inboxLoc(), name: NAME.inbox };
   const dirKey = el instanceof HTMLElement ? (el.dataset.dir ?? '') : 'dir' in el ? el.dir : '';
   const c = S.dirs.get(dirKey);
   return c && { kind: c.path ? 'folder' : 'project', path: c.loc, dir: c.loc, name: c.name };
@@ -121,7 +120,7 @@ export function renameRow(el: HTMLElement) {
 
 function headOf(x: Target) {
   const th = file(x) ? S.thoughts.get(x.path) : null;
-  return th ? menuHead(gemOf(th), x.name, `color:${col(th.color)}`) : menuHead(gem(x.kind === 'inbox' ? 'inbox' : x.kind === 'project' ? 'project' : 'folder'), x.name);
+  return th ? menuHead(gemOf(th), x.name, `color:${col(th.color)}`) : menuHead(gem(x.kind === 'project' ? 'project' : 'folder'), x.name);
 }
 const seg = (v: string) => `<span class="as-v${text === (v === 'text') ? ' on' : ''}" role="radio" tabindex="0" aria-checked="${text === (v === 'text')}" data-as="${v}">${v}</span>`;
 const asRow = () => `<div class="as" role="radiogroup" aria-label="show as" title="Show as&#10;Page draws it in Amethyst's browser. Text shows its HTML, to edit.">${ICONS.page}<span>show as</span><span class="as-seg">${seg('page')}${seg('text')}</span></div>`;

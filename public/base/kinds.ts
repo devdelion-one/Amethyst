@@ -1,18 +1,17 @@
 import { onPref, pref } from './prefs.ts';
 
-export const NAME = { inbox: 'inbox', folder: 'folder', subfolder: 'subfolder' };
-export const NAMES = { inbox: 'inboxes', folder: 'folders', subfolder: 'subfolders' };
+export const NAME = { folder: 'folder', subfolder: 'subfolder' };
+export const NAMES = { folder: 'folders', subfolder: 'subfolders' };
 
-export const GLYPH: Record<string, string> = { inbox: '◎', folder: '⁂', project: '◉' };
+export const GLYPH: Record<string, string> = { folder: '⁂', project: '◉' };
 
-export const DEFAULT: Record<string, string> = { inbox: '#ff8f40', folder: '#59c2ff', project: '#d9e0d3', board: '#7fd962' };
+export const DEFAULT: Record<string, string> = { root: '#ff8f40', folder: '#59c2ff', project: '#d9e0d3', board: '#7fd962' };
 
 const RING = { d: 'M0 -1A1 1 0 1 1 0 1A1 1 0 1 1 0 -1ZM0 -.615A.615 .615 0 1 0 0 .615A.615 .615 0 1 0 0 -.615Z', a: 'M0 -.308L.308 0L0 .308L-.308 0Z' };
 export const GEMS: Record<string, { d: string; a: string }> = {
   board: { d: 'M-.615 -.769L.692 -.769L.385 .308L-.923 .308ZM-.385 -.308L.923 -.308L.615 .769L-.692 .769Z', a: 'M-.385 -.308L.56 -.308L.385 .308L-.56 .308Z' },
   file: { d: 'M-.6 -.9L.15 -.9L.7 -.35L.7 .9L-.6 .9Z', a: 'M.15 -.9L.7 -.35L.15 -.35Z' },
   core: RING,
-  inbox: RING,
   folder: { d: 'M-1 .846L-.538 -.231L-.077 .846ZM.077 .846L.538 -.231L1 .846ZM-.462 .846L0 -.846L.462 .846Z', a: 'M-.462 .846L-.312 .298L-.077 .846ZM.077 .846L.312 .298L.462 .846Z' },
   project: { d: 'M0 -1L.866 -.5L.866 .5L0 1L-.866 .5L-.866 -.5Z', a: 'M0 -1L.866 -.5L0 0Z' },
   scratch: { d: 'M.462 -.923L.923 -.462L-.308 .769L-.769 .308Z', a: 'M-.769 .308L-.308 .769L-.923 .923Z' },

@@ -30,7 +30,7 @@ import { addProject, moveExt, openFiles, showWsEditor, switchLevel, switchWorksp
 import { web } from '../minds/minds.ts';
 import { whenSaved as whenTextsSaved } from './textfile.ts';
 import { warmCode } from '../base/textbox.ts';
-import { floatOpen, inboxTab } from './float.ts';
+import { floatOpen } from './float.ts';
 import { levelKey, S, showPid } from '../base/model.ts';
 import { addAgent, chatFromText, chatPlaces, chatTo, openSettings, paintSwitch, sendChat, showAgent } from './modes.ts';
 import { pooled } from '../chat/chat.ts';
@@ -54,7 +54,7 @@ import { hereIs, POP, SOLO, WIN } from '../base/windows.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
-const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: showReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, inboxTab, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
+const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: showReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
 Object.assign(page, calls);
 
 let held = false;

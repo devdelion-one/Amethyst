@@ -44,7 +44,7 @@ const ueOn = () => !!pref('ue:on');
 const debugOn = () => ueOn() && !!pref('debug:on');
 const MODES = [['fn:editor', 'modeEditor'], ['fn:orch', 'modeOrch'], ['fn:term', 'modeTerm'], 'newLayout', 'newSetTerm', 'closeSet', 'projPrev', 'projNext'];
 const DECK = ['next', 'cellNext', 'cellPrev', 'newCell', 'benchKey', 'orchKey', 'windowKey', 'boxKey', 'modeKey', 'modelNextKey', 'modelPrevKey', 'micKey', 'railKey', 'quoteKey', 'noteKey', 'clearKey', 'find', 'newAgentKey', 'newChatN'];
-const WRITE = () => ['scratch', 'sketch', 'inboxKey', 'newForget', 'quickAgent', 'quickTerm', ...(PROG.pwsh ? ['quickPwsh'] : []), ...(ueOn() ? ['ueBuild', 'ueWindow', 'ueNewClass', 'ueNewModule', 'ueNewPlugin'] : [])];
+const WRITE = () => ['scratch', 'sketch', 'newForget', 'quickAgent', 'quickTerm', ...(PROG.pwsh ? ['quickPwsh'] : []), ...(ueOn() ? ['ueBuild', 'ueWindow', 'ueNewClass', 'ueNewModule', 'ueNewPlugin'] : [])];
 const TABS = ['split', 'closeTab', 'headerSwitch', 'reopen', 'refreshBrowser', 'tabN', 'tabPrev', 'tabNext', 'grpPrev', 'grpNext'];
 const MORE = ['up', 'files', 'commands', 'openFile', 'search', 'explorerKey', 'gitKey', 'pinsKey', 'bottomBarKey', 'dashKey', 'settings', 'newWindowKey', 'winEvery', 'undo', 'redo', 'archive', 'save', 'sheet', 'newWorkspace'];
 const DEBUG = ['debugGo', 'debugPause', 'debugStop', 'debugOver', 'debugInto', 'debugOut', 'debugRunTo', 'debugGoto', 'debugColumn', 'debugBp', 'debugBpOff', 'debugBpCond'];
@@ -96,7 +96,7 @@ const BOXES: Box[] = [
   { id: 'kmodes', title: 'Modes', caption: 'Keys that switch between the editor, orchestration and terminals, and between projects. They work anywhere in Window 1.', rows: () => MODES.map(keyRow) },
   { id: 'kdeck', title: 'Agents and terminals', caption: 'Keys for chats and terminals in orchestration, agents, terminals and the editor.', rows: () => DECK.map(keyRow) },
   { id: 'kmodels', title: 'Model keys', caption: "Alt 1 to 5 set the model and effort of the chat you're in. Each agent has its own five.", rows: () => agentsOn().flatMap(([a]) => modelRows(a)) },
-  { id: 'kwrite', title: 'Write and quick', caption: 'Keys that open the scratch pad, the sketch board, the inbox and the quick windows from anywhere in a project.', rows: () => WRITE().map(keyRow) },
+  { id: 'kwrite', title: 'Write and quick', caption: 'Keys that open the scratch pad, the sketch board and the quick windows from anywhere in a project.', rows: () => WRITE().map(keyRow) },
   { id: 'ktabs', title: 'Tabs', caption: 'Keys for the tabs and tab groups in the editor.', rows: () => TABS.map(keyRow) },
   { id: 'kfixed', title: 'In the explorer, the agents list and the tab bars', caption: "Keys that work while the explorer, the agents list or a tab bar has the focus. They can't be changed.", rows: () => FIXED_KEYS.map(fixedRow) },
   { id: 'kmore', title: 'More', caption: 'Keys that work anywhere in the app.', rows: () => [...MORE.map(keyRow), fixedRow(ESC_KEY)] },

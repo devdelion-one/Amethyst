@@ -605,23 +605,23 @@ export const ROW_IC: Record<string, () => string> = {
   'chrow:off:attach': () => icon('image'), 'chrow:off:usage': () => ICONS.usageRing, 'chat:worktree': () => icon('branch'), 'chat:wtStrip': () => icon('branch'), 'chrow:off:mode': () => icon('default'), 'chat:mic': () => icon('mic'), 'chat:hint': () => ICONS.at, 'chat:shrinkRow': () => icon('shrink'),
   'tbar:off:split': () => ICONS.splitRow, 'tbar:off:gclose': () => ICONS.x,
   'act:off:explorer': () => ICONS.explorer, 'act:off:git': () => ICONS.git, 'act:off:github': () => ICONS.pr, 'act:off:agent setup': () => ICONS.setup, 'act:off:site': () => ICONS.site,
-  'drafts:off:scratch': () => gem('scratch'), 'drafts:off:sketch': () => gem('sketch'), 'drafts:off:inbox': () => gem('inbox'),
+  'drafts:off:scratch': () => gem('scratch'), 'drafts:off:sketch': () => gem('sketch'),
   'qterm:off:term': () => gem('term'), 'qterm:off:pwsh': () => gem('term') + '<b class="qk-tag">ps</b>', 'qterm:off:agent': () => gem('ai'), 'qterm:off:newchat': () => gem('ai') + '<b class="qk-tag">+</b>',
   'barend:off:more': () => ICONS.newAny, 'barend:off:pins': () => ICONS.pin, 'barend:off:win': () => ICONS.window,
   'modesHidden:editor': () => modeGem('editor'), 'modesHidden:orch': () => modeGem('orch'), 'modesHidden:term': () => modeGem('term'),
   'switch:wkOn': () => workGem(), edWork: () => modeGem('editor'),
   'deck:markShow': () => ICONS.mark1, 'deck:noteShow': () => ICONS.note,
   foldAll: () => ICONS.foldAll, winSize: () => ICONS.window, 'win:every': () => ICONS.pin,
-  'explorer:guides': () => ICONS.guides, inboxShortcut: () => gem('inbox'),
+  'explorer:guides': () => ICONS.guides,
   'wsx:off:new': () => ICONS.newFile, 'wsx:off:dir': () => ICONS.newFolder, 'wsx:off:fold': () => ICONS.foldAll, 'wsx:off:load': () => ICONS.reset,
   'setup:off:tag': () => ICONS.tag, 'setup:off:count': () => '<b class="tb-tx">3</b>', 'setup:off:account': () => ICONS.person, 'setup:off:add': () => '<b class="tb-tx">+</b>', 'setup:off:clear': () => ICONS.archive,
-  'inbox:off:new': () => ICONS.newFile, 'archive:off:show': () => ICONS.reveal, 'web:off:undo': () => ICONS.undo, 'web:off:reset': () => ICONS.defLayout, 'web:off:fit': () => ICONS.fit, 'web:off:home': () => ICONS.center, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
+  'archive:off:show': () => ICONS.reveal, 'web:off:undo': () => ICONS.undo, 'web:off:reset': () => ICONS.defLayout, 'web:off:fit': () => ICONS.fit, 'web:off:home': () => ICONS.center, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);
 const MENU_IC: Record<string, () => string> = {
   bar: () => ICONS.dock, chrow: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
   explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, clips: () => ICONS.clip, settings: () => ICONS.settings, hgbar: () => ICONS.bug, forget: () => ICONS.bang, wsx: () => ICONS.explorer,
-  orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), inbox: () => gem('inbox'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'), web: () => gem('core'),
+  orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'), web: () => gem('core'),
 };
 export const registerMenuIcon = (name: string, fn: () => string) => void (MENU_IC[name] = fn);
 export const menuIcon = (name: string): string => MENU_IC[name]?.() || '';

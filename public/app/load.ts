@@ -1,5 +1,5 @@
 import { MAX_PATHS } from '../base/files.ts';
-import { HOME, INBOX, S, api, atLaunch, atWs, colorOf, levelKey, projectOf, showPid } from '../base/model.ts';
+import { HOME, S, api, atLaunch, atWs, colorOf, levelKey, projectOf, showPid } from '../base/model.ts';
 import type { FileInfo, Folder, Note, Tree, TreeNode } from '../base/types.ts';
 import { byTitle, parentOf, quietly, showErr } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
@@ -150,7 +150,7 @@ function build(d: Tree) {
   S.thoughts.clear();
   S.dirs.clear();
   const box = (props: Partial<Folder> & Pick<Folder, 'kind' | 'path' | 'loc' | 'name'>): Folder => ({ thoughts: [], kids: [], parent: null, ...props });
-  const root = box({ kind: 'inbox', id: 'main', path: '', loc: '', name: (S.pid ? projectOf(S.pid)?.name : '') || 'workspace' });
+  const root = box({ kind: 'root', id: 'main', path: '', loc: '', name: (S.pid ? projectOf(S.pid)?.name : '') || 'workspace' });
   const dirMeta = (d.dirs ||= {});
   S.dirs.set('', root);
   const walk = (n: TreeNode, into: Folder) => {
@@ -163,14 +163,10 @@ function build(d: Tree) {
     }
   };
   walk(d.root, root);
-  const ib = S.pid ? root.kids.find((k) => k.name.toLowerCase() === INBOX) : null;
-  if (ib) root.kids.splice(root.kids.indexOf(ib), 1);
-  S.inbox = !S.pid ? null : ib || box({ kind: 'folder', path: INBOX, loc: INBOX, name: INBOX, parent: '', missing: true });
-  if (S.inbox?.missing) S.dirs.set(INBOX, S.inbox);
   S.cut = d.root.cut || 0;
   S.hidden = d.root.hidden || 0;
   const order = d.order || [];
-  const rank = (c: Folder) => (c.kind === 'inbox' ? -1 : order.includes(c.path) ? order.indexOf(c.path) : Infinity);
+  const rank = (c: Folder) => (c.kind === 'root' ? -1 : order.includes(c.path) ? order.indexOf(c.path) : Infinity);
   for (const c of S.dirs.values()) {
     c.thoughts.sort(byRank);
     c.kids.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));

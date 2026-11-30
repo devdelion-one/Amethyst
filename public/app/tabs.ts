@@ -3,7 +3,7 @@ import { projectRel } from '../base/textbox.ts';
 import { span, tag } from '../base/hitch.ts';
 import { agentsOn, agentWords, setOpen } from './treesel.ts';
 import { ask } from '../base/dialog.ts';
-import { api, atWs, dirLabel, fileColor, gemOf, inboxLoc, levelKey, mode as modeNow, pageUrl, S, styleMark, toEditor, edShown } from '../base/model.ts';
+import { api, atWs, dirLabel, fileColor, gemOf, levelKey, mode as modeNow, pageUrl, S, styleMark, toEditor, edShown } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn } from '../base/prefs.ts';
 import { col } from '../base/theme.ts';
@@ -74,7 +74,6 @@ export const TYPES: Record<string, TabKind> = {
   open: { label: 'open a file', gem: 'file', ws: true, what: 'any file on this PC, left where it is' },
   scratch: { label: 'scratch', gem: 'scratch', one: true, doc: true, what: 'one plain text that is always there' },
   sketch: { label: 'sketch', gem: 'sketch', one: true, doc: true, what: 'a board to paint on and drop images onto' },
-  inbox: { label: 'INBOX', gem: 'inbox', one: true, what: 'every file in the inbox' },
   list: { label: 'list', gem: 'folder', one: true, key: '2', what: 'everything, as boxes of rows' },
   archive: { label: 'archive', gem: 'archive', one: true, key: '4', what: 'archived things, to bring back' },
   ...Object.fromEntries(AGENTS.map((a): [string, TabKind] => [a.tab, { label: a.name, gem: 'ai', what: a.what }])),
@@ -473,7 +472,6 @@ export function targetGroup(beside = false) {
 }
 export function unfoldTo(path: string) {
   for (let p = parentOf(path); p; p = parentOf(p)) setOpen(p, true);
-  if (path.startsWith(inboxLoc() + '/')) setOpen('#inbox', true);
   setOpen('', true);
   page.renderTree();
 }

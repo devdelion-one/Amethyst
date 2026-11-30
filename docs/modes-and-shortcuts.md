@@ -27,7 +27,6 @@ Each quick tool opens in its own small window and works from any mode:
 - **Quick Terminal (`` Ctrl+` ``) / Quick PowerShell (`Ctrl+~`):** toggle a quick shell in the current project.
 - **Scratch Pad (`Alt+S`):** jot notes or prompts down immediately, then turn a note into a real file when ready.
 - **Sketch Board (`Alt+D`):** open a freehand drawing board tab or window.
-- **Inbox (`Alt+I`):** open your inbox folder to review captured files.
 - **Don't Forget (`Ctrl+J`):** create reminders with timers, repeats, and snooze.
 - **Clips:** save and reuse snippets.
 - **Freeze Log:** automatically records slow frames, clicks, and stalls. Save a 40-second snapshot (with CPU profiles and system load) to attach to a bug report or hand directly to an agent to diagnose performance issues.

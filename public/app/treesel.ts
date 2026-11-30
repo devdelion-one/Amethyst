@@ -1,8 +1,8 @@
 import { agentWord } from '../base/agents.ts';
 import { ICONS, markBadge } from '../base/controls.ts';
 import { dirIcon, fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
-import { DEFAULT, GLYPH, NAME, gem } from '../base/kinds.ts';
-import { S, dirGem, hexOr, inboxLoc, inboxTint, levelKey, matches, styleMark, tintOf, within } from '../base/model.ts';
+import { DEFAULT, GLYPH } from '../base/kinds.ts';
+import { S, dirGem, hexOr, levelKey, matches, styleMark, tintOf, within } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, pref } from '../base/prefs.ts';
 import { agentsOf, esc } from '../base/text.ts';
@@ -56,9 +56,8 @@ export function dragKeys(key: string): string[] {
 }
 const foldButton = (loc: string, has: unknown, filter = true) => (has ? `<b class="tg ${isOpen(loc, filter) ? 'open' : ''}" data-toggle="${esc(loc)}" aria-label="${isOpen(loc, filter) ? 'fold' : 'unfold'}"></b>` : '<b class="tg"></b>');
 const hid = (name: unknown) => (String(name).startsWith('.') ? 'hid' : '');
-const ROW_CLS: Record<string, string> = { inbox: 'inbox-ti', folder: 'tf' };
+const ROW_CLS: Record<string, string> = { root: 'root-ti', folder: 'tf' };
 
-export const inboxGo = (): string => `<button class="ib-go" data-gotoinbox tabindex="-1" title="Inbox\nShows the files in the inbox." aria-label="show the inbox">${gem('inbox')}</button>`;
 export type TreeRow = { key: string; depth: number; html: () => string };
 
 function fileRow(t: Note, depth: number, lit: string | null | undefined): string {
@@ -66,17 +65,11 @@ function fileRow(t: Note, depth: number, lit: string | null | undefined): string
   return `<div class="ti tt ${hid(t.title)} ${S.open?.path === t.path || lit === t.path ? 'on' : ''} ${(S.marked.size > 1 ? marked(t.path) : S.picked === t.path) ? 'sel' : ''}" data-open="${esc(t.path)}" ${drag} title="${esc(t.title)}" data-tip-cut=".nm" style="--d:${depth};--tc:${esc(col(t.color))}"><b class="tg"></b><i class="gl" style="${fileTint(hexOr(t.meta?.color, null) ? col(t.meta!.color as string) : t.board ? col(DEFAULT.board) : null)}">${fileIcon(t.board)}</i><span class="nm">${nameHtml(t.title)}</span>${agentsOf(parentOf(t.path) + '/').length ? '' : agentMark(t.path)}${markBadge(styleMark(t))}</div>`;
 }
 
-function inboxRow(ib: Folder, depth: number, filter = true): string {
-  const attrs = `data-drop="${esc(ib.loc)}"`;
-  const n = filter ? ib.thoughts.filter(matches).length : ib.thoughts.length;
-  return `<div class="ti inbox-ti ib-ti ${S.ctx === inboxLoc() ? 'on' : ''}" data-inbox ${attrs} style="--d:${depth};--bc:${esc(inboxTint())}">${foldButton('#inbox', ib.thoughts.length || ib.kids.length, filter)}<i class="sq">${gem('inbox')}</i><span class="nm">${NAME.inbox.toUpperCase()}</span><span class="n">${n || ''}</span></div>`;
-}
-
 function folderRow(c: Folder, depth: number, top: boolean, filter = true): string {
   const tip = top && c.path ? ` title="${esc(`${c.path}
 Where this folder is on disk.`)}" data-tip-mono` : '';
-  const attrs = `data-drop="${esc(c.loc)}" ${c.kind !== 'inbox' && !c.path.includes('/') ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
-  return `<div class="ti ${ROW_CLS[c.kind]} ${S.ctx === c.loc ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'inbox' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${markBadge(styleMark(c))}${!c.path && S.inbox && pref('inboxShortcut') ? inboxGo() : ''}</div>`;
+  const attrs = `data-drop="${esc(c.loc)}" ${c.kind !== 'root' && !c.path.includes('/') ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
+  return `<div class="ti ${ROW_CLS[c.kind]} ${S.ctx === c.loc ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'root' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${markBadge(styleMark(c))}</div>`;
 }
 
 let kept = '';
@@ -94,12 +87,6 @@ export function treeRows(root: Folder, filter = true): TreeRow[] {
     for (const k of c.kids) folder(k, depth + 1);
     files(c.thoughts, depth + 1);
     if (filter && S.query && c !== root && out.length === at + 1 && kept !== c.loc && !kept.startsWith(c.loc + '/')) return void (out.length = at);
-    const ib = S.inbox;
-    if (c.path || !ib) return;
-    out.push({ key: 'i', depth: depth + 1, html: () => inboxRow(ib, depth + 1, filter) });
-    if (!isOpen('#inbox', filter)) return;
-    for (const k of ib.kids) folder(k, depth + 2);
-    files(ib.thoughts, depth + 2);
   };
   folder(root, 0);
   return out;
@@ -107,7 +94,7 @@ export function treeRows(root: Folder, filter = true): TreeRow[] {
 
 export function sidePic(focusIcon: string): string {
   const rows = [
-    `<div class="ti tf" style="--d:0"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">Project</span>${inboxGo()}</div>`,
+    `<div class="ti tf" style="--d:0"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">Project</span></div>`,
     `<div class="ti tf" style="--d:1"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">src</span></div>`,
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('CLAUDE.md')}</span>${agentTag('claude')}</div>`,
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('plan.md')}</span>${markBadge(1)}</div>`,
@@ -120,9 +107,7 @@ export function containerOptions(skip: string | null = null, indent = 0): string
   let h = '';
   const opt = (c: Folder, depth: number) => {
     if (c.loc === skip) return;
-    const ib = c === S.inbox;
-    h += `<option value="${esc(c.loc)}">${'&nbsp;&nbsp;'.repeat(depth + indent)}${ib ? GLYPH.inbox : c.kind === 'inbox' ? GLYPH.project : GLYPH[c.kind]} ${esc(ib ? NAME.inbox.toUpperCase() : c.kind === 'inbox' ? c.name.toUpperCase() : c.name)}</option>`;
-    if (c.kind === 'inbox' && S.inbox) opt(S.inbox, depth + 1);
+    h += `<option value="${esc(c.loc)}">${'&nbsp;&nbsp;'.repeat(depth + indent)}${c.kind === 'root' ? GLYPH.project : GLYPH[c.kind]} ${esc(c.kind === 'root' ? c.name.toUpperCase() : c.name)}</option>`;
     if (depth < 40) for (const k of c.kids) opt(k, depth + 1);
   };
   for (const r of S.roots) opt(r, 0);

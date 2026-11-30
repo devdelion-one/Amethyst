@@ -1,4 +1,4 @@
-import { levelKey, S, within } from '../base/model.ts';
+import { levelKey, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { store } from '../base/util.ts';
 import type { Folder } from '../base/types.ts';
@@ -8,8 +8,7 @@ const keptLoc = (): string => store.get(keyNow(), '');
 const under = (loc: string, top: string) => loc === top || loc.startsWith(top + '/');
 
 export function canFocus(loc: string | null | undefined): boolean {
-  const c = loc ? S.dirs.get(loc) : undefined;
-  return !!c && !(S.inbox && within(c.loc, S.inbox.loc));
+  return !!(loc && S.dirs.get(loc));
 }
 
 export function focused(): Folder | null {

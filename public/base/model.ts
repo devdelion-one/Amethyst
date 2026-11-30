@@ -1,6 +1,6 @@
 import { fnKeys, setFnKey } from './binds.ts';
 import { BOARD_EXT, sortOf } from './files.ts';
-import { DEFAULT, NAME, gem, gemKind } from './kinds.ts';
+import { DEFAULT, gem, gemKind } from './kinds.ts';
 import { pref } from './prefs.ts';
 import { col, mix, theme } from './theme.ts';
 import type { FileMeta, Folder, Pin, Project, State, Workspace } from './types.ts';
@@ -15,8 +15,6 @@ export const atWs = () => S.pid === '';
 export const levelKey = (wid = S.wid, pid = S.pid) => (!wid || wid === HOME ? pid : `${wid}:${pid}`);
 
 export const projectOf = (id: string): Project | undefined => S.projects.find((p) => p.id === id);
-export const INBOX = 'inbox';
-export const inboxLoc = () => S.inbox?.loc ?? INBOX;
 export const pjColor = (p: { color?: string | null } | null | undefined): string => (p?.color ? col(p.color) : mix(col(DEFAULT.project), theme().bg, 0.25));
 export const wsColor = (w: (Partial<Workspace> & { color?: string | null }) | null | undefined): string => (w?.color ? col(w.color) : 'var(--accent)');
 export const rawUrl = (path: string, v: string | number): string => `/api/raw?path=${encodeURIComponent(path)}&v=${v}&w=${encodeURIComponent(S.wid)}&p=${encodeURIComponent(S.pid)}`;
@@ -29,7 +27,7 @@ export const pageUrl = (path: string): string | null => {
   const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, '');
   return window.amethyst?.webview && root && ['page', 'pdf'].includes(sortOf(path)) ? fileUrl(`${root}/${path}`) : null;
 };
-export const dirLabel =(loc: string): string => (loc ? loc.split('/').map((s, i) => (i || s !== S.inbox?.loc ? s : NAME.inbox.toUpperCase())).join(' › ') : atWs() ? 'the workspace' : S.dirs.get('')?.name || 'the project');
+export const dirLabel = (loc: string): string => (loc ? loc.split('/').join(' › ') : atWs() ? 'the workspace' : S.dirs.get('')?.name || 'the project');
 
 export async function api(method: string, url: string, body?: unknown, pid = S.pid, wid = S.wid): Promise<any> {
   const r = await fetch(url, {
@@ -60,7 +58,6 @@ export const S: State = {
   wsSuggest: '',
   data: null,
   roots: [],
-  inbox: null,
   thoughts: new Map(),
   dirs: new Map(),
   cut: 0,
@@ -157,7 +154,6 @@ export function soloOf(loc: string): string | null {
 }
 export const tintOf = (d: Folder): string => (d.path ? col((d.meta?.color as string) || DEFAULT[d.kind]) : pjColor(projectOf(S.pid)));
 export const dirGem = (d: { path: string; kind: string }): string => gem(d.path ? d.kind : 'project');
-export const inboxTint = () => col(DEFAULT.inbox);
 
 export const gemOf = (t: { board?: boolean; file?: boolean }): string => gem(gemKind(t));
 export const sizeOf = (n: number): string => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);

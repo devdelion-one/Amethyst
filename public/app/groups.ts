@@ -142,7 +142,6 @@ function paint(g: TabGroup) {
 }
 function content(t: Tab) {
   if (EL[t.type]) return EL[t.type];
-  if (t.type === 'inbox') return page.inboxTab();
   if (t.type === 'mind') return mindOf(t.id);
   if (isChatTab(t.type)) return frameOf(t);
   if (t.type === 'term') return termOf(t).el;
@@ -230,16 +229,15 @@ main.addEventListener('click', async (e: Pointed) => {
   if (e.target.closest('.pview')) return sync();
   const nv = e.target.closest<HTMLElement>('[data-ntview]');
   if (nv) return setNewTabView(nv.dataset.ntview === 'explorer' ? 'explorer' : 'recent');
-  const ntr = e.target.closest<HTMLElement>('.nt-tree [data-gotoinbox], .nt-tree [data-toggle], .nt-tree [data-open], .nt-tree [data-dir], .nt-tree [data-inbox]');
+  const ntr = e.target.closest<HTMLElement>('.nt-tree [data-toggle], .nt-tree [data-open], .nt-tree [data-dir]');
   if (ntr) {
     const d = ntr.dataset;
-    if ('gotoinbox' in d) return void ntr.closest('.nt-tree')?.querySelector<HTMLElement>('.ib-ti')?.scrollIntoView({ block: 'start' });
     if ('toggle' in d) return setOpen(d.toggle!, !isOpen(d.toggle!, false)), renderTree(), refreshNewTabs();
     if ('open' in d) {
       const g = groupById(ntr.closest<HTMLElement>('.grp')?.dataset.g as string);
       return g && openInTab(d.open!, { into: g });
     }
-    const loc = 'inbox' in d ? '#inbox' : d.dir!;
+    const loc = d.dir!;
     return setOpen(loc, !isOpen(loc, false)), renderTree(), refreshNewTabs();
   }
   const nm = e.target.closest<HTMLElement>('[data-ntmore]');

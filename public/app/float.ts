@@ -1,105 +1,19 @@
-import { barMenu, chip, ICONS } from '../base/controls.ts';
-import { isOff, onPref } from '../base/prefs.ts';
-import { fileIcon, nameHtml } from '../base/filelook.ts';
+import { ICONS } from '../base/controls.ts';
 import { tell } from '../base/notify.ts';
-import { gem, NAME } from '../base/kinds.ts';
-import { inboxLoc, levelKey, mode, pageUrl, S } from '../base/model.ts';
+import { gem } from '../base/kinds.ts';
+import { levelKey, mode, pageUrl, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { placeBrowsers } from '../browser/browser.ts';
 import { openInTab, storeTab, tab as newTab, takeTabs } from './tabs.ts';
-import { fileNamed, makeFile, scratch, sketch } from './newfile.ts';
+import { makeFile, scratch, sketch } from './newfile.ts';
 import { openWindow, setWindowClaimer } from './popout.ts';
 import { $, setSave } from '../base/util.ts';
-import { esc } from '../base/text.ts';
 import { address, isOpen, isSpare, POP, popWith, reach, send, SOLO, spareWin, WIN } from '../base/windows.ts';
 import { tag } from '../base/hitch.ts';
 import { onPlace } from './places.ts';
 
 type Msg = [string, Record<string, unknown>];
 export type Quick = { act?: string; type?: string; path?: string | null; url?: string; line?: number; text?: boolean };
-
-const ibTab = Object.assign(document.createElement('div'), { id: 'inbox-tab' });
-const ibDrawn = new Map<HTMLElement, string>();
-const NEW_IB = '<span class="pl">+</span><span class="nm">new file</span>';
-const noNew = () => ibTab.classList.toggle('no-new', isOff('inbox:off', 'new'));
-noNew();
-onPref('inbox:off', noNew);
-barMenu('.fwi-list', 'inbox', { order: false, skip: '.fwi-f', make: () => ({ acts: `<button class="mi" data-fwnewrow title="Asks for a name, then makes the file in the ${NAME.inbox}."><i class="tb-ic">${ICONS.newFile}</i><span class="mi-n">new file…</span>${chip('n')}</button>`, onPick: (b) => 'fwnewrow' in b.dataset && nameNew(ibTab) }) });
-const newRow = () => `<div class="fwi-new" data-fwnew role="button" title="New file\nMakes a new file in the ${NAME.inbox}. Type its name, then press enter." data-tip-keys="=n:new file">${NEW_IB}</div>`;
-const fileBtn = (t: { path: string; name: string; board?: unknown }) => `<button class="fwi-f" data-fwopen="${esc(t.path)}"><i class="fwi-ic">${fileIcon(!!t.board)}</i><span class="nm">${nameHtml(t.name)}</span></button>`;
-export const inboxPic = () => `<div class="fwi-list">${newRow()}<div class="fwi-files">${[...(S.inbox?.thoughts || [])].slice(0, 2).map(fileBtn).join('')}</div></div>`;
-function drawInbox(el = ibTab) {
-  const root = S.dirs.get('');
-  if (!root || !S.inbox) return;
-  if (!el.querySelector('.fwi-files')) {
-    el.innerHTML = `<div class="fwi-list" tabindex="0">${newRow()}<div class="fwi-files"></div></div>`;
-    ibDrawn.delete(el);
-  }
-  const list = [...S.inbox.thoughts].sort((a, b) => (b.touched || 0) - (a.touched || 0));
-  const files = list.map(fileBtn).join('');
-  const html = files || `<div class="empty">No files in the ${NAME.inbox.toUpperCase()} yet. New files and anything you drop here show up in this list.</div>`;
-  if (html !== ibDrawn.get(el)) (el.querySelector('.fwi-files')!.innerHTML = html), ibDrawn.set(el, html);
-}
-export function inboxTab() {
-  drawInbox(ibTab);
-  return ibTab;
-}
-const ibOpen = (p: string | null | undefined) => p && (POP ? send('openq', { path: p }) : openInTab(p, { beside: true }));
-function nameNew(el: HTMLElement) {
-  const box = el.querySelector<HTMLElement>('.fwi-new');
-  if (!box) return;
-  const was = box.querySelector('input');
-  if (was) return was.focus();
-  box.classList.add('naming');
-  box.innerHTML = `<i class="fwi-ic">${fileIcon()}</i><input class="fwi-name" spellcheck="false" autocomplete="off" placeholder="like test.md" aria-label="name of the new file">`;
-  const input = box.querySelector('input')!;
-  let done = false;
-  const end = () => {
-    done = true;
-    box.classList.remove('naming');
-    box.innerHTML = NEW_IB;
-  };
-  input.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      end();
-      el.querySelector<HTMLElement>('.fwi-list')?.focus();
-    }
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const name = input.value.trim();
-    end();
-    const list = el.querySelector<HTMLElement>('.fwi-list');
-    list?.focus();
-    if (name) fileNamed(inboxLoc(), name).then(() => !el.contains(document.activeElement) && list?.focus());
-  });
-  input.addEventListener('blur', () => setTimeout(() => !done && document.activeElement !== input && end()));
-  input.focus();
-}
-ibTab.addEventListener('mousedown', (e) => {
-  const b = (e.target as HTMLElement).closest('.fwi-new');
-  if (!b || b.querySelector('input')) return;
-  e.preventDefault();
-  nameNew(ibTab);
-});
-ibTab.addEventListener('keydown', (e) => {
-  const t = e.target as HTMLElement;
-  if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || !t.matches('.fwi-list')) return;
-  e.preventDefault();
-  e.stopPropagation();
-  nameNew(ibTab);
-});
-ibTab.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('[data-fwopen]') as HTMLElement;
-  if (b) ibOpen(b.dataset.fwopen);
-});
-ibTab.addEventListener('contextmenu', (e) => {
-  const b = (e.target as HTMLElement).closest('.fwi-f');
-  if (!b) return;
-  e.preventDefault();
-  tell(b, { title: 'No menu on a file here', line: "open it to work on it; right-click an empty spot for the list's own menu", ms: 2500 });
-});
 
 const desk = () => !!window.amethyst?.desktop && WIN === 1 && !!S.pid;
 let quick: { n: number; at: number; lvl: string } | null = null;
@@ -135,7 +49,7 @@ async function soloGo(kind: string, { more = '', msgs = [], warm = null }: SoloO
   if (n && (await reach(n, [...msgs, ['raise', {}]]))) return;
   const s = warm && (await fromSpare(warm, { pop: true, kind }));
   if (s) return void solos.set(levelKey() + '|' + kind, { n: s, at: Date.now() });
-  const w = await openWindow(undefined, undefined, { w: kind === 'inbox' ? 1000 : 720, h: 520, pop: true, more: `&solo=${kind}${more}` });
+  const w = await openWindow(undefined, undefined, { w: 720, h: 520, pop: true, more: `&solo=${kind}${more}` });
   if (!w) return;
   takeTabs(w);
   if (kind !== 'qagent' && !kind.startsWith('activity-')) storeTab(w, newTab(kind));
@@ -189,7 +103,7 @@ async function quickNew(t: Quick) {
   return true;
 }
 
-const AWAY: Record<string, string[]> = { quick: ['file', 'the Quick Window', 'Quick Window'], qagent: ['ai', 'the quick agent', 'Quick Agent'], scratch: ['scratch', 'the scratch', 'Scratch pad'], sketch: ['sketch', 'the sketch', 'Sketch board'], inbox: ['inbox', `the ${NAME.inbox}`, 'Inbox'], term: ['term', 'the terminal', 'Quick terminal'], pwsh: ['', 'PowerShell', 'Quick PowerShell'], hitch: ['', 'the freeze log', 'Freeze log'] };
+const AWAY: Record<string, string[]> = { quick: ['file', 'the Quick Window', 'Quick Window'], qagent: ['ai', 'the quick agent', 'Quick Agent'], scratch: ['scratch', 'the scratch', 'Scratch pad'], sketch: ['sketch', 'the sketch', 'Sketch board'], term: ['term', 'the terminal', 'Quick terminal'], pwsh: ['', 'PowerShell', 'Quick PowerShell'], hitch: ['', 'the freeze log', 'Freeze log'] };
 const awayDock = $<HTMLElement>('#aw-dock');
 export const awayHtml = (kinds: string[]) => kinds.filter((k) => AWAY[k]).map((k) => `<button data-aw="${k}" title="${AWAY[k][2]}\nShows the window again. You minimized it here." aria-label="show ${AWAY[k][1]}">${AWAY[k][0] ? gem(AWAY[k][0]) : (k === 'hitch' ? ICONS.bug : '<b class="aw-ps">ps</b>')}</button>`).join('');
 export function paintAway(kinds: string[]) {
@@ -206,11 +120,6 @@ if (WIN === 1) {
 
 const inQuick = () => POP && !SOLO && !isSpare();
 const noProject = () => tell($('#activity'), { title: 'No project open', line: 'the small windows belong to a project: open one first', ms: 2500 });
-
-export function toggleInbox() {
-  if (!S.pid) return noProject();
-  return soloOut('inbox', { warm: ['claimsolo', { kind: 'inbox' }] });
-}
 
 export async function floatMake(kind: string, ext = '', dir: string | null = null) {
   if (kind === 'text' && !S.pid) return makeFile(dir, ext).then((path) => path && openInTab(path));

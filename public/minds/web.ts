@@ -1,4 +1,4 @@
-import { DEFAULT, NAME } from '../base/kinds.ts';
+import { DEFAULT } from '../base/kinds.ts';
 import { col, mix, theme } from '../base/theme.ts';
 import { folderOf } from './shapes.ts';
 import { CHIP_H, CHIP_K, CHIP_PAD, FAR, FONT, STACK, TAU, ZMIN, chipLabel, chipLayout, clamp, orbit, painter, reach, textMeasurer } from './paint.ts';
@@ -176,15 +176,15 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     }
   }
 
-  let inboxDir: string | null = null, tops: { main: GNode; vein: GNode } | null = null;
+  let tops: { main: GNode } | null = null;
   let saved: Record<string, unknown> = {};
-  function setData({ roots, inbox = null, layout = {}, color }: { roots: Folder[]; inbox?: Folder | null; layout?: Record<string, unknown>; color?: string | null }) {
+  function setData({ roots, layout = {}, color }: { roots: Folder[]; layout?: Record<string, unknown>; color?: string | null }) {
     gen++;
     saved = layout;
     st.links = [];
-    const keyOf = (c: Folder) => (c.kind === 'inbox' ? '#inbox:' + c.id : c.path);
+    const keyOf = (c: Folder) => (c.kind === 'root' ? '#root:' + c.id : c.path);
     const hubOf = (c: Folder) => {
-      const id = c.kind === 'inbox' ? 'i:' + c.id : 'd:' + c.path;
+      const id = c.kind === 'root' ? 'i:' + c.id : 'd:' + c.path;
       return upsert(id, { kind: c.kind, stack: c.kind === 'folder' && c.parent === '', label: c.name, dir: c.loc, lkey: keyOf(c), color: col(DEFAULT[c.kind]), lv: 0, count: c.thoughts.length + c.kids.length });
     };
     const main = roots[0];
@@ -192,13 +192,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     if (color) mn.color = color;
     if (mn.fresh) put(mn, layout[keyOf(main)] as Spot | undefined, 0, 0);
     mn.up = null;
-    inboxDir = inbox?.loc ?? null;
-    const vein = upsert('v:main', { kind: 'vein', label: NAME.inbox, dir: inboxDir ?? '', lkey: '#vein', color: col(DEFAULT.inbox), count: inbox ? inbox.thoughts.length + inbox.kids.length : 0 });
-    if (vein.fresh) put(vein, null, mn.x, mn.y + 230);
-    spotOf(vein, layout['#vein'] as Spot | undefined);
-    vein.up = mn;
-    tops = { main: mn, vein };
-    st.links.push({ a: mn, b: vein, type: 'core' });
+    tops = { main: mn };
 
     const hang = (hub: GNode, c: Folder, depth: number) => {
       hub.subs = [];
@@ -217,27 +211,24 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     };
 
     hang(mn, main, 0);
-    vein.subs = [];
-    if (inbox) hang(vein, inbox, 1);
 
     finish();
   }
 
-  const VEIN_LABEL = 28;
+  const LABEL_GAP = 28;
   const grow = (b: GNode['box'], x0: number, y0: number, x1: number, y1: number) => Object.assign(b, { x0: Math.min(b.x0, x0), y0: Math.min(b.y0, y0), x1: Math.max(b.x1, x1), y1: Math.max(b.y1, y1) });
   function measure() {
     for (const n of st.anchors) {
       const k = scaleOf(n);
       n.text = n.label;
       n.bold = !n.lv;
-      n.fpx = n.kind === 'folder' && !n.stack ? 9.5 + 3 * k : n.kind === 'vein' ? 12 : 13;
-      if (n.kind === 'vein') n.text = n.label.toUpperCase();
+      n.fpx = n.kind === 'folder' && !n.stack ? 9.5 + 3 * k : 13;
       g.font = FONT(n.fpx, n.bold);
       n.lw = Math.ceil(g.measureText(n.text).width) + 14;
-      n.bot = VEIN_LABEL;
+      n.bot = LABEL_GAP;
       n.box = { x0: Math.min(-30, -n.lw / 2), y0: -27, x1: Math.max(30, n.lw / 2), y1: n.bot + n.fpx + 4 };
       n.fold = n.nbot = null;
-      if (n.kind === 'inbox' || n.stack) {
+      if (n.kind === 'root' || n.stack) {
         const { w, h, d } = STACK;
         n.nbot = h / 2 + 8;
         grow(n.box, -w / 2, -h / 2 - 2 * d, w / 2 + 2 * d, n.nbot + n.fpx + 4);
@@ -263,17 +254,17 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   const areas = new Map<number, GNode[]>();
   function spread(all = false) {
     if (!tops) return;
-    const { main, vein } = tops;
+    const { main } = tops;
     for (const n of st.anchors) n.A = n.kids ? Math.max(orbit(n), n.ext) + NAME_W : Math.max(n.R, n.r) + 30;
     const free = st.anchors.filter((n) => n.free || n.spot);
     if (!free.length) return;
     const from = new Map(free.map((n) => [n, { x: n.x, y: n.y }]));
     const pack = (n: GNode): void => {
-      const subs = n === main ? [vein, ...(n.subs || [])] : n.subs || [], placed: Placed[] = [];
+      const subs = n.subs || [], placed: Placed[] = [];
       const fan = n === main ? Math.PI : Math.PI * 0.6;
       for (const c of subs) {
         pack(c);
-        const pref = c === vein ? Math.PI : 0;
+        const pref = 0;
         let spot: Placed | null = null;
         for (let r = Math.max(n.A + c.A, n.A + c.B - c.off) + GAP; !spot; r += Math.max(20, c.B * 0.25)) {
           const step = Math.min(0.25, (c.B * 0.5) / (r + c.off));
@@ -596,8 +587,8 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
       st.dropTarget = a !== n.parent ? a : null;
     } else {
       moveAnchor(n, dx, dy);
-      const skip = (a: GNode) => a === n || a === n.up || a.kind === 'vein' || under(a, n);
-      st.dropTarget = n.kind === 'inbox' || n.kind === 'vein' ? null : anchorAt(w, skip);
+      const skip = (a: GNode) => a === n || a === n.up || under(a, n);
+      st.dropTarget = n.kind === 'root' ? null : anchorAt(w, skip);
     }
   }, { signal: ac.signal });
 
@@ -609,7 +600,6 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     const n = d.n;
     if (!d.moved) {
       if (n?.kind === 'thought') cb.onOpen(n.path);
-      else if (n?.kind === 'vein') cb.onInbox();
       else if (n) cb.onSelect(n.dir);
       else cb.onBlank?.();
     } else if (n?.kind === 'thought') {
@@ -633,7 +623,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
       if (st.dropTarget) {
         const T = st.dropTarget;
         const a = Math.atan2(n.y - T.y, n.x - T.x) || -Math.PI / 2;
-        const gap = T.kind === 'inbox' || T.stack ? 380 : 210;
+        const gap = T.kind === 'root' || T.stack ? 380 : 210;
         st.drag = d;
         moveAnchor(n, T.x + Math.cos(a) * gap - n.x, T.y + Math.sin(a) * gap - n.y);
         st.drag = null;
@@ -662,7 +652,6 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     if (!n) return;
     e.preventDefault();
     if (n.kind === 'thought') return cb.onOpen(n.path);
-    if (n.kind === 'vein') return cb.onInbox();
     cb.onSelect(n.dir);
   }, { signal: ac.signal });
 
@@ -706,7 +695,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     cam.z *= 0.55;
   }
 
-  const dirNode = (dir: string | undefined) => nodes.get(dir === '' ? 'i:main' : dir === 'ib:' || dir === inboxDir ? 'v:main' : 'd:' + dir);
+  const dirNode = (dir: string | undefined) => nodes.get(dir === '' ? 'i:main' : 'd:' + dir);
 
   function glideTo(dir: string) {
     const n = dirNode(dir);
@@ -808,7 +797,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     apply,
     reset,
     spotOf(dir: string) {
-      const n = st.anchors.find((a) => a.dir === dir && a.kind !== 'vein');
+      const n = st.anchors.find((a) => a.dir === dir);
       return n && { x: n.x, y: n.y };
     },
     screenOf(id: string) {

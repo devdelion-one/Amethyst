@@ -9,7 +9,7 @@ import { goUp, newWorkspace, showWsEditor, stepProject, switchWorkspace } from '
 import { api, atLaunch, atWs, edShown, fileColor, FN_DEFAULT, mode, modeFns, modeOfFn, resetModeFns, S, setModeFn } from '../base/model.ts';
 import { newForget } from '../forget/forget.ts';
 import { offTell, tell } from '../base/notify.ts';
-import { padOut, toggleInbox } from './float.ts';
+import { padOut } from './float.ts';
 import { addAgent, agentTab, closeHere, closeSettings, NEW_BINDS, newView, openSettings, setMode } from './modes.ts';
 import { palette } from './palette.ts';
 import { chatOn, pref } from '../base/prefs.ts';
@@ -135,7 +135,7 @@ function editorGroups(all = false): any[][] {
   const open = bk('openFile', pickFiles);
   return [
     ...topGroups(all),
-    ['write', [bk('scratch', () => padOut('scratch')), bk('sketch', () => padOut('sketch')), bk('inboxKey', () => toggleInbox()), bk('newForget')]],
+    ['write', [bk('scratch', () => padOut('scratch')), bk('sketch', () => padOut('sketch')), bk('newForget')]],
     ['quick terminals', [bk('quickAgent', () => toggleQuickAgent()), bk('quickTerm', () => toggleQuick('term')), ...(all || PROG.pwsh ? [bk('quickPwsh', () => toggleQuick('pwsh'))] : []), ...(all || pref('ue:on') ? [bk(UEKEY, ueKey), bk(UEWINKEY, toggleUe)] : []), ...(['class', 'module', 'plugin'] as const).filter((k) => all || canCreate(k)).map((k) => bk(NEW_KEYS[k], () => openCreate(k)))]],
     ['organize', [bk('up', goUp)]],
     ['tabs', [bk('split', () => split()), bk('closeTab', closeActive), bk('headerSwitch', openCounterpart), bk('reopen', reopen), bk('refreshBrowser', () => browserInView()?.reload()), bk('tabN'), bk('tabPrev'), bk('tabNext'), bk('grpPrev'), bk('grpNext')]],
@@ -180,7 +180,7 @@ function renderKeys() {
       ? `<div class="ky"><span class="k">${ids.map(keyButton).join('')}</span><span>${what}</span><button class="bd-reset${ids.some(keyChanged) ? ' on' : ''}" data-bind-reset="${ids}" title="${esc(`Reset\nBack to ${ids.map(defaultText).join(' and ')}.`)}">reset</button></div>`
       : `<div class="ky"><span class="k" title="Key: ${esc(upFirst(k))}&#10;A fixed key: it can't be changed.">${kbds(k)}</span><span>${what}</span></div>`;
   const mark = (glyph: string, color: string, word: string) => `<span class="km"><i style="color:${esc(col(color))}">${glyph}</i>${word}</span>`;
-  const marks = [...(['inbox', 'folder'] as const).map((k) => mark(gem(k), DEFAULT[k], NAME[k])), mark(gem('board'), DEFAULT.board, 'board'), mark(gem('file'), fileColor('.md'), 'file')];
+  const marks = [mark(gem('folder'), DEFAULT.folder, NAME.folder), mark(gem('board'), DEFAULT.board, 'board'), mark(gem('file'), fileColor('.md'), 'file')];
   $('#keys-grid').innerHTML =
     sheet().map(([group, rows]) => `<section><h4>${group}</h4>${rows.map(row).join('')}</section>`).join('') +
     `<section class="wide"><h4>mouse</h4>${MOUSE.map(([k, what]) => `<div><span class="k">${k}</span><span>${what}</span></div>`).join('')}</section>` +
@@ -374,10 +374,6 @@ document.addEventListener('keydown', (e) => {
   if (is(e, UEWINKEY) && pref('ue:on') && !atWs()) {
     e.preventDefault();
     return toggleUe();
-  }
-  if (is(e, 'inboxKey') && !atWs()) {
-    e.preventDefault();
-    return toggleInbox();
   }
   if (is(e, 'newAgentKey') && !atWs() && !atLaunch()) {
     e.preventDefault();

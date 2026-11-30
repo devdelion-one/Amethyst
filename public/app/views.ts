@@ -1,4 +1,4 @@
-import { moveDir, moveItem, selectDir, selectInbox } from './actions.ts';
+import { moveDir, moveItem, selectDir } from './actions.ts';
 import { narrowQ, sideHere, sideOver, sidePlace, sideShown } from './side.ts';
 import { barMenu, rowIcons } from '../base/controls.ts';
 import { keepShown } from './treesel.ts';
@@ -17,13 +17,13 @@ import { placeFiles } from '../orch/layout.ts';
 import { placeAll } from './places.ts';
 import { renderPins } from './pins.ts';
 import { paintSides, railRight, sideOf } from './railside.ts';
-import { api, atLaunch, atWs, dirGem, gemOf, inboxLoc, inboxTint, levelKey, matches, mode, pjColor, projectOf, rawUrl, S, sizeOf, tintOf } from '../base/model.ts';
+import { api, atLaunch, atWs, dirGem, gemOf, levelKey, matches, mode, pjColor, projectOf, rawUrl, S, sizeOf, tintOf } from '../base/model.ts';
 import { load, patch, patchMeta, setLayout } from './load.ts';
 import { deselect, placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
 import { $, amKey, amTag, baseName, setSave, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { gem, NAME, NAMES } from '../base/kinds.ts';
+import { gem, NAMES } from '../base/kinds.ts';
 import { level as tabsLevel, place } from './groups.ts';
 import { renderTree, revealWaiting } from './tree.ts';
 import { followNote, renderLaunch, renderStart } from './launch.ts';
@@ -286,7 +286,7 @@ let sent: any = {};
 function toWeb() {
   const color = pjColor(projectOf(S.pid));
   if (sent.data !== S.data || sent.color !== color) {
-    web.setData({ roots: S.roots, inbox: S.inbox, layout: S.data!.layout, color });
+    web.setData({ roots: S.roots, layout: S.data!.layout, color });
     Object.assign(sent, { data: S.data, color });
   }
   const now = { open: S.open?.path ?? null, ctx: S.ctx };
@@ -358,9 +358,9 @@ function containerBox(c: Folder, depth = 0): string {
   const own = rows(c.thoughts);
   const kids = c.kids.map((k) => containerBox(k, depth + 1)).join('');
   if (S.query && !own && !kids) return '';
-  const cls = depth ? 'inner' : c.kind === 'inbox' ? 'inbox' : 'folder';
+  const cls = depth ? 'inner' : 'folder';
   const drag = c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`;
-  const fold = c.kind !== 'inbox' && !c.path.includes('/') ? 'data-fold' : '';
+  const fold = c.kind !== 'root' && !c.path.includes('/') ? 'data-fold' : '';
   return `<div class="box ${cls} ${S.ctx === c.loc ? 'sel' : ''}" data-drop="${esc(c.loc)}" ${fold} style="--bc:${esc(tintOf(c))}">
     <span class="bt" ${drag} data-dir="${esc(c.loc)}"><i class="g">${dirGem(c)}</i> ${esc(c.name)}</span>
     ${own}${!own && !c.kids.length ? `<div class="empty">Empty. Drop files here.</div>` : ''}
@@ -375,15 +375,8 @@ export function renderList() {
     h += `<div class="crumb"><button data-everything>‹ everything</button></div>`;
     h += containerBox(S.dirs.get(S.solo)!);
   } else {
-    const root = S.roots[0], ib = S.inbox;
-    if (root && ib) {
-      const loose = rows(ib.thoughts), inner = ib.kids.map((k) => containerBox(k, 1)).join('');
-      if (!S.query || loose || inner) {
-        h += `<div class="box inbox ${S.ctx === inboxLoc() ? 'sel' : ''}" data-drop="${esc(ib.loc)}" style="--bc:${esc(inboxTint())}">
-          <span class="bt" data-inbox><i class="g">${gem('inbox')}</i> ${NAME.inbox.toUpperCase()} <i>${esc(root.name)}</i></span>
-          ${loose || (inner ? '' : '<div class="empty">Nothing unsorted.</div>')}
-          ${inner ? `<div class="inners">${inner}</div>` : ''}</div>`;
-      }
+    const root = S.roots[0];
+    if (root) {
       const own = rows(root.thoughts);
       if (own) h += `<div class="box folder" data-drop="" style="--bc:${esc(tintOf(root))}"><span class="bt" data-dir=""><i class="g">${dirGem(root)}</i> ${esc(root.name)}</span>${own}</div>`;
       h += root.kids.map((k) => containerBox(k)).join('');
@@ -398,7 +391,6 @@ export function renderList() {
 const WEB: Cb = {
   onOpen: (path) => openQuick(path),
   onSelect: (dir) => selectDir(dir, false, false, true),
-  onInbox: () => selectInbox(false, false, true),
   onBlank: () => deselect(),
   onMove: async (path, dir, ring) => {
     const t = S.thoughts.get(path), r = ring === 2 ? 2 : null;

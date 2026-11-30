@@ -113,7 +113,6 @@ export type Theme = { strong: string; bg: string; fg: string; dim: string; hi: s
 export interface Cb {
   onOpen(path: string): unknown;
   onSelect(dir: string): unknown;
-  onInbox(): unknown;
   onBlank?(): unknown;
   onMove(path: string, dir: string, ring: number): unknown;
   onMoveDir(path: string, to: string): unknown;
@@ -157,11 +156,10 @@ function hexA(hex: string, a: number) {
 }
 
 export const STACK = { w: 82, h: 55, d: 4.3 };
-const HUB_R = 32, INBOX_R = 25;
+const HUB_R = 32;
 const HULL: Record<string, number[][]> = {
   project: [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]],
   folder: [[-1, 0.846], [-0.538, -0.231], [0, -0.846], [0.538, -0.231], [1, 0.846]],
-  inbox: Array.from({ length: 24 }, (_, i) => [Math.cos((i / 24) * TAU), Math.sin((i / 24) * TAU)]),
 };
 
 const OUTER = 100;
@@ -402,15 +400,15 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
 
   function drawHub(n: GNode, t: number) {
     const col = n.color;
-    const active = st.view.ctx === n.dir && n.kind !== 'inbox', drop = st.dropTarget === n;
+    const active = st.view.ctx === n.dir && n.kind !== 'root', drop = st.dropTarget === n;
     const hot = drop || st.hover === n || st.drag?.n === n;
     if (cam.z < FAR) return drawFar(n, t, active, hot);
     const o = { tint: drop ? 0.3 : undefined, edge: active || hot ? 1 : undefined };
     g.save();
     g.translate(n.x, n.y);
     g.textBaseline = 'middle';
-    let outline;
-    if (n.kind === 'inbox' || n.stack) {
+    let outline: number[][] | null = null;
+    if (n.kind === 'root' || n.stack) {
       outline = n.stack ? gemHub(n, 'folder', hot, 18) : gemHub(n, 'project', hot, 12);
     } else if (n.fold) {
       const f = n.fold, x0 = f.body[0][0], x1 = f.body[1][0];
@@ -426,23 +424,17 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
         g.fillStyle = st.C.dim;
         g.fillText(String(n.count), x1 - n.tail, f.mid + 1);
       }
-    } else {
-      g.beginPath();
-      g.arc(0, 0, INBOX_R, 0, TAU);
-      g.fillStyle = st.C.bg;
-      g.fill();
-      outline = gemHub(n, 'inbox', hot, null, INBOX_R);
     }
-    if (active) mark(5, (r: number) => trace(g, offset(outline, r)), col, t);
+    if (active && outline) mark(5, (r: number) => trace(g, offset(outline!, r)), col, t);
     g.restore();
-    if (!n.fold) drawLabel(n, n.y + (n.nbot ?? n.bot), n.kind === 'vein' && n.count ? String(n.count) : '');
+    if (!n.fold) drawLabel(n, n.y + (n.nbot ?? n.bot), '');
   }
 
   const farK = () => clamp(Math.sqrt(cam.z / 0.3), 0.45, 1);
-  const farSide = (n: GNode) => (n.kind === 'inbox' ? 24 : clamp(5 + 2.2 * Math.sqrt(n.count || 0), 6, 18)) * farK();
+  const farSide = (n: GNode) => (n.kind === 'root' ? 24 : clamp(5 + 2.2 * Math.sqrt(n.count || 0), 6, 18)) * farK();
   function drawFar(n: GNode, t: number, active: boolean, hot: boolean) {
     const z = cam.z, s = farSide(n) / z, look = farLook(), c = n.color;
-    const root = n.kind === 'inbox', soft = look === 'soft';
+    const root = n.kind === 'root', soft = look === 'soft';
     const square = (dx: number, dy: number, a: number) => {
       g.beginPath();
       g.roundRect(n.x + dx - a / 2, n.y + dy - a / 2, a, a, soft ? a * 0.24 : 0);
@@ -455,8 +447,8 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
       g.globalAlpha = 1;
     };
     g.save();
-    if (look === 'marks' || n.kind === 'vein') {
-      const p = pathsOf()[root ? 'project' : n.kind === 'vein' ? 'inbox' : n.stack ? 'folder' : 'file'];
+    if (look === 'marks') {
+      const p = pathsOf()[root ? 'project' : n.stack ? 'folder' : 'file'];
       g.translate(n.x, n.y);
       g.scale(s * 0.6, s * 0.6);
       g.fillStyle = st.C.strong;

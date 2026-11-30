@@ -7,19 +7,18 @@ import { FOCUS_ICON } from '../focus/focuslook.ts';
 import { scmHtml } from '../git/git.ts';
 import { setupPic } from '../setup/setup.ts';
 import { archiveTop } from './archlook.ts';
-import { inboxPic } from './float.ts';
 import { tabBarPic } from './groups.ts';
 import { addPart, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 import { wsxHeadPic, wxRow } from './wsx.ts';
 
-export const FILES_LEAD = "The explorer, the folders it hides, the editor's tabs, source control, the inbox window and the archive. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.";
+export const FILES_LEAD = "The explorer, the folders it hides, the editor's tabs, source control and the archive. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.";
 
 const SEL: Record<string, string> = {
-  inboxShortcut: '.ib-go', focusBtn: '#tree-focus', foldAll: '#tree-fold', agentMarks: '.ag-mk', 'filestyle:on': '.fs-mk',
+  focusBtn: '#tree-focus', foldAll: '#tree-fold', agentMarks: '.ag-mk', 'filestyle:on': '.fs-mk',
   'tabdirty:on': '.tab[data-dirty]', 'tbar:off:split': '.hr-split', 'tbar:off:gclose': '[data-gclose]', 'txbar:off:preview': '.tx-pv', 'txbar:off:move': '.tx-move',
   'scm:off:ai': '[data-gact="ai"]', 'scm:off:model': '.sc-mod', 'scm:off:push': '[data-gact="push"]', 'scm:off:last': '.sc-last', 'scm:off:remote': '.sc-remote', 'scm:off:check': '.hr-chk', 'scm:off:pull': '.hr-io', 'scm:off:sync': '[data-gact="sync"]', 'scm:off:pr': '.sc-pr', 'scm:off:who': '.sc-by', 'scm:off:history': '.sc-hh', 'scm:off:stashes': '.sc-sh', 'scm:off:parts': '.df-part', 'git:worktrees': '.sc-wh', 'gh:notify': '.notice',
-  'inbox:off:new': '.fwi-new', 'archive:off:show': '.arc-disk',
+  'archive:off:show': '.arc-disk',
   'setup:off:tag': '.su-sc', 'setup:off:count': '.su-n', 'setup:off:add': '.su-add', 'setup:off:clear': '.su-clear', 'setup:off:account': '.su-acct',
   'wsx:off:new': '[data-wxnew]', 'wsx:off:dir': '[data-wxdir]', 'wsx:off:fold': '[data-wxfold]', 'wsx:off:load': '[data-wxload]',
 };
@@ -28,10 +27,9 @@ const sel = (a: At) => (a.key === 'explorer:guides' ? (a.place === 'wsx' ? '.hr-
 const one = (key: string, place: string): Row => ({ id: key, key, at: [{ key, place }] });
 const items = (key: string, ids: string[], place: string | ((id: string) => string)): Row[] => ids.map((id) => ({ id: `${key}:${id}`, key, at: [{ key, place: typeof place === 'string' ? place : place(id), id }] }));
 const guidesRow = (): Row => ({ id: 'explorer:guides', key: 'explorer:guides', tail: 'Folders still indent.', at: [{ key: 'explorer:guides', place: 'explorer' }, { key: 'explorer:guides', place: 'wsx' }] });
-const exRows = (): Row[] => [one('inboxShortcut', 'explorer'), one('focusBtn', 'explorer'), one('foldAll', 'explorer'), guidesRow(), one('agentMarks', 'explorer'), one('filestyle:on', 'explorer')];
+const exRows = (): Row[] => [one('focusBtn', 'explorer'), one('foldAll', 'explorer'), guidesRow(), one('agentMarks', 'explorer'), one('filestyle:on', 'explorer')];
 const tabRows = (): Row[] => [one('tabdirty:on', 'tabbar'), ...items('tbar:off', ['split', 'gclose'], 'tabbar'), ...items('txbar:off', ['preview', 'move'], 'txbar')];
 const scmRows = (): Row[] => [...items('scm:off', ['ai', 'model', 'push', 'last', 'remote', 'check', 'pull', 'sync', 'pr', 'who', 'history', 'stashes', 'parts'], (id) => (id === 'parts' ? 'diff' : 'scm')), one('git:worktrees', 'scm'), one('gh:notify', 'ghnote')];
-const ibRows = (): Row[] => items('inbox:off', ['new'], 'ibwin');
 const arRows = (): Row[] => items('archive:off', ['show'], 'archive');
 const suRows = (): Row[] => items('setup:off', ['tag', 'count', 'add', 'clear', 'account'], 'setup');
 const wxRows = (): Row[] => items('wsx:off', ['new', 'dir', 'fold', 'load'], 'wsx');
@@ -75,7 +73,6 @@ function scmPic() {
 }
 const DIFF = '<div class="hr-diff"><div class="df-row"><span class="df-n">12</span><span class="df-t del">const w = 30;</span><span class="df-n">12</span><span class="df-t add">const w = 33;</span></div><div class="df-part hr-area"><label class="df-pk"><input type="checkbox">commit this part</label><button class="df-pb">discard…</button></div></div>';
 const notePic = () => `<div class="notice float hr-area">${noticeInner('<b>#12 Fix the dock</b>: checks pass')}</div>`;
-const ibHtml = () => `<div class="float hr-fw hr-ib">${inboxPic()}</div>`;
 const arHtml = () => `<div class="hr-arc">${archiveTop()}</div>`;
 const suHtml = () => `<div id="setup" class="hr-su">${setupPic()}</div>`;
 
@@ -88,12 +85,11 @@ function example(a: At) {
   if (a.place === 'scm') return p(scmPic(), atsIn(scmRows(), 'scm'));
   if (a.place === 'diff') return p(DIFF, [a]);
   if (a.place === 'ghnote') return p(notePic(), [a]);
-  if (a.place === 'ibwin') return p(ibHtml(), [a]);
   if (a.place === 'archive') return p(arHtml(), [a]);
   return p(suHtml(), atsIn(suRows(), 'setup'));
 }
 
-addPart({ rows: () => [...exRows(), ...tabRows(), ...scmRows(), ...ibRows(), ...arRows(), ...suRows(), ...wxRows()], example, home: 'show/files' });
+addPart({ rows: () => [...exRows(), ...tabRows(), ...scmRows(), ...arRows(), ...suRows(), ...wxRows()], example, home: 'show/files' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function filesPartHtml(dirs: string) {
@@ -101,7 +97,6 @@ export function filesPartHtml(dirs: string) {
     dirs +
     box('tabs', 'Editor tabs and file bars', rows(tabRows()), 'The tab bar on top of each group of tabs in the editor, and the bar under it on a file.') +
     box('scm', 'Source control', rows(scmRows()), 'The commit box and your changes, in the side panel. The git button in the activity bar opens it.') +
-    box('inbox', 'Inbox window', rows(ibRows()), keyed('Every file in the inbox, in a window. The inbox button in the rail opens it{inboxKey:, and so does %}.')) +
     box('archive', 'Archive', rows(arRows()), 'Everything you archived, to bring back. 4 opens it.') +
     box('setup', 'Agent setup', rows(suRows()), 'The skills, memory and instructions each agent uses in this project. The agent setup button in the activity bar opens it.') +
     box('wsx', 'Workspace explorer', rows(wxRows()), "The explorer of a workspace's folder, on the workspace's page. Its lines follow Lines that show how folders nest, in The explorer box.");

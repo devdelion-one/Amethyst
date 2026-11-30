@@ -36,7 +36,6 @@ export interface Page {
   openDiff: (d: FileDiff) => Opened;
   openPage: (to: string) => void | Promise<unknown>;
   floatOpen: (path: string, line?: number) => boolean;
-  inboxTab: () => HTMLElement & { id: string };
   paintSwitch: () => void;
   setRailBtnState: (id: string, states: Record<string, boolean>) => void;
   setRailBadge: (id: string, n: number) => void;

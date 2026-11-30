@@ -1,6 +1,6 @@
 import { closeEditor, openScratch } from '../editor/editor.ts';
 import { emptyBoard } from '../editor/board.ts';
-import { api, atWs, inboxLoc, levelKey, mode as modeNow, S } from '../base/model.ts';
+import { api, atWs, levelKey, mode as modeNow, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { pickFolder } from './folderpick.ts';
 import { pref } from '../base/prefs.ts';
@@ -20,7 +20,7 @@ export async function newInTab(type = 'board', into: TabGroup | Where | null = n
 export async function makeFile(dir: string | null = null, ext = '') {
   if (dir === null) {
     const to = pref('newfile:to');
-    dir = to === 'inbox' ? inboxLoc() : to === 'project' ? '' : await pickFolder(ext);
+    dir = to === 'project' ? '' : await pickFolder(ext);
     if (dir === null) return null;
   }
   const name = await page.nameInTree({ dir, kind: 'file', ext });

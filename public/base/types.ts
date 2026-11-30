@@ -52,7 +52,7 @@ export interface Note extends FileInfo {
 }
 
 export interface Folder {
-  kind: 'inbox' | 'folder';
+  kind: 'root' | 'folder';
   id?: string;
   path: string;
   loc: string;
@@ -184,7 +184,6 @@ export interface State {
   wsSuggest: string;
   data: Tree | null;
   roots: Folder[];
-  inbox: Folder | null;
   thoughts: Map<string, Note>;
   dirs: Map<string, Folder>;
   cut: number;

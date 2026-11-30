@@ -1,5 +1,5 @@
 import { rowIcons } from '../base/controls.ts';
-import { S, within } from '../base/model.ts';
+import { S } from '../base/model.ts';
 import { refuse } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { $ } from '../base/util.ts';
@@ -12,7 +12,6 @@ const button = $<HTMLButtonElement>('#tree-focus');
 function whyNot() {
   const loc = S.ctx;
   if (loc === '') return { title: "Can't focus the project folder", line: 'Select a folder inside it' };
-  if (S.inbox && S.dirs.has(loc) && within(loc, S.inbox.loc)) return { title: "Can't focus the INBOX", line: 'Select a project folder' };
   return { title: 'No folder selected', line: 'Select a folder to focus on it' };
 }
 

@@ -1,6 +1,6 @@
 import { ask } from '../base/dialog.ts';
 import { dragKeys, mark } from './treesel.ts';
-import { api, countOf, dirLabel, inboxLoc, isPinned, mode, S, samePin, soloOf, toEditor, within } from '../base/model.ts';
+import { api, countOf, dirLabel, isPinned, mode, S, samePin, soloOf, toEditor, within } from '../base/model.ts';
 import { setLayout } from './load.ts';
 import { web } from '../minds/minds.ts';
 import { page } from '../base/page.ts';
@@ -259,7 +259,6 @@ export function selectDir(dir: string, fromIndex = false, zoom = false, stay = f
   if (page.shows('list') && (fromIndex || S.solo != null)) S.solo = soloOf(dir);
   page.render();
 }
-export const selectInbox = (fromIndex = false, zoom = false, stay = false) => selectDir(inboxLoc(), fromIndex, zoom, stay, 'ib:');
 
 export const setCtx = (loc: string) => (S.ctx = loc);
 export const setSolo = (loc: string | null) => (S.solo = loc);
@@ -413,7 +412,7 @@ export async function reorderFolder(path: string, before: string) {
   const order = S.data!.order || [];
   const rk = (c: Folder) => (order.includes(c.path) ? order.indexOf(c.path) : Infinity);
   const names = [...S.dirs.values()]
-    .filter((c) => c.kind !== 'inbox' && c !== S.inbox && !c.path.includes('/'))
+    .filter((c) => c.kind !== 'root' && !c.path.includes('/'))
     .sort((a, b) => rk(a) - rk(b) || a.name.localeCompare(b.name))
     .map((c) => c.path)
     .filter((p) => p !== path);

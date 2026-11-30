@@ -1,5 +1,4 @@
-import { dirGem, dirLabel, inboxLoc, inboxTint, projectOf, S, tintOf } from '../base/model.ts';
-import { gem, NAME } from '../base/kinds.ts';
+import { dirGem, dirLabel, projectOf, S, tintOf } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { setPref } from '../base/prefs.ts';
 import { fit, rank, type Rankable } from '../base/rank.ts';
@@ -9,7 +8,7 @@ import { litOnHover } from '../base/roving.ts';
 
 interface Row extends Rankable {
   dir: string;
-  pin?: 'inbox' | 'project';
+  pin?: 'project';
   html: string;
 }
 
@@ -25,10 +24,9 @@ const row = (gemHtml: string, tint: string, name: string, where: string) => `<i 
 function rows() {
   const pj = S.dirs.get('');
   pins = [];
-  if (S.inbox) pins.push({ dir: inboxLoc(), pin: 'inbox', name: NAME.inbox.toUpperCase(), rest: 'inbox', html: row(gem('inbox'), inboxTint(), NAME.inbox.toUpperCase(), '') });
   if (pj) pins.push({ dir: '', pin: 'project', name: pj.name, rest: '/ project', html: row(dirGem(pj), tintOf(pj), pj.name || projectOf(S.pid)?.name || 'project', 'the project') });
   folders = [...S.dirs.values()]
-    .filter((c) => c.path && !c.missing && c !== S.inbox)
+    .filter((c) => c.path && !c.missing)
     .map((c) => ({ dir: c.path, name: c.name, rest: c.path, touched: Math.max(0, ...c.thoughts.map((t) => t.touched || 0)), html: row(dirGem(c), tintOf(c), c.name, c.parent ? dirLabel(c.parent) : '') }));
 }
 
@@ -94,7 +92,7 @@ box.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const li = t.closest<HTMLElement>('li[data-i]');
   if (li) return pick(+li.dataset.i!);
-  if (t.closest('.fp-tick') && tick.disabled) return tell(t.closest('.fp-tick'), { title: 'only the inbox or the project folder', line: 'pick one of those two to go straight there next time' });
+  if (t.closest('.fp-tick') && tick.disabled) return tell(t.closest('.fp-tick'), { title: 'only the project folder', line: 'pick the project folder to go straight there next time' });
   if (t === box) close(null);
 });
 box.addEventListener('change', () => inp.focus());

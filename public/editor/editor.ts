@@ -11,7 +11,7 @@ import { pastedImages } from '../base/chips.ts';
 import { span } from '../base/hitch.ts';
 import { follow, here, linkMenu } from '../base/follow.ts';
 import { fileLinks, imgLink, imgsIn, linkAt } from '../base/links.ts';
-import { api, dirLabel, imgUrl, inboxLoc, levelKey, projectOf, S } from '../base/model.ts';
+import { api, dirLabel, imgUrl, levelKey, projectOf, S } from '../base/model.ts';
 import { col } from '../base/theme.ts';
 import { record, undoer } from '../base/undo.ts';
 import { $, ago, onSelEnd, quietly, saved, setSave, showErr, store, unsaved, baseName } from '../base/util.ts';
@@ -624,7 +624,7 @@ async function splitSelection(start = scratchSel().start, end = scratchSel().end
   const text = bodyText().slice(start, end).trim();
   if (!text || !isText(S.open)) return;
   $('#ed-sel').hidden = true;
-  const dir = inboxLoc();
+  const dir = '';
   const oneLine = !text.includes('\n');
   const guess = (oneLine ? text.replace(/^[#\-*>\s]+/, '') : derive(text)).slice(0, 60).trim();
   const name = await page.nameInTree({ dir, kind: 'file', ext: '.md', value: guess + '.md' });

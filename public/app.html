@@ -24,13 +24,12 @@
         <button id="btn-github" title="GitHub&#10;The project's pull requests and issues."></button>
         <button id="btn-setup" title="Agent setup&#10;The skills, memory and instructions each agent uses in this project."></button>
         <button id="btn-uewin" class="off"></button><button id="btn-ue" class="off"></button>
-        <button id="btn-more" title="New&#10;Makes a new file or folder, in the inbox or the project folder.&#10;&#10;Right-click to choose its buttons."></button>
+        <button id="btn-more" title="New&#10;Makes a new file or folder in the project.&#10;&#10;Right-click to choose its buttons."></button>
         <button id="btn-scratch"></button>
         <button id="btn-sketch"></button>
         <button id="btn-qterm"></button>
         <button id="btn-qpwsh"></button>
         <button id="btn-qagent"></button>
-        <button id="btn-inbox"></button>
         <button id="btn-newchat"></button>
         <button id="btn-pins"></button>
         <button id="btn-win"></button>
@@ -130,7 +129,7 @@
     <div class="title-row"><button class="mark" id="ed-mark" tabindex="-1"></button><input id="ed-title" autocomplete="off" spellcheck="false"></div>
     <div id="ed-bodywrap">
       <div id="ed-body"></div>
-      <span id="ed-sel" hidden><button id="ed-split" title="Make a file&#10;Makes the selected text a file in the inbox. It leaves the scratch.">+ file</button><button id="ed-chat" title="Add to chat&#10;Sends the selected text to a chat you pick, a new or an open one. It leaves the scratch." data-tip-keys="=shift+click:on a chat: put it in its box, unsent;=ctrl+click:on a chat: go there too">+ chat</button></span>
+      <span id="ed-sel" hidden><button id="ed-split" title="Make a file&#10;Makes the selected text a file in the project folder. It leaves the scratch.">+ file</button><button id="ed-chat" title="Add to chat&#10;Sends the selected text to a chat you pick, a new or an open one. It leaves the scratch." data-tip-keys="=shift+click:on a chat: put it in its box, unsent;=ctrl+click:on a chat: go there too">+ chat</button></span>
     </div>
     <div id="ed-atts" hidden></div>
     <div id="ed-board"></div>
@@ -200,7 +199,7 @@
 
 <div id="fpick" hidden>
   <div class="box" role="dialog" aria-label="pick a folder">
-    <div class="fp-head"><span class="fp-t"></span><label class="fp-tick" title="Don&#39;t ask&#10;With this on, the inbox or the project folder you pick is where new files go, without asking again." data-tip-set="files"><input type="checkbox"> don’t ask</label></div>
+    <div class="fp-head"><span class="fp-t"></span><label class="fp-tick" title="Don&#39;t ask&#10;With this on, the project folder you pick is where new files go, without asking again." data-tip-set="files"><input type="checkbox"> don’t ask</label></div>
     <input class="fp-q" autocomplete="off" spellcheck="false" placeholder="folder…" aria-label="find a folder">
     <ul></ul>
   </div>

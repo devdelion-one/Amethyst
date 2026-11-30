@@ -89,7 +89,7 @@ over MCP. Testers needed: say what's missing on [Discord](https://discord.gg/ypp
 
 A code editor with splits and tab groups, local live voice typing (English and Polish), real terminals, git and GitHub
 PRs/issues, rewind with file checkpoints, edit review, a worktree per chat, a browser tab, a scratch pad on `alt s`, a
-quick terminal, an inbox, clips, don't forget, and a freeze log.
+quick terminal, clips, don't forget, and a freeze log.
 
 ## Supported agents
 

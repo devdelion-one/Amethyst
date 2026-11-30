@@ -39,7 +39,7 @@ let view: 'main' | 'ws' | 'pj' = 'main', drafts: Place[] = [], made: Place[] = [
 const BASICS: [string, string[], string[]?][] = [
   ['modesHidden', ['term'], []],
   ['bar:off', ['timer', 'keys', 'hitch', 'clips']],
-  ['drafts:off', ['sketch', 'inbox']],
+  ['drafts:off', ['sketch']],
   ['qterm:off', ['agent']],
   ['barend:off', ['pins', 'win']],
   ['act:off', ['site']],

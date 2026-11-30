@@ -6,7 +6,7 @@ import type { TreeRow } from './treesel.ts';
 import { onSize } from '../base/measure.ts';
 import { pref } from '../base/prefs.ts';
 import { onExtColors } from '../base/filelook.ts';
-import { atWs, dirLabel, inboxLoc, projectOf, S, within } from '../base/model.ts';
+import { atWs, dirLabel, projectOf, S, within } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { $, joinPath, sepOf, setSave, uid } from '../base/util.ts';
 import { gem } from '../base/kinds.ts';
@@ -26,7 +26,7 @@ const keyOf = new WeakMap<Element, string>();
 const view = { top: 0, h: 0, rh: 0 };
 const treeBox = $<HTMLElement>('#tree');
 const rowH = () => view.rh || 24;
-const draftKey = (n: Naming) => (n.dir === inboxLoc() ? 'i' : 'd:' + n.dir);
+const draftKey = (n: Naming) => 'd:' + n.dir;
 
 onExtColors(() => renderTree());
 export function renderTree() {
@@ -190,7 +190,7 @@ function placeDraft() {
 }
 
 function freeName(dir: string, ext: string) {
-  const c = S.dirs.get(dir) ?? (dir === inboxLoc() ? S.inbox : null);
+  const c = S.dirs.get(dir);
   const used = new Set([...(c?.thoughts ?? []), ...(c?.kids ?? [])].map((x: Note | Folder) => x.name.toLowerCase()));
   let i = 1;
   while (used.has(`untitled-${i}${ext}`)) i++;
@@ -203,7 +203,7 @@ export function nameInTree({ dir = '', kind = 'file', ext = '', value }: { dir?:
   showSide('tree', true);
   page.sideNow();
   unfoldTo(dir);
-  setOpen(dir === inboxLoc() ? '#inbox' : dir, true);
+  setOpen(dir, true);
   return new Promise<string | null>((resolve) => {
     const row = document.createElement('div'), input = document.createElement('input');
     row.className = 'ti name-ti';
@@ -284,7 +284,7 @@ function renderFoldButton() {
   b.dataset.unfold = want;
 }
 
-const foldKey = (c: Folder) => (c === S.inbox ? '#inbox' : c.loc);
+const foldKey = (c: Folder) => c.loc;
 
 export function foldAll(close: boolean) {
   for (const c of foldables()) setOpen(foldKey(c), !close);
@@ -302,10 +302,10 @@ export function copyPath(path: string, rel = false) {
 let revealing: string | null = null;
 const treeShown = () => !$('#app').classList.contains('side-hidden') && S.sideView === 'tree';
 export function reveal(path: string, auto = false) {
-  const dir = S.dirs.has(path), ib = path === inboxLoc();
+  const dir = S.dirs.has(path);
   if (dir) keepShown(path);
   unfoldTo(path);
-  if (dir) setOpen(ib ? '#inbox' : path, true);
+  if (dir) setOpen(path, true);
   else {
     pick(path);
     mark(null, 'clear');
@@ -324,8 +324,8 @@ export function revealWaiting() {
   requestAnimationFrame(() => scrollTo(path, false));
 }
 function scrollTo(path: string, flash: boolean) {
-  const dir = S.dirs.has(path), ib = path === inboxLoc();
-  const row = treeRow(ib ? 'i' : `${dir ? 'd' : 'f'}:${path}`);
+  const dir = S.dirs.has(path);
+  const row = treeRow(`${dir ? 'd' : 'f'}:${path}`);
   row?.scrollIntoView({ block: 'center' });
   if (dir && row) {
     row.tabIndex = 0;

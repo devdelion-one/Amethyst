@@ -34,7 +34,7 @@ function saveDash(at: Spots) {
 const kindOf = (ref: string) => ref.slice(0, ref.indexOf(':'));
 export const baseOf = (ref: string) => ref.split('~')[0];
 export const isCopy = (ref: string) => ref.includes('~');
-const COPYABLE = ['btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:inbox', 'btn:sketch', 'btn:scratch', 'btn:more', 'btn:newchat', 'btn:win', 'btn:pins', 'btn:ue', 'btn:uewin'];
+const COPYABLE = ['btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:sketch', 'btn:scratch', 'btn:more', 'btn:newchat', 'btn:win', 'btn:pins', 'btn:ue', 'btn:uewin'];
 export const copyable = (ref: string) => COPYABLE.includes(baseOf(ref)) || kindOf(ref) === 'orch';
 const copyRefs = () => [...new Set([...Object.keys(spots()), ...Object.keys(dashSpots())])].filter(isCopy);
 export function withCopies(all: SlotView[]) {
@@ -84,7 +84,6 @@ const RAIL: [string, string, 't' | 'b', string][] = [
   ['btn:pins', '#btn-pins', 'b', 'win'],
   ['btn:ue', '#btn-ue', 'b', 'ue'],
   ['btn:uewin', '#btn-uewin', 'b', 'ue'],
-  ['btn:inbox', '#btn-inbox', 'b', 'quick'],
   ['btn:qagent', '#btn-qagent', 'b', 'quick'],
   ['btn:qpwsh', '#btn-qpwsh', 'b', 'quick'],
   ['btn:qterm', '#btn-qterm', 'b', 'quick'],
@@ -357,7 +356,7 @@ function nearest(sf: Surf, p: number) {
   return best;
 }
 
-const FOLD = ['btn:pins', 'btn:win', 'btn:scratch', 'btn:sketch', 'btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:inbox', 'btn:quick', 'btn:more', 'btn:uewin', 'btn:ue', 'orch', 'btn:newchat', 'term', 'editor', 'btn:setup', 'btn:github', 'btn:git', 'btn:index', 'btn:site'];
+const FOLD = ['btn:pins', 'btn:win', 'btn:scratch', 'btn:sketch', 'btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:quick', 'btn:more', 'btn:uewin', 'btn:ue', 'orch', 'btn:newchat', 'term', 'editor', 'btn:setup', 'btn:github', 'btn:git', 'btn:index', 'btn:site'];
 function fit(views: SlotView[], at: Spots, n: number, x = false) {
   const rank = new Map(views.map((v, p) => {
     const i = FOLD.indexOf(isPin(v.ref) ? 'btn:quick' : isBtn(v.ref) ? baseOf(v.ref) : v.kind);

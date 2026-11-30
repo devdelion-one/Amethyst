@@ -112,7 +112,7 @@ mb.innerHTML = ICONS.newAny;
 mb.setAttribute('aria-label', 'new');
 menuButton(mb, newMenu);
 $('#start [data-newpjmenu]').addEventListener('click', newMenu);
-const moreTip = () => ($('#btn-more').title = `New\n${at() === 'ws' ? 'Adds a project to this workspace: a folder you work in, or a copy from git.' : 'Makes a new file or folder, in the inbox or the project folder.'}\n\nRight-click to choose its buttons.`);
+const moreTip = () => ($('#btn-more').title = `New\n${at() === 'ws' ? 'Adds a project to this workspace: a folder you work in, or a copy from git.' : 'Makes a new file or folder in the project.'}\n\nRight-click to choose its buttons.`);
 $('#btn-more').addEventListener('mouseover', moreTip);
 moreTip();
 const quickRows = (grip = true) => {

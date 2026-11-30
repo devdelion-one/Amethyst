@@ -4,7 +4,6 @@ import { barMenu, copyHook, ICONS, menuButton, menuEl, menuOpen, menuQuery, pain
 import { ask } from '../base/dialog.ts';
 import { topBarMenu } from './topbar.ts';
 import { renderEditorMeta } from '../editor/editor.ts';
-import { toggleInbox } from './float.ts';
 import { openWindow } from './popout.ts';
 import { web } from '../minds/minds.ts';
 import { addAgent } from './modes.ts';
@@ -201,18 +200,7 @@ onPref('newbtn:big', ncPaint);
 menuButton(nc, () => addAgent());
 nc.addEventListener('contextmenu', (e: MouseEvent) => agentRight('top', e, (k) => addAgent('chat', nc, k), ['all rail & dashboard buttons', () => topBarMenu(e.clientX, e.clientY)], true, nc.closest('#dash') ? (copyHook.ref() || 'btn:newchat') : ''));
 
-const ib = $('#btn-inbox');
-ib.innerHTML = gem('inbox');
-ib.setAttribute('aria-label', 'the inbox');
-const inboxTitle = () => {
-  ib.title = 'Inbox\nA window with every file in the inbox.';
-  ib.dataset.tipKeys = 'inboxKey:show or hide';
-};
-inboxTitle();
-ib.addEventListener('mouseover', inboxTitle);
-ib.addEventListener('click', () => toggleInbox());
-
-const BTNS: Record<string, [string, string, HTMLElement]> = { scratch: ['drafts:off', 'scratch', sb], sketch: ['drafts:off', 'sketch', kb], inbox: ['drafts:off', 'inbox', ib], term: ['qterm:off', 'term', $('#btn-qterm')], pwsh: ['qterm:off', 'pwsh', $('#btn-qpwsh')], agent: ['qterm:off', 'agent', qa], newchat: ['qterm:off', 'newchat', nc], more: ['barend:off', 'more', $('#btn-more')], pins: ['barend:off', 'pins', $('#btn-pins')], win: ['barend:off', 'win', $('#btn-win')] };
+const BTNS: Record<string, [string, string, HTMLElement]> = { scratch: ['drafts:off', 'scratch', sb], sketch: ['drafts:off', 'sketch', kb], term: ['qterm:off', 'term', $('#btn-qterm')], pwsh: ['qterm:off', 'pwsh', $('#btn-qpwsh')], agent: ['qterm:off', 'agent', qa], newchat: ['qterm:off', 'newchat', nc], more: ['barend:off', 'more', $('#btn-more')], pins: ['barend:off', 'pins', $('#btn-pins')], win: ['barend:off', 'win', $('#btn-win')] };
 const paintBtns = () => Object.values(BTNS).forEach(([key, id, el]) => el.classList.toggle('off', isOff(key, id)));
 paintBtns();
 onPref('drafts:off', paintBtns);
@@ -264,7 +252,6 @@ export function railBtnPic(ref: string): string {
   if (k === 'btn:pins') return `<button id="btn-pins">${ICONS.pin}</button>`;
   if (k === 'btn:ue') return `<button id="btn-ue">${ueBtnPic()}</button>`;
   if (k === 'btn:uewin') return `<button id="btn-uewin">${I_WIN}</button>`;
-  if (k === 'btn:inbox') return `<button id="btn-inbox">${gem('inbox')}</button>`;
   if (k === 'btn:qagent') return `<button id="btn-qagent">${gem('ai')}</button>`;
   if (k === 'btn:qpwsh') return `<button id="btn-qpwsh">${gem('term')}<b class="qk-tag">ps</b></button>`;
   if (k === 'btn:qterm') return `<button id="btn-qterm">${gem('term')}</button>`;

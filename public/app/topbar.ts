@@ -33,7 +33,6 @@ export const TOPBAR: { g: string; name: string; sel: string; icon?: () => string
     { k: 'qterm:off', id: 'term', label: 'quick terminal', sel: '#btn-qterm', icon: rowIc('qterm:off:term'), when: shownBtn('#btn-qterm') },
     { k: 'qterm:off', id: 'pwsh', label: 'quick PowerShell', sel: '#btn-qpwsh', icon: rowIc('qterm:off:pwsh'), when: shownBtn('#btn-qpwsh') },
     { k: 'qterm:off', id: 'agent', label: 'Quick Agent', sel: '#btn-qagent', icon: rowIc('qterm:off:agent'), when: () => !atWs() },
-    { k: 'drafts:off', id: 'inbox', label: 'inbox', sel: '#btn-inbox', icon: rowIc('drafts:off:inbox'), when: () => !atWs() },
   ] },
   { g: 'ue', name: 'Unreal', sel: '#switch > .sv[data-g=ue]', rows: [
     { k: 'ue:winbtn', id: '', label: 'build window', sel: '#btn-uewin', icon: rowIc('ue:winbtn'), when: () => !!pref('ue:on') },
