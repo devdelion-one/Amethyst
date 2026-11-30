@@ -1,5 +1,4 @@
-import { onPref, pref, setPref } from './prefs.ts';
-import { store } from './util.ts';
+import { onPref, pref } from './prefs.ts';
 
 export const NAME = { inbox: 'inbox', folder: 'folder', subfolder: 'subfolder' };
 export const NAMES = { inbox: 'inboxes', folder: 'folders', subfolder: 'subfolders' };
@@ -39,7 +38,6 @@ export const workGem = (): string =>
   `<svg class="gem wkg" viewBox="-1.25 -1.25 2.5 2.5" aria-hidden="true"><circle class="wk-track" r="1.05"/><circle class="wk-arc" r="1.05"/><g class="wk-trail">${TRAIL}</g><g class="wk-core"><path class="wk-st" d="${GEMS.ai.a}"/></g>${NEW_MARKS}</svg>`;
 export const workCorner = (): string => `<b class="wk-corner">${workGem()}</b>`;
 export const busyNow = (a?: { status?: string }): boolean => a?.status === 'working' || a?.status === 'starting';
-if (store.get('work:mark', null) === 'still') (setPref('work:mark', 'star'), setPref('work:moves', false));
 const WK_HEX = /^#[0-9a-f]{6}$/i;
 const markWork = () => {
   const root = document.documentElement, c = String(pref('work:color') || '').trim().toLowerCase();

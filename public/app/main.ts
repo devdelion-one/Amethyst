@@ -1,3 +1,4 @@
+import '../base/migrate.ts';
 import './railreset.ts';
 import '../base/hitch.ts';
 import '../base/editmenu.ts';
@@ -24,10 +25,10 @@ import './treeinput.ts';
 import './winlink.ts';
 import './tabdrop.ts';
 import { openDash } from '../dash/dash.ts';
-import { archiveOpenNote, closeEditorNow, flushNow, openMoved, renderEditorMeta, replaceOpenBody, setOpenDir } from '../editor/editor.ts';
+import { archiveOpenNote, closeEditorNow, flushNow, openMoved, renderEditorMeta, replaceOpenBody, setOpenDir, whenSaved as whenEditorSaved } from '../editor/editor.ts';
 import { addProject, moveExt, openFiles, showWsEditor, switchLevel, switchWorkspace } from './levels.ts';
 import { web } from '../minds/minds.ts';
-import { flushTexts } from './textfile.ts';
+import { whenSaved as whenTextsSaved } from './textfile.ts';
 import { warmCode } from '../base/textbox.ts';
 import { floatOpen, inboxTab } from './float.ts';
 import { levelKey, S, showPid } from '../base/model.ts';
@@ -47,7 +48,7 @@ import { openPage } from './pagewin.ts';
 import { openActivity } from '../chat/activity.ts';
 import { activeGroup, editorsOfAm, keepTab, openInTab, openView, shown, shows, sync, tabsState } from './tabs.ts';
 import { newInTab } from './newfile.ts';
-import { $, anyFailed, anyUnsaved, showErr } from '../base/util.ts';
+import { $, anyFailed, anyUnsaved, showErr, whenAllSaved } from '../base/util.ts';
 import { filesEl, layout, mountFiles, moved, reload, reloadAll, render, renderList, sideNow } from './views.ts';
 import { nameInTree, renderTree, reveal, treeRow } from './tree.ts';
 import { hereIs, POP, SOLO, WIN } from '../base/windows.ts';
@@ -59,15 +60,13 @@ Object.assign(page, calls);
 
 let held = false;
 window.addEventListener('beforeunload', (e) => {
-  const all = Promise.all([flushNow(), flushTexts()]);
+  const all = Promise.all([whenEditorSaved(), whenTextsSaved(), whenAllSaved(1000)]);
   if (!anyUnsaved()) return void (held = false);
   e.preventDefault();
   if (held || anyFailed() || !window.amethyst?.holdClose?.()) return void (held = false);
   held = true;
-  const end = Date.now() + 1000, tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
   (async () => {
-    await Promise.race([all, tick(1000)]);
-    while (anyUnsaved() && !anyFailed() && Date.now() < end) await tick(50);
+    await Promise.race([all, new Promise((r) => setTimeout(r, 1000))]);
     if (!(await window.amethyst!.closeHeld())) held = false;
   })();
 });

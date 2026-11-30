@@ -169,7 +169,30 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
   let agent = first, slots = LV_SLOTS[agent];
   const pending = new Map<string, any>(), timers = new Map<string, number>();
   let pop: { key: string; options: Opt[] } | null = null;
-  let heard = 0;
+  const waiters = new Set<{ check: () => void; cancel: () => void }>();
+  function waitEcho(key: string, value: string, ms = 3000) {
+    let cancel = () => {};
+    const p = new Promise<void>((done) => {
+      const w = {
+        check: () => switches().some((x) => x.key === key && x.value === value) && cancel(),
+        cancel: () => {},
+      };
+      cancel = w.cancel = () => {
+        waiters.delete(w);
+        clearTimeout(t);
+        done();
+      };
+      const t = setTimeout(cancel, ms);
+      waiters.add(w);
+    });
+    return { p, cancel };
+  }
+  const notifyWaiters = () => {
+    for (const w of [...waiters]) w.check();
+  };
+  const cancelWaiters = () => {
+    for (const w of [...waiters]) w.cancel();
+  };
 
   function pickers() {
     const list = switches();
@@ -256,10 +279,9 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
       clearTimeout(timers.get(p!.key));
       pending.set(p!.key, o.value);
       renderOpts();
-      const h = heard;
+      const echo = cat === 'model' ? waitEcho(p!.key, o.value) : null;
       await commit(p!.key);
-      const told = () => heard > h && switches().some((x) => x.key === p!.key && x.value === o.value);
-      for (let t = 0; t < 60 && cat === 'model' && !told(); t++) await new Promise((r) => setTimeout(r, 50));
+      await echo?.p;
     }
     const k = show(bound(`model.${agent}.${n}`)) || `key ${n}`;
     setSave(said.length ? `${k}: ${said.join(' · ')}` : `${k} sets nothing: pick its model in settings`);
@@ -380,14 +402,14 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     closePop,
     agent: () => agent,
     render() {
-      heard++;
+      notifyWaiters();
       renderOpts();
     },
     agentIs(next: string) {
       if (next === agent) return false;
       agent = next;
       slots = LV_SLOTS[agent];
-      heard++;
+      notifyWaiters();
       renderOpts();
       return true;
     },
@@ -401,10 +423,12 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
       timers.forEach(clearTimeout);
       timers.clear();
       pending.clear();
+      cancelWaiters();
       closePop(false);
       renderOpts();
     },
     stop() {
+      cancelWaiters();
       closePop(false);
       timers.forEach(clearTimeout);
     },

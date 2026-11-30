@@ -1,7 +1,7 @@
 import { DEFAULT, NAME } from '../base/kinds.ts';
 import { col, mix, theme } from '../base/theme.ts';
 import { folderOf } from './shapes.ts';
-import { CHIP_H, CHIP_K, CHIP_PAD, FAR, FONT, STACK, TAU, ZMIN, chipLabel, clamp, orbit, painter, reach } from './paint.ts';
+import { CHIP_H, CHIP_K, CHIP_PAD, FAR, FONT, STACK, TAU, ZMIN, chipLabel, chipLayout, clamp, orbit, painter, reach, textMeasurer } from './paint.ts';
 import type { Cb, GNode, Park, Placed, Pt, Snap, Spot, St, Theme, View } from './paint.ts';
 import type { Folder, Note } from '../base/types.ts';
 import { onSize } from '../base/measure.ts';
@@ -37,7 +37,8 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     view: { open: null, ctx: '', match: null },
     calm: 1,
   };
-  const { draw, farSide, band } = painter(st);
+  const measureChip = textMeasurer(g);
+  const { draw, farSide, band } = painter(st, measureChip);
   function readTheme() {
     const t = theme();
     st.C = { strong: t['text-strong'], bg: t.bg, fg: t.text, dim: t['text-dim'], hi: t.accent, sel: t.raised, card: mix(t.bg, t.text, 0.1), card2: mix(t.bg, t.text, 0.16), light: document.documentElement.hasAttribute('data-light') };
@@ -49,7 +50,8 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   let level: string | null = null, intro = false;
   const cams = cb.cams || new Map();
 
-  onSize(canvas, { name: 'mind.size', live: true, write: () => resize() });
+  const sz = onSize(canvas, { name: 'mind.size', live: true, write: () => resize() });
+  const ac = new AbortController();
   function resize() {
     wake();
     st.dpr = window.devicePixelRatio || 1;
@@ -487,7 +489,8 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   function hit(w: Pt) {
     for (let i = st.floaters.length - 1; i >= 0; i--) {
       const n = st.floaters[i];
-      const r = Math.max(12 * (n.k || 1), 9 / cam.z), lw = n.lw || 0, [a, b] = n.side < 0 ? [n.x - lw, n.x] : [n.x, n.x + lw];
+      const { side, k, lw } = chipLayout(n, cam, measureChip, st.view.open === n.path);
+      const r = Math.max(12 * k, 9 / cam.z), [a, b] = side < 0 ? [n.x - lw, n.x] : [n.x, n.x + lw];
       if (w.x >= a - r && w.x <= b + r && Math.abs(n.y - w.y) < r) return n;
     }
     return anchorAt(w);
@@ -561,7 +564,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     cam.tx = cam.ty = cam.tz = null;
     follow = null;
     track(e, { capture: canvas, end: (ok) => (ok ? drop() : cut()) });
-  });
+  }, { signal: ac.signal });
 
   canvas.addEventListener('pointermove', (e) => {
     touch();
@@ -596,7 +599,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
       const skip = (a: GNode) => a === n || a === n.up || a.kind === 'vein' || under(a, n);
       st.dropTarget = n.kind === 'inbox' || n.kind === 'vein' ? null : anchorAt(w, skip);
     }
-  });
+  }, { signal: ac.signal });
 
   function drop() {
     touch();
@@ -652,7 +655,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
   canvas.addEventListener('pointerleave', () => {
     wake();
     if (!st.drag) st.hover = null;
-  });
+  }, { signal: ac.signal });
 
   canvas.addEventListener('contextmenu', (e: MouseEvent) => {
     const n = hit(toWorld(e));
@@ -661,7 +664,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     if (n.kind === 'thought') return cb.onOpen(n.path);
     if (n.kind === 'vein') return cb.onInbox();
     cb.onSelect(n.dir);
-  });
+  }, { signal: ac.signal });
 
   canvas.addEventListener(
     'wheel',
@@ -676,7 +679,7 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
       cam.x += before.x - after.x;
       cam.y += before.y - after.y;
     },
-    { passive: false },
+    { passive: false, signal: ac.signal },
   );
 
   function fit() {
@@ -813,7 +816,8 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
       return n && { x: (n.x - cam.x) * cam.z + st.W / 2, y: (n.y - cam.y) * cam.z + st.H / 2 };
     },
     chipOf(id: string) {
-      const n = nodes.get(id)!, [x0, x1] = chipX(n.x, n, n.side);
+      const n = nodes.get(id)!, { side } = chipLayout(n, cam, measureChip, st.view.open === n.path);
+      const [x0, x1] = chipX(n.x, n, side);
       return { x0, x1, y0: n.y - (CHIP_H * CHIP_K) / 2, y1: n.y + (CHIP_H * CHIP_K) / 2 };
     },
     setView(v: Partial<View>) {
@@ -839,6 +843,11 @@ export function createWeb(canvas: HTMLCanvasElement, cb: Cb) {
     stop() {
       running = false;
       cancelAnimationFrame(raf);
+    },
+    destroy() {
+      api.stop();
+      sz.disconnect();
+      ac.abort();
     },
   };
   for (const k of ['setData', 'level', 'renamePath', 'refreshTheme', 'fit', 'glideTo', 'zoomTo', 'home', 'dropAt', 'setView']) {

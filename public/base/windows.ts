@@ -14,7 +14,7 @@ export const ME = WIN === 1 ? window.name.slice(3) : uid();
 let lead = WIN === 1 ? ME : q.get('of') || '';
 export const leadId = () => lead;
 
-const ch = typeof BroadcastChannel === 'function' && !['/forget.html', '/qterm.html', '/ue.html'].includes(location.pathname) ? new BroadcastChannel('pm-windows') : null;
+const ch = typeof BroadcastChannel === 'function' && location.pathname === '/app' ? new BroadcastChannel('pm-windows') : null;
 const subs = new Map<string, ((m: Msg) => void)[]>();
 let lvNow = '';
 export const send = (t: string, d: Record<string, unknown> | null = {}) => ch?.postMessage({ ...d, t, from: ME, of: lead, n: WIN, am: AM, lv: lvNow, ...(POP ? { pop: true } : {}) });

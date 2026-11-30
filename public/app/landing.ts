@@ -1,4 +1,3 @@
-import { every } from '../base/life.ts';
 import { api, atWs, mode, projectOf, S } from '../base/model.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
@@ -13,6 +12,7 @@ import { setOn } from '../decks/sets.ts';
 import { decks } from '../decks/decks.ts';
 import { openAgent } from './frames.ts';
 import { setMode } from './modes.ts';
+import { onPlace, onSwitched } from './places.ts';
 
 const onScreen = (): [any, any] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
 
@@ -80,4 +80,5 @@ async function putChat(a: Agent, p: ChatSpot, go: boolean) {
     requestAnimationFrame(() => decks.open('orch', setOn('orch'), a.id));
   } else if (mode() === 'orch') decks.refresh(...onScreen());
 }
-every(3000, land);
+onPlace(land);
+onSwitched(land);

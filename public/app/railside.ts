@@ -2,7 +2,7 @@ import { ICONS, keepMenu, topRow } from '../base/controls.ts';
 import { topBarMenu } from './topbar.ts';
 import { atLaunch, S } from '../base/model.ts';
 import { pref, setPref } from '../base/prefs.ts';
-import { $, track } from '../base/util.ts';
+import { $, eatClick, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { dashSpot, dragging } from './slots.ts';
 
@@ -40,13 +40,6 @@ export function stripMenu(el: HTMLElement, x: number, y: number) {
   if (mine) keepMenu(() => stripMenu(el, x, y));
 }
 
-let eat = false;
-addEventListener('click', (e) => {
-  if (!eat) return;
-  eat = false;
-  e.stopImmediatePropagation();
-  e.preventDefault();
-}, true);
 const half = (x: number): Edge => (x >= innerWidth / 2 ? 'right' : 'left');
 function railDrag(e: PointerEvent) {
   const rail = $<HTMLElement>('#activity'), x0 = e.clientX, y0 = e.clientY;
@@ -88,8 +81,7 @@ function railDrag(e: PointerEvent) {
     end(ok, ev) {
       if (!ghost) return;
       stop();
-      eat = true;
-      setTimeout(() => (eat = false), 0);
+      eatClick();
       if (!ok || !ev || ev.clientX < 0 || ev.clientX > innerWidth || ev.clientY < 0 || ev.clientY > innerHeight) return;
       const right = half(ev.clientX) === 'right';
       if (right !== railRight()) setPref('rail:right', right);

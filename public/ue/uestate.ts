@@ -7,13 +7,9 @@ import { pref } from '../base/prefs.ts';
 import { follow } from '../base/stream.ts';
 import type { Tail } from './tail.ts';
 import { addrPlace, channel, placeKey, showErr, store } from '../base/util.ts';
-import { setBuildProblems, setUht } from './checks.ts';
-import type { Uht } from './checks.ts';
 import { UE_CONFIGS } from './configs.ts';
 
-export const POP = location.pathname === '/ue.html';
 export const desk = window.amethyst;
-export const OWN = !!desk?.quickWindow;
 export const UEKEY = 'ueBuild';
 export const UEWINKEY = 'ueWindow';
 const svg = (d: string, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
@@ -37,6 +33,8 @@ export type Engine = { id: string; dir: string; how?: string; from?: string };
 export type Target = { name: string; type: string };
 export type Info = { uproject: string; path: string; name: string; assoc: string; engine: Engine | null; targets: Target[]; engines: Engine[]; why: string | null; detail: string; ok: boolean };
 export type Problem = { sev: string; file: string; line: number; col: number; code: string; text: string; n: number };
+export type Uht = { state: string; why: string; last: { at: number; ms: number; state: string; messages: { sev: string; file: string; line: number; col: number; code: string; text: string }[]; manifest: string } | null };
+export type Choice = { uproject?: string; engine?: string; target?: string; config?: string; [k: string]: string | undefined };
 export type Run = { id: number; action: string; target: string; config: string; state: string; phase: string; started: number; ms: number; hint: string };
 export type Where = { wid: string; pid: string; name: string };
 export type Risk = { path: string; why: string };
@@ -47,11 +45,31 @@ export type Note = { title: string; text?: string; btns?: string[][] };
 export type Foot = { cls: string; mark: string; word: string; time: string; what: string; tip: string; counts: boolean };
 export type Win = { el: HTMLElement; pj: HTMLElement; note: HTMLElement; foot: HTMLElement; lines: HTMLElement; skip: HTMLElement; out: HTMLElement; plist: HTMLElement; go: HTMLButtonElement; eng: HTMLButtonElement; cfgb: HTMLButtonElement; fr: { fit(): void } | null; logs: Record<string, any>; find?: ReturnType<typeof createFind>; tail?: Tail; etail?: Tail };
 
+export interface UeHost {
+  readonly pop: boolean;
+  readonly own: boolean;
+  readonly hasRail: boolean;
+  readonly watchFiles: boolean;
+  readonly hideTip: string;
+  place(): { wid: string; pid: string };
+  projectName(): string;
+  winShown(boxOpen: () => boolean): boolean;
+  showWindow(openBox: () => void): void;
+  hideWindow(closeBox: () => void): void;
+  minimize(hide: () => void): void;
+  showEdLog(setTab: (k: string) => void, showWin: (tab?: string) => void): void;
+  openAt(abs: string, line: number, openLocal: (abs: string, line: number) => unknown): unknown;
+  askAgent(p: Problem, askLocal: (p: Problem) => unknown): unknown;
+  ueInfo(): Info | null;
+  initWindow(makeWin: () => void, onPopChange: (open: boolean) => void, onInPageFrame: () => void): void;
+  hideWhenOff(hide: () => void): void;
+}
+
 const NO_ED: Ed = { open: false, linked: false, playing: false, guard: [] };
-export const st: { key: string; where: Where | null; choice: any; info: Info | null; err: string; run: Run | null; lines: string[]; first: number; problems: Problem[]; stop: (() => void) | null; ed: Ed; elog: Row[]; elogPath: string } = { key: '', where: null, choice: {} as any, info: null, err: '', run: null, lines: [], first: 0, problems: [], stop: null, ed: NO_ED, elog: [], elogPath: '' };
+export const st: { key: string; where: Where | null; choice: Choice; info: Info | null; err: string; run: Run | null; lines: string[]; first: number; problems: Problem[]; stop: (() => void) | null; ed: Ed; elog: Row[]; elogPath: string } = { key: '', where: null, choice: {}, info: null, err: '', run: null, lines: [], first: 0, problems: [], stop: null, ed: NO_ED, elog: [], elogPath: '' };
 export let W: Win | null = null;
 export const setWin = (w: Win) => (W = w);
-export const hooks = {} as { paint: () => void; all: () => void; lines: (lines: string[], from: number) => void; mark: (p: Problem) => void; problemsSoon: () => void; elog: () => void; addElog: (rows: Row[]) => void; ended: (r: Run) => void };
+export const hooks = {} as { paint: () => void; all: () => void; lines: (lines: string[], from: number) => void; mark: (p: Problem) => void; problemsSoon: () => void; elog: () => void; addElog: (rows: Row[]) => void; ended: (r: Run) => void; buildProblems?: (run: number, list: Problem[]) => void; uht?: (v: Uht | null) => void };
 export const acts = {} as { act: (action: string, force?: boolean) => unknown; cancel: () => unknown; openEditor: () => unknown; liveCoding: (anyway?: boolean) => unknown; restartBuild: () => unknown; playStop: () => unknown; openAt: (abs: string, line?: number) => unknown; create?: (kind: string, dir?: string) => unknown };
 export const paint = () => hooks.paint();
 export const live = (run: Run | null | undefined) => run?.state === 'running' || run?.state === 'waiting';
@@ -60,10 +78,83 @@ export const guardSig = () => `${st.key}#${st.ed.guard.map((r) => r.path).join('
 export const guarded = () => lcOn() && !!pref('ue:guard') && st.ed.guard.length > 0;
 export const call = (method: string, url: string, body?: unknown) => api(method, url, body, st.where?.pid || '', st.where?.wid || '');
 
-export const place = () => (POP ? addrPlace() : { wid: S.wid, pid: S.pid });
+let outNow = false;
+export function popWindowHost(): UeHost {
+  return {
+    pop: true,
+    own: !!desk?.quickWindow,
+    hasRail: false,
+    watchFiles: false,
+    hideTip: '',
+    place: () => addrPlace(),
+    projectName: () => store.get(nameKey(), ''),
+    winShown: () => true,
+    showWindow: () => {},
+    hideWindow: () => void desk!.quickWindow('ue', null),
+    minimize: () => void desk!.minimizeWindow(),
+    showEdLog: (setTab) => setTab('editor'),
+    openAt: (abs, line) => ueBus.send({ type: 'open', abs, line, to: placeNow() }),
+    askAgent: (p) => ueBus.send({ type: 'ask', p, to: placeNow() }),
+    ueInfo: () => null,
+    initWindow: (makeWin) => makeWin(),
+    hideWhenOff: () => {},
+  };
+}
+export function inPageHost(): UeHost {
+  const own = !!desk?.quickWindow;
+  return {
+    pop: false,
+    own,
+    hasRail: true,
+    watchFiles: true,
+    hideTip: 'Hide\nA running build goes on.',
+    place: () => ({ wid: S.wid, pid: S.pid }),
+    projectName: () => projectOf(S.pid)?.name || '',
+    winShown: (boxOpen) => (own ? outNow : boxOpen()),
+    showWindow: (openBox) => {
+      if (own) {
+        keepName();
+        outNow = true;
+        desk!.quickWindow('ue', 'show');
+        paint();
+      } else openBox();
+    },
+    hideWindow: (closeBox) => {
+      if (own) {
+        outNow = false;
+        desk!.quickWindow('ue', null);
+      } else closeBox();
+    },
+    minimize: (hide) => hide(),
+    showEdLog: (_setTab, showWin) => showWin('editor'),
+    openAt: (abs, line, openLocal) => openLocal(abs, line),
+    askAgent: (p, askLocal) => askLocal(p),
+    ueInfo: () => st.info,
+    initWindow: (makeWin, onPopChange, onInPageFrame) => {
+      if (!own) {
+        makeWin();
+        onInPageFrame();
+      } else {
+        desk!.onQuickPop?.((kinds) => {
+          const was = outNow;
+          outNow = kinds.includes('ue');
+          onPopChange(outNow);
+          if (was !== outNow) paint();
+        });
+        desk!.quickWindow('ue').then((kinds: string[]) => (outNow = kinds.includes('ue')));
+      }
+    },
+    hideWhenOff: (hide) => {
+      if (own && outNow) hide();
+    },
+  };
+}
+export const host: UeHost = location.pathname === '/ue.html' ? popWindowHost() : inPageHost();
+
+export const place = () => host.place();
 export const placeNow = () => placeKey(place().wid, place().pid);
 export const nameKey = () => `ue:name:${place().wid}|${place().pid}`;
-export const here = (): Where => ({ ...place(), name: POP ? store.get(nameKey(), '') : projectOf(S.pid)?.name || '' });
+export const here = (): Where => ({ ...place(), name: host.projectName() });
 export function keepName() {
   const { name } = here();
   if (name && store.get(nameKey(), '') !== name) store.set(nameKey(), name);
@@ -73,7 +164,7 @@ export function cfg() {
   const ts = st.info?.targets || [];
   const t = ts.find((x) => x.name === st.choice.target) || ts[0] || null;
   const list = t ? (UE_CONFIGS as Record<string, string[]>)[t.type] : [];
-  return { t, config: list.includes(st.choice.config) ? st.choice.config : list[0] || 'Development' };
+  return { t, config: (st.choice.config && list.includes(st.choice.config) ? st.choice.config : list[0]) || 'Development' };
 }
 export const label = (t: Target | null | undefined, c: string, short = false) => (short ? ({ Development: 'Dev', DebugGame: 'Debug', Shipping: 'Ship' } as Record<string, string>)[c] || c : c) + (t?.type && t.type !== 'Game' ? ' ' + t.type : '');
 export const engineName = (e: Engine | null | undefined) => (e ? (/^\d/.test(e.id) ? `UE ${e.id}` : e.id ? 'UE (source)' : 'engine') : 'no engine');
@@ -161,23 +252,62 @@ export function footNow(): Foot {
 
 const KIND = 'ue:kind';
 export const unreal = (i: Info) => i.why !== 'none' && i.why !== 'os';
-export const isUnreal = () => (st.info ? unreal(st.info) : !!st.key && !!store.get(KIND, {})[st.key]);
-function remember(key: string, i: Info) {
+export const isUnreal = (pid = st.where?.pid || S.pid || '', wid = st.where?.wid || S.wid || '') => {
+  const k = pid ? `${wid}|${pid}` : st.key;
+  if (st.info && st.key === k) return unreal(st.info);
+  return !!k && !!store.get(KIND, {})[k];
+};
+export function rememberUnreal(key: string, ok: boolean) {
   const k = store.get(KIND, {});
-  if (k[key] !== unreal(i)) store.set(KIND, { ...k, [key]: unreal(i) });
+  if (k[key] !== ok) store.set(KIND, { ...k, [key]: ok });
+}
+
+let choiceKey = '', choiceVal: Choice | null = null, choiceReq: Promise<Choice> | null = null;
+export function invalidateChoice() {
+  choiceKey = '';
+  choiceVal = null;
+  choiceReq = null;
+}
+export function getChoice(pid = st.where?.pid || S.pid || '', wid = st.where?.wid || S.wid || ''): Promise<Choice> {
+  const k = `${wid}|${pid}`;
+  if (choiceKey === k && choiceVal) return Promise.resolve(choiceVal);
+  if (choiceKey === k && choiceReq) return choiceReq;
+  if (st.key === k && st.info) {
+    choiceKey = k;
+    choiceVal = st.choice || {};
+    return Promise.resolve(choiceVal);
+  }
+  choiceKey = k;
+  const req = api('GET', '/api/ue', undefined, pid, wid).then(
+    (r) => {
+      const v: Choice = r?.ue || {};
+      if (choiceKey === k) {
+        choiceVal = v;
+        choiceReq = null;
+      }
+      return v;
+    },
+    (e) => {
+      if (choiceKey === k) choiceReq = null;
+      throw e;
+    },
+  );
+  choiceReq = req;
+  return req;
 }
 
 export async function load(again = false) {
   const key = st.key;
   try {
-    const { ue } = await call('GET', '/api/ue');
+    invalidateChoice();
+    const ue = await getChoice(st.where?.pid || '', st.where?.wid || '');
     if (key !== st.key) return;
     st.choice = ue || {};
     const info = await call('POST', '/api/ue/find', { uproject: st.choice.uproject, engine: st.choice.engine, again });
     if (key !== st.key) return;
     st.info = info;
     st.err = '';
-    remember(key, info);
+    rememberUnreal(key, unreal(info));
   } catch (e) {
     if (key !== st.key) return;
     st.err = (e as Error).message;
@@ -187,10 +317,13 @@ export async function load(again = false) {
 
 export type UeMsg = { type: 'changed' } | { type: 'engines' } | { type: 'ask'; p: Problem; to: string } | { type: 'open'; abs: string; line: number; to: string };
 export const ueBus = channel<UeMsg>('ue');
-export const changed = () => ueBus.send({ type: 'changed' });
+ueBus.on((m) => m.type === 'changed' && invalidateChoice());
+export const changed = () => (invalidateChoice(), ueBus.send({ type: 'changed' }));
 export async function choose(patch: Record<string, string | undefined>) {
   st.choice = { ...st.choice, ...patch };
   for (const k of Object.keys(st.choice)) if (!st.choice[k]) delete st.choice[k];
+  choiceKey = st.key;
+  choiceVal = { ...st.choice };
   try {
     await call('PUT', '/api/ue', { ue: st.choice });
   } catch (e) {
@@ -224,7 +357,7 @@ function onEvent(e: UeEvent) {
     st.ed = { open: !!e.open, linked: !!e.linked, playing: !!e.playing, guard: e.guard || [] };
     return paint();
   } else if (e.type === 'uht') {
-    return setUht(e as unknown as Uht);
+    return hooks.uht?.(e as unknown as Uht);
   } else if (e.type === 'elog') {
     if (e.reset) st.elog = [];
     if (e.path) st.elogPath = e.path;
@@ -237,7 +370,7 @@ function onEvent(e: UeEvent) {
     }
     return hooks.addElog(e.rows || []);
   }
-  setBuildProblems(st.run?.id || 0, st.problems);
+  hooks.buildProblems?.(st.run?.id || 0, st.problems);
   paint();
 }
 
@@ -245,15 +378,16 @@ export function attach(where: Where | null) {
   const key = where?.pid ? `${where.wid}|${where.pid}` : '';
   if (key === st.key) return;
   st.stop?.();
+  invalidateChoice();
   Object.assign(st, { key, where, choice: {}, info: null, err: '', run: null, lines: [], first: 0, problems: [], stop: null, ed: NO_ED, elog: [], elogPath: '' });
-  setBuildProblems(0, []);
-  setUht(null);
+  hooks.buildProblems?.(0, []);
+  hooks.uht?.(null);
   if (W) W.logs = {};
   hooks.all();
   hooks.elog();
   if (!key) return paint();
   const stopUe = follow({ ue: true }, onEvent, { pid: where!.pid, wid: where!.wid, failed: (m) => ((st.err = m), paint()) });
-  const stopFiles = POP ? null : follow({ files: true }, onFiles, { pid: where!.pid, wid: where!.wid });
+  const stopFiles = host.watchFiles ? follow({ files: true }, onFiles, { pid: where!.pid, wid: where!.wid }) : null;
   st.stop = () => (stopUe(), stopFiles?.());
   load();
 }

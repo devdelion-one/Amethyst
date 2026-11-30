@@ -142,7 +142,8 @@ export interface St {
 }
 type Colors = Record<string, string>;
 
-const PATHS = Object.fromEntries(Object.entries(GEMS).map(([k, v]) => [k, { d: new Path2D(v.d), a: new Path2D(v.a) }]));
+let paths: Record<string, { d: Path2D; a: Path2D }> | null = null;
+const pathsOf = () => (paths ||= Object.fromEntries(Object.entries(GEMS).map(([k, v]) => [k, { d: new Path2D(v.d), a: new Path2D(v.a) }])));
 const gemOfNode = (n: GNode) => (n.board ? 'board' : 'file');
 export const TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -175,7 +176,37 @@ export const chipLabel = (n: GNode) => trunc(n.label, 30);
 export const FAR = 0.3;
 export const ZMIN = 0.05;
 
-export function painter(st: St) {
+export type TextMeasure = (text: string, px: number, bold?: boolean) => number;
+export type ChipLayout = { side: number; k: number; lw: number; cw: number; h: number; x0: number; label: string };
+
+export function textMeasurer(g: CanvasRenderingContext2D): TextMeasure {
+  const cache = new Map<string, number>();
+  return (text, px, bold = false) => {
+    const key = (bold ? '1:' : '0:') + text;
+    let base = cache.get(key);
+    if (base === undefined) {
+      g.font = FONT(12.5, bold);
+      base = g.measureText(text).width;
+      if (cache.size > 4000) cache.clear();
+      cache.set(key, base);
+    }
+    return base * (px / 12.5);
+  };
+}
+
+export function chipLayout(n: Pick<GNode, 'x' | 'y' | 'label' | 'parent' | 'side'>, cam: { z: number }, measure: TextMeasure, bold = false): ChipLayout {
+  const side = n.parent && Math.abs(n.x - n.parent.x) > 24 ? (n.x < n.parent.x ? -1 : 1) : (n.side || 1);
+  if (cam.z < FAR) return { side, k: 1, lw: 8, cw: 0, h: 0, x0: n.x, label: '' };
+  const k = clamp(12 / (12.5 * cam.z), 1, CHIP_K);
+  const label = chipLabel(n as GNode);
+  const tw = measure(label, 12.5 * k, bold);
+  const cw = tw + CHIP_PAD * k;
+  const h = CHIP_H * k;
+  const x0 = side > 0 ? n.x - 12 * k : n.x + 12 * k - cw;
+  return { side, k, lw: cw - 12 * k, cw, h, x0, label };
+}
+
+export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
   const { g, nodes, cam } = st;
 
   const band = () => Math.max(14, 9 / cam.z);
@@ -340,7 +371,7 @@ export function painter(st: St) {
   }
 
   function drawGem(kind: string, x: number, y: number, r: number, color: string) {
-    const p = PATHS[kind] || PATHS.note;
+    const P = pathsOf(), p = P[kind] || P.note;
     g.save();
     g.translate(x, y);
     g.scale(r, r);
@@ -425,7 +456,7 @@ export function painter(st: St) {
     };
     g.save();
     if (look === 'marks' || n.kind === 'vein') {
-      const p = PATHS[root ? 'project' : n.kind === 'vein' ? 'inbox' : n.stack ? 'folder' : 'file'];
+      const p = pathsOf()[root ? 'project' : n.kind === 'vein' ? 'inbox' : n.stack ? 'folder' : 'file'];
       g.translate(n.x, n.y);
       g.scale(s * 0.6, s * 0.6);
       g.fillStyle = st.C.strong;
@@ -454,7 +485,6 @@ export function painter(st: St) {
   }
   function drawFarDot(n: GNode, t: number) {
     const z = cam.z / farK(), hot = st.hover === n || st.drag?.n === n;
-    n.lw = 8;
     g.save();
     g.globalAlpha = alphaOf(n);
     g.fillStyle = g.strokeStyle = n.color;
@@ -476,29 +506,18 @@ export function painter(st: St) {
     g.globalAlpha = alphaOf(n);
     const hot = st.hover === n || st.drag?.n === n;
     const open = st.view.open === n.path;
-    if (Math.abs(n.x - n.parent.x) > 24) n.side = n.x < n.parent.x ? -1 : 1;
-    n.side ??= 1;
-    const named = cam.z >= FAR || hot || open;
-    const k = (n.k = clamp(12 / (12.5 * cam.z), 1, CHIP_K));
-    if (named) {
-      const label = chipLabel(n);
-      g.font = FONT(12.5 * k, open);
-      const tw = g.measureText(label).width, cw = tw + CHIP_PAD * k, H = CHIP_H * k;
-      const x0 = n.side > 0 ? n.x - 12 * k : n.x + 12 * k - cw;
-      n.lw = cw - 12 * k;
-      page(g, st.C as unknown as Colors, pageOf(x0, n.y - H / 2, cw, H, n.side, false, 5 * k), open ? { edge: st.C.hi, width: 1.6 } : hot ? { hot: true } : {});
-      g.textBaseline = 'middle';
-      g.textAlign = n.side > 0 ? 'left' : 'right';
-      g.fillStyle = hot || open ? st.C.strong : st.C.fg;
-      const tx = n.x + n.side * 12 * k;
-      g.fillText(label, tx, n.y + k);
-    } else n.lw = 8;
-    const s = named ? 4.5 * k : hot ? 6.5 : 5;
+    const { side, k, cw, h, x0, label } = chipLayout(n, cam, measure, open);
+    g.font = FONT(12.5 * k, open);
+    page(g, st.C as unknown as Colors, pageOf(x0, n.y - h / 2, cw, h, side, false, 5 * k), open ? { edge: st.C.hi, width: 1.6 } : hot ? { hot: true } : {});
+    g.textBaseline = 'middle';
+    g.textAlign = side > 0 ? 'left' : 'right';
+    g.fillStyle = hot || open ? st.C.strong : st.C.fg;
+    const tx = n.x + side * 12 * k;
+    g.fillText(label, tx, n.y + k);
+    const s = 4.5 * k;
     g.fillStyle = g.strokeStyle = n.color;
     g.lineWidth = 1.6;
     drawGem(gemOfNode(n), n.x, n.y, s * 1.3, n.color);
-    g.globalAlpha = alphaOf(n);
-    if (!named && open) mark(s + 8, (r: number) => (g.beginPath(), g.arc(n.x, n.y, r, 0, TAU)), n.color, t);
     g.restore();
   }
 

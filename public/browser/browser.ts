@@ -1,7 +1,7 @@
 import { MAX_IMAGE } from '../base/chips.ts';
 import { barMenu, buttonMenu, chip, ICONS, popMenu, rowIcons } from '../base/controls.ts';
 import { EDIT_ICONS, editHead, editMenu, editRowsFor, writeText } from '../base/editmenu.ts';
-import { isOff, onPref, pref, setPref, wasSet } from '../base/prefs.ts';
+import { isOff, onPref, pref } from '../base/prefs.ts';
 import type { EditRow } from '../base/editmenu.ts';
 import { $, fileUrl, setSave, showErr, store, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -65,11 +65,6 @@ const ICON = {
   inspect: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 13H3.5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1H12a1 1 0 0 1 1 1V7"/><path d="M8 8l6 2-2.6 1.4L10 14z"/></svg>',
 };
 const INK = '#ff3b30', LINE = 3;
-const TOOLS = 'browserTools';
-if (store.get(TOOLS, {}).hidden) {
-  if (!wasSet('br:off')) setPref('br:off', ['inspect', 'paint', 'to']);
-  store.set(TOOLS, { ...store.get(TOOLS, {}), hidden: false });
-}
 const toolOff = (k: string) => isOff('br:off', k);
 const SLEEP = 30;
 

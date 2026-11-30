@@ -8,6 +8,10 @@ import type { Known as Names, Parent, Rpc } from './check.ts';
 import { codeName, goToMember, goToName, keyOf, memberOptions, nameCard, norm, selfOptions, STALE, ue } from './nav.ts';
 import { specAt, specCard, specOptions } from './specifiers.ts';
 import type { Docs } from './specifiers.ts';
+import { getChoice, hooks, invalidateChoice, isUnreal, rememberUnreal, st } from './uestate.ts';
+import type { Uht } from './uestate.ts';
+
+export type { Uht };
 
 type BuildProblem = { sev: string; file: string; line: number; col: number; code: string; text: string };
 let build: { run: number; list: BuildProblem[] } = { run: 0, list: [] };
@@ -33,7 +37,6 @@ function nearest(lines: string[], i0: number, want: string): number {
   return -1;
 }
 
-export type Uht = { state: string; why: string; last: { at: number; ms: number; state: string; messages: BuildProblem[]; manifest: string } | null };
 let uhtNow: Uht | null = null;
 const uhtAnchors = new Map<string, string>();
 
@@ -91,9 +94,15 @@ const known = new Map<string, Known>();
 async function load(key: string, pid: string, wid: string) {
   known.set(key, { busy: true });
   try {
-    const choice = (await api('GET', '/api/ue', undefined, pid, wid))?.ue || {};
-    const r = await api('POST', '/api/ue/specs', { uproject: choice.uproject || '', engine: choice.engine || '' }, pid, wid);
-    known.set(key, { unreal: !['none', 'bad-json', 'os'].includes(r.why), tables: r.tables || null, docs: r.docs || {} });
+    if (st.info && st.key === key && !isUnreal(pid, wid)) {
+      known.set(key, { unreal: false, tables: null });
+    } else {
+      const choice = await getChoice(pid, wid);
+      const r = await api('POST', '/api/ue/specs', { uproject: choice.uproject || '', engine: choice.engine || '' }, pid, wid);
+      const ok = !['none', 'bad-json', 'os'].includes(r.why);
+      rememberUnreal(key, !['none', 'os'].includes(r.why));
+      known.set(key, { unreal: ok, tables: r.tables || null, docs: r.docs || {} });
+    }
   } catch {
     known.set(key, { unreal: false, tables: null });
   }
@@ -153,7 +162,7 @@ async function ask(n: Names, abs: string | null) {
   if (!n.ask.types.size && !n.ask.macros.size && !parents.size && (n.api !== undefined || !file)) return;
   a.busy = true;
   try {
-    const choice = (await api('GET', '/api/ue', undefined, pid, wid))?.ue || {};
+    const choice = await getChoice(pid, wid);
     const r = await api('POST', '/api/ue/known', { uproject: choice.uproject || '', engine: choice.engine || '', file, types: [...n.ask.types], macros: [...n.ask.macros], parents: [...parents] }, pid, wid);
     if (!r?.ready) {
       a.again = Date.now() + RETRY;
@@ -178,12 +187,15 @@ async function ask(n: Names, abs: string | null) {
 export const ueChecksFor = () => project();
 
 export function refreshChecks() {
+  invalidateChoice();
   known.clear();
   answers.clear();
   owners.clear();
   heads.clear();
   checksChanged();
 }
+
+Object.assign(hooks, { buildProblems: setBuildProblems, uht: setUht });
 
 addChecker({
   id: 'unreal',

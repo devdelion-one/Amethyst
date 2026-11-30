@@ -44,7 +44,8 @@ export function mindOf(id: string) {
 export function keepMinds(ids: Set<string>) {
   for (const [id, m] of minds)
     if (!ids.has(id)) {
-      m.w.stop();
+      m.w.destroy();
+      if (dropOn === m.w) dropOn = null;
       minds.delete(id);
     }
 }

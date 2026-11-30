@@ -11,7 +11,8 @@ import { plural } from '../base/words.ts';
 import { G, files, gitRow, gapi, doing, post, say, okWhileWorking } from './gitstate.ts';
 
 type Branch = { name: string; at: number; upstream: string; ahead: number; behind: number; gone: boolean };
-const go = async (word: string, body: { do?: string; [k: string]: unknown }) => (!['switch', 'merge', 'rebase', undefined].includes(body.do) || (await okWhileWorking(word === 'switching…' ? 'Switching' : body.do === 'merge' ? 'Merging' : 'Rebasing'))) && doing(word, post('/api/git/branch', body), filesChanged);
+const WARN_DO: Record<string, string> = { switch: 'Switching', merge: 'Merging', rebase: 'Rebasing' };
+const go = async (word: string, body: { do: string; [k: string]: unknown }) => (!(body.do in WARN_DO) || (await okWhileWorking(WARN_DO[body.do]))) && doing(word, post('/api/git/branch', body), filesChanged);
 const BRANCH_IC: Record<string, () => string> = { switch: () => icon('chev'), merge: () => icon('branch'), rebase: () => icon('up'), what: () => icon('eye'), new: () => icon('plus'), folder: () => icon('folder'), move: () => icon('move'), rename: () => ICONS.rename, delete: () => ICONS.bin, push: () => icon('up'), release: () => icon('send') };
 const mi = (act: string, label: string, note = '', off = false) => gitRow(`data-gb="${act}"`, (BRANCH_IC[act] || (() => ICONS.blank))(), label, note, off);
 
@@ -27,7 +28,7 @@ async function switchTo(name: string) {
     if (!pick) return;
     changes = pick;
   }
-  go('switching…', { name, changes });
+  go('switching…', { do: 'switch', name, changes });
 }
 async function newBranch(from?: string) {
   const start = (await gapi('GET', '/api/git/branch-names').catch(() => null))?.examples?.new || '';

@@ -432,6 +432,8 @@ function lockPart(L: L, abs: () => string | null): Extension {
   ];
 }
 
+const lastInline = new WeakMap<EditorView, string>();
+
 export function debugPart(L: L, name: string, abs: () => string | null): Extension {
   if (!CODE.test(name)) return [];
   const lock = lockPart(L, abs);
@@ -463,8 +465,8 @@ export function debugPart(L: L, name: string, abs: () => string | null): Extensi
   const showInline = (v: EditorView) => {
     const list = inlineFor(fileNow(), v.state.doc);
     const key = JSON.stringify(list);
-    if ((v as unknown as { dbgInline?: string }).dbgInline === key) return;
-    (v as unknown as { dbgInline?: string }).dbgInline = key;
+    if (lastInline.get(v) === key) return;
+    lastInline.set(v, key);
     v.dispatch({ effects: K.setInline.of(list) });
   };
   const plugin = L.ViewPlugin.fromClass(

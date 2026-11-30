@@ -1,18 +1,13 @@
 import { store, track } from '../base/util.ts';
 import { page } from '../base/page.ts';
-import { pref, setPref, wasSet } from '../base/prefs.ts';
+import { pref, setPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
 
 const NAMES = ['files', 'chat', 'list'];
 export const MIN_W = 320;
 const LABEL: Record<string, string> = { list: 'the list', chat: 'the chat', files: 'your files' };
 export function orchWidth() {
-  let w = Number(store.get('orch:cw', 0));
-  if (!w && store.get('orch:w', 0)) {
-    w = Math.max(MIN_W, Number(store.get('orch:w', 0)) - 276);
-    store.set('orch:cw', w);
-    store.del('orch:w');
-  }
+  const w = Number(store.get('orch:cw', 0));
   return w >= MIN_W ? w : 0;
 }
 export function listSides() {
@@ -36,11 +31,6 @@ export function placeFiles() {
 }
 
 export function orchOrder(): string[] {
-  if (!wasSet('orch:order') && store.get('orch:side', null) != null) {
-    const left = store.get('orch:side', null) === 'left';
-    store.del('orch:side');
-    if (left) store.set('orch:order', ['files', 'chat', 'list']);
-  }
   const o: string[] = pref('orch:order');
   return o.length === 3 && NAMES.every((n) => o.includes(n)) ? o : [...NAMES];
 }

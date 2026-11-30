@@ -1,5 +1,7 @@
+import { busyNow } from '../base/kinds.ts';
 import { onOutside, raise } from '../base/lift.ts';
 import { api } from '../base/model.ts';
+import { agents, onAgents } from '../base/stream.ts';
 import { esc } from '../base/text.ts';
 import { tokens } from '../base/words.ts';
 import { when } from './shape.ts';
@@ -12,7 +14,7 @@ type Seen = { busy?: boolean; context?: Context; at?: number };
 
 const HUES = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--danger)', 'var(--text-dim)', 'color-mix(in srgb, var(--accent) 50%, var(--ok))', 'color-mix(in srgb, var(--warn) 50%, var(--danger))'];
 const TOP = 5;
-let open: { box: HTMLElement; ring: HTMLElement; off: () => void; again: ReturnType<typeof setTimeout> | 0 } | null = null;
+let open: { box: HTMLElement; ring: HTMLElement; off: () => void } | null = null;
 
 const memoryName = (m: Memory) => {
   const n = m.name || '';
@@ -79,7 +81,6 @@ function place(box: HTMLElement, ring: HTMLElement) {
 function closeContext() {
   if (!open) return;
   open.off();
-  clearTimeout(open.again || undefined);
   open.box.remove();
   open = null;
 }
@@ -92,10 +93,15 @@ export async function openContext(ring: HTMLElement, chat: string) {
   box.setAttribute('aria-label', "what this chat's context is made of");
   document.body.append(box);
   raise(box);
-  const me = (open = { box, ring, off: onOutside([box], closeContext, { esc: true }), again: 0 });
-  let seen: Seen = {};
+  let seen: Seen = {}, waiting = false;
+  const offOut = onOutside([box], closeContext, { esc: true });
+  const offAg = onAgents(({ lineOnly }) => {
+    if (lineOnly || !waiting || open !== me) return;
+    if (!busyNow(agents.all.get(chat))) load();
+  });
+  const me = (open = { box, ring, off: () => (offOut(), offAg()) });
   const load = async () => {
-    clearTimeout(me.again || undefined);
+    waiting = false;
     paint(box, seen);
     box.classList.add('loading');
     place(box, ring);
@@ -109,7 +115,7 @@ export async function openContext(ring: HTMLElement, chat: string) {
     box.classList.remove('loading');
     paint(box, seen, err);
     place(box, ring);
-    if (seen.busy) me.again = setTimeout(() => open === me && load(), 1500);
+    waiting = !!seen.busy;
   };
   box.addEventListener('click', (e) => (e.target as Element).closest('.cx-again') && load());
   await load();

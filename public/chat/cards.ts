@@ -26,6 +26,18 @@ type CardsCtx = {
 };
 
 export function createCards({ line, state, tools, asks, dock, chat, backToEnd, input, brief }: CardsCtx) {
+  let wantQuestionUntil = 0, wantQuestionBox: Element | null = null;
+  function wantQuestion(wait: number, box: Element | null) {
+    wantQuestionUntil = wait ? performance.now() + wait : 0;
+    wantQuestionBox = box;
+  }
+  function onQuestionMounted() {
+    if (!wantQuestionUntil) return;
+    const ok = performance.now() < wantQuestionUntil && (document.activeElement === wantQuestionBox || input.contains(document.activeElement));
+    wantQuestionUntil = 0;
+    wantQuestionBox = null;
+    if (ok) toQuestion();
+  }
   function place(html: string) {
     const mark = line('ch-note', '');
     mark.hidden = true;
@@ -53,6 +65,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     asks.set(ev.ask, row);
     watchKeys(row, '[data-opt]');
     state('waiting for you', 'warn');
+    onQuestionMounted();
   }
 
   function askForm(ev: FormEvent) {
@@ -77,6 +90,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     asks.set(ev.ask, row);
     watchKeys(row, '[data-pick]');
     state('waiting for you', 'warn');
+    onQuestionMounted();
   }
   const partOf = (row: Line, f: Field) => [...row.querySelectorAll<HTMLElement>('.ask-q')].find((q) => q.dataset.k === f.key)!;
   const formAnswers = (row: Line) => answersOf(row.fields, (f: Field) => (f.choices ? [...partOf(row, f).querySelectorAll<HTMLElement>('.p')].map((b) => +b.dataset.pick!) : partOf(row, f).querySelector('input')!.value));
@@ -180,5 +194,5 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     }
     return false;
   }
-  return { ask, answered, key, sel: '[data-opt],[data-pick],[data-send-answer]', click, toQuestion };
+  return { ask, answered, key, sel: '[data-opt],[data-pick],[data-send-answer]', click, toQuestion, wantQuestion };
 }

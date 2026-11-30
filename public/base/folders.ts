@@ -82,5 +82,4 @@ export function onFolders(fn: () => void) {
   return () => void fns.delete(fn);
 }
 
-if (store.get('orch:folderBtn', null) == null && typeof store.get('orch:parkBtn', null) === 'boolean') store.set('orch:folderBtn', store.get('orch:parkBtn', true));
 onPref(listKey('orch', 'folders'), () => fns.forEach((f) => f()));

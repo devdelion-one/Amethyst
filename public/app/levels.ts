@@ -19,6 +19,7 @@ import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { refuse } from '../base/notify.ts';
 import { clearSearch, reload } from './views.ts';
+import { switched } from './places.ts';
 import { lastWorkspace, ordered } from './launch.ts';
 import { announce, WIN } from '../base/windows.ts';
 import type { Project, Tab, WorkspaceEntry } from '../base/types.ts';
@@ -66,6 +67,7 @@ export async function switchLevel(pid: string, over?: Element) {
     showErr(e);
   } finally {
     S.switching = false;
+    switched();
   }
 }
 
@@ -88,6 +90,7 @@ export async function switchWorkspace(wid: string, over?: Element, pid = '') {
     showErr(e);
   } finally {
     S.switching = false;
+    switched();
   }
 }
 

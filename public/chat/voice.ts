@@ -247,7 +247,7 @@ async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
   }
 }
 
-type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; busy: boolean; stopping: boolean; t0: number; changed: number; loud: number; floor: number; late: boolean; off: () => void };
+type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; feeding: Promise<void> | null; stopping: boolean; t0: number; changed: number; loud: number; floor: number; late: boolean; off: () => void };
 let live: Live | null = null;
 const QUIET_MS = 1500, QUIET_NOISY_MS = 4000, NOTHING_MS = 8000;
 
@@ -282,22 +282,23 @@ function show(L: Live, sentences: { text: string }[]) {
   box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-async function pump(L: Live) {
-  if (L.busy || !L.id) return;
-  L.busy = true;
-  try {
-    while (L.queue.length && live === L && !L.stopping) {
-      const r = await api('POST', '/api/voice/live/feed', { id: L.id, pcm: b64pcm(L.queue.splice(0)) });
-      if (live === L && !L.stopping) show(L, r.sentences || []);
+function pump(L: Live) {
+  if (L.feeding || !L.id) return;
+  L.feeding = (async () => {
+    try {
+      while (L.queue.length && live === L && !L.stopping) {
+        const r = await api('POST', '/api/voice/live/feed', { id: L.id, pcm: b64pcm(L.queue.splice(0)) });
+        if (live === L && !L.stopping) show(L, r.sentences || []);
+      }
+    } catch (e) {
+      if (live === L && !L.stopping) {
+        tell(L.btn, { title: "Can't turn it into text", line: String((e as Error).message || e), ms: 3500 });
+        endLive(L, false);
+      }
+    } finally {
+      L.feeding = null;
     }
-  } catch (e) {
-    if (live === L && !L.stopping) {
-      tell(L.btn, { title: "Can't turn it into text", line: String((e as Error).message || e), ms: 3500 });
-      endLive(L, false);
-    }
-  } finally {
-    L.busy = false;
-  }
+  })();
 }
 
 async function follow(L: Live) {
@@ -338,7 +339,7 @@ async function endLive(L: Live, keep: boolean) {
   L.btn.classList.add('busy');
   working = L.btn;
   try {
-    while (L.busy) await new Promise((r) => setTimeout(r, 20));
+    if (L.feeding) await L.feeding;
     if (L.queue.length) await quietly(api('POST', '/api/voice/live/feed', { id: L.id, pcm: b64pcm(L.queue.splice(0)) }), null);
     const r = await api('POST', '/api/voice/live/stop', { id: L.id });
     if (L.btn.isConnected) show(L, r.sentences || []);
@@ -354,7 +355,7 @@ async function endLive(L: Live, keep: boolean) {
 
 async function startLive(btn: HTMLElement, box: Box) {
   const at = box.selectionStart ?? box.value.length, now = Date.now();
-  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], busy: false, stopping: false, t0: now, changed: now, loud: 0, floor: 1, late: lang() === 'pl', off: () => {} };
+  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], feeding: null, stopping: false, t0: now, changed: now, loud: 0, floor: 1, late: lang() === 'pl', off: () => {} };
   try {
     L.r = await record((f) => hear(L, f));
   } catch (e) {

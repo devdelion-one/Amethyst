@@ -15,7 +15,7 @@ import { askAgent } from './checks.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { changeEngines } from './engines.ts';
 import { below, catMenu, drawElog, drawProblems, logf, paintElogBar, readLog, refreshElog } from './log.ts';
-import { acts, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, keepName, label, live, lcOn, load, noteNow, OWN, paint, placeNow, POP, progress, setWin, st, UE_ICON, ueBus, UEKEY, W } from './uestate.ts';
+import { acts, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, host, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, label, live, lcOn, load, noteNow, paint, placeNow, progress, setWin, st, UE_ICON, UEKEY, W } from './uestate.ts';
 import type { Win } from './uestate.ts';
 
 export const ueHead = (pop: boolean) => fwHead('Build', UE_ICON, winX('–', `data-uehide aria-label="${pop ? 'minimize' : 'hide'}"`) + winX('×', 'data-uex title="Close&#10;A running build goes on." aria-label="close"'), '<span class="qt-pj"></span>');
@@ -25,30 +25,21 @@ const ACTS = { build: 'Build', rebuild: 'Rebuild', clean: 'Clean', generate: 'Pr
 export const winKey = () => `ue:win:${placeNow()}`;
 export const tabKey = () => `ue:tab:${placeNow()}`;
 export const boxState = () => store.get(winKey(), { open: false });
-export let outNow = false;
-export const setOut = (on: boolean) => (outNow = on);
-export const winShown = () => (OWN ? outNow : boxState().open);
+export const winShown = () => host.winShown(() => boxState().open);
 
 export function showWindow(tab = '') {
-  if (POP || WIN !== 1 || !pref('ue:on') || !S.pid) return;
+  if (!host.hasRail || WIN !== 1 || !pref('ue:on') || !S.pid) return;
   if (tab) store.set(tabKey(), tab);
-  if (OWN) {
-    keepName();
-    outNow = true;
-    desk!.quickWindow('ue', 'show');
-    return paint();
-  }
-  store.set(winKey(), { open: true });
-  page.layout();
+  host.showWindow(() => {
+    store.set(winKey(), { open: true });
+    page.layout();
+  });
 }
 export function hideWindow() {
-  if (POP) return desk!.quickWindow('ue', null);
-  if (OWN) {
-    outNow = false;
-    return desk!.quickWindow('ue', null);
-  }
-  store.set(winKey(), { open: false });
-  page.layout();
+  host.hideWindow(() => {
+    store.set(winKey(), { open: false });
+    page.layout();
+  });
 }
 export const toggleUe = () => (winShown() ? hideWindow() : showWindow());
 
@@ -72,22 +63,22 @@ export function makeWin() {
   const tabs = TABS.map(([k, l]) => `<button class="ue-tab" role="tab" data-uetab="${k}">${l}${k === 'problems' ? '<i class="ue-pdot"></i>' : ''}</button>`).join('');
   const log = (k: string) => `<div class="ue-pane ue-log" data-pane="${k}"><div class="ue-lbar">${LOG_FILE('Log.txt')}<span class="grow"></span>${LOG_REF}</div><pre class="ue-ltext"></pre></div>`;
   const elog = `<div class="ue-pane ue-log ue-elog" data-pane="editor"><div class="ue-lbar"><button class="ue-tg e" data-uelv="err">${I_ERR}<span>Errors</span></button><button class="ue-tg w" data-uelv="warn">${I_WARN}<span>Warnings</span></button><button class="ue-tg ue-lcat" data-uelcat title="Categories&#10;Chooses which of the log's categories show. The count is how many show now.">${I_FILT}<span>Categories 0/0 ▾</span></button><span class="grow"></span>${LOG_FILE('Editor.log')}${LOG_REF}</div><div class="ue-lskip dim" hidden></div><div class="ue-lrows"></div></div>`;
-  el.innerHTML = ueHead(POP) +
+  el.innerHTML = ueHead(host.pop) +
     UE_TOP() +
     `<div class="ue-note" role="status" hidden></div>` +
     `<div class="ue-tabs" role="tablist">${tabs}</div>` +
     `<div class="ue-panes"><div class="ue-pane ue-out" data-pane="out"><div class="ue-skip dim" hidden></div><div class="ue-lines"></div></div>` +
     `<div class="ue-pane ue-probs" data-pane="problems"><div class="ue-pf"><button class="ue-tg e" data-uepf="error">${I_ERR}<span>0 Errors</span></button><button class="ue-tg w" data-uepf="warning">${I_WARN}<span>0 Warnings</span></button></div><div class="ue-plist"></div></div>` +
     log('ubt') + elog + `</div>` +
-    `<div class="ue-foot" aria-live="polite"><i class="ue-pbar"></i><span class="ue-fs"></span><button class="ue-fc ue-fe" data-uetab="problems" data-uefilter="error"></button><button class="ue-fc ue-fw" data-uetab="problems" data-uefilter="warning"></button><span class="ue-ft"></span><span class="ue-fwhat"></span></div>${POP ? '' : RS}`;
+    `<div class="ue-foot" aria-live="polite"><i class="ue-pbar"></i><span class="ue-fs"></span><button class="ue-fc ue-fe" data-uetab="problems" data-uefilter="error"></button><button class="ue-fc ue-fw" data-uetab="problems" data-uefilter="warning"></button><span class="ue-ft"></span><span class="ue-fwhat"></span></div>${host.pop ? '' : RS}`;
   ($('#app') || document.body).append(el);
   const q = <T = HTMLElement>(s: string) => el.querySelector(s) as T;
   const w: Win = { el, pj: q('.qt-pj'), note: q('.ue-note'), foot: q('.ue-foot'), lines: q('.ue-lines'), skip: q('.ue-skip'), out: q('.ue-out'), plist: q('.ue-plist'), go: q<HTMLButtonElement>('.ue-go'), eng: q<HTMLButtonElement>('.ue-eng'), cfgb: q<HTMLButtonElement>('.ue-cfg'), fr: null, logs: {} };
   setWin(w);
   w.find = createFind(q('.ue-panes'), { out: { label: 'output', tip: 'Find in the output\nLooks in the build output.', root: w.lines, view: w.out, reveal: (r) => r.startContainer.parentElement?.closest('.ul')?.scrollIntoView({ block: 'center' }), leave: () => {} } });
-  if (POP && desk?.onSize) desk.onSize(sizeBar(q('.fw-head'), (k) => desk!.sizeWindow(k), 'ue'));
-  if (POP) dragWindow(q('.fw-head'));
-  q('[data-uehide]').title = POP ? '' : 'Hide\nA running build goes on.';
+  if (host.pop && desk?.onSize) desk.onSize(sizeBar(q('.fw-head'), (k) => desk!.sizeWindow(k), 'ue'));
+  if (host.pop) dragWindow(q('.fw-head'));
+  q('[data-uehide]').title = host.hideTip;
   const paintOff = () => el.querySelectorAll<HTMLElement>('.ue-top [data-ue], .ue-lbar [data-ue]').forEach((b: HTMLElement) => (b.hidden = isOff('ue:off', b.dataset.ue!)));
   paintOff();
   onPref('ue:off', paintOff);
@@ -108,13 +99,12 @@ async function onClick(e: MouseEvent) {
   const b = (e.target as Element).closest<HTMLElement>('button,[data-at]');
   if (!b) return;
   const d = b.dataset;
-  if ('uehide' in d) return POP ? desk!.minimizeWindow() : hideWindow();
+  if ('uehide' in d) return host.minimize(hideWindow);
   if ('uex' in d) return hideWindow();
   if ('ueask' in d) {
     const p = st.problems[Number(d.ueask)];
     if (!p) return;
-    if (POP) return ueBus.send({ type: 'ask', p, to: placeNow() });
-    return askAgent(p);
+    return host.askAgent(p, askAgent);
   }
   if (d.uetab) {
     if (d.uefilter) {

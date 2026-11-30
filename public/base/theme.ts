@@ -200,11 +200,7 @@ export function setTheme(name: string, save = true): string {
   root.style.colorScheme = light ? 'light' : 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tokens.bar);
   (globalThis as unknown as Window).amethyst?.setGround?.(tokens.ground);
-  if (save) {
-    try {
-      store.setText('theme3', current);
-    } catch {}
-  }
+  if (save) store.setText('theme3', current);
   for (const fn of [...themeWatchers]) fn(current);
   return current;
 }
@@ -219,9 +215,7 @@ let far = 'soft';
 export const farLook = () => far;
 export function setFarLook(name: string): string {
   far = FAR_LOOKS[name] ? name : 'soft';
-  try {
-    store.setText('far', far);
-  } catch {}
+  store.setText('far', far);
   return far;
 }
 
@@ -231,11 +225,7 @@ export const solidLook = () => solid;
 export function setSolid(name: string, save = true): string {
   solid = SOLIDS[name] ? name : 'v1';
   document.documentElement.dataset.solid = solid;
-  if (save) {
-    try {
-      store.setText('solid', solid);
-    } catch {}
-  }
+  if (save) store.setText('solid', solid);
   return solid;
 }
 
@@ -264,10 +254,7 @@ export function setLook(key: string, value: unknown, keep = true): Look {
   else root.setProperty('--code-size', look.size + 'px');
   document.documentElement.dataset.look = `${look.size} ${look.accent || 'own'} ${look.strength}`;
   root.filter = look.bright === 100 ? '' : `brightness(${look.bright / 100})`;
-  if (keep)
-    try {
-      store.set('look', look);
-    } catch {}
+  if (keep) store.set('look', look);
   return look;
 }
 
@@ -360,10 +347,8 @@ function applyCode() {
   el.textContent = css;
 }
 function keepCode() {
-  try {
-    store.set('code', code);
-    store.set('codePreset', presets);
-  } catch {}
+  store.set('code', code);
+  store.set('codePreset', presets);
   applyCode();
 }
 export function setCodePreset(name: string, id: string) {
@@ -420,21 +405,17 @@ export function importCode(name: string, text: string): Record<string, boolean> 
   return changed;
 }
 
-let saved: string | null = null, savedLook: any = null;
-try {
-  saved = store.text('theme3');
-  far = FAR_LOOKS[store.text('far')!] ? store.text('far')! : 'soft';
-  savedLook = store.get('look', null);
-  code = structuredClone(store.get('code', {}) || {});
-  code = Object.fromEntries(Object.entries(code).filter(([n]) => THEMES[n]));
-  presets = store.get('codePreset', {}) || {};
-  presets = Object.fromEntries(Object.entries(presets).filter(([n, id]) => THEMES[n] && id && CODE_PRESETS.some((p) => p.id === id)));
-  solid = SOLIDS[store.text('solid')!] ? store.text('solid')! : 'v1';
-} catch {}
+const saved = store.text('theme3');
+far = FAR_LOOKS[store.text('far')!] ? store.text('far')! : 'soft';
+const savedLook = store.get('look', null);
+code = structuredClone(store.get('code', {}) || {});
+code = Object.fromEntries(Object.entries(code).filter(([n]) => THEMES[n]));
+presets = store.get('codePreset', {}) || {};
+presets = Object.fromEntries(Object.entries(presets).filter(([n, id]) => THEMES[n] && id && CODE_PRESETS.some((p) => p.id === id)));
+solid = SOLIDS[store.text('solid')!] ? store.text('solid')! : 'v1';
 setTheme(saved as string);
 setSolid(solid);
 for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
-if ((saved === 'ink-blue' || saved === 'paper-blue') && !look.accent) setLook('accent', ACCENTS.blue);
 store.watch('theme3', (raw) => raw && setTheme(raw, false));
 store.watch('solid', (raw) => raw && setSolid(raw, false));
 store.watch('look', (raw) => {

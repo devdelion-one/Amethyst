@@ -223,6 +223,7 @@ export function flushNow() {
   clearTimeout(saveTimer);
   return flushOf(S.open);
 }
+export const whenSaved = () => flushNow().then(() => saving);
 const flushOf = (o: OpenFile | null): Promise<unknown> => queue(() => flush(o));
 const queue = (fn: () => unknown) => (saving = saving.then(fn));
 

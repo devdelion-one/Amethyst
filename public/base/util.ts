@@ -251,14 +251,38 @@ const BUGS = [TypeError, ReferenceError, RangeError, SyntaxError, EvalError, URI
 export const showErr = (e: any) => (e?.bug ? logErr(e, `server (${e.bug})`) : e?.status == null && BUGS.some((B) => e instanceof B) ? logErr(e) : setSave('ERR ' + e.message, true));
 export const quietly = <T, F = undefined>(p: Promise<T>, fallback?: F): Promise<T | F> => p.catch((e: any) => (e?.status !== 0 && logErr(e, 'quiet'), fallback as F));
 
+const saveWaiters = new Set<() => void>();
+function checkSaved() {
+  if (anyUnsaved() && !anyFailed()) return;
+  for (const fn of [...saveWaiters]) {
+    saveWaiters.delete(fn);
+    fn();
+  }
+}
+export function whenAllSaved(ms?: number): Promise<void> {
+  if (!anyUnsaved() || anyFailed()) return Promise.resolve();
+  return new Promise((done) => {
+    let t: ReturnType<typeof setTimeout> | 0 = 0;
+    const fin = () => {
+      saveWaiters.delete(fin);
+      clearTimeout(t || undefined);
+      done();
+    };
+    saveWaiters.add(fin);
+    if (ms != null) t = setTimeout(fin, ms);
+  });
+}
+
 export function unsaved(key: unknown, label: string, e: any = null, retry: (() => unknown) | null = null) {
   if (!e && unsavedNow.has(key)) return;
   const refused = e?.status >= 400 && e.status < 500;
   unsavedNow.set(key, { label, why: e && e.message, retry, soon: !!(e && retry && !refused) });
   draw();
+  checkSaved();
 }
 export function saved(key: unknown) {
   if (unsavedNow.delete(key)) draw();
+  checkSaved();
 }
 export const anyUnsaved = () => unsavedNow.size > 0;
 export const anyFailed = () => [...unsavedNow.values()].some((u) => u.why !== null);
@@ -317,3 +341,28 @@ export function onSelEnd(el: HTMLElement, fn: (e: MouseEvent) => void) {
 
 export const pointerNow: { at: [number, number] | null } = { at: null };
 if (typeof document !== 'undefined') for (const ev of ['pointermove', 'pointerdown', 'dragover']) document.addEventListener(ev as 'pointermove', (e: MouseEvent) => (pointerNow.at = [e.clientX, e.clientY]), { capture: true, passive: true });
+
+let eatingClick = false, clickEaterOn = false, eatTimer: ReturnType<typeof setTimeout> | 0 = 0;
+export function eatClick() {
+  if (!clickEaterOn && typeof addEventListener === 'function') {
+    clickEaterOn = true;
+    addEventListener(
+      'click',
+      (e) => {
+        if (!eatingClick) return;
+        eatingClick = false;
+        clearTimeout(eatTimer || undefined);
+        eatTimer = 0;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      },
+      true,
+    );
+  }
+  eatingClick = true;
+  clearTimeout(eatTimer || undefined);
+  eatTimer = setTimeout(() => {
+    eatingClick = false;
+    eatTimer = 0;
+  }, 0);
+}

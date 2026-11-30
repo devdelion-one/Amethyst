@@ -4,6 +4,7 @@ import { baseName } from '../base/util.ts';
 import { lex } from './check.ts';
 import { bare, receiver } from './members.ts';
 import type { Recv } from './members.ts';
+import { getChoice } from './uestate.ts';
 
 export const STALE = 4000;
 export const norm = (p: string) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -11,7 +12,7 @@ export const keyOf = () => `${S.wid || ''}|${S.pid || ''}`;
 
 export const ue = async (url: string, body: Record<string, unknown>) => {
   const pid = S.pid, wid = S.wid || '';
-  const choice = (await api('GET', '/api/ue', undefined, pid, wid))?.ue || {};
+  const choice = await getChoice(pid, wid);
   return api('POST', url, { uproject: choice.uproject || '', engine: choice.engine || '', ...body }, pid, wid);
 };
 

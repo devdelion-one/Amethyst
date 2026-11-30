@@ -6,26 +6,51 @@ import { addClosed } from './agentlook.ts';
 import type { Where } from './place.ts';
 import type { AgentInfo } from './types.ts';
 
-type Follow = { what: Record<string, unknown>; on: (ev: any) => void; again?: () => void; failed?: (why: string) => void; pid: string; wid: string; sent: boolean };
+type Follow = { what: Record<string, unknown>; on: (ev: any) => void; again?: () => void; failed?: (why: string) => void; pid: string; wid: string; sent: boolean; tries: number; retry: ReturnType<typeof setTimeout> | 0 };
 export type Agent = AgentInfo;
 
 const OLD = 'The Amethyst server on this PC is older than this page. Close Amethyst and start it again.';
+const RETRY_BASE = 1000, RETRY_MAX = 30000;
 const shared = typeof SharedWorker === 'function';
 let c = uid();
 const follows = new Map<string, Follow>();
 let src: MessagePort | EventSource | null = null, open = false, down = false;
+let reconnect: ReturnType<typeof setTimeout> | 0 = 0, downTries = 0;
 
 function send(f: string, x: Follow) {
+  clearTimeout(x.retry || undefined);
+  x.retry = 0;
   if (x.sent) x.again?.();
   x.sent = true;
   if (shared) (src as MessagePort).postMessage({ t: 'follow', f, wid: x.wid });
-  api('POST', '/api/stream', { c, f, ...x.what }, x.pid, x.wid).catch((e) => x.failed?.(/no such endpoint/i.test(e.message) ? OLD : e.message));
+  api('POST', '/api/stream', { c, f, ...x.what }, x.pid, x.wid).then(
+    () => {
+      x.tries = 0;
+    },
+    (e) => {
+      if (follows.get(f) !== x) return;
+      const old = /no such endpoint/i.test(e?.message);
+      x.failed?.(old ? OLD : e?.message || String(e));
+      if (old || !open) return;
+      const ms = Math.min(RETRY_BASE * 2 ** x.tries++, RETRY_MAX);
+      x.retry = setTimeout(() => {
+        x.retry = 0;
+        if (follows.get(f) === x && open) send(f, x);
+      }, ms);
+    },
+  );
 }
 function opened(id: string) {
   c = id;
   open = true;
   down = false;
-  for (const [f, x] of follows) send(f, x);
+  downTries = 0;
+  clearTimeout(reconnect || undefined);
+  reconnect = 0;
+  for (const [f, x] of follows) {
+    x.tries = 0;
+    send(f, x);
+  }
 }
 function got(f: string, e: unknown, size: number, t = performance.now()) {
   const x = follows.get(f);
@@ -36,7 +61,19 @@ function lost() {
   open = false;
   down = true;
   if (!shared) src = null;
-  for (const x of follows.values()) x.failed?.(OLD);
+  for (const x of follows.values()) {
+    clearTimeout(x.retry || undefined);
+    x.retry = 0;
+    x.failed?.(OLD);
+  }
+  if (!follows.size || reconnect) return;
+  const ms = Math.min(RETRY_BASE * 2 ** downTries++, RETRY_MAX);
+  reconnect = setTimeout(() => {
+    reconnect = 0;
+    if (!follows.size || open) return;
+    if (shared && src) (src as MessagePort).postMessage({ t: 'join' });
+    else if (!src) connect();
+  }, ms);
 }
 function connect() {
   if (shared) {
@@ -60,6 +97,8 @@ function connect() {
 addEventListener('pagehide', (e) => {
   if (!e.persisted || !src) return;
   open = false;
+  clearTimeout(reconnect || undefined);
+  reconnect = 0;
   if (shared) return (src as MessagePort).postMessage({ t: 'bye' });
   src.close();
   src = null;
@@ -71,16 +110,24 @@ addEventListener('pageshow', (e) => {
 });
 
 export function follow(what: Record<string, unknown>, on: (ev: any) => void, { again, failed, pid = '', wid = S.wid }: { again?: () => void; failed?: (why: string) => void; pid?: string; wid?: string } = {}) {
-  const f = uid(), x = { what, on, again, failed, pid, wid, sent: false };
+  const f = uid(), x: Follow = { what, on, again, failed, pid, wid, sent: false, tries: 0, retry: 0 };
   follows.set(f, x);
   if (!src) connect();
   else if (open) send(f, x);
   else if (shared && down) {
     down = false;
+    clearTimeout(reconnect || undefined);
+    reconnect = 0;
     (src as MessagePort).postMessage({ t: 'join' });
   }
   return () => {
     if (!follows.delete(f)) return;
+    clearTimeout(x.retry || undefined);
+    x.retry = 0;
+    if (!follows.size) {
+      clearTimeout(reconnect || undefined);
+      reconnect = 0;
+    }
     if (shared) (src as MessagePort).postMessage({ t: 'stop', f });
     if (open && x.sent) quietly(api('POST', '/api/stream', { c, f, stop: true }, '', x.wid));
   };

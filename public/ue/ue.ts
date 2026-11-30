@@ -17,9 +17,9 @@ import './ask.ts';
 import { lookEngines, ueEngines } from './engines.ts';
 import { drawProblems } from './log.ts';
 import { paintButton } from './rail.ts';
-import { acts, attach, call, cfg, clickOpens, countOf, desk, guarded, guardSig, here, hooks, keepName, lcOn, live, load, nameKey, OWN, paint, placeNow, POP, st, took, ueBus, UEKEY, W, where, whyLine } from './uestate.ts';
+import { acts, attach, call, cfg, clickOpens, countOf, guarded, guardSig, here, hooks, host, keepName, lcOn, live, load, nameKey, paint, placeNow, st, took, ueBus, UEKEY, W, where, whyLine } from './uestate.ts';
 import type { Run } from './uestate.ts';
-import { boxState, hideWindow, makeWin, outNow, paintWin, setOut, setTab, showWindow, tabKey, winKey, winShown } from './window.ts';
+import { boxState, hideWindow, makeWin, paintWin, setTab, showWindow, tabKey, winKey, winShown } from './window.ts';
 async function act(action: string, force = false) {
   if (!st.info || st.info.why) return showWindow();
   const { t, config } = cfg();
@@ -58,8 +58,7 @@ async function openEditor() {
 const NOT_LINKED: Record<string, string> = { unlinked: "Amethyst can't reach this Unreal Editor: it wasn't opened from Amethyst", closed: 'Unreal Editor is not open: open it from Amethyst first (the editor button)' };
 function edLog() {
   if (!pref('ue:edlog')) return;
-  if (POP) return setTab('editor');
-  showWindow('editor');
+  host.showEdLog(setTab, showWindow);
 }
 async function buildEditor() {
   if (st.ed.open) return openEditor();
@@ -110,8 +109,7 @@ async function playStop() {
 }
 
 function openAt(abs: string, line = 0) {
-  if (POP) return ueBus.send({ type: 'open', abs, line, to: placeNow() });
-  openHere(abs, line);
+  host.openAt(abs, line, openHere);
 }
 async function openHere(abs: string, line: number) {
   await page.openFiles([abs]);
@@ -129,7 +127,7 @@ export function ueClick(e?: Event) {
   act('build');
 }
 export const setCreate = (fn: (kind: string, dir?: string) => unknown) => (acts.create = fn);
-export const ueState = () => ({ info: POP ? null : st.info, choice: { uproject: st.choice.uproject, engine: st.choice.engine } });
+export const ueState = () => ({ info: host.ueInfo(), choice: { uproject: st.choice.uproject, engine: st.choice.engine } });
 export const ueProjectFiles = () => act('generate');
 
 export function ueKey() {
@@ -141,7 +139,7 @@ export function ueKey() {
 }
 
 function ended(r: Run) {
-  if (POP || WIN !== 1 || r.state === 'cancelled') return;
+  if (!host.hasRail || WIN !== 1 || r.state === 'cancelled') return;
   if (r.action === 'restart' && r.state === 'ok') edLog();
   const name = esc(st.info?.name || 'the project'), e = countOf('error');
   if (r.action === 'livecoding' && r.state === 'ok' && r.hint === 'restart') {
@@ -161,13 +159,13 @@ Object.assign(acts, { act, cancel, openEditor, liveCoding, restartBuild, playSto
 Object.assign(hooks, { paint: () => (paintButton(), paintWin()), ended });
 
 export function placeUe() {
-  if (POP || WIN !== 1) return;
+  if (!host.hasRail || WIN !== 1) return;
   const on = pref('ue:on') && !!S.pid;
   if (on) {
     keepName();
     attach(here());
   } else attach(null);
-  if (!pref('ue:on') && OWN && outNow) hideWindow();
+  if (!pref('ue:on')) host.hideWhenOff(hideWindow);
   paint();
   if (!W) return;
   const open = on && boxState().open;
@@ -176,8 +174,8 @@ export function placeUe() {
 }
 onPlace(placeUe);
 
-if (POP) {
-  makeWin();
+if (host.pop) {
+  host.initWindow(makeWin, () => {}, () => {});
   document.body.classList.add('qt-pop');
   W!.el.hidden = false;
   document.title = amTag + `${QT_KINDS.ue.title} · Amethyst`;
@@ -195,21 +193,18 @@ if (POP) {
   addEventListener('keydown', (e) => is(e, UEKEY) && (e.preventDefault(), live(st.run) || act('build')));
 } else if (WIN === 1) {
   addEventListener('focus', () => placeUe());
-  if (!OWN) {
-    makeWin();
-    import('../app/frame.ts').then(({ frame, preset }) => {
-      W!.fr = frame(W!.el, 'ueWin', () => preset(4));
-      page.layout();
-    });
-  } else {
-    desk!.onQuickPop?.((kinds) => {
-      const was = outNow;
-      setOut(kinds.includes('ue'));
-      if (outNow && !pref('ue:on')) return hideWindow();
-      if (was !== outNow) paint();
-    });
-    desk!.quickWindow('ue').then((kinds: string[]) => setOut(kinds.includes('ue')));
-  }
+  host.initWindow(
+    makeWin,
+    (open) => {
+      if (open && !pref('ue:on')) hideWindow();
+    },
+    () => {
+      import('../app/frame.ts').then(({ frame, preset }) => {
+        W!.fr = frame(W!.el, 'ueWin', () => preset(4));
+        page.layout();
+      });
+    },
+  );
   ueBus.on((m) => {
     if (m.type === 'changed' && st.key) load();
     else if (m.type === 'engines' && ueEngines()) lookEngines();

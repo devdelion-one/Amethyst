@@ -2,7 +2,7 @@ import { atWs, levelKey } from '../base/model.ts';
 import { dropBig, MENU_SEL, moveBig } from '../base/controls.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';
-import { $, amKey, store } from '../base/util.ts';
+import { $, amKey, eatClick, store } from '../base/util.ts';
 
 export type SlotView = { kind: string; ref: string; html: string; shown: boolean; g?: string; name?: string };
 type Spots = Record<string, number>;
@@ -97,8 +97,8 @@ const WS_BTNS = ['btn:index', 'btn:site', 'btn:win', 'btn:ue', 'btn:uewin'];
 export const refOfSel = (sel: string) => RAIL.find((x) => x[1] === sel)?.[0] || '';
 export const railSel = (ref: string) => RAIL.find((x) => x[0] === baseOf(ref))?.[1] || '';
 const elOf = (ref: string) => $<HTMLElement>(railSel(ref));
-type Pins = { views: () => SlotView[]; groups: () => string[][] };
-let pins: Pins = { views: () => [], groups: () => [] };
+type Pins = { views: () => SlotView[] };
+let pins: Pins = { views: () => [] };
 export const usePins = (p: Pins) => (pins = p);
 export function btnShown(ref: string) {
   ref = baseOf(ref);
@@ -175,18 +175,8 @@ function nearestFree(bd: Board, r: string, s: number, n: number, x = false) {
   }
   return null;
 }
-function migrate(at: Spots) {
-  if (!('btn:quick' in at)) return false;
-  const s = at['btn:quick'];
-  delete at['btn:quick'];
-  if (!Number.isInteger(s) || Object.keys(at).some(isPin)) return true;
-  for (const g of pins.groups()) g.forEach((k, i) => (at[`pin:${k}`] = s < 0 ? -(local(s) + g.length - 1 - i) - 1 : s + i));
-  return true;
-}
-
 function placeAll(views: SlotView[], dry = false, sf: Surf = RAIL_S): { at: Spots; first: boolean; fresh: string[] } {
   const rail = sf === RAIL_S, first = rail && store.get(viewKey(), null) == null, had = sf.get(), at: Spots = { ...had }, refs = views.map((v) => v.ref), known = new Set(refs), n = sf.n();
-  const was = rail && migrate(at);
   if (first) for (const [k, s] of Object.entries(VIEW_AT)) {
     const r = views.find((v) => v.kind === k)?.ref;
     if (r && !(r in at)) at[r] = s;
@@ -237,7 +227,7 @@ function placeAll(views: SlotView[], dry = false, sf: Surf = RAIL_S): { at: Spot
     if (keep(r)) fresh.push(r);
   });
   if (!dry) sf.seen = new Set(shown);
-  if (!dry && (first || was || fresh.length || refs.some((r) => had[r] !== at[r]))) sf.put(at);
+  if (!dry && (first || fresh.length || refs.some((r) => had[r] !== at[r]))) sf.put(at);
   return { at, first, fresh };
 }
 
@@ -299,7 +289,6 @@ export function dashPicHtml(views: SlotView[], fill: (v: SlotView) => string) {
 
 export function moveRef(ref: string, slot: number, refs: string[], shown = refs, side: Side = 'rail') {
   const R = spots(), D = dashSpots();
-  migrate(R);
   const inD = (r: string) => Number.isInteger(D[r]);
   const src = inD(ref) ? DASH_S : RAIL_S, dst = surf(side), sAt = src === DASH_S ? D : R, at = dst === DASH_S ? D : R;
   const was = sAt[ref], same = src === dst, x = dst.x;
@@ -334,7 +323,6 @@ export function moveRef(ref: string, slot: number, refs: string[], shown = refs,
 
 export function placeAt(ref: string, slot: number, refs: string[], shown: string[], side: Side) {
   const R = spots(), D = dashSpots();
-  migrate(R);
   const dst = surf(side), sAt = dst === DASH_S ? R : D, at = dst === DASH_S ? D : R, x = dst.x;
   const n = dst.n(), mine = shown.filter((r) => r !== ref && Number.isInteger(D[r]) === (dst === DASH_S));
   const bd = board(n, x);
@@ -529,14 +517,6 @@ let again = () => {};
 export const railChanged = () => again();
 export const dragging = () => SURFS.some((s) => s.el().classList.contains('dragging'));
 
-let eat = false;
-addEventListener('click', (e) => {
-  if (!eat) return;
-  eat = false;
-  e.stopImmediatePropagation();
-  e.preventDefault();
-}, true);
-
 const shownEl = (el: HTMLElement) => el.getClientRects().length > 0;
 const dist = (r: DOMRect, x: number, y: number) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
 function surfAt(x: number, y: number) {
@@ -629,8 +609,7 @@ function drag(e: PointerEvent, src: HTMLElement, ref: string, done: (sf: Surf, c
     ghost.remove();
     src.classList.remove('lift');
     for (const s of SURFS) s.el().classList.remove('dragging');
-    eat = true;
-    setTimeout(() => (eat = false), 0);
+    eatClick();
     light(null);
     return true;
   };

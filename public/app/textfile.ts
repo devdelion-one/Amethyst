@@ -40,6 +40,7 @@ on('want', (m) => {
 });
 onLock(() => live.forEach((x) => x.lock()));
 export const flushTexts = () => Promise.all([...live].map((x) => x.flush()));
+export const whenSaved = () => flushTexts();
 export function fileCard(abs: string, { size, pic = '', note = '' }: { size?: number | null; pic?: string; note?: string }) {
   const name = baseName(abs), a = esc(abs);
   const open = SAFE_OPEN.test(abs) ? `<button class="outline" data-card="open" data-abs="${a}">open with default app</button>` : '';

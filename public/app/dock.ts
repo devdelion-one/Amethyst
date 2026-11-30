@@ -119,24 +119,6 @@ const dockOrderWords = () => {
   const w = DOCK.filter((k) => k !== 'sep').map((k) => DOCK_WORDS[k] || k);
   return `Puts the dock back as ${andList(w)}${DOCK.includes('sep') ? ', with lines between the groups' : ''}.`;
 };
-function updateBySettings() {
-  const kept = store.get('dock:order', null);
-  if (store.get('dock:update816', false) || !kept) return;
-  store.set('dock:update816', true);
-  const order = kept.filter((k: string) => k !== 'update'), at = order.indexOf('settings');
-  order.splice(at < 0 ? order.length : at, 0, 'update');
-  store.set('dock:order', order);
-}
-updateBySettings();
-function keysBySettings() {
-  const kept = store.get('dock:order', null);
-  if (store.get('dock:keys1072', false) || !kept) return;
-  store.set('dock:keys1072', true);
-  const order = kept.filter((k: string) => k !== 'keys'), at = order.indexOf('settings');
-  order.splice(at < 0 ? order.length : at, 0, 'keys');
-  store.set('dock:order', order);
-}
-keysBySettings();
 const tools = () => (dock ? [...dock.querySelectorAll<HTMLElement>(':scope > [data-dk]')] : []);
 const keepDock = () => store.set('dock:order', tools().map((t) => t.dataset.dk));
 function newSep() {

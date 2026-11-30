@@ -76,7 +76,6 @@ function paintQuick() {
 }
 usePins({
   views: () => (['pj', 'ws'] as const).flatMap((a) => quickOrder(a).map((k) => ({ kind: 'btn', ref: `pin:${k}`, html: qBtn(k), shown: a === 'pj' && !atWs() && pinned(a).includes(k), g: 'make' }))),
-  groups: () => [shownQuick('pj')],
 });
 for (const rail of [$<HTMLElement>('#switch'), $<HTMLElement>('#dash')]) {
   rail.addEventListener('click', (e) => {

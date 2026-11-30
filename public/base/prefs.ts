@@ -629,12 +629,3 @@ export function resetPref(key: string) {
   if (e.redraw) (page[e.redraw] as () => void)?.();
   for (const fn of subs[key] || []) fn(pref(key));
 }
-
-if (store.get('wk:split', null) === null) {
-  if (store.get('switch:wkOn', null) === false && store.get('edWork', null) === null) store.set('edWork', false);
-  store.set('wk:split', true);
-}
-{
-  const ws = store.get('wspage:off', null), gone = ['branch', 'changed', 'agents', 'opened'];
-  if (Array.isArray(ws) && ws.some((x) => gone.includes(x))) store.set('wspage:off', ws.filter((x) => !gone.includes(x)));
-}

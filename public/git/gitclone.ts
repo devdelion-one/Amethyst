@@ -22,6 +22,33 @@ function since(at: number) {
   return d < 1 ? 'today' : d < 60 ? `${d} d ago` : `${Math.floor(d / 30)} mo ago`;
 }
 
+export async function cloneRepo(name: string, into: string) {
+  let poll = 0, done = false;
+  const watch = () =>
+    (poll = window.setTimeout(async () => {
+      const d = await quietly(api('GET', `/api/git/doing?at=${encodeURIComponent(into)}`), null);
+      if (done) return;
+      if (d?.line) setSave(`cloning ${nameOf(name)}… ${d.line}`);
+      if (!done) watch();
+    }, 700));
+  setSave(`cloning ${nameOf(name)}…`);
+  watch();
+  try {
+    let c;
+    try {
+      c = await api('POST', '/api/git/clone', { url: name, into, add: false });
+    } finally {
+      done = true;
+      clearTimeout(poll);
+    }
+    await page.addProject({ name: nameOf(name), path: c.path });
+    if (c.lfs === 'missing') setSave("cloned · it uses Git LFS, which isn't installed: its big files are only pointers (git-lfs.com)", true);
+  } catch (e) {
+    setSave('');
+    showErr(e);
+  }
+}
+
 async function cloneInto(value = '') {
   const r = await ask({
     title: 'project from git',
@@ -37,25 +64,7 @@ async function cloneInto(value = '') {
     },
   });
   if (!r) return;
-  let poll = 0;
-  const watch = () =>
-    (poll = window.setTimeout(async () => {
-      const d = await quietly(api('GET', `/api/git/doing?at=${encodeURIComponent(r.path)}`), null);
-      if (d?.line) setSave(`cloning ${nameOf(r.name)}… ${d.line}`);
-      watch();
-    }, 700));
-  setSave(`cloning ${nameOf(r.name)}…`);
-  watch();
-  try {
-    const c = await api('POST', '/api/git/clone', { url: r.name, into: r.path, add: false });
-    clearTimeout(poll);
-    await page.addProject({ name: nameOf(r.name), path: c.path });
-    if (c.lfs === 'missing') setSave("cloned · it uses Git LFS, which isn't installed: its big files are only pointers (git-lfs.com)", true);
-  } catch (e) {
-    clearTimeout(poll);
-    setSave('');
-    showErr(e);
-  }
+  await cloneRepo(r.name, r.path);
 }
 
 export async function cloneProject() {

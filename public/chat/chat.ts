@@ -277,7 +277,24 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   );
   let unfollow: (() => void) | null = null, busy = false, ended = false, text: Line | null = null, thought: Line | null = null, you: Line | null = null, steps: Line | null = null;
   let modes: Modes | null = null, configs: Config[] = [], commands: { name: string; description?: string; run?: boolean }[] = [];
-  let last: Record<string, string> | null = null, said = 0, shrinkOn = false;
+  let last: Record<string, string> | null = null, shrinkOn = false;
+  const configWaiters = new Set<() => void>();
+  function waitConfig(ms = 3000) {
+    let cancel = () => {};
+    const p = new Promise<void>((done) => {
+      cancel = () => {
+        configWaiters.delete(cancel);
+        clearTimeout(t);
+        done();
+      };
+      const t = setTimeout(cancel, ms);
+      configWaiters.add(cancel);
+    });
+    return { p, cancel };
+  }
+  onShut(() => {
+    for (const fn of [...configWaiters]) fn();
+  });
   let setting: Promise<void> | null = null;
   let working: Line | null = null, since = 0, tick: (() => void) | null = null, turnAt = 0;
   const tools = new Map<string, Step>(), asks = new Map<string, Line>();
@@ -453,7 +470,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   }
   function setConfigs(list: Config[] | undefined) {
     configs = list || [];
-    said++;
+    for (const fn of [...configWaiters]) fn();
     keepModels(agentOf(tab), switches());
     showModel();
   }
@@ -510,9 +527,9 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     for (const cat of ['model', 'thought_level', 'mode']) {
       const p = want[cat] && switches().find((x) => x.category === cat);
       if (!p || p.value === want[cat] || !p.options.some((o: any) => o.value === want[cat])) continue;
-      const h = said;
-      if (!(await quietly(setSwitch(p.key, want[cat]), false))) return;
-      for (let t = 0; t < 60 && cat === 'model' && said === h; t++) await new Promise((r) => setTimeout(r, 50));
+      const echo = cat === 'model' ? waitConfig(3000) : null;
+      if (!(await quietly(setSwitch(p.key, want[cat]), false))) return void echo?.cancel();
+      await echo?.p;
     }
     if (tab.chat === chat) composer.render();
   }
@@ -1577,9 +1594,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     land(wait = 0) {
       if (cards.toQuestion()) return;
       composer.focus();
-      const t0 = performance.now(), box = document.activeElement;
-      const tick = () => document.activeElement === box && !cards.toQuestion() && performance.now() - t0 < wait && requestAnimationFrame(tick);
-      if (wait) requestAnimationFrame(tick);
+      if (wait) cards.wantQuestion(wait, document.activeElement);
     },
     draft: () => input.value,
     clear: () => newChat(),

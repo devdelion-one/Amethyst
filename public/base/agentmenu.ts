@@ -3,7 +3,7 @@ import { bound, show } from './binds.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
 import { chatOn, chatsOn, pref, setOff, setPref } from './prefs.ts';
-import { CHATS, store, shortAgent } from './util.ts';
+import { CHATS, shortAgent } from './util.ts';
 import { esc } from './text.ts';
 
 
@@ -13,11 +13,6 @@ const pins = (): Pins => {
   const v = pref('agent:pin') || {};
   return { same: v.same !== false, all: typeof v.all === 'string' ? v.all : '', at: { list: v.at?.top || '', ...(v.at || {}) } };
 };
-const was = store.get('quickAgent:type', null);
-if (typeof was === 'string' && store.get('agent:pin', null) === null) {
-  if (CHATS.some(([k]) => k === was)) setPref('agent:pin', { same: false, all: '', at: { quick: was } });
-  store.del('quickAgent:type');
-}
 
 export const pinSame = (): boolean => pins().same;
 export const pinnedAt = (place: string): string => {

@@ -72,7 +72,6 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     }
   }
   load(saved);
-  data.remove('prio.json').catch(() => {});
   const unsaved = () => new HttpError(409, `${META} doesn't parse (${broken}): fix it and try again`);
 
   let metaWrite: Promise<unknown> = Promise.resolve(), writing = 0, known: number | null | undefined, checking: Promise<void> | null = null;
