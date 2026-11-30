@@ -41,7 +41,7 @@ export default async (context: AfterPackContext) => {
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));
   const probe = () => new Promise<boolean>((done) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/acts`, { timeout: 1000 }, (res) => {
+    const req = http.get(`http://127.0.0.1:${port}/app`, { timeout: 1000 }, (res) => {
       res.resume();
       done(res.statusCode === 200);
     });
