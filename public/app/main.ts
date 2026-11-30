@@ -2,9 +2,9 @@ import './railreset.ts';
 import '../base/hitch.ts';
 import '../base/editmenu.ts';
 import { bound } from '../base/binds.ts';
-import './railbtns.ts';
+import { setRailBadge, setRailBtnState } from './railbtns.ts';
 import './landing.ts';
-import { showSide, sideOver, toggleGit } from './side.ts';
+import { showSide, sideOver, sideShown, toggleGit } from './side.ts';
 import { gitRepoNow, prChanged } from '../git/git.ts';
 import { newPr, openPr } from '../github/ghpr.ts';
 import { openIssue } from '../github/ghissue.ts';
@@ -24,7 +24,7 @@ import './treeinput.ts';
 import './winlink.ts';
 import './tabdrop.ts';
 import { openDash } from '../dash/dash.ts';
-import { closeEditorNow, flushNow, openMoved, renderEditorMeta } from '../editor/editor.ts';
+import { archiveOpenNote, closeEditorNow, flushNow, openMoved, renderEditorMeta, replaceOpenBody, setOpenDir } from '../editor/editor.ts';
 import { addProject, moveExt, openFiles, showWsEditor, switchLevel, switchWorkspace } from './levels.ts';
 import { web } from '../minds/minds.ts';
 import { flushTexts } from './textfile.ts';
@@ -48,13 +48,13 @@ import { openActivity } from '../chat/activity.ts';
 import { activeGroup, editorsOfAm, keepTab, openInTab, openView, shown, shows, sync, tabsState } from './tabs.ts';
 import { newInTab } from './newfile.ts';
 import { $, anyFailed, anyUnsaved, showErr } from '../base/util.ts';
-import { layout, moved, reload, reloadAll, render, renderList, sideNow } from './views.ts';
+import { filesEl, layout, mountFiles, moved, reload, reloadAll, render, renderList, sideNow } from './views.ts';
 import { nameInTree, renderTree, reveal, treeRow } from './tree.ts';
 import { hereIs, POP, SOLO, WIN } from '../base/windows.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
-const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: openReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, inboxTab, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideOver, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
+const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: openReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, inboxTab, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
 Object.assign(page, calls);
 
 let held = false;

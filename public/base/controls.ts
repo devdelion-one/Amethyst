@@ -35,20 +35,11 @@ const tray = colorTray;
 export const SW_ADD = '<button class="sw-add" data-sw-add title="Add or change colors&#10;Opens the color tray in Settings, where you add, change or remove the colors of every color menu." aria-label="add or change colors">+</button>';
 const trayAdd = () => (pref('colors:add') ? SW_ADD : '');
 function toColorTray() {
-  store.set('settings:tab', 'look');
-  page.openSettings?.();
-  setTimeout(() => document.querySelector('#settings [data-hr-box="lktray"]')?.scrollIntoView({ block: 'start' }));
+  page.openSettingsAt?.('look:lktray', { block: 'start' });
 }
 export const swatches = (on: unknown, attr: string): string => tray().map((c) => `<button class="sw ${c.hex === on ? 'on' : ''}" data-${attr}="${c.hex}" aria-label="${esc(c.name)}" style="--c:${col(c.hex)}"></button>`).join('') + trayAdd();
 function toSetColors() {
-  store.set('settings:tab', 'look');
-  page.openSettings?.();
-  setTimeout(() => {
-    const g = document.querySelector('#settings [data-sc-kind]')?.closest<HTMLElement>('.set-grp');
-    g?.scrollIntoView({ block: 'start' });
-    g?.classList.add('flash');
-    setTimeout(() => g?.classList.remove('flash'), 1600);
-  });
+  page.openSettingsAt?.('look:sc-kind', { flash: true, block: 'start' });
 }
 export const trayName = (hex: string): string => tray().find((c) => c.hex === hex)?.name || hex;
 type ColorPick = { k: string; label: string; tip: string; chip: string; now: string; title?: string; attr: string; cls: string; dfltCls: string; dfltTip: string; dfltStyle: string; style: (hex: string) => string; icon: string; name?: (c: Swatch) => string; pre?: string; foot?: string; line?: boolean; ic?: string; grid?: string };
@@ -377,18 +368,41 @@ function placeFly() {
   Object.assign(fly.style, { position: 'fixed', left: x + 'px', right: 'auto', top: Math.max(EDGE, Math.min(rr.top - 6, innerHeight - EDGE - fh)) + 'px' });
 }
 let menuBy: Element | null = null, menuWas: Element | null = null, opener: Element | null = null, openAt = 0, shut = () => {};
-document.addEventListener('pointerdown', (e) => (menuWas = menuBy && !$('#colormenu').hidden && menuBy.contains(e.target as Node) ? menuBy : null), true);
+export const MENU_SEL = '#colormenu';
+export const menuEl = (): HTMLElement | null => document.querySelector<HTMLElement>(MENU_SEL);
+export const menuOpen = (): boolean => {
+  const m = menuEl();
+  return !!m && !m.hidden;
+};
+export const closeMenu = (): void => {
+  if (menuOpen()) shut();
+};
+export const inMenu = (node: EventTarget | Node | null | undefined): boolean =>
+  node instanceof Element ? !!node.closest(MENU_SEL) : node instanceof Node ? !!menuEl()?.contains(node) : false;
+export const menuQuery = <T extends Element = HTMLElement>(sel: string): T | null => menuEl()?.querySelector<T>(sel) ?? null;
+export const menuQueryAll = <T extends Element = HTMLElement>(sel: string): NodeListOf<T> => (menuEl()?.querySelectorAll<T>(sel) ?? ([] as unknown as NodeListOf<T>));
+export const focusInMenu = (sel: string): void => menuQuery<HTMLElement>(sel)?.focus();
+export function onMenu(type: string, fn: EventListener, opts?: boolean | AddEventListenerOptions): () => void {
+  const m = menuEl();
+  if (!m) return () => {};
+  m.addEventListener(type, fn, opts);
+  return () => m.removeEventListener(type, fn, opts);
+}
+let railBoxFn: () => { rect: DOMRect; right: boolean } | null = () => null;
+export const setRailBox = (fn: () => { rect: DOMRect; right: boolean } | null) => void (railBoxFn = fn);
+export const onMenuClose = (fn: () => void, opts?: { once?: boolean }): () => void => onMenu('menuclose', fn, opts);
+document.addEventListener('pointerdown', (e) => (menuWas = menuBy && menuOpen() && menuBy.contains(e.target as Node) ? menuBy : null), true);
 export function menuButton(btn: HTMLElement, open: (e: MouseEvent) => unknown) {
   btn.addEventListener('click', (e) => {
     const again = menuWas === btn;
     menuWas = null;
-    if (again) return void (!$('#colormenu').hidden && shut());
+    if (again) return void closeMenu();
     opener = btn;
     openAt = Date.now();
     open(e);
   });
 }
-export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButtonElement) => unknown, up = false, onRight?: (b: HTMLButtonElement, e: MouseEvent) => unknown) {
+export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButtonElement) => unknown, up = false, onRight?: (b: HTMLButtonElement, e: MouseEvent) => unknown, opts?: { onClose?: () => void }) {
   const m = $('#colormenu');
   const back = m.contains(document.activeElement) && lastBack ? lastBack : (document.activeElement as HTMLElement);
   const was = inPlace && !m.hidden ? [parseFloat(m.style.left), parseFloat(m.style.top)] : null, me = ++pops;
@@ -425,7 +439,7 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
   }
   if (flyNow) flyNow.style.display = '';
   const r = m.getBoundingClientRect(), fitX = (v: number) => Math.max(8, Math.min(v, innerWidth - r.width - 8)), fitY = (v: number) => Math.max(8, Math.min(v, innerHeight - r.height - 8));
-  const ra = document.querySelector('#app > #shell > #activity'), rr = ra?.getBoundingClientRect(), railR = !!ra?.closest('.rail-right');
+  const rb = railBoxFn(), rr = rb?.rect, railR = !!rb?.right;
   const byRail = !was && !!rr?.width && x >= rr.left - 1 && (railR || x <= rr.right + 1) && y >= rr.top && y <= rr.bottom;
   m.style.left = fitX(was ? was[0] : byRail ? (railR ? rr!.left - 6 - r.width : rr!.right + 6) : x) + 'px';
   m.style.top = fitY(was ? was[1] : up ? y - r.height : y) + 'px';
@@ -454,6 +468,7 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
     offOut();
     offOut = () => {};
     if (m.contains(document.activeElement)) back?.focus?.();
+    opts?.onClose?.();
     m.dispatchEvent(new Event('menuclose'));
   };
   shut = close;
@@ -603,11 +618,13 @@ export const ROW_IC: Record<string, () => string> = {
   'inbox:off:new': () => ICONS.newFile, 'archive:off:show': () => ICONS.reveal, 'web:off:undo': () => ICONS.undo, 'web:off:reset': () => ICONS.defLayout, 'web:off:fit': () => ICONS.fit, 'web:off:home': () => ICONS.center, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);
-export const MENU_IC: Record<string, () => string> = {
+const MENU_IC: Record<string, () => string> = {
   bar: () => ICONS.dock, chrow: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
   explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, clips: () => ICONS.clip, settings: () => ICONS.settings, hgbar: () => ICONS.bug, forget: () => ICONS.bang, wsx: () => ICONS.explorer,
   orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), inbox: () => gem('inbox'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'), web: () => gem('core'),
 };
+export const registerMenuIcon = (name: string, fn: () => string) => void (MENU_IC[name] = fn);
+export const menuIcon = (name: string): string => MENU_IC[name]?.() || '';
 const SEEN = new Map<string, string>();
 function iconOf(key: string): string {
   const fixed = ROW_IC[key]?.();

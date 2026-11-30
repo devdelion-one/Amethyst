@@ -1,5 +1,6 @@
+import { dockTop } from '../app/dock.ts';
 import { IMG_TYPES, pastedImages, readB64 } from '../base/chips.ts';
-import { bands, barMenu, chip, ICONS, menuHead, popMenu, rowIcons } from '../base/controls.ts';
+import { bands, barMenu, chip, ICONS, inMenu, menuHead, menuOpen, popMenu, rowIcons } from '../base/controls.ts';
 import { copyPicture, viewImage } from '../base/images.ts';
 import { icon } from '../base/icon.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
@@ -97,17 +98,17 @@ async function remove(id: string) {
 function place() {
   const b = btn.getBoundingClientRect();
   box.style.right = Math.max(8, innerWidth - b.right) + 'px';
-  box.style.bottom = innerHeight - $('#status').getBoundingClientRect().top + 6 + 'px';
+  box.style.bottom = innerHeight - dockTop() + 6 + 'px';
 }
 
 let armed = false;
 function away(e: any) {
-  if ((e.target as Element).closest?.('#clips, #btn-clips, #colormenu, .img-view')) return (armed = false);
+  if ((e.target as Element).closest?.('#clips, #btn-clips, .img-view') || inMenu(e.target)) return (armed = false);
   if (armed) return toggle(false);
   armed = true;
 }
 function closeKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || !$('#colormenu').hidden || $('.img-view')) return;
+  if (e.key !== 'Escape' || menuOpen() || $('.img-view')) return;
   e.preventDefault();
   e.stopPropagation();
   toggle(false);
@@ -126,6 +127,9 @@ function toggle(open: boolean) {
   load();
 }
 
+const CLIPS_HEAD = `<div class="cl-head float-head"><img src="amethyst.svg" alt="" draggable="false"><span>clips<i class="cl-n"></i></span><button data-cl-add title="Add a picture\nPicks a picture from your disk and keeps it here.\n\nYou can also paste one, or drop it here." data-tip-keys="=ctrl+v:paste a picture" aria-label="add pictures">${ICONS.wplus}</button><button class="x" data-cl-close title="Close\nCloses this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div>`;
+export const clipsHeadPic = (): string => (WIN === 1 && SOLO !== 'clips' ? CLIPS_HEAD : '');
+
 if (SOLO === 'clips') window.close();
 else if (WIN === 1 && btn) {
   btn.innerHTML = ICONS.clip;
@@ -135,7 +139,7 @@ else if (WIN === 1 && btn) {
 
   box = Object.assign(document.createElement('section'), { id: 'clips', className: 'float', hidden: true, tabIndex: -1 });
   box.setAttribute('aria-label', 'clips');
-  box.innerHTML = `<div class="cl-head float-head"><img src="amethyst.svg" alt="" draggable="false"><span>clips<i class="cl-n"></i></span><button data-cl-add title="Add a picture\nPicks a picture from your disk and keeps it here.\n\nYou can also paste one, or drop it here." data-tip-keys="=ctrl+v:paste a picture" aria-label="add pictures">${ICONS.wplus}</button><button class="x" data-cl-close title="Close\nCloses this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div><div class="cl-list"></div>`;
+  box.innerHTML = `${CLIPS_HEAD}<div class="cl-list"></div>`;
   document.body.append(box);
   const addBtn = box.querySelector('[data-cl-add]') as HTMLElement, paintAdd = () => (addBtn.hidden = !pref('clips:add'));
   paintAdd();

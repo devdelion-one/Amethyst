@@ -1,6 +1,6 @@
 import { barMenu, ICONS } from '../base/controls.ts';
 import { dragWindow } from '../base/winframe.ts';
-import { setSolid, setTheme } from '../base/theme.ts';
+import '../base/theme.ts';
 import { store } from '../base/util.ts';
 
 export function paintColors() {
@@ -32,10 +32,7 @@ if (location.pathname === '/forget-guide.html') {
   );
   const head = document.querySelector('.fggwin .fw-head')!;
   barMenu('.fggwin .fw-head', '');
-  setTheme(store.text('theme3')!);
   paintColors();
-  store.watch('theme3', (raw) => setTheme(raw!));
-  store.watch('solid', (raw) => setSolid(raw!));
   store.watch('forget:colors', () => paintColors());
   dragWindow(head);
   document.documentElement.classList.add('wbar');

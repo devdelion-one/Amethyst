@@ -1,4 +1,5 @@
 import { answers } from '../base/answer.ts';
+import { dockTop, projectTab, setAskOpen } from './dock.ts';
 import { codeOf, crystalOf, markOf, titleOf } from '../base/agentlook.ts';
 import { projectOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
@@ -20,7 +21,7 @@ let pid = '', sel = 0, back: HTMLElement | null = null;
 
 const keyOf = (a: Agent) => `${a.id} ${a.ask?.id ?? ''}`;
 const waiting = () => [...agents.all.values()].filter((a) => a.pid === pid && a.status === 'asks' && !amElse(a)).sort((x, y) => +!x.ask - +!y.ask || x.at - y.at);
-const countOf = () => document.querySelector<HTMLElement>(`#projects .pj-tab[data-pjsel="${CSS.escape(pid)}"]:not(.pj-ghost) [data-pjask]`);
+const countOf = () => projectTab(pid)?.querySelector<HTMLElement>('[data-pjask]') ?? null;
 const stops = () => [...list.querySelectorAll<HTMLElement>('.ab-card')].flatMap((c) => {
   const parts = [...c.querySelectorAll<HTMLElement>('.dk-apart')], keys = new Set(parts.map((p) => p.dataset.k));
   const own = parts.filter((p) => !(p.dataset.k!.endsWith('_custom') && keys.has(p.dataset.k!.slice(0, -7))));
@@ -79,9 +80,9 @@ function select(i: number, focus = true) {
 function place() {
   const count = countOf();
   if (!count) return;
-  count.classList.add('open');
+  setAskOpen(pid, true);
   const top = document.getElementById('shell')!.getBoundingClientRect().top;
-  const dock = document.getElementById('status')!.getBoundingClientRect().top;
+  const dock = dockTop();
   box.style.bottom = `${innerHeight - dock + 4}px`;
   box.style.maxHeight = `${Math.max(160, dock - top - 12)}px`;
   const w = box.getBoundingClientRect().width;
@@ -102,7 +103,7 @@ export function openAskBox(id: string) {
 function closeAskBox() {
   if (box.hidden) return;
   box.hidden = true;
-  document.querySelectorAll('#projects [data-pjask].open').forEach((x) => x.classList.remove('open'));
+  setAskOpen(null, false);
   if (box.contains(document.activeElement)) (back?.isConnected ? back : document.body).focus?.({ preventScroll: true });
   back = null;
 }

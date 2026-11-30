@@ -61,22 +61,22 @@ export const columnShown = () => (POP ? true : columnOn() && !popped);
 const DBAR = (go: string) => `<div class="dbar"><button class="bb go" data-d="go">${go}</button><button class="bb" data-d="over" data-dbtn="over" aria-label="step over">${I.over}</button><button class="bb" data-d="into" data-dbtn="into" aria-label="step into">${I.into}</button><button class="bb" data-d="out" data-dbtn="out" aria-label="step out">${I.out}</button><i class="sep"></i><button class="bb stopb" data-d="stop" data-dbtn="stop" aria-label="stop">${I.stop}<span class="cv2">${I.down}</span></button><button class="bb" data-d="restart" data-dbtn="restart" aria-label="restart">${I.again}</button><span class="grow"></span><button class="bb" data-d="more" data-dbtn="more" aria-label="more">${I.more}</button></div>`;
 export const dbarHtml = () => (el?.querySelector('.dbar') as HTMLElement | null)?.outerHTML || DBAR(`${I.play}<span>debug</span>`);
 function make() {
-  el = document.createElement('aside');
-  el.id = 'dbg';
-  el.setAttribute('aria-label', 'debugger');
+  if (POP) {
+    el = document.createElement('aside');
+    el.id = 'dbg';
+    el.setAttribute('aria-label', 'debugger');
+    document.body.append(el);
+    document.body.classList.add('dbg-pop');
+  } else {
+    el = $<HTMLElement>('#dbg');
+    el.hidden = false;
+  }
   el.innerHTML = `<div class="dhd"><span class="nm">${I.bug}debug</span><span class="pj"></span><span class="grow"></span>${canPop() ? `<button class="x" data-d="pop" aria-label="${POP ? 'back into the editor' : 'own window'}" title="${POP ? 'Back into the editor\nPuts the debugger back in the editor, as a column.' : 'Own window\nMoves the debugger into a window of its own, for a second screen.'}">${I.pop}</button>` : ''}<button class="x" data-d="hide" aria-label="hide" title="${POP ? 'minimize' : 'hide the column (ctrl shift d)'}">${POP ? '–' : I.x}</button></div>
 ${DBAR('')}
 <div class="dstate"><i class="sd"></i><span class="t"></span></div>
 <div class="pbar hide"><i></i></div>
 <div class="secs"></div>
 <div class="dgrip"></div>`;
-  if (POP) {
-    document.body.append(el);
-    document.body.classList.add('dbg-pop');
-  } else {
-    const shell = $('#shell'), pins = $('#pins');
-    shell.insertBefore(el, pins);
-  }
   el.addEventListener('click', onClick);
   el.addEventListener('contextmenu', onMenu);
   el.addEventListener('dblclick', onDouble);

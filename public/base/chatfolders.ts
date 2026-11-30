@@ -1,7 +1,7 @@
 import { page } from './page.ts';
 import { drawRows } from './agentrow.ts';
 import type { Drawn, Row } from './agentrow.ts';
-import { bands, colorRow, flyFocus, holdFocus, ICONS, keepMenu, menuHead, popMenu, subMenu, trayName } from './controls.ts';
+import { bands, colorRow, flyFocus, focusInMenu, holdFocus, ICONS, keepMenu, menuHead, menuOpen, menuQuery, onMenuClose, popMenu, subMenu, trayName } from './controls.ts';
 import { dragGhost } from './sortable.ts';
 import { ANCHORS, canFile, dockFolder, dropFolder, fileChat, folderById, folderOf, folders, makeFolder, moveFolder, setFolder } from './folders.ts';
 import type { ChatFolder } from './folders.ts';
@@ -89,19 +89,18 @@ export const moveSub = (list: string, a: Agent, row: HTMLElement) => subMenu(row
 let shut = { k: '', at: 0 }, open: { k: string; label: string | null } | null = null;
 document.addEventListener('pointerdown', (e) => {
   const b = (e.target as Element).closest?.('button');
-  if (open && b && b.getAttribute('aria-label') === open.label && !document.getElementById('colormenu')?.hidden) shut = { k: open.k, at: performance.now() };
+  if (open && b && b.getAttribute('aria-label') === open.label && menuOpen()) shut = { k: open.k, at: performance.now() };
 }, true);
 export function moveMenu(list: string, a: Agent, btn: HTMLElement, at: HTMLElement = btn) {
   const k = a.id;
   if (shut.k === k && performance.now() - shut.at < 250) return;
   const r = (at.offsetWidth ? at : btn).getBoundingClientRect(), label = btn.getAttribute('aria-label');
   popMenu(r.left, r.bottom + 4, `<div class="mh"><i class="mh-ic">${icon('folder')}</i><span class="mh-n">move to folder</span></div>${folderRows(list, a)}`, (b) => folderPick(list, a, b));
-  const m = document.getElementById('colormenu');
-  if (!m) return;
+  if (!menuOpen()) return;
   open = { k, label };
-  m.querySelector<HTMLElement>('button.mi')?.focus();
-  holdFocus(() => m.querySelector<HTMLElement>('button.mi'));
-  m.addEventListener('menuclose', () => {
+  focusInMenu('button.mi');
+  holdFocus(() => menuQuery<HTMLElement>('button.mi'));
+  onMenuClose(() => {
     open = null;
     if (document.activeElement?.getAttribute('aria-label') === label) (document.activeElement as HTMLElement).blur();
   }, { once: true });
@@ -127,7 +126,7 @@ function folderMenu(list: string, id: string, x: number, y: number, again = fals
     const d = b.dataset;
     const back = (focusFly: boolean) => {
       folderMenu(list, id, x, y, true);
-      return (focusFly ? flyFocus() : document.querySelector<HTMLElement>(`#colormenu [data-fly="${d.fly}"]`))?.focus();
+      return focusFly ? flyFocus()?.focus() : focusInMenu(`[data-fly="${d.fly}"]`);
     };
     if (d.fly) {
       fly = fly === d.fly ? '' : d.fly;

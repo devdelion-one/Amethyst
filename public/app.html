@@ -14,9 +14,9 @@
   <span id="pop-acts" class="xw-acts"><button class="x xw-every" id="win-every" aria-label="keep this window when you switch projects" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 7.5h10M1.5 7.5V5M8.5 7.5V5M1.5 5Q5 1.5 8.5 5M5 3.2v4.3"/></svg></button><span class="szs"></span><button class="x" id="pop-min" aria-label="minimize"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button><button class="x" id="pop-max" aria-label="maximize" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9"/></svg></button><button class="x xw-x" id="pop-x" title="Close&#10;Closes this window. What you typed is saved." aria-label="close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10"/></svg></button></span>
 </div>
 <div id="app">
-  <header id="dash" aria-label="dashboard"><div class="slots"></div></header>
+  <header id="dash" aria-label="dashboard" data-edge-panel><div class="slots"></div></header>
   <div id="shell">
-    <nav id="activity" aria-label="side bar">
+    <nav id="activity" aria-label="side bar" data-edge-panel>
       <div id="switch" class="slots"></div>
       <div id="rail-home" hidden>
         <button id="btn-index"></button>
@@ -38,7 +38,7 @@
       </div>
     </nav>
 
-    <aside class="box" id="side">
+    <aside class="box" id="side" data-edge-panel>
       <span class="bt">Explorer</span>
       <button class="x" id="tree-fold"></button>
       <button class="x" id="tree-focus" hidden></button>
@@ -50,14 +50,14 @@
       <div id="side-grip" title="Resize&#10;Drag to make the side panel wider or narrower."></div>
     </aside>
 
-    <aside id="wsx" aria-label="the workspace's files">
+    <aside id="wsx" aria-label="the workspace's files" data-edge-panel>
       <div class="wx-head"><span class="bt">Explorer</span><span class="grow"></span><button class="x" data-wxnew title="New file&#10;Makes a new file in the workspace's folder." data-tip-icon="newFile">+ file</button><button class="x" data-wxdir title="New folder&#10;Makes a new folder in the workspace's folder." data-tip-icon="newFolder">+ folder</button><button class="x" data-wxfold title="Fold all&#10;Closes every open folder in the list." data-tip-icon="foldAll">fold</button><button class="x" data-wxload title="Refresh&#10;Reads the folder again, to show files changed outside the app." aria-label="refresh">⟳</button></div>
       <div id="wx-tree" role="tree" aria-label="the workspace's files"></div>
     </aside>
 
     <main id="main"></main>
 
-    <section id="start" aria-label="your projects">
+    <section id="start" aria-label="your projects" data-edge-panel>
       <div class="st-in">
         <div class="st-head"><span class="st-ic" id="st-ic" data-tip-mono></span><div class="st-name"><h1 id="st-title" data-tip-mono data-tip-icon="workspaces">workspace</h1><div id="st-desc" role="textbox" aria-multiline="true" spellcheck="false" title="Description&#10;What this workspace is for. Click to write it." data-tip-icon="rename"></div></div></div>
         <div class="st-cols">
@@ -74,7 +74,9 @@
 
     <section id="decks" aria-label="agents"></section>
 
-    <aside id="pins" aria-label="pinned"><span class="bt">Pinned</span><div id="pins-list"></div></aside>
+    <aside id="dbg" aria-label="debugger" hidden></aside>
+
+    <aside id="pins" aria-label="pinned" data-edge-panel><span class="bt">Pinned</span><div id="pins-list"></div></aside>
   </div>
 
   <section id="pagewin" class="box" hidden>
@@ -84,7 +86,7 @@
   </section>
   <div id="fw-snap"></div>
 
-  <section id="launch" aria-label="your workspaces">
+  <section id="launch" aria-label="your workspaces" data-edge-panel>
     <div class="la-in">
       <div class="la-hero"><a class="la-logo" href="/" title="Amethyst&#10;Opens the Amethyst site in your browser." data-tip-icon="site"><img src="amethyst.svg" alt="Amethyst"></a><h1>Amethyst</h1><p id="la-line">Pick a workspace, or make a new one.</p>
         <div class="la-acts"><button class="primary" data-newws title="New workspace&#10;Makes a workspace: a place for project folders that belong together." data-tip-keys="newWorkspace:new workspace" data-tip-icon="plus"><kbd>w</kbd>new workspace</button></div></div>
@@ -93,7 +95,7 @@
     </div>
   </section>
 
-  <footer id="status">
+  <footer id="status" data-edge-panel>
     <button id="ws-all" data-launch aria-label="all workspaces"></button><i class="dock-sep"></i>
     <div id="ws-btn" hidden><button id="ws-go"></button></div>
     <nav id="projects" aria-label="projects" hidden></nav>

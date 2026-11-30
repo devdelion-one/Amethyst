@@ -1,5 +1,5 @@
-import { api } from './model.ts';
-import { quietly } from './util.ts';
+import { api } from '../base/model.ts';
+import { quietly } from '../base/util.ts';
 
 export const isSelected = (el: Element): boolean => !!el.closest('.dk-cell.sel, .grp.on');
 

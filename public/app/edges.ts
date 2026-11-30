@@ -1,5 +1,5 @@
 import { nextFrame } from '../base/measure.ts';
-const PANELS = '#dash, #status, #activity, #side, #wsx, #pins, #start, #launch, .grp, .deck, .dk-rail, .oc-rail, .oc-main, .rs-rail, .rs-grp';
+const PANELS = '[data-edge-panel]';
 
 let seen = new Set<Element>();
 

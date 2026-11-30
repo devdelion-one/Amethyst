@@ -196,7 +196,7 @@ for (const f of modules) {
   });
 }
 
-const MOUNTS = ['actions', 'dnd', 'float', 'frame', 'frames', 'groups', 'keys', 'landing', 'levels', 'main', 'modes', 'newfile', 'pagewin', 'panel', 'quick', 'railbtns', 'setchat', 'setheads', 'setlist', 'setdock', 'setedit', 'setfiles', 'setgen', 'setkeys', 'setlook', 'setpages', 'settings', 'settop', 'setue', 'setupd', 'side', 'tabs', 'tree', 'treeinput', 'treemenu', 'views', 'winlink'].map((m) => `app/${m}.ts`);
+const MOUNTS = ['actions', 'dnd', 'float', 'frame', 'frames', 'groups', 'keys', 'landing', 'levels', 'main', 'modes', 'newfile', 'pagewin', 'panel', 'quick', 'railbtns', 'setchat', 'setheads', 'setlist', 'setdock', 'setedit', 'setfiles', 'setgen', 'setkeys', 'setlook', 'setpages', 'setpin', 'settings', 'settop', 'setue', 'setupd', 'side', 'tabs', 'tree', 'treeinput', 'treemenu', 'views', 'winlink'].map((m) => `app/${m}.ts`);
 const EXCEPTIONS: string[] = [];
 const folderOf = (f: string) => (f.includes('/') ? f.split('/')[0] : '');
 const rule = (from: string, to: string) => {

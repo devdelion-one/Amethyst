@@ -1,7 +1,9 @@
-import { ICONS } from '../base/controls.ts';
 import { keyed, pref, PREFS, setPref } from '../base/prefs.ts';
+import { clipsHeadPic } from '../clips/clips.ts';
+import { forgetWinPic } from '../forget/forget.ts';
 import { usageAcctPic, usageButtonPic, usageHeadPic, usageWakePic } from '../usage/usage.ts';
 import { hgBar, hgHead } from '../freeze-log/hgbar.ts';
+import { dockBarPic } from './dock.ts';
 import { awayHtml } from './float.ts';
 import { addPart, box, isOn, mark, pic, rowHtml, subh } from './setstd.ts';
 import type { At, Pick, Row } from './setstd.ts';
@@ -47,36 +49,14 @@ const frag = (html: string) => {
   t.innerHTML = html;
   return t.content;
 };
-const filled = (root: ParentNode, s: string, html: string) => {
-  const el = root.querySelector<HTMLElement>(s);
-  if (el && !el.innerHTML.trim()) el.innerHTML = html;
-};
-let dockCache: string | null = null;
-function dockHtml() {
-  if (dockCache != null) return dockCache;
-  const real = document.getElementById('status');
-  if (!real) return (dockCache = '');
-  const d = real.cloneNode(true) as HTMLElement;
-  for (const x of d.querySelectorAll(':scope > :is(#ws-all, #ws-btn, #projects, #pw-dock, i.dock-sep:not([data-dk])), [data-usage-id]')) x.remove();
-  for (const x of d.querySelectorAll<HTMLElement>('[data-dk]')) {
-    x.classList.remove('off', 'lone', 'lift', 'ph', 'on');
-    x.hidden = false;
-  }
-  const aw = d.querySelector('#aw-dock');
-  if (aw && !aw.children.length) aw.innerHTML = awayHtml(['scratch']);
-  filled(d, '#st-update', ICONS.update);
-  filled(d, '#st-hitch', ICONS.bug);
-  filled(d, '#btn-clips', ICONS.clip);
-  return (dockCache = d.outerHTML);
-}
+const dockHtml = () => dockBarPic({ away: awayHtml(['scratch']), usage: usageButtonPic({ meter: !!pref('usage:meter'), left: !!pref('usage:left'), name: !!pref('usage:name') }) });
 const dockAts = () => [...BEFORE, ...AFTER].map(barAt).concat([{ key: 'forget:on', place: 'dock' }]);
 const usageBar = (c: { meter: boolean; left: boolean; name: boolean }) => `<footer id="status" class="hr-ubar">${usageButtonPic(c)}</footer>`;
 const win = (inner: string, cls = '') => `<div class="float hr-fw${cls}">${inner}</div>`;
-const cloneOf = (s: string) => (document.querySelector(s)?.cloneNode(true) as HTMLElement | undefined) || null;
-function clipsHtml() {
-  const h = cloneOf('#clips .cl-head');
-  return h ? win(h.outerHTML) : '';
-}
+const clipsHtml = () => {
+  const h = clipsHeadPic();
+  return h ? win(h) : '';
+};
 function hitchHtml() {
   const bar = frag(hgBar()).querySelector('.hg-bar')!, snaps = [...bar.querySelectorAll('[data-hgsnap]')];
   const g = document.createElement('span');
@@ -85,27 +65,7 @@ function hitchHtml() {
   g.append(...snaps);
   return win(`${hgHead()}<div class="hg-body">${bar.outerHTML}</div>`, ' hr-hg');
 }
-export function forgetHtml(list = '') {
-  const w = cloneOf('#forget');
-  if (!w) return '';
-  for (const n of [w, ...w.querySelectorAll('*')]) for (const x of ['title', 'data-tip', 'data-tip-keys', 'data-tip-set']) n.removeAttribute(x);
-  for (const x of w.querySelectorAll(list ? '[data-rs]' : '[data-rs], #fg-list')) x.remove();
-  const rows = w.querySelector<HTMLElement>('#fg-list');
-  if (rows && list) {
-    rows.hidden = false;
-    rows.innerHTML = list;
-  }
-  for (const x of w.querySelectorAll('.fg-mir, .fg-pv, .fg-hint')) x.replaceChildren();
-  w.removeAttribute('style');
-  w.removeAttribute('tabindex');
-  w.className = 'hr-fg';
-  w.hidden = false;
-  const input = w.querySelector<HTMLInputElement>('#fg-text')!;
-  input.readOnly = true;
-  input.tabIndex = -1;
-  w.querySelector<HTMLElement>('[data-fgnew]')!.hidden = !!pref('forget:addLine');
-  return w.outerHTML;
-}
+export const forgetHtml = (list = '') => forgetWinPic(list);
 const uwinHtml = () => win(`${usageHeadPic()}<div class="uw-body hr-uwb">${usageAcctPic()}</div>`, ' hr-uw');
 
 const ring = (a: At) => (isOn(a) || !a.on ? a : null);
@@ -126,7 +86,6 @@ addPart({ rows: () => [...dockRows(), ...uwinRows(), ...clipsRows(), ...hitchRow
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function dockPartHtml() {
-  dockCache = null;
   const dk = rows(BEFORE.map(barRow)) + `<div class="hr-sublook">${subh("The usage button's look")}${rows(lookRows())}</div>` + rows(AFTER.map(barRow));
   return box('dock', 'Dock', dk, "The bar along the bottom of the main window. Open a row to see its item in the dock, ringed. The ! is don't forget: its row is in the Don't forget box below.") +
     box('uwin', 'Usage window', rows(uwinRows()), "What you see when you click the usage button in the dock: each agent's limits.") +

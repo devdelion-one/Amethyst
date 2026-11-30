@@ -1,8 +1,8 @@
-import { colorTray, popMenu, setColorTray, swatches, trayName } from '../base/controls.ts';
+import { colorTray, menuQuery, popMenu, setColorTray, swatches, trayName } from '../base/controls.ts';
 import { sortable } from '../base/sortable.ts';
 import { page } from '../base/page.ts';
 import { ACCENTS, BRIGHTS, CHAT_SIZES, col, COLORS, LOOK, lookOf, setLook, setSolid, solidLook, STRENGTHS, theme as tokens, themeName, THEMES } from '../base/theme.ts';
-import { $, setSave } from '../base/util.ts';
+import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { resetSetColors, setColors, setColorsChanged, setSetColors } from '../decks/sets.ts';
 import { useTheme } from './railbtns.ts';
@@ -208,7 +208,7 @@ function pickColor(b: HTMLElement) {
   };
   const r = b.getBoundingClientRect(), hex = col(now) || tokens()['text-dim'];
   popMenu(r.left, r.bottom + 4, `<div class="row">${swatches(now, 'sc-c')}</div><button class="mi" data-sc-c="">grey</button><label class="mi sc-custom">any colour<input type="color" value="${esc(hex)}"></label>`, (o) => (put(o.dataset.scC), page.renderSettings()));
-  const input = $('#colormenu input') as HTMLInputElement;
+  const input = menuQuery<HTMLInputElement>('input')!;
   input.oninput = () => put(input.value);
   input.onchange = () => page.renderSettings();
 }

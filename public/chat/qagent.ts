@@ -61,6 +61,8 @@ async function toEditor(id: string) {
 function frameOf(cur: Cur) {
   const f = document.createElement('div');
   f.className = 'dk-cell qa-cell';
+  f.dataset.chatHost = 'qagent';
+  f.dataset.chatDrop = '';
   f.innerHTML = '<header class="dk-ch"></header><div class="dk-body"></div>';
   f.lastElementChild!.append(cur.view.el);
   f.addEventListener('click', (e) => {
@@ -149,9 +151,7 @@ function toSettings() {
 }
 
 function openPref() {
-  store.set('settings:tab', 'agents');
-  page.openSettings?.();
-  setTimeout(() => document.querySelector('#settings [data-pinbox]')?.scrollIntoView({ block: 'center' }));
+  page.openSettingsAt?.('agents:pinbox');
 }
 
 function mount(program: string, rec: QRec | null = null, more: { resume?: string; title?: string } = {}) {
@@ -187,10 +187,8 @@ function mount(program: string, rec: QRec | null = null, more: { resume?: string
   if (!rec) requestAnimationFrame(() => cur.view.focus?.());
 }
 
-const wanted = () => {
-  const x = store.get('qagent:want', null);
-  return x && x.key === levelKey() && chatOn(x.program) ? String(x.program) : '';
-};
+let pendingWant: { key: string; program: string } | null = null;
+const wanted = () => (pendingWant && pendingWant.key === levelKey() && chatOn(pendingWant.program) ? pendingWant.program : '');
 function attach() {
   if (!S.pid) return;
   const key = levelKey(), want = wanted(), rec = chats()[key];
@@ -199,7 +197,7 @@ function attach() {
   if (rec && !agents.loaded) return;
   if (live(rec)) return mount(rec.program, rec);
   if (want) {
-    store.del('qagent:want');
+    pendingWant = null;
     return mount(want);
   }
   const k = pinOf('quick'), on = chatsOn();
@@ -211,8 +209,9 @@ function attach() {
 }
 export function newQuickAgent(program: string) {
   if (WIN !== 1 || !S.pid) return;
-  store.set('qagent:want', { key: levelKey(), program });
-  if (!OWN && w && state().open && !out()) attach();
+  pendingWant = { key: levelKey(), program };
+  if (OWN) send('qawant', pendingWant);
+  else if (w && state().open && !out()) attach();
   showQuickAgent();
 }
 
@@ -292,8 +291,7 @@ function placeQuickAgent() {
   }
   if (WIN !== 1) return;
   const open = !!S.pid && (OWN ? !!popWith(levelKey(), 'qagent') : state().open), away = !OWN && out();
-  $('#btn-qagent')?.classList.toggle('on', open || away);
-  $('#btn-qagent')?.classList.toggle('ask', agents.all.get(chats()[levelKey()]?.id)?.status === 'asks');
+  page.setRailBtnState?.('btn-qagent', { on: open || away, ask: agents.all.get(chats()[levelKey()]?.id)?.status === 'asks' });
   if (!w) return;
   if (away && w.cur) (w.cur.view.detach(), (w.cur = null));
   w.el.hidden = !open || away;
@@ -316,7 +314,12 @@ if (SOLO === 'qagent') {
   onPref('qagent:new', paint);
   barMenu('#winbar', 'qagent', { at: () => 'qagent' });
   onAgents(() => placeQuickAgent());
-  store.watch('qagent:want', () => wanted() && placeQuickAgent());
+  on('qawant', (m) => {
+    pendingWant = { key: String(m.key || ''), program: String(m.program || '') };
+    send('qawant-ack');
+    if (wanted()) placeQuickAgent();
+  });
+  send('qaready');
 } else if (WIN === 1) {
   if (!OWN) make();
   import('../app/float.ts').then((f) => {
@@ -328,6 +331,13 @@ if (SOLO === 'qagent') {
   });
   onAgents(() => placeQuickAgent());
   onHeld(() => page.layout());
+  on('qaready', () => {
+    if (pendingWant) {
+      send('qawant', pendingWant);
+      pendingWant = null;
+    }
+  });
+  on('qawant-ack', () => (pendingWant = null));
   on('qasettings', () => (window.amethyst?.showWindow?.(undefined, true), openPref()));
   on('qamove', (m) => page.chatTo(String(m.id), m.to, m.how as typeof GO));
   store.watch('qagent', () => page.layout());

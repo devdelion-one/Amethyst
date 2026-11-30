@@ -2,7 +2,7 @@ import { bound, modelSlot, show } from '../base/binds.ts';
 import { icon } from '../base/icon.ts';
 import { land, lift, onOutside } from '../base/lift.ts';
 import { refuse } from '../base/notify.ts';
-import { onPref, pref } from '../base/prefs.ts';
+import { onPref, pref, PREFS, registerPrefList } from '../base/prefs.ts';
 import { setSave, showErr, store } from '../base/util.ts';
 import { AGENTS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
@@ -20,6 +20,14 @@ type PickerOpts = {
   shrink?: () => boolean | null;
   onShrink?: (on: boolean) => unknown;
 };
+
+const chipName = (n: string): string => (n === 'Ultracode' ? n : n.toLowerCase());
+const chipsOf = (from: Element | null): HTMLElement[] => [...((from?.closest('.ch-row') || document.querySelector('.ch-row'))?.querySelectorAll<HTMLElement>('.ch-opts [data-pick]') || [])];
+registerPrefList(
+  'chrow:chips',
+  (from) => chipsOf(from).map((b) => [b.dataset.pick!, PREFS['chrow:chips'].each?.[b.dataset.pick!]?.label.toLowerCase() || chipName(b.dataset.name || b.dataset.pick!)]),
+  (id, from) => chipsOf(from).find((b) => b.dataset.pick === id)?.querySelector('svg')?.outerHTML || '',
+);
 
 const KEY_DEFAULTS = {
   claude: [{ model: 'opus', effort: 'medium' }, { model: 'opus', effort: 'high' }, { model: 'sonnet', effort: 'medium' }, { model: 'haiku', effort: '' }, { model: '', effort: '' }],

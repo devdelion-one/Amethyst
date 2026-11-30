@@ -3,7 +3,7 @@ import { dragWindow, sizeBar } from '../base/winframe.ts';
 import { icon } from '../base/icon.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
-import { setSolid, setTheme } from '../base/theme.ts';
+import '../base/theme.ts';
 import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { hgBar, hgHead, KINDS } from './hgbar.ts';
@@ -98,9 +98,6 @@ desk.hitchTail().then((text) => {
   list.scrollTop = list.scrollHeight;
 });
 
-setTheme(store.text('theme3')!);
-store.watch('theme3', (raw) => setTheme(raw!));
-store.watch('solid', (raw) => setSolid(raw!));
 if (desk.onSize) desk.onSize(sizeBar(head, (k) => desk.sizeWindow(k), 'hitch'));
 dragWindow(head);
 document.documentElement.classList.add('wbar');

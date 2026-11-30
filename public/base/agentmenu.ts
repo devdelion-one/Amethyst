@@ -1,9 +1,9 @@
-import { arrowIntoSub, bands, chip, copyHook, flyFocus, ICONS, isBig, keepMenu, menuHead, newBtnColorRow, popMenu, setBig, setNewBtnColor, subMenu, topRow } from './controls.ts';
+import { arrowIntoSub, bands, chip, copyHook, flyFocus, focusInMenu, ICONS, isBig, keepMenu, menuHead, menuQuery, menuQueryAll, newBtnColorRow, popMenu, setBig, setNewBtnColor, subMenu, topRow } from './controls.ts';
 import { bound, show } from './binds.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
 import { chatOn, chatsOn, pref, setOff, setPref } from './prefs.ts';
-import { $, CHATS, store, shortAgent } from './util.ts';
+import { CHATS, store, shortAgent } from './util.ts';
 import { esc } from './text.ts';
 
 
@@ -79,7 +79,7 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
       if (b.dataset.fly === 'nbc') {
         const next = fly === 'nbc' ? '' : 'nbc';
         agentMenu(x, y, pick, head, pre, false, o, next);
-        return (next ? flyFocus() : $<HTMLElement>('#colormenu [data-fly="nbc"]'))?.focus();
+        return next ? flyFocus()?.focus() : focusInMenu('[data-fly="nbc"]');
       }
       if ('nbc' in b.dataset) {
         setNewBtnColor(b.dataset.nbc!);
@@ -111,29 +111,29 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
           if (chatsOn().length > 1) agentMenu(x, y, pick, head, pre, true, o, fly);
         },
       );
-      $<HTMLElement>('#colormenu [data-off]')?.focus();
+      focusInMenu('[data-off]');
     },
   );
   if (o.newBtn) {
     keepMenu(() => agentMenu(x, y, pick, head, pre, false, o, fly));
-    const inp = $<HTMLInputElement | null>('#colormenu [data-nbc-pick]');
+    const inp = menuQuery<HTMLInputElement>('[data-nbc-pick]');
     if (inp) {
       const apply = () => {
         setNewBtnColor(inp.value);
-        const c = $<HTMLElement | null>('#colormenu [data-fly="nbc"] .pk-cur > .nb-sw');
+        const c = menuQuery<HTMLElement>('[data-fly="nbc"] .pk-cur > .nb-sw');
         if (c) {
           c.className = 'pk-ic sw-ic nb-sw nb-hex';
           c.style.setProperty('--nb-c', inp.value);
         }
-        $<HTMLElement>('#colormenu').querySelectorAll('.pk-fly .nb-sw.on, .pk-fly .nb-mode.on').forEach((n) => n.classList.remove('on'));
+        menuQueryAll('.pk-fly .nb-sw.on, .pk-fly .nb-mode.on').forEach((n) => n.classList.remove('on'));
       };
       inp.addEventListener('input', apply);
       inp.addEventListener('change', apply);
     }
   }
-  arrowIntoSub($<HTMLElement>('#colormenu [data-more][data-sub]'));
-  if (typeof focus === 'string') $<HTMLElement>(`#colormenu ${focus}`)?.focus();
-  else if (focus) $<HTMLElement>('#colormenu .mi[data-k]')?.focus();
+  arrowIntoSub(menuQuery<HTMLElement>('[data-more][data-sub]'));
+  if (typeof focus === 'string') focusInMenu(focus);
+  else if (focus) focusInMenu('.mi[data-k]');
 }
 
 export function launchAgent(place: string, x: number, y: number, start: (program: string) => unknown, pre = 'chat:', more: AgentMore | null = null) {

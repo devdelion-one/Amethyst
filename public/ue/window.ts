@@ -15,7 +15,7 @@ import { askAgent } from './checks.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { changeEngines } from './engines.ts';
 import { below, catMenu, drawElog, drawProblems, logf, paintElogBar, readLog, refreshElog } from './log.ts';
-import { acts, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, keepName, label, live, lcOn, load, noteNow, OWN, paint, placeNow, POP, progress, setWin, st, UE_ICON, UEKEY, W } from './uestate.ts';
+import { acts, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, keepName, label, live, lcOn, load, noteNow, OWN, paint, placeNow, POP, progress, setWin, st, UE_ICON, ueBus, UEKEY, W } from './uestate.ts';
 import type { Win } from './uestate.ts';
 
 export const ueHead = (pop: boolean) => fwHead('Build', UE_ICON, winX('–', `data-uehide aria-label="${pop ? 'minimize' : 'hide'}"`) + winX('×', 'data-uex title="Close&#10;A running build goes on." aria-label="close"'), '<span class="qt-pj"></span>');
@@ -113,7 +113,7 @@ async function onClick(e: MouseEvent) {
   if ('ueask' in d) {
     const p = st.problems[Number(d.ueask)];
     if (!p) return;
-    if (POP) return store.set('ue:ask', { p, to: placeNow(), at: Date.now() });
+    if (POP) return ueBus.send({ type: 'ask', p, to: placeNow() });
     return askAgent(p);
   }
   if (d.uetab) {

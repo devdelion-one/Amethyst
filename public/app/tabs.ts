@@ -1,4 +1,4 @@
-import { closeEditorNow, flushNow, focusScratch, newBoard, openScratch, openSketch, openThought, putScratchSel, scratchCaretY, scratchSel } from '../editor/editor.ts';
+import { closeEditorNow, flushNow, focusEditorTitle, focusScratch, newBoard, openScratch, openSketch, openThought, putScratchSel, scratchScrollFor, scratchSel } from '../editor/editor.ts';
 import { projectRel } from '../base/textbox.ts';
 import { span, tag } from '../base/hitch.ts';
 import { agentsOn, agentWords, setOpen } from './treesel.ts';
@@ -935,8 +935,8 @@ function putCaret(t: Tab) {
   carets.delete(t.id);
   const s = c.start ?? 0;
   putScratchSel(s, c.end ?? s);
-  if (c.y != null) ED.scrollTop = $('#ed-bodywrap').offsetTop + scratchCaretY(Math.min(c.at ?? s, S.open!.content.length)) - c.y;
+  if (c.y != null) ED.scrollTop = scratchScrollFor(c.at ?? s, c.y);
   else if (c.scroll != null) ED.scrollTop = c.scroll;
-  if (c.title) $('#ed-title').focus({ preventScroll: true });
+  if (c.title) focusEditorTitle({ preventScroll: true });
   else if (c.focus) focusScratch({ preventScroll: true });
 }

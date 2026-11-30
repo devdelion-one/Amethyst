@@ -1,5 +1,6 @@
 import { sideShown, toggleIndex } from '../app/side.ts';
 import { setMode } from '../app/modes.ts';
+import { closeMenu, closeSub, menuOpen as isMenuOpen } from '../base/controls.ts';
 import { bound, is, show } from '../base/binds.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
@@ -31,7 +32,7 @@ const shown = (sel: string) => {
   return b && b.getClientRects().length ? b : null;
 };
 const modeBtn = (k: string) => () => shown(`#switch .sets[data-kind="${k}"] button`);
-const listOpen = () => !$('#colormenu').hidden;
+const listOpen = () => isMenuOpen();
 const popOpen = () => !!document.querySelector('.ch-pop:popover-open');
 const menuOpen = () => listOpen() || popOpen();
 const bottomHidden = () => $('#app').classList.contains('nostatus');
@@ -244,7 +245,7 @@ addEventListener(
       e.preventDefault();
       e.stopPropagation();
       if (!listOpen()) return end(true);
-      return void $('#colormenu').onkeydown?.(new KeyboardEvent('keydown', { key: 'Escape' }));
+      return void (closeSub() || closeMenu());
     }
     const s = list[at - 1];
     if (s?.key && is(e, s.key)) s.acted = true;

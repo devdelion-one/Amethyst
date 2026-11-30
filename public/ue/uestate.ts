@@ -6,7 +6,7 @@ import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { follow } from '../base/stream.ts';
 import type { Tail } from './tail.ts';
-import { addrPlace, placeKey, showErr, store } from '../base/util.ts';
+import { addrPlace, channel, placeKey, showErr, store } from '../base/util.ts';
 import { setBuildProblems, setUht } from './checks.ts';
 import type { Uht } from './checks.ts';
 import { UE_CONFIGS } from './configs.ts';
@@ -185,7 +185,9 @@ export async function load(again = false) {
   paint();
 }
 
-export const changed = () => store.set('ue:changed', Date.now());
+export type UeMsg = { type: 'changed' } | { type: 'engines' } | { type: 'ask'; p: Problem; to: string } | { type: 'open'; abs: string; line: number; to: string };
+export const ueBus = channel<UeMsg>('ue');
+export const changed = () => ueBus.send({ type: 'changed' });
 export async function choose(patch: Record<string, string | undefined>) {
   st.choice = { ...st.choice, ...patch };
   for (const k of Object.keys(st.choice)) if (!st.choice[k]) delete st.choice[k];

@@ -1,10 +1,11 @@
-import { actRow, band, menuHead, MENU_IC, openBtn, ROW_IC, SW_ADD, topRow } from '../base/controls.ts';
+import { actRow, band, menuHead, menuIcon, openBtn, ROW_IC, SW_ADD, topRow } from '../base/controls.ts';
 import { fmtBarHtml } from '../base/fmt.ts';
 import { BTN_OF, isOff, keyed, MENUS, PREFS } from '../base/prefs.ts';
 import { selBarHtml } from '../base/quote.ts';
 import { esc } from '../base/text.ts';
 import { brBarPic } from '../browser/browser.ts';
 import { styleRows } from './filestyle.ts';
+import { edFootBtnsPic, edSelPic } from '../editor/editor.ts';
 import { padBarPic } from '../editor/pad.ts';
 import { addPart, box, mark, pic, rowHtml, subh } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
@@ -41,38 +42,13 @@ const frag = (html: string) => {
 };
 const outer = (f: DocumentFragment) => [...f.children].map((x) => x.outerHTML).join('');
 const fmtBar = (join = '') => `<div class="hr-fmt"${join ? ` data-join="${join}"` : ''}>${fmtBarHtml()}</div>`;
-function edSel() {
-  const real = document.getElementById('ed-sel');
-  const f = frag(real ? real.outerHTML : '<span><button>+ file</button><button>+ chat</button></span>');
-  const s = f.firstElementChild as HTMLElement;
-  s.removeAttribute('id');
-  s.hidden = false;
-  s.className = 'pn-edsel';
-  s.dataset.join = 'after';
-  const [file, chat] = [...s.querySelectorAll('button')];
-  file?.removeAttribute('id');
-  chat?.removeAttribute('id');
-  if (file) file.dataset.ed = 'file';
-  if (chat) chat.dataset.ed = 'chat';
-  return s.outerHTML;
-}
-function footBtns() {
-  const b = (id: string, ed: string, word: string) => {
-    const real = document.getElementById(id)?.cloneNode(true) as HTMLElement | undefined;
-    if (!real) return `<button data-ed="${ed}">${word}</button>`;
-    real.removeAttribute('id');
-    real.dataset.ed = ed;
-    return real.outerHTML;
-  };
-  return [b('ed-tab', 'tab', '⇥ tab'), b('ed-wide', 'wide', 'wide')];
-}
 const footHtml = (kind: string) => {
-  const [tab, wide] = footBtns();
+  const [tab, wide] = edFootBtnsPic();
   return `<div class="panel hr-edfoot" data-kind="${kind}"><div class="hr-above"></div><div class="foot"><span class="grow"></span>${tab}${kind === 'wfoot' ? wide : ''}</div></div>`;
 };
 const boardHtml = () => `<div class="hr-board">${padBarPic()}</div>`;
 const selText = (inner: string, row: string) => `<div class="hr-tx hr-seltx"><span class="hr-gut">1</span><div class="hr-ln">${inner}<div class="hr-selrow">${row}</div></div></div>`;
-const scratchSel = () => selText('<span class="hr-selt">the plan for the sketch board</span>', fmtBar('after') + edSel());
+const scratchSel = () => selText('<span class="hr-selt">the plan for the sketch board</span>', fmtBar('after') + edSelPic());
 function fileSel() {
   const f = frag(fmtBar('after'));
   const bar = f.firstElementChild as HTMLElement;
@@ -100,7 +76,7 @@ function menuHtml() {
     const html = actRow(k, row, openBtn('br:off', id, BTN_OF[k] || '', esc(label)), false);
     return id === 'paint' ? html.replace('class="tb-ord tb-use"', 'class="tb-ord tb-use hr-hov"') : html;
   }).join('');
-  return `<div class="hr-cm">${menuHead(MENU_IC.browser?.() || '', MENUS.browser)}${band('buttons')}${rows}</div>`;
+  return `<div class="hr-cm">${menuHead(menuIcon('browser'), MENUS.browser)}${band('buttons')}${rows}</div>`;
 }
 function colorHtml() {
   const fly = frag(styleRows([], 'fsc')).querySelector<HTMLElement>('.pk-fly');

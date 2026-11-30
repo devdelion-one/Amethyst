@@ -1,4 +1,4 @@
-import { ICONS, useCopyHook } from '../base/controls.ts';
+import { ICONS, inMenu, useCopyHook } from '../base/controls.ts';
 import { TOPBAR } from './topbar.ts';
 import type { TopRowRef } from './topbar.ts';
 import { tell } from '../base/notify.ts';
@@ -46,7 +46,7 @@ document.addEventListener('contextmenu', (e) => {
   target = ref && copyable(ref) ? ref : '';
 }, true);
 document.addEventListener('pointerdown', (e) => {
-  if (!(e.target as Element).closest?.('#colormenu')) target = '';
+  if (!inMenu(e.target)) target = '';
 }, true);
 useCopyHook({
   row: () => {

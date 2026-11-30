@@ -1,5 +1,6 @@
 import { newBtnHtml } from './chatlist.ts';
-import { ncInner } from './railbtns.ts';
+import { ncInner, qagentBtnPic } from './railbtns.ts';
+import { edChatBtnPic } from '../editor/editor.ts';
 import { agentMenu, agentShort, newHint, PIN_PLACES, pinOf, pinSame, ringSvg, setPin, setPinSame } from '../base/agentmenu.ts';
 import { isBig } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
@@ -58,21 +59,13 @@ function quiet(html: string) {
   }
   return t.innerHTML;
 }
-function real(id: string, cls: string, inner?: string) {
-  const r = document.getElementById(id);
-  if (!r) return '';
-  const c = r.cloneNode(true) as HTMLElement;
-  c.className = cls;
-  if (inner != null) c.innerHTML = inner;
-  return quiet(c.outerHTML);
-}
 const pics: Record<string, () => string> = {
-  top: () => `<span class="tray pn-tray">${real('btn-newchat', `pn-nc${isBig('btn:newchat') ? ' big' : ''}`, ncInner())}</span>`,
+  top: () => `<span class="tray pn-tray"><button class="pn-nc${isBig('btn:newchat') ? ' big' : ''}" tabindex="-1">${ncInner()}</button></span>`,
   list: () => `<span class="oc-gh pn-lh">${quiet(newBtnHtml())}</span>`,
   agents: () => `<span class="dk-hint pn-hint">${quiet(newHint('chat'))}</span>`,
-  text: () => `<span class="pn-col"><span class="pn-edsel">${real('ed-chat', '')}</span><span class="pn-seltxt">some selected text</span></span>`,
+  text: () => `<span class="pn-col"><span class="pn-edsel">${edChatBtnPic()}</span><span class="pn-seltxt">some selected text</span></span>`,
   tochat: () => `<span class="pn-col"><span class="pn-sel">${quiet(selBarHtml('＋ add to chat')).replace('<button type="button" class="sb-to"', `<button type="button" class="sb-to"${pref('tochat:pick') ? '' : ' hidden'}`)}</span><span class="pn-seltxt">some selected text</span></span>`,
-  quick: () => `<span class="tray pn-tray">${real('btn-qagent', 'pn-qa')}</span>`,
+  quick: () => `<span class="tray pn-tray">${qagentBtnPic()}</span>`,
 };
 
 const seg = (cur: string | null, attr: (k: string) => string, short: boolean, label: string) =>

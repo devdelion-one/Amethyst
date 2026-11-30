@@ -1,14 +1,15 @@
 import { setCtx, setSolo } from './actions.ts';
 import { ask } from '../base/dialog.ts';
-import { bands, colorRow, fileManager, ICONS, flyFocus, gripRow, gripRuns, keepMenu, menuHead, miRow, moveMenu, popMenu, topRow, trayName } from '../base/controls.ts';
+import { bands, colorRow, fileManager, focusInMenu, ICONS, inMenu, flyFocus, gripRow, gripRuns, keepMenu, menuHead, miRow, moveMenu, onMenu, onMenuClose, popMenu, topRow, trayName } from '../base/controls.ts';
 import { sortable } from '../base/sortable.ts';
 import { closeEditorNow, flushNow } from '../editor/editor.ts';
 import { decks } from '../decks/decks.ts';
 import { web } from '../minds/minds.ts';
 import { api, atLaunch, atWs, HOME, wsColor, levelKey, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
-import { hydrateTree } from './load.ts';
+import { hydrateTree, setWorkspacePins } from './load.ts';
 import { pjMark } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
+import { onWsAllMenu, peekProjectColor } from './dock.ts';
 import { dockProjects, pjHidden, setDockOrder, setPjHidden } from './pjhide.ts';
 import { setMode } from './modes.ts';
 import { level as tabsLevel } from './groups.ts';
@@ -161,7 +162,7 @@ export async function pinOrder(ids: string[]) {
   const next = S.workspaces.map((x) => ({ ...x, pin: rank.get(x.id) || null }));
   try {
     await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    for (const x of S.workspaces) x.pin = rank.get(x.id) || null;
+    setWorkspacePins(rank);
   } catch (e) {
     showErr(e);
   }
@@ -172,7 +173,7 @@ export async function resetOrder() {
   const next = S.workspaces.map((x) => ({ ...x, pin: null }));
   try {
     await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    for (const x of S.workspaces) x.pin = null;
+    setWorkspacePins(null);
   } catch (e) {
     showErr(e);
   }
@@ -268,20 +269,25 @@ async function addWorkspace(body: { name: string; path: string }) {
 let pjFly = '', menuPj = '';
 let pjPeek: { els: HTMLElement[]; was: string[] } | null = null;
 function unpeekPj() {
+  peekProjectColor(null, null);
   pjPeek?.els.forEach((el, i) => (pjPeek!.was[i] ? el.style.setProperty('--pc', pjPeek!.was[i]) : el.style.removeProperty('--pc')));
   pjPeek = null;
 }
 function peekPj(sw: HTMLElement | null | undefined) {
   unpeekPj();
   if (!sw || !menuPj) return;
-  const at = CSS.escape(menuPj), els = [...document.querySelectorAll<HTMLElement>(`#projects .pj-tab[data-pjsel="${at}"], #st-grid .pjr[data-pjsel="${at}"] .stackm`)];
+  const hex = sw.style.getPropertyValue('--pc');
+  peekProjectColor(menuPj, hex);
+  const at = CSS.escape(menuPj), els = [...document.querySelectorAll<HTMLElement>(`#st-grid .pjr[data-pjsel="${at}"] .stackm`)];
   pjPeek = { els, was: els.map((el) => el.style.getPropertyValue('--pc')) };
-  for (const el of els) el.style.setProperty('--pc', sw.style.getPropertyValue('--pc'));
+  for (const el of els) el.style.setProperty('--pc', hex);
 }
-const cmenu = $<HTMLElement>('#colormenu');
-cmenu.addEventListener('pointerover', (e) => peekPj((e.target as Element).closest<HTMLElement>('[data-pc]')));
-cmenu.addEventListener('pointerout', (e) => peekPj((e.relatedTarget as Element | null)?.closest?.<HTMLElement>('#colormenu [data-pc]')));
-cmenu.addEventListener('menuclose', () => (unpeekPj(), (menuPj = '')));
+onMenu('pointerover', (e) => peekPj((e.target as Element).closest<HTMLElement>('[data-pc]')));
+onMenu('pointerout', (e) => {
+  const rt = (e as PointerEvent).relatedTarget as Element | null;
+  peekPj(inMenu(rt) ? rt!.closest<HTMLElement>('[data-pc]') : null);
+});
+onMenuClose(() => (unpeekPj(), (menuPj = '')));
 const cardItem = (attrs: string, ic: string, label: string, key = '') => `<button class="mi" ${attrs}>${ic}<span class="mi-n">${esc(label)}</span>${key ? `<span class="k">${esc(key)}</span>` : ''}</button>`;
 export function projectMenu(id: string, x: number, y: number, again = false) {
   const p = projectOf(id);
@@ -297,7 +303,7 @@ export function projectMenu(id: string, x: number, y: number, again = false) {
     if (d.fly) {
       pjFly = pjFly ? '' : d.fly;
       projectMenu(id, x, y, true);
-      return (pjFly ? flyFocus() : $<HTMLElement | null>('#colormenu [data-fly]'))?.focus();
+      return pjFly ? flyFocus()?.focus() : focusInMenu('[data-fly]');
     }
     if ('pc' in d) {
       if ((d.pc || null) !== (p.color || null)) await updateProject(id, { color: d.pc || null });
@@ -307,7 +313,7 @@ export function projectMenu(id: string, x: number, y: number, again = false) {
     if (d.pjh) {
       setPjHidden(d.pjh, !pjHidden(d.pjh));
       projectMenu(id, x, y, true);
-      return $<HTMLElement | null>(`#colormenu [data-pjh="${CSS.escape(d.pjh)}"]`)?.focus();
+      return focusInMenu(`[data-pjh="${CSS.escape(d.pjh)}"]`);
     }
     if (d.pm === 'rename') {
       const name = await ask({ title: 'rename project', value: p.name });
@@ -340,7 +346,7 @@ export function workspaceMenu(id: string, x: number, y: number, again = false) {
     if (d.fly) {
       wsFly = wsFly ? '' : d.fly;
       workspaceMenu(id, x, y, true);
-      return (wsFly ? flyFocus() : $<HTMLElement | null>('#colormenu [data-fly]'))?.focus();
+      return wsFly ? flyFocus()?.focus() : focusInMenu('[data-fly]');
     }
     if ('wmcolor' in d) {
       if ((d.wmcolor || null) !== own) await put(S.workspaces.map((v) => (v.id === id ? { ...v, color: d.wmcolor || null } : v)));
@@ -359,8 +365,7 @@ export function workspaceMenu(id: string, x: number, y: number, again = false) {
   });
   keepMenu(() => workspaceMenu(id, x, y, true));
 }
-async function workspacesMenu() {
-  const btn = $('#ws-all');
+async function workspacesMenu(btn: HTMLElement) {
   let all: WorkspaceEntry[];
   try {
     all = (await api('GET', '/api/workspaces', undefined, '', '')).workspaces;
@@ -379,10 +384,7 @@ async function workspacesMenu() {
     switchWorkspace(b.dataset.wsm!, btn);
   }, true);
 }
-$('#ws-all').addEventListener('contextmenu', (e: MouseEvent) => {
-  e.preventDefault();
-  workspacesMenu();
-});
+onWsAllMenu(workspacesMenu);
 async function orderProjects(ids: string[]) {
   const rank = new Map<any, number>(ids.map((id, i) => [id, i]));
   const at = (x: Project) => rank.get(x.id) ?? Infinity;

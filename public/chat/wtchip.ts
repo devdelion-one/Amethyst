@@ -1,4 +1,4 @@
-import { popMenu } from '../base/controls.ts';
+import { menuQuery, menuQueryAll, onMenuClose, popMenu } from '../base/controls.ts';
 import { copy } from '../base/chips.ts';
 import { showPath } from '../base/follow.ts';
 import { api, projectOf, S } from '../base/model.ts';
@@ -17,7 +17,7 @@ type WtNow = { path: string; inMain?: boolean; tip?: string; ahead: number; chan
 type From = { from?: string; carry?: boolean };
 type Branches = { local: { name: string }[]; remote: string[] };
 type WtCtx = {
-  el: HTMLElement & { renderWt?: () => void };
+  el: HTMLElement;
   btn: HTMLElement;
   cwd: HTMLElement;
   pid: () => string;
@@ -142,7 +142,7 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     };
     document.addEventListener('pointerdown', press, true);
-    document.getElementById('colormenu')!.addEventListener('menuclose', () => {
+    onMenuClose(() => {
       menuOpen = false;
       strip?.querySelector('.wts-pk')?.setAttribute('aria-expanded', 'false');
       document.removeEventListener('pointerdown', press, true);
@@ -173,17 +173,17 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
       names.map((x) => `<button class="mi${x === cur ? ' on' : ''}" data-wb="${esc(x)}">${esc(x)}${b.remote.includes(x) ? `<span class="d">on ${esc(x.slice(0, x.indexOf('/')))}</span>` : ''}</button>`).join('');
     popMenu(r.left, r.top - 4, html, (m) => m.dataset.wb && setFrom({ from: m.dataset.wb }), true);
     opened(pk);
-    const m = document.getElementById('colormenu')!, find = m.querySelector<HTMLInputElement>('.mi-find');
+    const find = menuQuery<HTMLInputElement>('.mi-find');
     if (!find) return;
     find.focus();
     find.addEventListener('input', () => {
       const q = find.value.trim().toLowerCase();
-      for (const x of m.querySelectorAll<HTMLElement>('[data-wb]')) x.hidden = !!q && !x.dataset.wb!.toLowerCase().includes(q);
+      for (const x of menuQueryAll<HTMLElement>('[data-wb]')) x.hidden = !!q && !x.dataset.wb!.toLowerCase().includes(q);
     });
     find.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      m.querySelector<HTMLElement>('[data-wb]:not([hidden])')?.click();
+      menuQuery<HTMLElement>('[data-wb]:not([hidden])')?.click();
     });
   }
   if (strip) {
@@ -209,7 +209,6 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
     const extra = [w.copied?.length ? `Copied: ${w.copied.slice(0, 4).map(c).join(', ')}${w.copied.length > 4 ? ` and ${w.copied.length - 4} more` : ''}.` : '', w.carried ? `Your ${plural(w.carried, 'uncommitted change')} from the main folder ${w.carried === 1 ? 'is' : 'are'} in it, not committed.` : '', w.left ? `Your ${plural(w.left, 'uncommitted change')} in the main folder ${w.left === 1 ? 'is' : 'are'} not in it.` : ''].filter(Boolean).join(' ');
     line('ch-note ch-wtnote', `Works in its own worktree: ${c(w.path)} on ${c(w.branch)}, from ${c(w.base)}${w.from ? ` at ${esc(w.from.slice(0, 7))}` : ''}.${extra ? ' ' + extra : ''}`);
   }
-  el.renderWt = renderWt;
   let wtRead = 0;
   btn.addEventListener('pointerenter', () => {
     if (!wt || wt.gone || Date.now() - wtRead < 5000) return;

@@ -6,7 +6,7 @@ import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { QT_KINDS } from '../base/qtkinds.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { setTheme } from '../base/theme.ts';
+import '../base/theme.ts';
 import { amTag, setSave, showErr, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
@@ -17,7 +17,7 @@ import './ask.ts';
 import { lookEngines, ueEngines } from './engines.ts';
 import { drawProblems } from './log.ts';
 import { paintButton } from './rail.ts';
-import { acts, attach, call, cfg, clickOpens, countOf, desk, guarded, guardSig, here, hooks, keepName, lcOn, live, load, nameKey, OWN, paint, placeNow, POP, st, took, UEKEY, W, where, whyLine } from './uestate.ts';
+import { acts, attach, call, cfg, clickOpens, countOf, desk, guarded, guardSig, here, hooks, keepName, lcOn, live, load, nameKey, OWN, paint, placeNow, POP, st, took, ueBus, UEKEY, W, where, whyLine } from './uestate.ts';
 import type { Run } from './uestate.ts';
 import { boxState, hideWindow, makeWin, outNow, paintWin, setOut, setTab, showWindow, tabKey, winKey, winShown } from './window.ts';
 async function act(action: string, force = false) {
@@ -110,7 +110,7 @@ async function playStop() {
 }
 
 function openAt(abs: string, line = 0) {
-  if (POP) return store.set('ue:open', { abs, line, to: placeNow(), at: Date.now() });
+  if (POP) return ueBus.send({ type: 'open', abs, line, to: placeNow() });
   openHere(abs, line);
 }
 async function openHere(abs: string, line: number) {
@@ -179,18 +179,18 @@ onPlace(placeUe);
 if (POP) {
   makeWin();
   document.body.classList.add('qt-pop');
-  setTheme(store.text('theme3')!);
   W!.el.hidden = false;
   document.title = amTag + `${QT_KINDS.ue.title} · Amethyst`;
   attach(here());
   paint();
-  store.watch(/^/, (raw, k) => {
+  ueBus.on((m) => {
+    if (m.type === 'changed') load();
+  });
+  store.watch(/^/, (_raw, k) => {
     if (k === nameKey()) {
       if (st.where) st.where.name = here().name;
       paint();
-    } else if (k === 'ue:changed') load();
-    else if (k === tabKey() || k === 'ue:warn') paint();
-    else if (k === 'theme3') setTheme(raw as string);
+    } else if (k === tabKey() || k === 'ue:warn') paint();
   });
   addEventListener('keydown', (e) => is(e, UEKEY) && (e.preventDefault(), live(st.run) || act('build')));
 } else if (WIN === 1) {
@@ -210,18 +210,13 @@ if (POP) {
     });
     desk!.quickWindow('ue').then((kinds: string[]) => setOut(kinds.includes('ue')));
   }
-  store.watch(/^/, (raw, k) => {
-    if (k === 'ue:changed' && st.key) load();
-    else if (k === 'ue:engines' && ueEngines()) lookEngines();
-    else if (k === winKey()) page.layout();
-    else if (k === 'ue:ask' && raw) {
-      const o = JSON.parse(raw);
-      if (o?.p && o.to === placeNow()) askAgent(o.p).then(() => window.focus());
-    } else if (k === 'ue:open' && raw) {
-      const o = JSON.parse(raw);
-      if (o?.abs && o.to === placeNow()) openHere(o.abs, o.line).then(() => window.focus());
-    }
+  ueBus.on((m) => {
+    if (m.type === 'changed' && st.key) load();
+    else if (m.type === 'engines' && ueEngines()) lookEngines();
+    else if (m.type === 'ask' && m.to === placeNow()) askAgent(m.p).then(() => window.focus());
+    else if (m.type === 'open' && m.to === placeNow()) openHere(m.abs, m.line).then(() => window.focus());
   });
+  store.watch(winKey(), () => page.layout());
   onPref('ue:on', (on) => on && !ueEngines() && lookEngines());
   onPref('ue:ask', () => drawProblems());
   if (pref('ue:on')) lookEngines();

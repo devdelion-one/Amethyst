@@ -1,5 +1,4 @@
-import { setSolid, setTheme } from '../base/theme.ts';
-import { store } from '../base/util.ts';
+import '../base/theme.ts';
 import { noticeCard } from './card.ts';
 import type { Got, Why } from './card.ts';
 
@@ -15,11 +14,6 @@ const act = (what: 'size' | 'close' | 'go', n = 0) => {
   document.body.dataset.act = what === 'size' ? document.body.dataset.act || '' : what;
   desk?.act?.(what, n);
 };
-
-setTheme(store.text('theme3')!);
-setSolid(store.text('solid')!);
-store.watch('theme3', (raw) => setTheme(raw!));
-store.watch('solid', (raw) => setSolid(raw!));
 
 async function load(): Promise<Got> {
   try {

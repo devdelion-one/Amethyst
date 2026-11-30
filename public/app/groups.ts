@@ -2,7 +2,7 @@ import { dragSection } from '../orch/layout.ts';
 import { createBrowser, placeBrowsers } from '../browser/browser.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { ask } from '../base/dialog.ts';
-import { bands, barMenu, flyFocus, ICONS, keepMenu, keyChip, markBadge, markName, menuHead, miRow, popMenu } from '../base/controls.ts';
+import { bands, barMenu, flyFocus, focusInMenu, ICONS, keepMenu, keyChip, markBadge, markName, menuHead, miRow, popMenu } from '../base/controls.ts';
 import { pickStyle, styleRows } from './filestyle.ts';
 import { roving } from '../base/roving.ts';
 import { keepMinds, mindOf } from '../minds/minds.ts';
@@ -88,7 +88,7 @@ export function place() {
 const shapeOf = (n: TabNode): string => (n.g ? n.g : `${n.split}(${n.kids!.map(shapeOf).join(',')})`);
 function skeleton(n: TabNode, share: number): string {
   const flex = `style="flex:${share} 1 0"`;
-  if (n.g) return `<section class="grp" data-g="${n.g}" ${flex}><div class="tbar"></div><div class="gbody"></div></section>`;
+  if (n.g) return `<section class="grp" data-edge-panel data-g="${n.g}" ${flex}><div class="tbar"></div><div class="gbody"></div></section>`;
   return `<div class="spl sp-${n.split}" data-s="${n.id}" ${flex}>${n.kids!.map((k, i) => (i ? `<div class="gut" data-gut="${n.id}" data-i="${i}"></div>` : '') + skeleton(k, n.sizes![i])).join('')}</div>`;
 }
 const floats = () => S.open && !S.open.tab;
@@ -304,7 +304,7 @@ function tabMenu(e: Pointed, el: HTMLElement, again = false) {
 function flyTab(e: Pointed, el: HTMLElement, k: string) {
   tabFly = tabFly === k ? '' : k;
   tabMenu(e, el, true);
-  (tabFly ? flyFocus() : document.querySelector<HTMLElement>(`#colormenu [data-fly="${k}"]`))?.focus();
+  tabFly ? flyFocus()?.focus() : focusInMenu(`[data-fly="${k}"]`);
 }
 main.addEventListener('contextmenu', (e: Pointed) => {
   const el = e.target.closest<HTMLElement>('[data-tab]');

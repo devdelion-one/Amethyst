@@ -8,7 +8,8 @@ import { api, atLaunch, S } from '../base/model.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { setSolid, setTheme } from '../base/theme.ts';
+import { dockTop } from '../app/dock.ts';
+import '../base/theme.ts';
 import { $, addrPlace, placeKey, showErr, spanText, store, trySave, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
@@ -106,7 +107,7 @@ function outWindow(on: boolean, ev?: MouseEvent) {
   if (awayNow) return desk.showWindow('forget');
   const z = store.get('forget:size', null), w = z?.w || 240, h = z?.h || 160, f = (outerWidth - innerWidth) / 2;
   const ox = ev?.detail ? ev.screenX - ev.clientX : screenX + f, oy = ev?.detail ? ev.screenY - ev.clientY : screenY + outerHeight - innerHeight - f;
-  const b = btn.getBoundingClientRect(), top = $('#status').getBoundingClientRect().top;
+  const b = btn.getBoundingClientRect(), top = dockTop();
   return desk.forgetWindow({ x: Math.round(ox + b.right - w), y: Math.round(oy + top - 6 - h), width: w, height: h, near: true });
 }
 
@@ -378,12 +379,7 @@ function listAct(what: string) {
 }
 
 function toSettings() {
-  page.openSettingsAt('general:g:list');
-  setTimeout(() => {
-    const at = document.querySelector('[data-forget-list], [data-forget-color]') as HTMLElement;
-    at?.scrollIntoView({ block: 'center' });
-    at?.focus();
-  }, 100);
+  page.openSettingsAt('general:forget-list', { focus: true });
 }
 
 function paint() {
@@ -428,7 +424,7 @@ function fit(again = false) {
   win.classList.toggle('sized', !!z);
   Object.assign(win.style, z ? { width: Math.min(Math.max(MIN_W, z.w), innerWidth - 16) + 'px', height: Math.min(Math.max(MIN_H, z.h), innerHeight - 16) + 'px' } : { width: '', height: '' });
   if (!at) {
-    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - $('#status').getBoundingClientRect().top + 6 + 'px' });
+    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - dockTop() + 6 + 'px' });
     return;
   }
   const r = win.getBoundingClientRect();
@@ -491,16 +487,29 @@ paintColors();
 rowIcons({ 'forget:popBtn': () => ICONS.bell, 'forget:info': () => ICONS.info, 'forget:setBtn': () => ICONS.settings, 'forget:addLine': () => icon('plus') });
 barMenu('#fg-head', 'forget');
 for (const k of ['forget:popBtn', 'forget:info', 'forget:setBtn', 'forget:addLine']) onPref(k, () => paint());
+const BELL_SLASH = ICONS.bell.replace('</svg>', '<path class="fg-slash" d="M2.5 2.5l11 11"/></svg>');
+export function forgetWinPic(list = ''): string {
+  const addLine = !!pref('forget:addLine'), pop = store.get('forget:pop', true);
+  return `<section id="forget" class="hr-fg" aria-label="don't forget">` +
+    `<div id="fg-head" class="float-head"><img src="amethyst.svg" alt="" draggable="false"><span>don't forget</span>` +
+    `<button data-fgnew aria-label="new don't forget"${addLine ? ' hidden' : ''}>${ICONS.wplus}</button><span class="fg-sp"></span>` +
+    `<button data-fgpop role="switch" aria-checked="${pop}" aria-label="reminders in the corner of the screen">${BELL_SLASH}</button>` +
+    `<button data-fginfo aria-label="how to write a don't forget">${ICONS.info}</button>` +
+    `<button data-fgset aria-label="don't forget settings">${ICONS.settings}</button>` +
+    `<button class="x" data-fgx aria-label="close">${ICONS.wx}</button></div>` +
+    `<div id="fg-form"><span class="fg-line"><span class="fg-mir" aria-hidden="true"></span><input id="fg-text" type="text" spellcheck="false" placeholder="!55 call mom" readonly tabindex="-1"><span class="fg-pv"></span></span><div class="fg-hint"></div></div>` +
+    (list ? `<div id="fg-list">${list}</div>` : '') +
+    '</section>';
+}
 head.querySelector('[data-fgset]').innerHTML = ICONS.settings;
 head.querySelector('[data-fginfo]').innerHTML = ICONS.info;
-head.querySelector('[data-fgpop]').innerHTML = ICONS.bell.replace('</svg>', '<path class="fg-slash" d="M2.5 2.5l11 11"/></svg>');
+head.querySelector('[data-fgpop]').innerHTML = BELL_SLASH;
 if (POP) {
   document.body.classList.add('fg-pop');
   document.documentElement.classList.add('wbar');
   open = true;
   const toAdd = () => ((adding = true), paint(), input.focus());
-  setTheme(store.text('theme3')!);
-  store.watch(/^/, (raw, k) => (k === addKey() ? toAdd() : k === 'forget:pop' ? paint() : k === 'forget:colors' ? paintColors() : k === 'solid' ? setSolid(raw!) : k === 'theme3' && setTheme(raw!)));
+  store.watch(/^/, (_raw, k) => (k === addKey() ? toAdd() : k === 'forget:pop' ? paint() : k === 'forget:colors' && paintColors()));
   placeForget();
   if (Date.now() - store.get(addKey(), 0) < 5000) toAdd();
 } else if (OUT) {

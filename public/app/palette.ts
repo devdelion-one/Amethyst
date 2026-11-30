@@ -364,12 +364,10 @@ list.addEventListener('contextmenu', (e) => {
   const li = (e.target as HTMLElement).closest<HTMLElement>('li[data-i]');
   const r = li ? hits[+li.dataset.i!] : null;
   if (!r) return;
-  const el = document.createElement('span');
-  if (r.dir !== undefined) el.dataset.dir = r.dir;
-  else if (r.path && S.thoughts.has(r.path)) el.dataset.open = r.path;
-  else return tell(li!, { title: 'Only files and folders have a right-click menu here', ms: 2500 });
+  const target = r.dir !== undefined ? { dir: r.dir } : r.path && S.thoughts.has(r.path) ? { open: r.path } : null;
+  if (!target) return tell(li!, { title: 'Only files and folders have a right-click menu here', ms: 2500 });
   back = null;
   close();
-  treeMenu(e, el);
+  treeMenu(e, target);
 });
 litOnHover(list, 'i', () => at, (i) => (at = i));

@@ -112,3 +112,13 @@ const railPick = (b: HTMLElement) => 'railside' in b.dataset && (setPref('rail:r
 const railActs: { rows: () => string; pick: (b: HTMLElement, at: number | null) => unknown } = { rows: () => '', pick: () => {} };
 export const railActions = (rows: () => string, pick: (b: HTMLElement, at: number | null) => unknown) => Object.assign(railActs, { rows, pick });
 export const topBarRows = (g: string, pre: TopPre) => void (TOPBAR.find((t) => t.g === g)!.pre = pre);
+export function registerTopGroup(g: string, opts: { why?: Record<string, () => string>; acts?: () => string; onAct?: (b: HTMLElement) => unknown }) {
+  const grp = TOPBAR.find((x) => x.g === g);
+  if (!grp) return;
+  if (opts.why) for (const [k, fn] of Object.entries(opts.why)) {
+    const row = grp.rows.find((r) => r.k === k);
+    if (row) row.why = fn;
+  }
+  if (opts.acts) grp.acts = opts.acts;
+  if (opts.onAct) grp.onAct = opts.onAct;
+}

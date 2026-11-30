@@ -2,7 +2,7 @@ import { pinDefault, pinsHtml, quickKinds, togglePin } from './quick.ts';
 import { MODES, railViews } from './modes.ts';
 import { btnShown, dashPicHtml, inDash, picHtml, railSel } from './slots.ts';
 import type { SlotView } from './slots.ts';
-import { UE_ICON } from '../ue/uestate.ts';
+import { railBtnPic } from './railbtns.ts';
 import { ueBars } from '../ue/window.ts';
 import { dbarHtml } from '../debug/column.ts';
 import { colorTray, keyChip, NB_LOOKS, newBtnColor, setNewBtnColor } from '../base/controls.ts';
@@ -77,16 +77,7 @@ const inPic = (v: SlotView) => {
   const r = rowOfBtn(v.ref);
   return !!r && (!r.when || r.when()) && !shownNow(r);
 };
-const fill = (v: SlotView) => {
-  if (v.kind !== 'btn' || v.html) return v.html;
-  const el = document.querySelector<HTMLElement>(`#app ${railSel(v.ref)}`)?.cloneNode(true) as HTMLElement | undefined;
-  if (!el) return '';
-  el.hidden = false;
-  el.classList.remove('off', 'lift', 'landed', 'peek');
-  el.querySelector(atWs() ? '.q-pj' : '.q-ws')?.remove();
-  if (el.id === 'btn-ue' && !el.innerHTML.trim()) el.innerHTML = `${UE_ICON}<span class="ue-cf">…</span><span class="ue-st"></span>`;
-  return el.outerHTML;
-};
+const fill = (v: SlotView) => (v.kind !== 'btn' || v.html ? v.html : railBtnPic(v.ref));
 const railHtml = () => picHtml(railViews().filter(inPic), fill);
 const dashPic = () => dashPicHtml(railViews().filter(inPic), fill);
 const rowInDash = (a: At) => {
@@ -139,11 +130,7 @@ document.addEventListener('input', (e: Event) => {
 const dashRow = (): Row => ({ id: 'dash:on', key: 'dash:on', at: [{ key: 'dash:on', place: 'dash' }], ctl: () => keyChip('dashKey') });
 
 const cells = (navs: string[]) => `<nav id="activity" class="hr-rail" style="height:${navs.length * 32}px"><div id="switch" class="slots">${navs.map((n, i) => n.replace('<nav ', `<nav style="top:${i * 32}px" `)).join('')}</div></nav>`;
-const moreHtml = () => {
-  const b = document.querySelector<HTMLElement>('#app #btn-more')?.cloneNode(true) as HTMLElement | undefined;
-  b?.classList.remove('off');
-  return b?.outerHTML || '';
-};
+const moreHtml = () => railBtnPic('btn:more');
 const makePic = () => {
   const n = quickKinds().length;
   return `<nav id="activity" class="hr-rail" style="height:${(n + 1) * 32}px"><div id="switch" class="slots"><nav class="sv sb" data-g="make" style="top:0">${moreHtml()}</nav><nav class="sv sb" data-g="make" data-span="${n}" style="top:32px;--span:${n}"><span id="quick">${pinsHtml(true)}</span></nav></div></nav>`;

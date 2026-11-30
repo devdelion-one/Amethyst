@@ -1,4 +1,4 @@
-import { bands, fileManager, hideMenu, ICONS, menuHead, miRow, popMenu, rowIcons } from '../base/controls.ts';
+import { bands, fileManager, hideMenu, ICONS, menuHead, menuQuery, miRow, popMenu, rowIcons } from '../base/controls.ts';
 import { EDIT_ICONS } from '../base/editmenu.ts';
 import { saveImages } from '../base/textbox.ts';
 import { pastedImages } from '../base/chips.ts';
@@ -336,7 +336,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
       store.set('padBgs', mine().filter((x) => x !== v));
       o.remove();
     });
-    const input = document.querySelector('#colormenu input[type=color]') as HTMLInputElement;
+    const input = menuQuery<HTMLInputElement>('input[type=color]')!;
     input.oninput = () => {
       bg = input.value;
       draw();

@@ -1,10 +1,10 @@
 import { icon } from '../base/icon.ts';
-import { ICONS, holdFocus, placeSubAgain, popMenu, subMenu } from '../base/controls.ts';
+import { ICONS, holdFocus, menuEl, menuQuery, placeSubAgain, popMenu, subMenu } from '../base/controls.ts';
 import { api, levelKey, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { place } from '../base/place.ts';
-import { $, AM, quietly, showErr, store, uid } from '../base/util.ts';
+import { AM, quietly, showErr, store, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, modeGem } from '../base/kinds.ts';
 import { notify } from '../base/notify.ts';
@@ -96,7 +96,7 @@ export function setsMenu(kind: string, btn: Element, here: string | null | undef
   };
   if (beside) subMenu(beside, html, onPick);
   else popMenu(r.left, r.bottom + 4, html, onPick);
-  const m = $<HTMLElement>('#colormenu');
+  const m = menuEl()!;
   const ours = () => !m.hidden && !!m.querySelector(`.set-rows[data-mv-menu="${token}"]`);
   const fit = () => {
     const rows = m.querySelector<HTMLElement>('.set-rows');
@@ -163,7 +163,7 @@ export function setsMenu(kind: string, btn: Element, here: string | null | undef
     }).catch(() => {});
     if (a?.program === 'claude') quietly(api('GET', '/api/agents/usage?age=3600000'), null).then((u: any) => u?.claude && ((acctsSeen = u.claude), repaint()));
   }
-  const rows = document.querySelector('#colormenu .set-rows') as HTMLElement;
+  const rows = menuQuery<HTMLElement>('.set-rows')!;
   let leave: (() => void) | null = null;
   const offField = (e: MouseEvent) => {
     if (!leave || (e.target as HTMLElement).closest('input')) return false;

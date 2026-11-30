@@ -1,8 +1,8 @@
 import { ICONS } from '../base/controls.ts';
 import { keyText } from '../base/keycap.ts';
 import { modeFns } from '../base/model.ts';
+import { dockTop } from './dock.ts';
 import { isOff, onPref } from '../base/prefs.ts';
-import { $ } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 
 const GROUPS: [string, [string, string][]][] = [
@@ -26,7 +26,7 @@ function draw() {
 function place() {
   const b = btn!.getBoundingClientRect();
   box.style.right = Math.max(8, innerWidth - b.right) + 'px';
-  box.style.bottom = innerHeight - $('#status').getBoundingClientRect().top + 6 + 'px';
+  box.style.bottom = innerHeight - dockTop() + 6 + 'px';
 }
 
 function away(e: PointerEvent) {

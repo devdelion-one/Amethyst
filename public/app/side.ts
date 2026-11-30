@@ -10,7 +10,7 @@ import { sets, setOn, showSet } from '../decks/sets.ts';
 import { refreshGit } from '../git/git.ts';
 import { refreshGithub } from '../github/ghpanel.ts';
 import { refreshSetup } from '../setup/setup.ts';
-import { MODES, openSettings, setMode } from './modes.ts';
+import { MODES, setMode } from './modes.ts';
 import { sideOf } from './railside.ts';
 import { edAt, eds, showEditor } from './tabs.ts';
 
@@ -81,9 +81,7 @@ const explorerMenu = (x: number, y: number) => {
     if (pickExt(b)) return;
     if ('sidefollow' in b.dataset) return setPref('side:follow', !pref('side:follow'));
     if ('sideover' in b.dataset) return setSideOver(!isOff('side:over', mode()));
-    store.set('settings:tab', 'show/files');
-    openSettings();
-    setTimeout(() => document.querySelector('[data-hide]')?.scrollIntoView({ block: 'center' }), 100);
+    page.openSettingsAt('show/files:hide');
   } });
 };
 $<HTMLElement>('#side > .bt').addEventListener('click', (e) => {

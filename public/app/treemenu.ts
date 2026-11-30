@@ -1,6 +1,6 @@
 import { newFolder, removeAsked, renameDir, renameFile, togglePin } from './actions.ts';
 import { ask } from '../base/dialog.ts';
-import { bands, chip, fileManager, flyFocus, ICONS, keepMenu, menuHead, popMenu } from '../base/controls.ts';
+import { bands, chip, fileManager, flyFocus, focusInMenu, ICONS, keepMenu, menuHead, menuQuery, menuQueryAll, onMenu, onMenuClose, popMenu } from '../base/controls.ts';
 import { dragKeys } from './treesel.ts';
 import { pickStyle, styleRows } from './filestyle.ts';
 import { pref } from '../base/prefs.ts';
@@ -10,7 +10,7 @@ import { attachToChat } from './modes.ts';
 import { sortOf } from '../base/files.ts';
 import { copyPath } from './tree.ts';
 import { newFile, newInTab } from './newfile.ts';
-import { $, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { floatMake } from './float.ts';
 import { gem, NAME } from '../base/kinds.ts';
@@ -99,14 +99,17 @@ async function renameFolder(x: Target) {
   const name = await ask({ title: 'rename', value: x.name });
   if (name && name !== x.name) renameDir(x.path, name);
 }
-function targetOf(el: HTMLElement | null | undefined): Target | undefined {
-  const d = el?.dataset || {};
-  if (d.open) {
-    const t = S.thoughts.get(d.open);
+export type MenuTarget = HTMLElement | { dir: string } | { open: string };
+function targetOf(el: MenuTarget | null | undefined): Target | undefined {
+  if (!el) return undefined;
+  const openPath = el instanceof HTMLElement ? el.dataset.open : 'open' in el ? el.open : undefined;
+  if (openPath) {
+    const t = S.thoughts.get(openPath);
     return t && { kind: 'file', path: t.path, dir: t.dir, name: t.name };
   }
-  if (el && 'inbox' in d) return { kind: 'inbox', path: inboxLoc(), dir: inboxLoc(), name: NAME.inbox };
-  const c = S.dirs.get(d.dir ?? '');
+  if (el instanceof HTMLElement && 'inbox' in el.dataset) return { kind: 'inbox', path: inboxLoc(), dir: inboxLoc(), name: NAME.inbox };
+  const dirKey = el instanceof HTMLElement ? (el.dataset.dir ?? '') : 'dir' in el ? el.dir : '';
+  const c = S.dirs.get(dirKey);
   return c && { kind: c.path ? 'folder' : 'project', path: c.loc, dir: c.loc, name: c.name };
 }
 
@@ -139,7 +142,7 @@ function paint(x: Target) {
   return headOf(x) + bands({ actions: html });
 }
 
-export function treeMenu(e: MouseEvent, el: HTMLElement, again = false) {
+export function treeMenu(e: MouseEvent, el: MenuTarget, again = false) {
   const x = targetOf(el);
   if (!x) return;
   e.preventDefault();
@@ -149,7 +152,7 @@ export function treeMenu(e: MouseEvent, el: HTMLElement, again = false) {
     if (b.dataset.fly) {
       fly = fly === b.dataset.fly ? '' : b.dataset.fly;
       treeMenu(e, el, true);
-      return (fly ? flyFocus() : document.querySelector<HTMLElement>(`#colormenu [data-fly="${b.dataset.fly}"]`))?.focus();
+      return fly ? flyFocus()?.focus() : focusInMenu(`[data-fly="${b.dataset.fly}"]`);
     }
     if (pickStyle(styled(x), b)) return treeMenu(e, el, true), flyFocus()?.focus();
     const it = rows[+b.dataset.ti!];
@@ -161,8 +164,7 @@ export function treeMenu(e: MouseEvent, el: HTMLElement, again = false) {
 function pickAs(v: string) {
   if (!open || text === (v === 'text')) return;
   text = v === 'text';
-  const m = $<HTMLElement>('#colormenu');
-  for (const s of m.querySelectorAll<HTMLElement>('[data-as]')) {
+  for (const s of menuQueryAll<HTMLElement>('[data-as]')) {
     const on = text === (s.dataset.as === 'text');
     s.classList.toggle('on', on);
     s.setAttribute('aria-checked', String(on));
@@ -170,7 +172,7 @@ function pickAs(v: string) {
   for (const it of opens(open.x)) {
     if (typeof it !== 'object') continue;
     const i = open.rows.findIndex((r) => typeof r === 'object' && r.label === it.label);
-    const b = m.querySelector<HTMLElement>(`.mi[data-ti="${i}"]`);
+    const b = menuQuery<HTMLElement>(`.mi[data-ti="${i}"]`);
     if (i < 0 || !b) continue;
     open.rows[i] = it;
     b.removeAttribute('data-tip');
@@ -178,15 +180,15 @@ function pickAs(v: string) {
     b.hidden = !!it.pageOnly && text;
   }
 }
-const menu = $<HTMLElement>('#colormenu');
-menu.addEventListener('click', (e) => {
+onMenu('click', (e) => {
   const s = (e.target as Element).closest<HTMLElement>('[data-as]');
   if (s) pickAs(s.dataset.as!);
 });
-menu.addEventListener('keydown', (e) => {
-  const s = (e.target as Element).closest<HTMLElement>('[data-as]');
-  if (!s || (e.key !== 'Enter' && e.key !== ' ')) return;
-  e.preventDefault();
+onMenu('keydown', (e) => {
+  const k = e as KeyboardEvent;
+  const s = (k.target as Element).closest<HTMLElement>('[data-as]');
+  if (!s || (k.key !== 'Enter' && k.key !== ' ')) return;
+  k.preventDefault();
   pickAs(s.dataset.as!);
 });
-menu.addEventListener('menuclose', () => (open = null));
+onMenuClose(() => (open = null));

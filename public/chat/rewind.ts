@@ -9,7 +9,7 @@ import type { Line } from './steps.ts';
 import type { AgentCan } from '../base/types.ts';
 import { andList, upFirst } from '../base/words.ts';
 
-type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean };
+type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean; tellTarget?: () => HTMLElement };
 type NewRec = { to: string | null | undefined; session: string | null | undefined; draft: string };
 type RewindRec = { to: string | null | undefined; orig: string | null; session: string | null | undefined; fork: string | null; copy?: boolean; key?: string | null; text: string; undo: unknown };
 type RewindItem = { path: string; tick: boolean; how: string; why?: string; clash?: boolean };
@@ -22,6 +22,7 @@ type RewindCtx = {
   put: (text: string) => void;
   focus: () => void;
   from: (id: string | null) => void;
+  tellTarget?: () => HTMLElement;
 };
 
 export const mounts = new Map<string | null | undefined, Mount>();
@@ -41,20 +42,20 @@ undoer('chatnew', {
     d.to = m.id();
   },
 });
-const unrewind = async (d: RewindRec) => {
+const unrewind = async (d: RewindRec, target?: HTMLElement) => {
   if (!d.undo) return true;
   try {
     await api('POST', '/api/agent/rewind/undo', { undo: d.undo });
     return true;
   } catch (e) {
-    tell(document.querySelector('#decks') || document.body, { title: "The files can't be put back", line: (e as Error).message, ms: 4000 });
+    tell(target?.isConnected ? target : document.body, { title: "The files can't be put back", line: (e as Error).message, ms: 4000 });
     return false;
   }
 };
 undoer('rewind', {
   async undo(d: RewindRec) {
     const m = mounts.get(d.to);
-    if (!m || !(await unrewind(d))) return false;
+    if (!m || !(await unrewind(d, m.tellTarget?.()))) return false;
     m.from(d.orig);
     await m.restart(d.session);
     m.put('');
@@ -62,7 +63,7 @@ undoer('rewind', {
   },
   async redo(d: RewindRec) {
     const m = mounts.get(d.to);
-    if (!m || !(await unrewind(d))) return false;
+    if (!m || !(await unrewind(d, m.tellTarget?.()))) return false;
     if (d.copy && !(await api('POST', '/api/agent/fork', { id: d.orig, messageId: d.key }).then(() => true, () => false))) return false;
     if (d.fork || d.copy) m.from(d.orig);
     await m.restart(d.fork);

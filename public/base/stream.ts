@@ -123,6 +123,10 @@ export function forgetAgent(id: string) {
   if (!agents.all.delete(id)) return;
   changed();
 }
+export function setAgentReport(id: string, on: boolean) {
+  const a = agents.all.get(id);
+  if (a) a.report = on;
+}
 export function endAgent(id: string, { kind, stop, quiet = false, closed }: { kind: 'agent' | 'term'; stop?: (() => unknown) | null; quiet?: boolean; closed?: Agent | null }) {
   if (closed) addClosed(closed);
   if (stop) stop();

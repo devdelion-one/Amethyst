@@ -1,5 +1,5 @@
 import { atWs, levelKey } from '../base/model.ts';
-import { dropBig, moveBig } from '../base/controls.ts';
+import { dropBig, MENU_SEL, moveBig } from '../base/controls.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';
 import { $, amKey, store } from '../base/util.ts';
@@ -483,7 +483,7 @@ function setFold(sf: Surf, on: boolean) {
   if (!on) return;
   placeFold(sf);
   const id = sf.x ? '#dash > .slots' : '#switch';
-  sf.off = onOutside([`${id} .rf-box`, `${id} .rf-btn`, '#colormenu'], () => setFold(sf, false), { esc: true });
+  sf.off = onOutside([`${id} .rf-box`, `${id} .rf-btn`, MENU_SEL], () => setFold(sf, false), { esc: true });
 }
 export function watchFold() {
   for (const sf of SURFS) sf.el().addEventListener('click', (e) => {

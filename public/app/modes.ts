@@ -3,7 +3,8 @@ import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
 import type { TopRowRef } from './topbar.ts';
 import { ask } from '../base/dialog.ts';
-import { barMenu, flyFocus, ICONS, isBig, keepMenu, keyChip, menuHead, setSwatches, topRow } from '../base/controls.ts';
+import { barMenu, flyFocus, focusInMenu, ICONS, inMenu, isBig, keepMenu, keyChip, menuHead, onMenu, onMenuClose, setRailBox, setSwatches, topRow } from '../base/controls.ts';
+import { setRailBox as setTipRailBox } from '../base/tips.ts';
 import { modeOrder, railActions, topBarMenu } from './topbar.ts';
 import { createDeck } from '../decks/deck.ts';
 import { agentLine, moveAway, setsMenu } from '../decks/move.ts';
@@ -18,11 +19,11 @@ import { codeOf, stillAt, titleOf } from '../base/agentlook.ts';
 import { decks, decksMaker } from '../decks/decks.ts';
 import { gem, modeGem, workGem, workMark } from '../base/kinds.ts';
 import { createOrch } from '../orch/orch.ts';
-import { filesUnder, listSides, orchOrder, orchWidth, placeFiles } from '../orch/layout.ts';
+import { filesUnder, listSides, orchOrder, orchWidth, placeFiles, setAutoUnder } from '../orch/layout.ts';
 import { createChat } from '../chat/chat.ts';
 import { isQuickChat, showQuickAgent } from '../chat/qagent.ts';
 import { createTerm } from '../terminal/term.ts';
-import { bound, modeBind } from '../base/binds.ts';
+import { modeBind } from '../base/binds.ts';
 import { agentPin, api, atLaunch, atWs, keepMode, mode, modeFns, S, toEditor } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatsOn, isOff, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
@@ -39,7 +40,7 @@ import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
 import { andList, upFirst, plural } from '../base/words.ts';
-import { paintProjects } from './dock.ts';
+import { onWsGo, paintHere, paintProjects } from './dock.ts';
 
 type ModeDef = { label?: string; what?: string; icon?: () => string };
 type Info = { chats?: number; asks?: number; done?: number; working?: number; [k: string]: any };
@@ -172,6 +173,14 @@ decksMaker((k: string, set: string | null) => {
   return d;
 });
 
+export function syncOrchUnder(auto?: boolean): boolean {
+  if (auto !== undefined) setAutoUnder(auto);
+  const app = $('#app'), want = app.classList.contains('orch') && filesUnder();
+  if (want === app.classList.contains('orch-under')) return false;
+  app.classList.toggle('orch-under', want);
+  return true;
+}
+
 export function renderModes() {
   watchAgents(atLaunch() ? '' : S.wid);
   if (WIN === 1) shareDeck();
@@ -181,7 +190,7 @@ export function renderModes() {
   $('#app').classList.toggle('orch', orch);
   $('#app').classList.toggle('orch-files', orch && !!pref('orch:files'));
   $('#app').classList.toggle('orch-nolist', orch && !pref('orch:list'));
-  $('#app').classList.toggle('orch-under', orch && filesUnder());
+  syncOrchUnder();
   const o = orchOrder(), files = o.indexOf('files'), chat = o.indexOf('chat');
   for (const [i, k] of o.entries()) $('#app').style.setProperty('--o-' + k, String(i * 2 + 2));
   $('#app').style.setProperty('--o-grip', String(chat * 2 + 2 + (files < chat ? -1 : 1)));
@@ -532,7 +541,6 @@ function unpeek() {
   peek.b.setAttribute('style', peek.style);
   peek.b.classList.toggle('mk', peek.mk);
 }
-const menu = $('#colormenu');
 const peekAt = (sw: HTMLElement | null | undefined) => {
   unpeek();
   if (!peek || !sw) return;
@@ -541,9 +549,12 @@ const peekAt = (sw: HTMLElement | null | undefined) => {
   else if (sw.dataset.smk) (peek.b.classList.add('mk'), peek.b.style.setProperty('--mk', v('--mk')));
   else peek.b.classList.remove('mk');
 };
-menu.addEventListener('pointerover', (e: PointerEvent) => peekAt((e.target as Element).closest<HTMLElement>('[data-sc],[data-smk]')));
-menu.addEventListener('pointerout', (e: PointerEvent) => peekAt((e.relatedTarget as Element | null)?.closest?.<HTMLElement>('#colormenu :is([data-sc],[data-smk])')));
-menu.addEventListener('menuclose', () => (unpeek(), (peek = null)));
+onMenu('pointerover', (e) => peekAt((e.target as Element).closest<HTMLElement>('[data-sc],[data-smk]')));
+onMenu('pointerout', (e) => {
+  const rt = (e as PointerEvent).relatedTarget as Element | null;
+  peekAt(inMenu(rt) ? rt!.closest<HTMLElement>('[data-sc],[data-smk]') : null);
+});
+onMenuClose(() => (unpeek(), (peek = null)));
 
 const CLOSES: Record<string, string> = { editor: 'Its tabs close.', term: 'Its terminals stop.' };
 const READ_ICON = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
@@ -581,7 +592,7 @@ ${PREFS[k].desc}`)}"`;
     if (d.fly) {
       fly = fly === d.fly ? '' : d.fly;
       modesMenu(x, y, kind, b, true, at);
-      return (fly ? flyFocus() : $<HTMLElement>(`#colormenu [data-fly="${d.fly}"]`))?.focus();
+      return fly ? flyFocus()?.focus() : focusInMenu(`[data-fly="${d.fly}"]`);
     }
     if (id != null && picked(p, kind, id)) {
       const fresh = $<HTMLElement | null>(`:is(#switch, #dash) .sets[data-kind="${kind}"] [data-${ed ? 'ed' : 'set'}="${CSS.escape(id)}"]`);
@@ -658,27 +669,18 @@ $('#switch').addEventListener('keydown', (e: KeyboardEvent) => {
   ed ? closeLayout(id, n) : closeSet(kind, id, n);
 });
 
-const wsStack = `<svg class="ic ws-stk" viewBox="0 0 20 16" aria-hidden="true">${[0.3, 0.5, 0.75, 1].map((a, i) => `<rect x="${7.5 - 2 * i}" y="${1.5 + 2 * i}" width="11" height="7" rx="1" fill="var(--raised)" stroke="currentColor" stroke-opacity="${a}"/>`).join('')}</svg>`;
-function paintHere() {
-  $('#ws-all').classList.toggle('on', atLaunch());
-  const up = !!bound('up'), all = $('#ws-all');
-  all.title = 'All workspaces\nShows every workspace you have.\n\nRight-click to go straight to one.';
-  up && atWs() ? (all.dataset.tipKeys = 'up:all workspaces') : delete all.dataset.tipKeys;
-  const box = $('#ws-btn');
-  box.hidden = atLaunch() || !!S.ws?.loose;
-  if (box.hidden) return;
-  const go = $('#ws-go'), on = atWs() && !S.wsEditor;
-  if (!go._h) go.innerHTML = go._h = wsStack;
-  go.classList.toggle('on', on);
-  const name = S.ws?.name || 'workspace';
-  go.title = on ? `${name}\nShows the projects of the workspace ${name}.` : `${name}\nBack to the projects of the workspace ${name}.`;
-  up && !on ? (go.dataset.tipKeys = 'up:back to the workspace') : delete go.dataset.tipKeys;
-}
-$('#ws-go').addEventListener('click', () => {
+onWsGo(() => {
   if (S.wsEditor) return page.showWsEditor(false);
   atWs() ? (setMode('editor'), page.render()) : page.switchLevel('');
 });
-$('#ws-all').innerHTML = ICONS.workspaces;
+setRailBox(() => {
+  const ra = document.querySelector('#app > #shell > #activity');
+  return ra ? { rect: ra.getBoundingClientRect(), right: !!ra.closest('.rail-right') } : null;
+});
+setTipRailBox((el) => {
+  const rail = !el.closest('.rf-box') && el.closest<HTMLElement>('#activity');
+  return rail ? rail.getBoundingClientRect() : null;
+});
 function showSettings(open: boolean) {
   S.settingsOpen = open;
   $('#setwin').hidden = !open;

@@ -1,9 +1,9 @@
 import { ask } from './dialog.ts';
-import { bands, chip, closeSub, ICONS, keepMenu, menuHead, placeSubAgain, popMenu, subMenu } from './controls.ts';
+import { bands, chip, closeSub, ICONS, keepMenu, menuHead, menuOpen, menuQueryAll, onMenuClose, placeSubAgain, popMenu, subMenu } from './controls.ts';
 import { gem } from './kinds.ts';
 import { api } from './model.ts';
 import { chatOn, pref, setPref } from './prefs.ts';
-import { $, agentName, setSave } from './util.ts';
+import { agentName, setSave } from './util.ts';
 import { esc } from './text.ts';
 import { WRITERS } from './writers.ts';
 import { agentOf } from './agents.ts';
@@ -87,13 +87,11 @@ async function openModels(row: HTMLElement) {
 
 let shownFor: HTMLElement | null = null, pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (e) => {
-  const m = $<HTMLElement>('#colormenu');
-  pressed = shownFor && m && !m.hidden && shownFor.contains(e.target as Node) ? shownFor : null;
+  pressed = shownFor && menuOpen() && shownFor.contains(e.target as Node) ? shownFor : null;
 }, true);
 function tie(btn: HTMLElement | null) {
-  const m = $<HTMLElement>('#colormenu');
   shownFor = btn;
-  m.addEventListener('menuclose', () => {
+  onMenuClose(() => {
     shownFor = null;
     if (btn && document.activeElement === btn) btn.blur();
   }, { once: true });
@@ -122,7 +120,7 @@ export function writerUnder(btn: HTMLElement, tail?: [string, () => unknown]) {
 function listMenu(btn: HTMLElement, html: string, pick: (b: HTMLElement) => unknown) {
   const r = btn.getBoundingClientRect();
   popMenu(r.left, r.bottom + 6, html, pick);
-  $<HTMLElement>('#colormenu').querySelectorAll('.chk').forEach((x) => x.setAttribute('data-shut', ''));
+  menuQueryAll('.chk').forEach((x) => x.setAttribute('data-shut', ''));
   tie(btn);
 }
 export const writerRowHtml = (): string =>

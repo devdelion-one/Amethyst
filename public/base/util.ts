@@ -88,6 +88,42 @@ export const store = {
   },
 };
 
+export interface Channel<T> {
+  send: (msg: T) => void;
+  on: (fn: (msg: T) => void) => () => void;
+  close: () => void;
+}
+export function channel<T = unknown>(name: string): Channel<T> {
+  const listeners = new Set<(msg: T) => void>();
+  const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pm-' + name) : null;
+  if (bc) {
+    bc.onmessage = (e: MessageEvent<T>) => {
+      for (const fn of [...listeners]) {
+        try {
+          fn(e.data);
+        } catch (err) {
+          reportError(err);
+        }
+      }
+    };
+  }
+  return {
+    send(msg: T) {
+      try {
+        bc?.postMessage(msg);
+      } catch {}
+    },
+    on(fn: (msg: T) => void) {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
+    },
+    close() {
+      listeners.clear();
+      bc?.close();
+    },
+  };
+}
+
 const SPAN = { m: 1, h: 60, d: 1440, w: 10080 };
 export const parseSpans = (text: unknown): number[] =>
   [...new Set([...String(text).toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*([mhdw]?)/g)].map((x) => Math.round((x[1] as unknown as number) * (SPAN as Record<string, number>)[x[2] || 'm'])).filter((m) => m > 0))].sort((x, y) => x - y);

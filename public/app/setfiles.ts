@@ -1,5 +1,5 @@
-import { agentTag, inboxGo } from './treesel.ts';
-import { ICONS, markBadge } from '../base/controls.ts';
+import { sidePic } from './treesel.ts';
+import { ICONS } from '../base/controls.ts';
 import { noticeInner } from '../base/notify.ts';
 import { keyed, pref } from '../base/prefs.ts';
 import { txBar } from './textfile.ts';
@@ -11,7 +11,7 @@ import { inboxPic } from './float.ts';
 import { tabBarPic } from './groups.ts';
 import { addPart, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
-import { wxRow } from './wsx.ts';
+import { wsxHeadPic, wxRow } from './wsx.ts';
 
 export const FILES_LEAD = "The explorer, the folders it hides, the editor's tabs, source control, the inbox window and the archive. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.";
 
@@ -42,34 +42,10 @@ const frag = (html: string) => {
   return t.content;
 };
 const guided = (place: string) => (pref('explorer:guides', place) ? ` data-guides-${place === 'wsx' ? 'wsx' : 'ex'}` : '');
-const ROWS = 6;
-function sideHtml() {
-  const real = document.getElementById('side');
-  if (!real) return '';
-  const d = real.cloneNode(true) as HTMLElement;
-  for (const x of d.querySelectorAll(':scope > :is(#scm, #github, #setup, #side-grip)')) x.remove();
-  d.removeAttribute('style');
-  d.classList.add('hr-side');
-  const fold = d.querySelector<HTMLElement>('#tree-fold'), focus = d.querySelector<HTMLElement>('#tree-focus');
-  if (fold && !fold.innerHTML.trim()) fold.innerHTML = ICONS.foldAll;
-  if (focus && !focus.innerHTML.trim()) focus.innerHTML = FOCUS_ICON;
-  const tree = d.querySelector<HTMLElement>('#tree');
-  if (tree) {
-    const rows = [...tree.querySelectorAll<HTMLElement>(':scope > .ti')];
-    rows.slice(ROWS).forEach((r) => r.remove());
-    const top = tree.querySelector('.ti.tf');
-    if (top && !top.querySelector('.ib-go')) top.insertAdjacentHTML('beforeend', inboxGo());
-    const files = [...tree.querySelectorAll<HTMLElement>(':scope > .ti.tt')];
-    if (!tree.querySelector('.ag-mk')) files[0]?.querySelector('.nm')?.insertAdjacentHTML('afterend', agentTag('claude'));
-    if (!tree.querySelector('.fs-mk')) (files[1] || files[0])?.insertAdjacentHTML('beforeend', markBadge(1));
-    tree.classList.add('hr-area');
-  }
-  return `<div class="hr-sidewrap"${guided('explorer')}>${d.outerHTML}</div>`;
-}
+const sideHtml = () => `<div class="hr-sidewrap"${guided('explorer')}>${sidePic(FOCUS_ICON)}</div>`;
 const wsxHtml = () => {
-  const head = (document.querySelector('#wsx .wx-head')?.cloneNode(true) as HTMLElement | undefined)?.outerHTML || '';
   const rows = wxRow({ name: 'Source', dir: true }, 'Source', 0, true) + wxRow({ name: 'app', dir: true }, 'Source/app', 1, false) + wxRow({ name: 'settings.ts' }, 'Source/settings.ts', 1, false);
-  return `<div class="hr-wx"${guided('wsx')}>${head}<div class="hr-wxt hr-area">${rows}</div></div>`;
+  return `<div class="hr-wx"${guided('wsx')}>${wsxHeadPic()}<div class="hr-wxt hr-area">${rows}</div></div>`;
 };
 function edHtml() {
   const f = frag(`<div class="hr-ed">${tabBarPic()}${txBar(true, true, 'docs/plan.md')}</div>`);

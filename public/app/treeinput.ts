@@ -11,6 +11,7 @@ import { renameRow, treeMenu } from './treemenu.ts';
 import { hereOf, openFile } from './open.ts';
 import { dragKeys, isOpen, mark, pick, setOpen } from './treesel.ts';
 import { roving } from '../base/roving.ts';
+import { inMenu } from '../base/controls.ts';
 import { $, showErr } from '../base/util.ts';
 import { render } from './views.ts';
 import { renderTree, treeNear, treeRow } from './tree.ts';
@@ -21,7 +22,7 @@ document.addEventListener('click', (e) => {
   const pa = (e.target as HTMLElement).closest<HTMLElement>('#projects [data-pjask]');
   if (pa && !e.shiftKey) return openAskBox(pa.closest<HTMLElement>('[data-pjsel]')!.dataset.pjsel!);
   const el = (e.target as HTMLElement).closest('[data-pinfile],[data-open],[data-everything],[data-toggle],[data-gotoinbox],[data-inbox],[data-dir],[data-view],[data-newproject],[data-movews],[data-up],[data-launch],[data-pjsel],[data-wssel],[data-newws]') as HTMLElement;
-  if (!el || el.closest('#modal, #colormenu, .nt-tree')) return;
+  if (!el || el.closest('#modal, .nt-tree') || inMenu(el)) return;
   const d = el.dataset;
   if ('gotoinbox' in d) return treeRow('i')?.scrollIntoView({ block: 'start' });
   if ('pinfile' in d) return togglePin({ kind: 'file', path: d.pinfile! });
@@ -99,6 +100,7 @@ document.addEventListener('contextmenu', (e) => {
 const depthOf = (r: HTMLElement) => +r.style.getPropertyValue('--d') || 0;
 const foldOf = (r: HTMLElement) => r.querySelector<HTMLElement>('[data-toggle]');
 roving($('#tree'), '.ti:not(.note-ti)', {
+  idOf: (r) => r.dataset.open ?? r.dataset.dir ?? ('inbox' in r.dataset ? '#inbox' : r.querySelector<HTMLElement>('[data-toggle]')?.dataset.toggle),
   mark: (r: HTMLElement) => {
     const t = foldOf(r);
     r.setAttribute('role', 'treeitem');
@@ -135,6 +137,7 @@ $<HTMLElement>('#tree').addEventListener('keydown', (e) => {
   if (key) copyItems(dragKeys(key).filter(Boolean), k === 'x');
 });
 roving($('#list'), '.th', {
+  idOf: (r) => r.dataset.open,
   mark: (r: HTMLElement) => r.setAttribute('role', 'button'),
   on: { Enter: (r) => r.click(), Delete: (r) => removeAsked(r.dataset.open!) },
 });

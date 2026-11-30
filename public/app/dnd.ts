@@ -5,7 +5,7 @@ import { levelKey, S, within } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { TYPES } from './tabs.ts';
 import { newFile, newInTab } from './newfile.ts';
-import { $ } from '../base/util.ts';
+import { closeMenu, inMenu } from '../base/controls.ts';
 
 function createAt(kind: string, to: string | null | undefined, pos?: { x: number; y: number }) {
   if (kind === 'folder') return newFolder(to ?? '', pos);
@@ -33,7 +33,7 @@ document.addEventListener('dragstart', (e) => {
   if (link || S.dragging!.startsWith('file:') || paths.length) e.dataTransfer!.setData('application/x-pm-file', JSON.stringify({ lvl: levelKey(), path: paths[0] ?? S.dragging!.slice(5), paths }));
   e.dataTransfer!.effectAllowed = 'move';
   requestAnimationFrame(() => document.body.classList.add('dragging'));
-  if (el.closest('#colormenu')) setTimeout(() => ($('#colormenu').hidden = true), 0);
+  if (inMenu(el)) setTimeout(closeMenu, 0);
   el.addEventListener('dragend', (ev) => el.isConnected || document.dispatchEvent(new DragEvent('dragend', ev)), { once: true });
 });
 document.addEventListener('dragend', () => {

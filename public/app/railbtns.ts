@@ -1,6 +1,6 @@
 import { togglePanel } from './pins.ts';
 import { bound, show } from '../base/binds.ts';
-import { barMenu, copyHook, ICONS, menuButton, paintNewBtn, popMenu } from '../base/controls.ts';
+import { barMenu, copyHook, ICONS, menuButton, menuEl, menuOpen, menuQuery, paintNewBtn, popMenu } from '../base/controls.ts';
 import { ask } from '../base/dialog.ts';
 import { topBarMenu } from './topbar.ts';
 import { renderEditorMeta } from '../editor/editor.ts';
@@ -13,7 +13,7 @@ import { api, S } from '../base/model.ts';
 import { newQuickAgent, toggleQuickAgent } from '../chat/qagent.ts';
 import { agentRight, agentShort, pinOf } from '../base/agentmenu.ts';
 import { PROG, toggleQuick } from '../terminal/qterm.ts';
-import { ueMenu, ueTip, ueWinTip } from '../ue/rail.ts';
+import { ueBtnPic, ueMenu, ueTip, ueWinTip } from '../ue/rail.ts';
 import { ueClick } from '../ue/ue.ts';
 import { I_WIN } from '../ue/uestate.ts';
 import { showWindow } from '../ue/window.ts';
@@ -23,12 +23,13 @@ import { page } from '../base/page.ts';
 import { tell } from '../base/notify.ts';
 import { userOf } from '../usage/usage.ts';
 import { chatsOn, isOff, onPref } from '../base/prefs.ts';
-import { setTheme } from '../base/theme.ts';
-import { $, agentName, AM, quietly, showErr, store } from '../base/util.ts';
+import { onTheme, setTheme } from '../base/theme.ts';
+import { $, agentName, AM, quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { forgetAm } from '../base/windows.ts';
 import { render } from './views.ts';
 import { MAKE } from './quick.ts';
+import { baseOf } from './slots.ts';
 import { sideShown, toggleGit, toggleGithub, toggleIndex, toggleSetup } from './side.ts';
 import './timer.ts';
 
@@ -109,13 +110,13 @@ async function winMenu() {
     }
     if ('new' in d) return window.amethyst!.newAmethyst();
   });
-  const m = $<HTMLElement>('#colormenu');
-  m.querySelector('[data-me]')?.addEventListener('click', (e) => tell(e.currentTarget as HTMLElement, { title: "You're already in this one", ms: 2500 }));
+  const m = menuEl()!;
+  menuQuery('[data-me]')?.addEventListener('click', (e) => tell(e.currentTarget as HTMLElement, { title: "You're already in this one", ms: 2500 }));
   fillAccts(m);
   const r = await quietly(api('GET', '/api/agents/usage?age=3600000'), null);
   if (!r?.claude) return;
   amAccts = r.claude;
-  if (!m.hidden) fillAccts(m);
+  if (menuOpen()) fillAccts(m);
 }
 menuButton($('#btn-win'), () => (window.amethyst?.newAmethyst ? winMenu() : openWindow()));
 
@@ -231,12 +232,50 @@ if (desk?.hitchWindow) {
   desk.hitchWindow().then(lit);
 }
 
-export function useTheme(name: string) {
-  setTheme(name);
+onTheme(() => {
   paintNewBtn();
   web.refreshTheme();
   if (shows('settings')) page.renderSettings();
   if (S.open) renderEditorMeta();
   render();
+});
+export function setRailBtnState(id: string, states: Record<string, boolean>) {
+  const b = $<HTMLElement | null>('#' + id);
+  if (!b) return;
+  for (const [k, v] of Object.entries(states)) b.classList.toggle(k, v);
 }
-store.watch('theme3', (raw) => raw && useTheme(raw));
+export function setRailBadge(id: string, n: number) {
+  const btn = $<HTMLElement | null>('#' + id);
+  if (!btn) return;
+  let badge = btn.querySelector<HTMLElement>('.act-n');
+  if (!badge) btn.append((badge = Object.assign(document.createElement('span'), { className: 'act-n' })));
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? '99+' : String(n);
+}
+
+export function railBtnPic(ref: string): string {
+  const k = baseOf(ref);
+  if (k === 'btn:index') return `<button id="btn-index">${ICONS.explorer}</button>`;
+  if (k === 'btn:git') return `<button id="btn-git">${ICONS.git}</button>`;
+  if (k === 'btn:github') return `<button id="btn-github">${ICONS.pr}</button>`;
+  if (k === 'btn:setup') return `<button id="btn-setup">${ICONS.setup}</button>`;
+  if (k === 'btn:site') return `<a id="btn-site">${ICONS.site}</a>`;
+  if (k === 'btn:win') return `<button id="btn-win">${ICONS.window}</button>`;
+  if (k === 'btn:pins') return `<button id="btn-pins">${ICONS.pin}</button>`;
+  if (k === 'btn:ue') return `<button id="btn-ue">${ueBtnPic()}</button>`;
+  if (k === 'btn:uewin') return `<button id="btn-uewin">${I_WIN}</button>`;
+  if (k === 'btn:inbox') return `<button id="btn-inbox">${gem('inbox')}</button>`;
+  if (k === 'btn:qagent') return `<button id="btn-qagent">${gem('ai')}</button>`;
+  if (k === 'btn:qpwsh') return `<button id="btn-qpwsh">${gem('term')}<b class="qk-tag">ps</b></button>`;
+  if (k === 'btn:qterm') return `<button id="btn-qterm">${gem('term')}</button>`;
+  if (k === 'btn:sketch') return `<button id="btn-sketch">${gem('sketch')}</button>`;
+  if (k === 'btn:scratch') return `<button id="btn-scratch">${gem('scratch')}</button>`;
+  if (k === 'btn:more') return `<button id="btn-more">${ICONS.newAny}</button>`;
+  if (k === 'btn:newchat') return `<button id="btn-newchat">${ncInner()}</button>`;
+  return '';
+}
+export const qagentBtnPic = (): string => `<button class="pn-qa" tabindex="-1">${gem('ai')}</button>`;
+
+export function useTheme(name: string) {
+  setTheme(name);
+}

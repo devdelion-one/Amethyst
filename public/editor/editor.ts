@@ -1,4 +1,5 @@
 import { moveItem, runOps, setCtx } from '../app/actions.ts';
+import { patchMeta } from '../app/load.ts';
 import { createBoard, emptyBoard } from './board.ts';
 import { containerOptions } from '../app/treesel.ts';
 import { hideMenu, ICONS } from '../base/controls.ts';
@@ -82,8 +83,9 @@ export async function openThought(path: string, tab: string | null = null) {
   try {
     const { content, mtime = null } = await api('GET', '/api/file?path=' + encodeURIComponent(path));
     openEditor({ tab, path, dir: t.dir, board: t.board, title: t.title, reqTitle: t.title, content, disk: content, mtime, touched: t.touched, meta: {}, autoTitle: false });
-    t.meta.seen = Date.now();
-    quietly(api('PUT', '/api/meta', { path, kind: 'file', patch: { seen: t.meta.seen } }));
+    const seen = Date.now();
+    patchMeta('file', path, { seen });
+    quietly(api('PUT', '/api/meta', { path, kind: 'file', patch: { seen } }));
   } catch (e) {
     showErr(e);
   }
@@ -177,6 +179,27 @@ export function openMoved(from: string, to: string, { dir, title }: { dir?: stri
   if (title == null) return;
   o.title = o.reqTitle = title;
   if (!o.autoTitle) $<HTMLInputElement>('#ed-title').value = title;
+}
+export function setOpenDir(path: string, dir: string) {
+  if (S.open?.path !== path) return;
+  S.open.dir = dir;
+}
+export function replaceOpenBody(now: string, to: string): boolean {
+  const o = S.open;
+  if (!o || o.board) return false;
+  const cur = body ? bodyText() : o.content;
+  if (cur !== now) return false;
+  o.content = to;
+  o.dirtyContent = true;
+  if (body) setBody(to);
+  if (o.autoTitle) {
+    o.dirtyTitle = true;
+    updateTitleHint();
+  }
+  renderLinks();
+  scheduleSave();
+  tell();
+  return true;
 }
 export function closeEditorNow() {
   if (!S.open) return;
@@ -392,7 +415,7 @@ $('#ed-where').addEventListener('change', (e: Event) => {
 
 $('#ed-close').addEventListener('click', closeEditor);
 
-$('#ed-trash').addEventListener('click', async () => {
+export async function archiveOpenNote() {
   const o = S.open;
   if (!o) return;
   if (!o.path) return closeEditorNow();
@@ -405,7 +428,8 @@ $('#ed-trash').addEventListener('click', async () => {
     showErr(e);
   }
   page.reload();
-});
+}
+$('#ed-trash').addEventListener('click', archiveOpenNote);
 
 const atts = (text: string) => ({
   imgs: imgsIn(text),
@@ -462,13 +486,13 @@ function bodyReady() {
         const at = v.posAtCoords({ x: e.clientX, y: e.clientY }), l = at != null && linkAt(bodyText(), at);
         if (!l) return false;
         e.preventDefault();
-        const go = $('#editor').classList.contains('docked') ? (p: string) => page.openInTab(p, { beside: true }) : openThought;
+        const go = S.open?.tab ? (p: string) => page.openInTab(p, { beside: true }) : openThought;
         follow(here(l.href, S.open?.dir), { out: e.shiftKey, openFile: go });
         return true;
       },
       contextmenu(e, v) {
         const at = v.posAtCoords({ x: e.clientX, y: e.clientY }), l = at != null && linkAt(bodyText(), at);
-        const go = $('#editor').classList.contains('docked') ? (p: string) => page.openInTab(p, { beside: true }) : openThought;
+        const go = S.open?.tab ? (p: string) => page.openInTab(p, { beside: true }) : openThought;
         return !!l && linkMenu(e, here(l.href, S.open?.dir), { openFile: go });
       },
     }),
@@ -500,7 +524,9 @@ export function putScratchSel(start: number, end = start) {
   if (n != null) body!.dispatch({ selection: { anchor: Math.min(start, n), head: Math.min(end, n) }, scrollIntoView: true });
 }
 export const focusScratch = (o?: FocusOptions) => (body as (EditorView & { focus(o?: FocusOptions): void }) | null)?.focus(o);
+export const focusEditorTitle = (o?: FocusOptions) => $<HTMLInputElement>('#ed-title').focus(o);
 export const scratchCaretY = (at: number) => (body?.coordsAtPos(at)?.top ?? 0) - $('#ed-bodywrap').getBoundingClientRect().top;
+export const scratchScrollFor = (at: number, y: number) => $('#ed-bodywrap').offsetTop + scratchCaretY(Math.min(at, S.open!.content.length)) - y;
 
 function addToText(line: string) {
   if (!S.open || !body || bodyLocked) return;
@@ -644,5 +670,9 @@ const SCRATCH_UNDO = {
   },
   merge: (a: ScratchStep, b: ScratchStep, age: number) => age < 1200 && !a.made && !b.made && !a.sent && !b.sent && { before: a.before, after: b.after },
 };
+export const edSelPic = (): string => '<span class="pn-edsel" data-join="after"><button data-ed="file">+ file</button><button data-ed="chat">+ chat</button></span>';
+export const edChatBtnPic = (): string => '<button tabindex="-1">+ chat</button>';
+export const edFootBtnsPic = (): [string, string] => ['<button data-ed="tab">⇥ tab</button>', '<button data-ed="wide">wide</button>'];
+
 undoer('scratch', SCRATCH_UNDO);
 undoer('sketch', SCRATCH_UNDO);

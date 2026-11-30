@@ -85,14 +85,20 @@ function cmdSlot(t: Step, st: string) {
 const SLOT_TIP = { run: 'Running\nHow long the command has run so far.', bg: 'In the background\nThe command runs on its own: the turn can end before it does.', exit: 'Exit code\nThe command ended with this code, so it failed. One that succeeds shows its time instead.', ended: 'Ended\nThe command ran in the background and ended. The agent gave no exit code.' };
 const slotTip = (t: Step) => (t.running ? (t.bg ? SLOT_TIP.bg : SLOT_TIP.run) : t.exit ? SLOT_TIP.exit : t.bg && t.exit !== 0 ? SLOT_TIP.ended : '');
 export const runTell = (box: Element) => tell(box, { title: "This shows the agent's command; it takes no typing", line: 'Stop (■) stops the whole turn; to answer a command, tell the agent in the message box', ms: 3000 });
-document.addEventListener('keydown', (e) => {
-  if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || document.activeElement !== document.body) return;
-  const box = document.querySelector('pre.term.run:hover')?.parentElement;
-  if (box) runTell(box);
-});
+let keyWired = false;
+export function initSteps() {
+  if (keyWired) return;
+  keyWired = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || document.activeElement !== document.body) return;
+    const box = document.querySelector('pre.term.run:hover')?.parentElement;
+    if (box) runTell(box);
+  });
+}
 const ticking = new Set<Step>();
 let tickT: (() => void) | null = null;
 export function tickRun(t: Step) {
+  initSteps();
   if (t.running) ticking.add(t);
   else ticking.delete(t);
   if (ticking.size && !tickT) tickT = every(1000, () => {

@@ -3,7 +3,7 @@ import { ask } from '../base/dialog.ts';
 import { barMenu, hideMenu, ICONS, rowIcons } from '../base/controls.ts';
 import { writerBody, writerModel, writerName, writerTip, writerUnder } from '../base/writer.ts';
 import { icon } from '../base/icon.ts';
-import { $, store } from '../base/util.ts';
+import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { isOff, onPref } from '../base/prefs.ts';
@@ -333,13 +333,9 @@ function connectForm(i: any) {
 }
 
 function drawBadge() {
-  const btn = $('#btn-git');
-  let badge = btn.querySelector('.act-n');
-  if (!badge) btn.append((badge = Object.assign(document.createElement('span'), { className: 'act-n' })));
   const mine = G.info?.repo ? (G.info.total ?? files().length + (G.info.more || 0)) : 0;
   const n = G.repo ? mine : (G.count ?? mine);
-  badge.hidden = !n;
-  badge.textContent = n > 99 ? '99+' : n;
+  page.setRailBadge?.('btn-git', n);
 }
 
 function draw() {

@@ -1,7 +1,8 @@
+import { menuOpen } from '../base/controls.ts';
 import { setCtx } from './actions.ts';
 import { bound, comboOf, defaultOf, dropOld, firstKeys, howOf, is, oldKeys, onTwice, onWrite, resetAll, setBound, setMine, show } from '../base/binds.ts';
 import { CAPTURE_NOTE, fnOf, keyText, keyWords, labelFor, pressKey, pressTwice } from '../base/keycap.ts';
-import { closeEditor, flushNow, listOf } from '../editor/editor.ts';
+import { archiveOpenNote, closeEditor, flushNow, listOf } from '../editor/editor.ts';
 import { closeDrawer, toggleGit, toggleIndex } from './side.ts';
 import { openWindow } from './popout.ts';
 import { goUp, newWorkspace, showWsEditor, stepProject, switchWorkspace } from './levels.ts';
@@ -62,7 +63,7 @@ const search = () => {
   $('#search').focus();
 };
 function del() {
-  if (S.open?.path && !S.open.scratch) $('#ed-trash').click();
+  if (S.open?.path && !S.open.scratch) archiveOpenNote();
 }
 function bk(ids: string | string[], run?: () => unknown, what?: string): Key {
   ids = [ids].flat();
@@ -158,11 +159,17 @@ const MOUSE = [
   ['drag new', '+ folder, + file, the "new" menu\'s and a tab bar\'s buttons: onto a folder, a hub in the mind or a group of tabs, and it is made right there'],
 ];
 let capturing: string | null = null, note = '';
-const msg = (t: string) => {
+const keyMsgListeners = new Set<(t: string) => void>();
+export function onKeyMsg(fn: (t: string) => void): () => void {
+  keyMsgListeners.add(fn);
+  return () => void keyMsgListeners.delete(fn);
+}
+export function setKeyMsg(t: string) {
   note = t;
   $('#keys-msg').textContent = t;
-  document.querySelectorAll('.set-kmsg').forEach((x) => (x.textContent = t));
-};
+  for (const fn of [...keyMsgListeners]) fn(t);
+}
+const msg = setKeyMsg;
 export const keyNote = () => note;
 export const capturingKey = () => capturing;
 const defaultText = (id: string) => (fnOf(id) ? FN_DEFAULT[fnOf(id)] : show(defaultOf(id))) || 'none';
@@ -417,7 +424,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (document.activeElement?.closest?.('.xterm')) return;
-    if (!typing && $('#colormenu').hidden && closeDrawer()) return;
+    if (!typing && !menuOpen() && closeDrawer()) return;
     if (typing) (document.activeElement as HTMLElement).blur();
     else if (S.open && !S.open.tab) closeEditor();
     else if (S.query) {

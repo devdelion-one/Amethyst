@@ -1,4 +1,5 @@
 import { store, track } from '../base/util.ts';
+import { page } from '../base/page.ts';
 import { pref, setPref, wasSet } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
 
@@ -29,25 +30,9 @@ const filesShare = () => {
   return f >= 0.1 && f <= 0.9 ? f : 0.5;
 };
 
-function keepWhileMoving(m: HTMLElement, put: () => void) {
-  const kept = [m, ...m.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
-  const f = document.activeElement as HTMLElement | null, had = !!f && m.contains(f);
-  put();
-  for (const [e, t, l] of kept) {
-    e.scrollTop = t;
-    e.scrollLeft = l;
-  }
-  if (had && f!.isConnected) f!.focus({ preventScroll: true });
-}
-
 export function placeFiles() {
-  const m = document.getElementById('main'), home = document.getElementById('start'), app = document.getElementById('app');
-  if (!m || !home || !app) return;
-  app.style.setProperty('--oc-fh', filesShare() * 100 + '%');
-  const col = app.classList.contains('orch-under') && live && !live.hidden ? live.querySelector<HTMLElement>('.oc-col') : null;
-  if (col) {
-    if (m.parentElement !== col) keepWhileMoving(m, () => col.append(m));
-  } else if (m.nextElementSibling !== home) keepWhileMoving(m, () => home.before(m));
+  const col = filesUnder() && live && !live.hidden ? live.querySelector<HTMLElement>('.oc-col') : null;
+  page.mountFiles?.(col, filesShare() * 100 + '%');
 }
 
 export function orchOrder(): string[] {
@@ -65,7 +50,7 @@ export function orchLive(el: HTMLElement, on: boolean) {
   if (on) live = el;
   else if (live === el) live = null;
 }
-const sectionOf = (k: string) => (k === 'files' ? document.getElementById('main') : live?.querySelector<HTMLElement>(k === 'list' ? '.oc-rail' : filesUnder() ? '.oc-col' : '.oc-main') || null);
+const sectionOf = (k: string) => (k === 'files' ? page.filesEl?.() || null : live?.querySelector<HTMLElement>(k === 'list' ? '.oc-rail' : filesUnder() ? '.oc-col' : '.oc-main') || null);
 
 export function dragSection(e: PointerEvent, which: string) {
   const me = sectionOf(which);

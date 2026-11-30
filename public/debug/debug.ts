@@ -9,9 +9,10 @@ import { placeKey, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { goLineOf } from '../app/tabs.ts';
+import { setProjectDot } from '../app/dock.ts';
 import { columnOn, columnShown, I, mbOf, paint, setHooks, setPopped } from './column.ts';
 import { cantStopHere, CODE, debugPart } from './gutter.ts';
-import { acts, call, D, fold, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
+import { acts, call, D, debugCmd, fold, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
 import type { Frame } from './state.ts';
 import { onPlace } from '../app/places.ts';
 
@@ -229,14 +230,7 @@ function paintDots() {
   const st = !pref('debug:dots') || !live() ? '' : x!.state === 'stopped' ? (crash ? 'crash' : 'stopped') : 'running';
   if (st) app.dataset.dbg = st;
   else delete app.dataset.dbg;
-  let css = document.getElementById('dbg-chip-css');
-  if (!css) {
-    css = document.createElement('style');
-    css.id = 'dbg-chip-css';
-    document.head.append(css);
-  }
-  const color = st === 'crash' ? 'var(--danger)' : st === 'stopped' ? 'var(--warn)' : 'var(--accent)';
-  css.textContent = st && D.pid ? `#projects .pj-tab[data-pjsel="${CSS.escape(D.pid)}"] { position: relative; } #projects .pj-tab[data-pjsel="${CSS.escape(D.pid)}"]::after { content: ''; position: absolute; left: 15px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: ${color}; box-shadow: 0 0 0 2px var(--bar); pointer-events: none; }` : '';
+  setProjectDot(D.pid, st);
 }
 onPref('debug:dots', () => paintDots());
 
@@ -281,9 +275,7 @@ function placeDebug() {
 onPlace(placeDebug);
 
 if (WIN === 1) {
-  store.watch('debug:cmd', (raw) => {
-    if (!raw) return;
-    const { k, arg, to } = JSON.parse(raw) as { k: string; arg: any; to: string };
+  debugCmd.on(({ k, arg, to }) => {
     if (to !== placeKey(S.wid, S.pid)) return;
     if (k === 'start') start(String(arg || 'editor'));
     else if (k === 'go') stopped() ? go() : live() ? runsAlready() : start('editor');

@@ -25,6 +25,9 @@ export interface Page {
   flushNow: () => Promise<unknown>;
   closeEditorNow: () => void;
   renderEditorMeta: () => void;
+  setOpenDir: (path: string, dir: string) => void;
+  replaceOpenBody: (now: string, to: string) => boolean;
+  archiveOpenNote: () => Promise<void>;
   renderSettings: () => void;
   activity: (chat: string | null | undefined, sub?: string | null, cmd?: string | null) => void;
   review: (chat: string, path?: string | null) => void;
@@ -35,6 +38,8 @@ export interface Page {
   floatOpen: (path: string, line?: number) => boolean;
   inboxTab: () => HTMLElement & { id: string };
   paintSwitch: () => void;
+  setRailBtnState: (id: string, states: Record<string, boolean>) => void;
+  setRailBadge: (id: string, n: number) => void;
   showAgent: (a: AgentInfo) => Promise<unknown>;
   addAgent: (b: HTMLElement, place?: string) => void;
   agentPanel: () => { over: (x: number, y: number) => boolean; drop: (a: AgentInfo, x: number, y: number) => boolean; hide: () => void } | null;
@@ -45,7 +50,7 @@ export interface Page {
   editorsOf: (am: number, pid: string) => { id: string; color?: string; on?: boolean; boxes?: [number, number, number, number, unknown?, unknown?][] }[];
   openSettings: (toggle?: boolean) => void;
   openDash: () => void;
-  openSettingsAt: (at: string) => void;
+  openSettingsAt: (at: string, opts?: { flash?: boolean; focus?: boolean; block?: ScrollLogicalPosition }) => void;
   settingsName: (at: string) => string;
   switchLevel: (pid: string, over?: Element) => Promise<void>;
   switchWorkspace: (wid: string, over?: Element) => Promise<void>;
@@ -53,7 +58,10 @@ export interface Page {
   addProject: (body: { id?: string; name: string; path: string }) => Promise<void>;
   showGit: () => void;
   showSide: (view: string, show: boolean) => void;
+  sideShown: () => boolean;
   sideOver: () => boolean;
+  mountFiles: (col: HTMLElement | null, heightPct?: string) => void;
+  filesEl: () => HTMLElement | null;
   gitRepo: () => string;
   gitRefresh: () => void;
   openPr: (n: number) => void;

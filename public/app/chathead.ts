@@ -3,14 +3,14 @@ import { barMenu, chip, ICONS, rowIcons, topRow } from '../base/controls.ts';
 import { agentPin, api, isPinned, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { BTN_OF, pillAt, pref, PREFS, setPref } from '../base/prefs.ts';
-import { showErr, store } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { busyNow, gem } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
 import { codeOf, groupOf, markOf, providerOf, spark, stepWord, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheOpt, clearTip, doneInner, markBtn, markSign, noteBtn, noteSign, renameAsk, renameItem } from '../base/agentrow.ts';
-import { anchorOf, foldHead, SPOT_IC } from './fold.ts';
-import { agents } from '../base/stream.ts';
+import { anchorOf, foldedItems, foldHead, SPOT_IC } from './fold.ts';
+import { agents, setAgentReport } from '../base/stream.ts';
 import { modelTip } from '../base/words.ts';
 import type { Agent } from '../base/stream.ts';
 
@@ -54,21 +54,27 @@ const fmore = () => `<button data-dk-fmore aria-label="more">${icon('more')}</bu
 export const toolsSlot = (place = 'win', inner = '', all = false) => `<span class="dk-tools${all || pref('deck:more', place) ? '' : ' nomore'}">${inner}</span>`;
 export const offBtn = (html: string, on: boolean, row = '') => (html ? html.replace('<button', `<button${on ? '' : ' data-off'}${row ? ` data-row="${esc(row)}"` : ''}`) : '');
 
-const headSettings = () => {
-  store.set('settings:tab', 'show/chat');
-  page.openSettings();
-};
+const headSettings = () => page.openSettingsAt('show/chat');
 const visible = (x: HTMLElement) => !x.hidden && getComputedStyle(x).display !== 'none';
+type MenuAct = { icon: string; label: string; title: string; run: () => void };
+const CH_MENU_IC: Record<string, () => string> = { history: () => icon('history'), signin: () => icon('key'), clear: () => icon('clear'), swap: () => icon('agent') };
+const CH_MENU_LBL: Record<string, string> = { history: 'earlier chats', signin: 'sign-in', clear: 'clear this chat', swap: 'continue with' };
 function headActs(el: HTMLElement, spot = false) {
   const hd = el.closest<HeadEl>('.dk-ch')!, x = hd.querySelector<HTMLElement>('[data-dk-out]'), chat = !!hd.querySelector('.dk-id[data-chat]'), menu = hd._fdMenu as HTMLElement | null | undefined;
   const pillOn = (k: string) => {
     const p = hd.querySelector<HTMLElement>(`.ch-pill[data-ch="${k}"]`);
     return !!p && !p.hidden && (p.classList.contains('fold') || visible(p));
   };
-  const rows = (hd as HeadEl & { _rows?: HTMLElement[] })._rows || [], isX = (x: HTMLElement) => x.dataset.dkFold != null && !!rows[+x.dataset.dkFold]?.matches('[data-dk-out]');
-  const more = hd.querySelector('.dk-tools.nomore') && menu ? [...menu.querySelectorAll<HTMLElement>(':scope > button')].filter((x) => !x.hidden && !isX(x) && !(x.dataset.ch && pillOn(x.dataset.ch)) && !(x.dataset.ch === 'swap' && pillAt('swap') === 'hid')) : [];
-  const g = (b: HTMLElement) => b.querySelector('.dk-mi-g')?.textContent || '';
-  const row = (b: HTMLElement, i: number) => `<button class="mi" data-head-do="${i}"${b.title ? ` title="${esc(b.title)}"` : ''}><i class="tb-ic">${b.querySelector('svg')?.outerHTML || esc(g(b))}</i><span class="mi-n">${esc(b.textContent!.replace(g(b), '').trim())}</span></button>`;
+  const more: MenuAct[] = [];
+  if (hd.querySelector('.dk-tools.nomore') && menu) {
+    for (const k of ['history', 'signin', 'clear', 'swap']) {
+      if (pillOn(k) || (k === 'swap' && pillAt('swap') === 'hid')) continue;
+      const b = menu.querySelector<HTMLElement>(`:scope > button[data-ch="${k}"]`);
+      if (b && !b.hidden) more.push({ icon: CH_MENU_IC[k](), label: CH_MENU_LBL[k], title: b.title || b.dataset.tip || '', run: () => b.click() });
+    }
+    for (const it of foldedItems(hd)) if (!it.close) more.push({ icon: it.icon, label: it.label, title: it.title, run: it.run });
+  }
+  const row = (it: MenuAct, i: number) => `<button class="mi" data-head-do="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}><i class="tb-ic">${it.icon}</i><span class="mi-n">${esc(it.label)}</span></button>`;
   const who = hd.querySelector<HTMLElement>('.dk-id[data-chat]')?.dataset.chat, a = who ? agents.all.get(who) : null;
   const ren = a ? (spot ? renameItem(a).replace('rename…', 'rename the chat…') : renameItem(a)) : '';
   const close = x ? `<button class="mi" data-head-x${x.title ? ` title="${esc(x.title)}"` : ''}><i class="tb-ic">${ICONS.x}</i><span class="mi-n">${chat ? (spot ? 'close the chat…' : 'close…') : 'close'}</span></button>` : '';
@@ -90,7 +96,7 @@ export const headMenu = (el: HTMLElement, e?: MouseEvent) => {
       if ('cacheOn' in b.dataset) return acts.a && cacheFlip(acts.a, acts.hd);
       if ('rename' in b.dataset) return acts.a && renameAsk(acts.a);
       if ('headX' in b.dataset) return acts.x?.click();
-      if (b.dataset.headDo != null) acts.more[+b.dataset.headDo]?.click();
+      if (b.dataset.headDo != null) acts.more[+b.dataset.headDo]?.run();
     },
   };
 };
@@ -120,7 +126,7 @@ function reportBtn(a: Agent, cls = '') {
 export async function reportMenu(a: Agent, over: HTMLElement | null) {
   try {
     const res = await api('POST', '/api/chats/report', { chat: a.id, on: !a.report }, a.pid ?? S.pid);
-    a.report = res.report;
+    setAgentReport(a.id, res.report);
     tell(over, { title: res.report ? 'Notifying you' : 'No longer notifying you', ms: 2000, ok: true });
   } catch (e) {
     showErr(e);

@@ -32,6 +32,20 @@ export function setLayout(patch: Record<string, unknown>) {
   if (!S.data) return;
   for (const [k, v] of Object.entries(patch)) v ? (S.data.layout[k] = v) : delete S.data.layout[k];
 }
+export function patchMeta(kind: string, path: string, patch: Record<string, unknown>): boolean {
+  const x = kind === 'dir' ? S.dirs.get(path) : S.thoughts.get(path);
+  if (!x) return false;
+  x.meta ||= {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete x.meta[k];
+    else x.meta[k] = v;
+  }
+  if (kind === 'file') (x as Note).color = colorOf(x);
+  return true;
+}
+export function setWorkspacePins(ranks: Map<string, number> | null) {
+  for (const x of S.workspaces) x.pin = ranks ? ranks.get(x.id) || null : null;
+}
 export async function load(keep = () => true, tries = 0): Promise<boolean | null> {
   if (atLaunch()) {
     const r = await api('GET', '/api/workspaces');

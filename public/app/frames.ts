@@ -67,6 +67,7 @@ export function chatOf(t: Tab) {
       openFile: (path) => openInTab(path, { beside: true }),
       openDiff: (d) => openDiff(d, true),
       openBeside,
+      beside: () => edShown(),
       titled: (title) => {
         t.title = title || null;
         save();
@@ -82,6 +83,8 @@ export function frameOf(t: Tab) {
   if (!c.frame) {
     const f = (c.frame = document.createElement('div'));
     f.className = 'dk-cell ed-cell';
+    f.dataset.chatHost = 'win';
+    f.dataset.chatDrop = '';
     f.innerHTML = '<header class="dk-ch"></header><div class="dk-body"></div>';
     f.lastElementChild!.append(c.el);
     f.addEventListener('click', (e) => {
@@ -232,7 +235,7 @@ export function projectChats() {
 type ChatRef = { id: string; title: string; code?: string };
 const refOf = (a: Agent): ChatRef => ({ id: a.id, title: titleOf(a), code: crystalOf(a.id).code });
 export function lastChat(): ChatRef | null {
-  const a = agents.all.get(lastChatId());
+  const id = lastChatId(), a = id ? agents.all.get(id) : null;
   if (a && a.pid === S.pid && a.status !== 'ended') return refOf(a);
   return lastNewChat() ? { id: lastNewChat()!, title: 'the new chat' } : null;
 }
@@ -270,7 +273,7 @@ export async function toPickedChat(bt: Tab | null, item: any, to?: string | null
     await toChat(near.key, item);
     return near.ref.title;
   }
-  const a = to !== 'new' && to !== 'beside' && agents.all.get(to || lastChatId());
+  const id = to || lastChatId(), a = to !== 'new' && to !== 'beside' && id ? agents.all.get(id) : null;
   if (a && a.pid === S.pid) {
     await toChat(a.id, item);
     const hit = findTab(tabIts(a));

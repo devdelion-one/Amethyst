@@ -342,7 +342,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
   onSize(box, { name: 'chat.hint', read: () => box.clientWidth, write: hintFor });
   input.takes = (e) => !!dragLink() || ['Files', 'application/x-pm-file', 'application/x-pm-tab'].some((t) => e.dataTransfer?.types.includes(t));
   const area = form.closest<HTMLElement>('.chat') || box;
-  const here = (e: DragEvent) => box.contains(e.target as Node) || !!area.closest('.dk-cell');
+  const here = (e: DragEvent) => box.contains(e.target as Node) || !!area.closest('[data-chat-drop]');
   area.addEventListener('dragover', (e) => {
     if (!here(e)) return void box.classList.remove('drop');
     if (windowLink(e)) return void (e.preventDefault(), e.stopPropagation(), box.classList.add('drop'));

@@ -145,7 +145,13 @@ export function accentFor(name: string): string {
   return c;
 }
 
-export function setTheme(name: string): string {
+const themeWatchers = new Set<(name: string) => void>();
+export function onTheme(fn: (name: string) => void): () => void {
+  themeWatchers.add(fn);
+  return () => void themeWatchers.delete(fn);
+}
+
+export function setTheme(name: string, save = true): string {
   name = MOVED[name] || name;
   current = THEMES[name] ? name : 'ink';
   const t = THEMES[current], u = t.ui, light = !!t.light;
@@ -194,9 +200,12 @@ export function setTheme(name: string): string {
   root.style.colorScheme = light ? 'light' : 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tokens.bar);
   (globalThis as unknown as Window).amethyst?.setGround?.(tokens.ground);
-  try {
-    store.setText('theme3', current);
-  } catch {}
+  if (save) {
+    try {
+      store.setText('theme3', current);
+    } catch {}
+  }
+  for (const fn of [...themeWatchers]) fn(current);
   return current;
 }
 
@@ -219,12 +228,14 @@ export function setFarLook(name: string): string {
 export const SOLIDS: Record<string, string> = { v1: 'Rounded', v2: 'Square' };
 let solid = 'v1';
 export const solidLook = () => solid;
-export function setSolid(name: string): string {
+export function setSolid(name: string, save = true): string {
   solid = SOLIDS[name] ? name : 'v1';
   document.documentElement.dataset.solid = solid;
-  try {
-    store.setText('solid', solid);
-  } catch {}
+  if (save) {
+    try {
+      store.setText('solid', solid);
+    } catch {}
+  }
   return solid;
 }
 
@@ -424,7 +435,8 @@ setTheme(saved as string);
 setSolid(solid);
 for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
 if ((saved === 'ink-blue' || saved === 'paper-blue') && !look.accent) setLook('accent', ACCENTS.blue);
-store.watch('solid', (raw) => setSolid(raw as string));
+store.watch('theme3', (raw) => raw && setTheme(raw, false));
+store.watch('solid', (raw) => raw && setSolid(raw, false));
 store.watch('look', (raw) => {
   try {
     const v = JSON.parse(raw || 'null');

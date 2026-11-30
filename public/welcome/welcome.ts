@@ -7,7 +7,7 @@ import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { notify, tell } from '../base/notify.ts';
 import { ask } from '../base/dialog.ts';
-import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
+import { bands, ICONS, menuHead, menuOpen, popMenu } from '../base/controls.ts';
 import { untipIn } from '../base/tips.ts';
 import { POP, WIN } from '../base/windows.ts';
 import { basicPins } from '../app/quick.ts';
@@ -528,7 +528,7 @@ addEventListener(
       }
       return;
     }
-    if (document.getElementById('colormenu')?.hidden === false) return;
+    if (menuOpen()) return;
     if (ctPop) {
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();

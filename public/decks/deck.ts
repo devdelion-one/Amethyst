@@ -45,7 +45,8 @@ const orList = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} or
 const noneLine = () =>
   `<b>+ new</b> starts ${orList([['claude', 'claude'], ['codex', 'codex'], ['antigravity', 'agy'], ['cursor', 'agent'], ['copilot', 'copilot'], ['grok', 'grok'], ['gemini', 'gemini'], ['shell', 'a shell']].filter(([id]) => termOn(id)).map(([, w]) => w))}.`;
 
-for (const k of ['rail:hideBtn', 'rail:showBtn']) onPref(k, () => document.querySelectorAll('.deck').forEach((d: any) => d.railBtns?.()));
+const liveDecks = new Set<() => void>();
+for (const k of ['rail:hideBtn', 'rail:showBtn']) onPref(k, () => liveDecks.forEach((fn) => fn()));
 const HIDE_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8"/></svg>';
 const SHOW_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg>';
 export const HIDE_BTN = `<button type="button" class="dk-hide dk-rv" data-dk-hide aria-label="hide the list">${HIDE_IC}</button>`;
@@ -86,12 +87,13 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
 
   const el = document.createElement('div');
   el.className = 'deck';
+  el.dataset.edgePanel = '';
   el.dataset.kind = kind;
   el.innerHTML = `
     <div class="dk-main">
       <div class="dk-grid"></div>
     </div>
-    <aside class="dk-rail">
+    <aside class="dk-rail" data-edge-panel>
       <div class="dk-grip" title="drag to make it wider or narrower">${SHOW_BTN}</div>
       <header class="dk-rhead">${ws ? `<span class="dk-ws" style="--wc:${esc(wsColor(S.ws))}" title="Workspace: ${esc(S.ws?.name || 'workspace')}&#10;The workspace's own ${K.many}: they work in its folder. A project's ${K.many} show in that project."><span class="ws-ic">${ICONS.workspaces}</span><b>${esc(S.ws?.name || 'workspace')}</b></span>` : ''}<span class="grow"></span>${HIDE_BTN}${TERM_NEW}</header>
       <div class="dk-list"></div>
@@ -120,7 +122,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     setRail(rail === 'hidden' ? 'show' : 'hidden');
     save();
   }
-  (el as any).railBtns = paintRailBtns;
+  liveDecks.add(paintRailBtns);
   setRail(rail);
   $('.dk-hide').addEventListener('click', toggleRail);
   let gripX = 0;
@@ -151,6 +153,8 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     while (boxes.length < n) {
       const c = document.createElement('section');
       c.className = 'dk-cell';
+      c.dataset.chatHost = 'win';
+      c.dataset.chatDrop = '';
       c.dataset.cell = boxes.length as unknown as string;
       c.innerHTML = '<header class="dk-ch"></header><div class="dk-body"></div>';
       boxes.push(c);
@@ -159,7 +163,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     fit();
   }
   function keepingScroll(fn: () => void) {
-    const kept = [...grid.querySelectorAll('.xterm-viewport')].map((x) => [x, x.scrollTop] as [Element, number]);
+    const kept = [...grid.querySelectorAll('[data-keep-scroll]')].map((x) => [x, x.scrollTop] as [Element, number]);
     fn();
     for (const [x, t] of kept) x.scrollTop = t;
   }
@@ -653,6 +657,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       out(i);
     },
     detach() {
+      liveDecks.delete(paintRailBtns);
       quitDrag?.();
       unwatch();
       uncleared();

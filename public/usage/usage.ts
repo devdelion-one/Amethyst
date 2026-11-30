@@ -1,10 +1,11 @@
-import { barMenu, buttonMenu, chip, ICONS, miRow, rowIcons } from '../base/controls.ts';
+import { dockTop } from '../app/dock.ts';
+import { barMenu, buttonMenu, chip, ICONS, inMenu, miRow, rowIcons } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { allLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
 import { notify, tell } from '../base/notify.ts';
-import { chatOn, isOff, onPref, pref, setPref } from '../base/prefs.ts';
+import { chatOn, isOff, onPref, pref, PREFS, registerPrefList, setPref } from '../base/prefs.ts';
 import { $, AM, store } from '../base/util.ts';
 import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
@@ -22,6 +23,15 @@ const SPANS = { session: 5 * 3600e3, week: 7 * 24 * 3600e3 };
 const NAMES = { session: 'Current session', weekly: 'Weekly limit', monthly: 'Monthly limit' };
 const STEPS = [50, 75, 80, 90, 100];
 const btn = $('#st-usage');
+registerPrefList('bar:off', () => {
+  const base: [string, string][] = [...(PREFS['bar:off'].items || [])];
+  const extras = [...document.querySelectorAll<HTMLElement>('#status > .st-usage[data-usage-id]')];
+  if (!extras.length) return base;
+  const lbl = (el: HTMLElement | null, n: number) => (el?.dataset.usageAgent ? `usage ${n} (${el.dataset.usageAgent})` : `usage ${n}`);
+  base[0] = ['usage', lbl(document.querySelector<HTMLElement>('#st-usage'), 1)];
+  base.splice(1, 0, ...extras.map((el, i): [string, string] => [el.dataset.dk!, lbl(el, i + 2)]));
+  return base;
+});
 const win = Object.assign(document.createElement('div'), { id: 'usage-win', className: 'float', hidden: true });
 document.body.append(win);
 let reading = { claude: { tokens: [] }, codex: null, antigravity: null, cursor: null, copilot: null, grok: null } as { claude: any; codex: any; antigravity: any; cursor: any; copilot: any; grok: any }, readAt = 0, asking: string | null = null, again = null as unknown as number, waitTill = 0;
@@ -450,7 +460,7 @@ function draw() {
   const ref = anchorBtn.isConnected && !anchorBtn.classList.contains('off') ? anchorBtn : btn;
   const b = ref.getBoundingClientRect();
   win.style.right = Math.max(8, innerWidth - b.right) + 'px';
-  win.style.bottom = innerHeight - $('#status').getBoundingClientRect().top + 6 + 'px';
+  win.style.bottom = innerHeight - dockTop() + 6 + 'px';
   const m = win.querySelector('.uw-menu') as HTMLElement;
   if (!m) return;
   const c = m.parentElement!.querySelector('.uw-acct')!.getBoundingClientRect(), h = m.offsetHeight;
@@ -653,7 +663,7 @@ function keys(e: KeyboardEvent) {
 
 let armed = false;
 function away(e: Event) {
-  if ((e.target as HTMLElement).closest?.('#usage-win, .st-usage, #colormenu')) return (armed = false);
+  if ((e.target as HTMLElement).closest?.('#usage-win, .st-usage') || inMenu(e.target)) return (armed = false);
   if (armed) return toggle(false);
   armed = true;
 }

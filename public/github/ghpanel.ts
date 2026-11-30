@@ -1,5 +1,7 @@
-import { atLaunch, levelKey, api } from '../base/model.ts';
+import { atLaunch, atWs, levelKey, api, S } from '../base/model.ts';
+import { page } from '../base/page.ts';
 import { $, setSave, showErr, store, agoShort } from '../base/util.ts';
+import { POP } from '../base/windows.ts';
 import { esc } from '../base/text.ts';
 import { notify } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
@@ -22,10 +24,7 @@ const P = {
   busy: false,
 };
 const panel = $<HTMLElement>('#github');
-const shown = () => {
-  const a = $('#app');
-  return !document.documentElement.classList.contains('xwin') && !a.classList.contains('ws') && !a.classList.contains('launch') && !a.classList.contains('side-hidden') && a.classList.contains('ghv');
-};
+const shown = () => !POP && !atWs() && !atLaunch() && page.sideShown() && S.sideView === 'github';
 const TABS: [string, string][] = [
   ['mine', 'mine'],
   ['review', 'to review'],

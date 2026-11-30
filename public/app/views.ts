@@ -12,13 +12,13 @@ import { renderSetup } from '../setup/setup.ts';
 import { ghNote, renderGithub } from '../github/ghpanel.ts';
 import { handle, runWeb, web } from '../minds/minds.ts';
 import { follow } from '../base/stream.ts';
-import { renderModes } from './modes.ts';
-import { filesUnder, placeFiles, setAutoUnder } from '../orch/layout.ts';
+import { renderModes, syncOrchUnder } from './modes.ts';
+import { placeFiles } from '../orch/layout.ts';
 import { placeAll } from './places.ts';
 import { renderPins } from './pins.ts';
 import { paintSides, railRight, sideOf } from './railside.ts';
 import { api, atLaunch, atWs, dirGem, gemOf, inboxLoc, inboxTint, levelKey, matches, mode, pjColor, projectOf, rawUrl, S, sizeOf, tintOf } from '../base/model.ts';
-import { load, patch, setLayout } from './load.ts';
+import { load, patch, patchMeta, setLayout } from './load.ts';
 import { deselect, placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
 import { $, amKey, amTag, baseName, setSave, showErr } from '../base/util.ts';
@@ -150,13 +150,30 @@ const flowW = (e: Element) => {
   const cs = getComputedStyle(e);
   return cs.display === 'none' || cs.display === 'contents' || cs.position === 'absolute' ? -1 : (e as HTMLElement).offsetWidth;
 };
-function underIf(on: boolean) {
-  const app = $('#app');
-  setAutoUnder(on);
-  const want = app.classList.contains('orch') && filesUnder();
-  if (want === app.classList.contains('orch-under')) return;
-  app.classList.toggle('orch-under', want);
+function keepWhileMoving(m: HTMLElement, put: () => void) {
+  const kept = [m, ...m.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
+  const f = document.activeElement as HTMLElement | null, had = !!f && m.contains(f);
+  put();
+  for (const [e, t, l] of kept) {
+    e.scrollTop = t;
+    e.scrollLeft = l;
+  }
+  if (had && f!.isConnected) f!.focus({ preventScroll: true });
+}
+export const filesEl = (): HTMLElement | null => document.getElementById('main');
+export function mountFiles(col: HTMLElement | null, heightPct?: string) {
+  const m = document.getElementById('main'), home = document.getElementById('start'), app = document.getElementById('app');
+  if (!m || !home || !app) return;
+  if (heightPct != null) app.style.setProperty('--oc-fh', heightPct);
+  if (col) {
+    if (m.parentElement !== col) keepWhileMoving(m, () => col.append(m));
+  } else if (m.nextElementSibling !== home) keepWhileMoving(m, () => home.before(m));
+}
+
+function underIf(on: boolean): boolean {
+  if (!syncOrchUnder(on)) return false;
   placeFiles();
+  return true;
 }
 const ORCH_VARS = ['--side-l', '--side-r', '--side-mw', '--pins-r', '--pins-mw'];
 type OrchFit = { off: true } | { off: false; under: boolean | null; vars: Record<string, string | null> | null };
@@ -193,9 +210,8 @@ function readOrch(): OrchFit {
   return { off: false, under, vars };
 }
 function writeOrch(f: OrchFit): boolean {
-  const app = $('#app'), st = app.style, was = app.classList.contains('orch-under');
-  underIf(!f.off && !!f.under);
-  const moved = app.classList.contains('orch-under') !== was;
+  const app = $('#app'), st = app.style;
+  const moved = underIf(!f.off && !!f.under);
   const vars = f.off ? null : f.vars;
   for (const k of ORCH_VARS) {
     const v = vars ? vars[k] : null;
@@ -387,7 +403,7 @@ const WEB: Cb = {
   onMove: async (path, dir, ring) => {
     const t = S.thoughts.get(path), r = ring === 2 ? 2 : null;
     if (t && (t.meta.pin || (t.meta.ring || null) !== r)) {
-      Object.assign(t.meta, { pin: null, ring: r });
+      patchMeta('file', path, { pin: null, ring: r });
       await api('PUT', '/api/meta', { path, kind: 'file', patch: { pin: null, ring: r } }).catch(showErr);
     }
     moveItem(path, dir);
@@ -398,8 +414,8 @@ const WEB: Cb = {
     api('PUT', '/api/layout', { layout }).catch(showErr);
   },
   onPin: (path, pin, ring) => {
-    const t = S.thoughts.get(path), r = ring === 2 ? 2 : null;
-    if (t) Object.assign(t.meta, { pin, ring: r });
+    const r = ring === 2 ? 2 : null;
+    patchMeta('file', path, { pin, ring: r });
     api('PUT', '/api/meta', { path, kind: 'file', patch: { pin, ring: r } }).catch(showErr);
     setSave(pin ? 'parked — drop it on a ring to orbit again' : r ? 'orbiting on the outer ring' : 'orbiting on the inner ring');
   },

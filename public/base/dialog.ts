@@ -1,4 +1,5 @@
 import { codeBox } from './codebox.ts';
+import { focusInMenu, inMenu, onMenuClose } from './controls.ts';
 import { gem } from './kinds.ts';
 import { holdFor } from './settle.ts';
 import { esc } from './text.ts';
@@ -30,9 +31,19 @@ interface AskOpts {
   end?: { label: string; value: unknown } | null;
   main?: { label: string; value: unknown } | null;
   held?: boolean;
+  cancelLabel?: string;
+  signal?: AbortSignal;
 }
 
-export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false }: AskOpts) {
+const closeWatchers = new Set<() => void>();
+export const modalOpen = (): boolean => !$('#modal').hidden;
+export function onModalClose(fn: () => void): () => void {
+  closeWatchers.add(fn);
+  return () => void closeWatchers.delete(fn);
+}
+
+export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: AskOpts) {
+  if (signal?.aborted) return Promise.resolve(choices || tick || menu ? null : confirm ? false : null);
   return new Promise<any>((resolve) => {
     const m = $('#modal');
     const inp = m.querySelector('input');
@@ -83,7 +94,10 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     }
     if (choices) {
       confirm = true;
-      row.innerHTML = `<button data-cancel>cancel<kbd>esc</kbd></button>` + choices.map((c, i) => `<button data-choice="${i}" ${i === top() ? 'data-ok class="primary"' : ''}>${esc(c.label)}${i === top() ? '<kbd>↵</kbd>' : ''}</button>`).join('');
+      row.innerHTML = `<button data-cancel>${cancelLabel ? `<kbd>esc</kbd>${esc(cancelLabel)}` : 'cancel<kbd>esc</kbd>'}</button>` + choices.map((c, i) => `<button data-choice="${i}" ${i === top() ? 'data-ok class="primary"' : ''}>${esc(c.label)}${i === top() ? '<kbd>↵</kbd>' : ''}</button>`).join('');
+    } else if (cancelLabel) {
+      const no = row.querySelector('[data-cancel]');
+      if (no) no.innerHTML = `<kbd>esc</kbd>${esc(cancelLabel)}`;
     }
     let ticked: (() => string[]) | null = null;
     if (checks) {
@@ -183,8 +197,12 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     const opened = performance.now();
     const okBtn = held ? (m.querySelector('[data-ok]') as HTMLElement | null) : null;
     const hold = okBtn ? holdFor(okBtn) : null;
+    const onAbort = () => !over && cancel();
+    signal?.addEventListener('abort', onAbort, { once: true });
     const done = (v: unknown) => {
+      if (over) return;
       over = true;
+      signal?.removeEventListener('abort', onAbort);
       hold?.stop();
       m.hidden = true;
       row.innerHTML = plain;
@@ -198,6 +216,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       m.removeEventListener('wheel', onWheel);
       if (back?.isConnected) back.focus();
       resolve(v);
+      for (const fn of [...closeWatchers]) fn();
     };
     const made = () => {
       const name = inp.value.trim(), at = path!.value.trim();
@@ -221,13 +240,12 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       const b = mb();
       if (!b || b.disabled) return;
       menu!.open(b, (v) => !over && done({ value: v, ticked: said() }), said());
-      const cm = $('#colormenu');
-      cm.addEventListener('menuclose', () => (shut = performance.now()), { once: true });
-      (cm.querySelector('.set-rows button.mi:not(:disabled)') as HTMLElement | null)?.focus();
+      onMenuClose(() => (shut = performance.now()), { once: true });
+      focusInMenu('.set-rows button.mi:not(:disabled)');
     };
     let shut = 0;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as Element).closest?.('#colormenu')) return;
+      if (inMenu(e.target)) return;
       if (menu && e.key !== 'Escape') {
         if (e.key === 'Enter') {
           e.preventDefault();

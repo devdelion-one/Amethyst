@@ -1,6 +1,7 @@
 import { createChatList } from '../app/chatlist.ts';
+import { projectTab, projectTabs } from '../app/dock.ts';
 import { pinOf } from '../base/agentmenu.ts';
-import { popMenu } from '../base/controls.ts';
+import { closeMenu, menuEl, menuOpen, popMenu } from '../base/controls.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { place } from '../base/place.ts';
@@ -27,7 +28,7 @@ let primed = false;
 
 const mine = (a: Agent) => a.kind === 'chat' && a.status !== 'ended' && !amElse(a) && (!scope || a.pid === scope);
 const nameOf = (pid: string) => projectOf(pid)?.name || 'Project';
-const tabOf = (pid: string) => document.querySelector<HTMLElement>(`#projects .pj-tab[data-pjsel="${CSS.escape(pid)}"]`);
+const tabOf = (pid: string) => projectTab(pid);
 
 function start() {
   document.documentElement.classList.add('phone');
@@ -102,20 +103,19 @@ function start() {
   }
 
   function projectRows(withAll: boolean) {
-    const tabs = [...document.querySelectorAll<HTMLElement>('#projects .pj-tab')];
+    const tabs = projectTabs();
     const rows = tabs.length ? tabs.map((t) => `<button class="mi pj-mi${t.dataset.pjsel === scope ? ' on' : ''}" data-pj="${esc(t.dataset.pjsel!)}" style="${esc(t.getAttribute('style') || '')}">${t.innerHTML}</button>`) : S.projects.map((p) => `<button class="mi${p.id === scope ? ' on' : ''}" data-pj="${esc(p.id)}"><span class="mi-n">${esc(p.name)}</span></button>`);
     return (withAll ? `<button class="mi${scope ? '' : ' on'}" data-pj=""><span class="mi-n">All chats</span></button>` : '') + rows.join('');
   }
   const below = (b: HTMLElement) => b.getBoundingClientRect();
   let menuFrom: HTMLElement | null = null;
   function menu(b: HTMLElement, html: string, pick: (btn: HTMLButtonElement) => unknown) {
-    const m = document.querySelector<HTMLElement>('#colormenu');
-    if (menuFrom === b && m && !m.hidden) {
+    if (menuFrom === b && menuOpen()) {
       menuFrom = null;
-      return void (m.hidden = true);
+      return closeMenu();
     }
     menuFrom = b;
-    m?.classList.add('ph-menu');
+    menuEl()?.classList.add('ph-menu');
     const r = below(b);
     popMenu(r.left, r.bottom + 4, html, (btn) => ((menuFrom = null), pick(btn)));
   }

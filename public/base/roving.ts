@@ -1,5 +1,7 @@
+import { focusInMenu, menuOpen } from './controls.ts';
+
 type Go = (row: HTMLElement | undefined) => void;
-export function roving(root: HTMLElement, sel: string, { across = false, group = null, pick = false, on = {}, mark = null }: { across?: boolean; group?: string | null; pick?: boolean; on?: Record<string, (row: HTMLElement, go: Go, rows: HTMLElement[]) => unknown>; mark?: ((r: any) => unknown) | null } = {}) {
+export function roving(root: HTMLElement, sel: string, { across = false, group = null, pick = false, on = {}, mark = null, idOf }: { across?: boolean; group?: string | null; pick?: boolean; on?: Record<string, (row: HTMLElement, go: Go, rows: HTMLElement[]) => unknown>; mark?: ((r: any) => unknown) | null; idOf?: (r: HTMLElement) => string | null | undefined } = {}) {
   const rowsOf = (row: HTMLElement) => [...(group ? row.closest(group)! : root).querySelectorAll<HTMLElement>(sel)];
   const go = (row: HTMLElement | undefined) => {
     if (!row) return;
@@ -15,7 +17,7 @@ export function roving(root: HTMLElement, sel: string, { across = false, group =
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
       const r = row.getBoundingClientRect();
       row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 16, clientY: r.bottom }));
-      document.querySelector<HTMLElement>('#colormenu:not([hidden]) button')?.focus();
+      if (menuOpen()) focusInMenu('button');
     } else if (e.shiftKey) return;
     else if (on[e.key]) on[e.key](row, go, rows);
     else if (e.key === back || e.key === fwd) go(rows[i + (e.key === fwd ? 1 : -1)]);
@@ -25,12 +27,12 @@ export function roving(root: HTMLElement, sel: string, { across = false, group =
     e.stopPropagation();
   });
   if (!mark) return;
-  const idOf = (r: HTMLElement) => r.dataset.open ?? r.dataset.dir ?? ('inbox' in r.dataset ? '#inbox' : r.querySelector<HTMLElement>('[data-toggle]')?.dataset.toggle);
+  const keyOf = idOf ?? ((r: HTMLElement) => r.dataset.id ?? r.textContent?.trim());
   let last: string | null | undefined = null, at = 0, inside = false;
   document.addEventListener('focusin', (e) => {
     inside = root.contains(e.target as Node | null);
     if (inside && (e.target as Element).matches(sel)) {
-      last = idOf(e.target as HTMLElement);
+      last = keyOf(e.target as HTMLElement);
       at = [...root.querySelectorAll<HTMLElement>(sel)].indexOf(e.target as HTMLElement);
     }
   });
@@ -43,7 +45,7 @@ export function roving(root: HTMLElement, sel: string, { across = false, group =
           mark(r);
         }
     const rows = [...root.querySelectorAll<HTMLElement>(sel)];
-    const cur = rows.find((r) => last != null && idOf(r) === last) || (inside && rows[Math.min(at, rows.length - 1)]) || rows.find((r) => r.classList.contains('on')) || rows[0];
+    const cur = rows.find((r) => last != null && keyOf(r) === last) || (inside && rows[Math.min(at, rows.length - 1)]) || rows.find((r) => r.classList.contains('on')) || rows[0];
     if (!cur) return;
     for (const r of root.querySelectorAll<HTMLElement>('[tabindex="0"]')) if (r !== cur && r.matches(sel)) r.tabIndex = -1;
     cur.tabIndex = 0;

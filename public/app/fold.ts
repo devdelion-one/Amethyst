@@ -1,4 +1,5 @@
 import { ICONS, popMenu } from '../base/controls.ts';
+import { icon } from '../base/icon.ts';
 import { onPref, pref, PREFS } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { nextFrame, onSize } from '../base/measure.ts';
@@ -6,7 +7,8 @@ import { NOTE_IC } from '../base/agentrow.ts';
 import { gem } from '../base/kinds.ts';
 import { andList } from '../base/words.ts';
 
-type Head = HTMLElement & { _fw?: Element[]; _folded?: HTMLButtonElement[]; _rows?: HTMLButtonElement[]; _fdMenu?: Element | null };
+export type FoldItem = { icon: string; label: string; title: string; disabled: boolean; close: boolean; run: () => void };
+type Head = HTMLElement & { _fw?: Element[]; _folded?: HTMLButtonElement[]; _items?: FoldItem[]; _fdMenu?: Element | null };
 
 export const SPOT_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><rect x="3.5" y="4" width="4.5" height="8" rx=".5" fill="currentColor" stroke="none"/></svg>';
 const SEL: Record<string, string> = {
@@ -128,11 +130,31 @@ function tryFold(hd: Head) {
 const tipOf = (x: HTMLElement) => x.title || x.dataset.tip || '';
 const GENERAL: Record<string, string> = { spotlight: 'spotlight', mark: 'mark', pin: 'pin', unpin: 'pin', 'sign-in': 'sign-in', 'signed-in': 'sign-in', clear: 'clear', 'clear this chat': 'clear', 'continue with': 'continue with', 'move to': 'move to' };
 const labelOf = (x: HTMLElement) => x.dataset.row || x.getAttribute('aria-label') || tipOf(x);
-function row(x: HTMLButtonElement, i: number, cls: string) {
-  const svg = x.querySelector('svg')?.outerHTML, m = [...x.classList].find((c) => /^m\d$/.test(c));
-  const ic = !svg ? `<span class="dk-mi-g">${esc(x.textContent!.trim())}</span>` : m ? `<i class="mk-d ${m}">${svg}</i>` : svg;
-  const tip = tipOf(x), label = labelOf(x);
-  return `<button type="button" role="menuitem" class="${cls}" data-dk-fold="${i}"${tip && tip !== label ? ` title="${esc(tip)}"` : ''}${x.disabled ? ' disabled' : ''}>${ic}${esc(label)}</button>`;
+const CH_IC: Record<string, () => string> = { review: () => ICONS.review, subs: () => icon('subs'), history: () => icon('history'), signin: () => icon('key'), clear: () => icon('clear'), swap: () => icon('agent') };
+function iconOf(x: HTMLButtonElement): string {
+  const d = x.dataset;
+  if (d.dkSpot != null) return SPOT_IC;
+  if (d.dkMark != null) {
+    const m = [...x.classList].find((c) => /^m\d$/.test(c));
+    return m ? `<i class="mk-d ${m}">${ICONS['mark' + m.slice(1)]}</i>` : ICONS.mark0;
+  }
+  if (d.dkReport != null) return ICONS.bell;
+  if (d.dkNote != null) return NOTE_IC;
+  if (d.dkPin != null) return ICONS.pin;
+  if (d.dkBench != null) return ICONS.bench;
+  if (d.dkSet != null) return icon('move');
+  if (d.dkOrch != null) return gem('orch');
+  if (d.dkTab != null) return '<span class="dk-mi-g">⤢</span>';
+  if (d.dkOut != null) return ICONS.x;
+  if (d.ch && CH_IC[d.ch]) return CH_IC[d.ch]();
+  return `<span class="dk-mi-g">${esc(x.textContent!.trim())}</span>`;
+}
+function itemOf(x: HTMLButtonElement): FoldItem {
+  return { icon: iconOf(x), label: labelOf(x), title: tipOf(x), disabled: x.disabled, close: x.matches('[data-dk-out]'), run: () => x.click() };
+}
+export const foldedItems = (hd: Head): FoldItem[] => hd._items || [];
+function row(it: FoldItem, i: number, cls: string) {
+  return `<button type="button" role="menuitem" class="${cls}" data-dk-fold="${i}"${it.title && it.title !== it.label ? ` title="${esc(it.title)}"` : ''}${it.disabled ? ' disabled' : ''}>${it.icon}${esc(it.label)}</button>`;
 }
 const OWN = '[data-ch="history"], [data-ch="signin"], [data-ch="clear"], [data-ch="swap"]';
 const OFF = `[data-off], .dk-tools .ch-pill:not(.ch-more, ${OWN})`;
@@ -152,10 +174,10 @@ function rows(hd: Head, out: HTMLButtonElement[], data?: RowData) {
   const d = data || readRows(hd), menu = d.menu, more = hd.querySelector<HTMLElement>('.dk-tools .ch-more');
   const offs = d.offs.filter(([x]) => !x.classList.contains('fold'));
   const all = [...offs.map((x, i) => [x[0], x[1], i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([x]) => x), ...out];
-  hd._rows = all;
+  const items = (hd._items = all.map(itemOf));
   if (hd.classList.contains('has-off') !== !!offs.length) hd.classList.toggle('has-off', !!offs.length);
   if (!menu || !more) return;
-  const html = all.length ? '<div class="dk-fd dk-fd-sep"></div>' + all.map((x, i) => row(x, i, 'dk-fd')).join('') : '';
+  const html = items.length ? '<div class="dk-fd dk-fd-sep"></div>' + items.map((it, i) => row(it, i, 'dk-fd')).join('') : '';
   if (menu._fd !== html) {
     menu.querySelectorAll('.dk-fd').forEach((x) => x.remove());
     menu.insertAdjacentHTML('beforeend', html);
@@ -163,7 +185,7 @@ function rows(hd: Head, out: HTMLButtonElement[], data?: RowData) {
   }
   const only = !!hd.querySelector('.dk-tools.nomore');
   menu.classList.toggle('dk-only', only);
-  const words = [...new Set([...(only ? [] : d.own), ...all.map(labelOf)].map((l) => GENERAL[l.replace(/…$/, '').trim().toLowerCase()]).filter(Boolean))];
+  const words = [...new Set([...(only ? [] : d.own), ...items.map((it) => it.label)].map((l) => GENERAL[l.replace(/…$/, '').trim().toLowerCase()]).filter(Boolean))];
   more.title = `More\nEverything else for this chat${words.length ? `: ${andList(words)}` : ''}.`;
 }
 
@@ -174,8 +196,8 @@ document.addEventListener('click', (e) => {
   if (!hd) return;
   if (r.dataset.dkFmore != null) {
     const b = r.getBoundingClientRect();
-    return popMenu(b.left, b.bottom + 4, (hd._rows || []).map((x, i) => row(x, i, 'mi')).join(''), (o) => hd._rows?.[+o.dataset.dkFold!]?.click());
+    return popMenu(b.left, b.bottom + 4, (hd._items || []).map((it, i) => row(it, i, 'mi')).join(''), (o) => hd._items?.[+o.dataset.dkFold!]?.run());
   }
   hd.querySelector<HTMLElement>('.ch-more[aria-expanded="true"]')?.click();
-  hd._rows?.[+r.dataset.dkFold!]?.click();
+  hd._items?.[+r.dataset.dkFold!]?.run();
 });

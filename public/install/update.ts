@@ -8,7 +8,6 @@ import { $, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { licenseNow, openLicense } from './license.ts';
-import { openSettings } from '../app/modes.ts';
 import { shows } from '../app/tabs.ts';
 import { plural } from '../base/words.ts';
 
@@ -124,10 +123,7 @@ async function restartToUpdate() {
   if (await ask({ title: `Restart to update to ${up!.next}?`, text, confirm: true })) UPDATE!.install();
 }
 function seeUpdate() {
-  store.set('settings:tab', 'update');
-  openSettings();
-  if (shows('settings')) page.renderSettings();
-  $('#settings').scrollTop = 0;
+  page.openSettingsAt('update');
 }
 
 const SVG = (inner: string, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true">${inner}</svg>`;

@@ -10,7 +10,7 @@ import { queue } from '../base/queue.ts';
 import { api, levelKey, S } from '../base/model.ts';
 import { chatOn, onPref, pref, setPref } from '../base/prefs.ts';
 import { offTell, tell } from '../base/notify.ts';
-import { arrowIntoSub, bands, barMenu, ICONS, menuHead, miRow, popMenu, rowIcons } from '../base/controls.ts';
+import { arrowIntoSub, bands, barMenu, ICONS, menuHead, menuQuery, miRow, popMenu, rowIcons } from '../base/controls.ts';
 import { canFile, folderOf, foldersOn, onFolders } from '../base/folders.ts';
 import { listOrder, moveItem, moveMenu, moveSub } from '../base/chatfolders.ts';
 import type { Group } from '../base/chatfolders.ts';
@@ -72,8 +72,8 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   el.className = 'oc';
   el.hidden = true;
   el.innerHTML = `
-    <aside class="oc-rail"><div class="oc-list dk-list"></div></aside>
-    <div class="oc-col"><div class="oc-main"><header class="dk-ch oc-bar" title="Header&#10;Drag to move the chat.&#10;&#10;Right-click to choose what shows in this header."></header><div class="oc-chat"></div><span class="dk-done oc-done" data-oc-seen role="button" hidden></span><div class="oc-tgrip" hidden title="Resize&#10;Drag to make the terminal taller or shorter."></div><div class="oc-term" hidden></div></div><div class="oc-fgrip" title="Resize&#10;Drag to make the files taller or shorter."></div></div>
+    <aside class="oc-rail" data-edge-panel><div class="oc-list dk-list"></div></aside>
+    <div class="oc-col"><div class="oc-main" data-edge-panel data-chat-host="oc"><header class="dk-ch oc-bar" title="Header&#10;Drag to move the chat.&#10;&#10;Right-click to choose what shows in this header."></header><div class="oc-chat"></div><span class="dk-done oc-done" data-oc-seen role="button" hidden></span><div class="oc-tgrip" hidden title="Resize&#10;Drag to make the terminal taller or shorter."></div><div class="oc-term" hidden></div></div><div class="oc-fgrip" title="Resize&#10;Drag to make the files taller or shorter."></div></div>
     <div class="oc-grip" title="Resize&#10;Drag to make the chat wider or narrower."></div>
     <div class="oc-lgrip" data-side="l"></div>
     <div class="oc-lgrip" data-side="r"></div>`;
@@ -429,7 +429,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
       if ('cfMv' in d) return moveSub('orch', a, b);
       if ('ocX' in d) return closeRow(a);
     });
-    arrowIntoSub(document.querySelector<HTMLElement>('#colormenu [data-oc-mv]'), '.sub-fly .set-rows button:not(:disabled)');
+    arrowIntoSub(menuQuery<HTMLElement>('[data-oc-mv]'), '.sub-fly .set-rows button:not(:disabled)');
   }
   chat.addEventListener('keydown', (e) => {
     if (badge.hidden || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;

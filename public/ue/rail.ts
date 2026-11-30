@@ -1,5 +1,5 @@
-import { copyHook, ICONS, isBig, keepMenu, keyChip, menuHead, MENU_IC, rowIcons, setBig, topRow } from '../base/controls.ts';
-import { TOPBAR, topBarMenu } from '../app/topbar.ts';
+import { copyHook, ICONS, isBig, keepMenu, keyChip, menuHead, registerMenuIcon, rowIcons, setBig, topRow } from '../base/controls.ts';
+import { registerTopGroup, topBarMenu } from '../app/topbar.ts';
 import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
@@ -119,15 +119,15 @@ Builds ${x.name} as ${label(x, c)}.`)}"`, I_CFG, esc(label(x, c)));
   keepMenu(() => ueMenu(e));
 }
 
-Object.assign(MENU_IC, { ue: () => I_WIN });
+registerMenuIcon('ue', () => I_WIN);
 rowIcons({ 'ue:btn': () => UE_ICON, 'ue:winbtn': () => I_WIN, 'ue:off:editor': () => I_EXT, 'ue:off:play': () => I_PLAY, 'ue:off:more': () => I_MORE, 'ue:off:refresh': () => I_AGAIN, 'ue:off:asfile': () => ICONS.tab });
-const ueRow = (k: string) => TOPBAR.find((g) => g.g === 'ue')!.rows.find((r) => r.k === k)!;
 if (!POP) {
-  const g = TOPBAR.find((x) => x.g === 'ue')!;
   const why = () => (st.key && !isUnreal() ? 'hidden: no .uproject here' : '');
-  ueRow('ue:btn').why = why;
-  ueRow('ue:winbtn').why = why;
-  g.acts = () => (S.pid ? `<button class="mi" data-tbact="ue" data-ue="again">look for Unreal again<span class="d">the top folder</span></button><button class="mi" data-tbact="ue" data-ue="uproject">choose .uproject…<span class="d">one in a subfolder</span></button>` : '');
-  g.onAct = (b) => (b.dataset.ue === 'uproject' ? pickUproject() : lookAgain());
+  registerTopGroup('ue', {
+    why: { 'ue:btn': why, 'ue:winbtn': why },
+    acts: () => (S.pid ? `<button class="mi" data-tbact="ue" data-ue="again">look for Unreal again<span class="d">the top folder</span></button><button class="mi" data-tbact="ue" data-ue="uproject">choose .uproject…<span class="d">one in a subfolder</span></button>` : ''),
+    onAct: (b) => (b.dataset.ue === 'uproject' ? pickUproject() : lookAgain()),
+  });
 }
+export const ueBtnPic = () => `${UE_ICON}<span class="ue-cf">…</span><span class="ue-st"></span>`;
 export const ueWinTip = () => "Build window\nThe Unreal build's output, problems and logs, in a window of its own.";

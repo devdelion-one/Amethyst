@@ -33,7 +33,7 @@ import { DOCS_LEAD, docsHtml, UPD_LEAD, updHtml } from './setupd.ts';
 import { tell } from '../base/notify.ts';
 import { prefStep } from '../base/prefundo.ts';
 import { countClick } from './count.ts';
-import { capturingKey, keyNote } from './keys.ts';
+import { capturingKey, keyNote, onKeyMsg } from './keys.ts';
 import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from '../install/license.ts';
@@ -183,6 +183,7 @@ agentsInit(el);
 genInit(el);
 gitInit(el);
 keysInit(el);
+onKeyMsg((t) => el.querySelectorAll('.set-kmsg').forEach((x: Element) => (x.textContent = t)));
 lookInit(el);
 codeInit(el);
 el.addEventListener('mouseover', (e: MouseEvent) => stdHover(el, e.target as Element));
@@ -284,7 +285,13 @@ function homeAt(sec: string, line: string) {
   const e = line ? PREFS[line] : null;
   return (line && homeOf(line)) || (e?.box === 'show' && e.part ? `show/${e.part}` : '') || OLD_AT[sec] || sec;
 }
-export function settingsAt(at: string) {
+const NAMED_AT: Record<string, string> = {
+  hide: '[data-hide]',
+  pinbox: '[data-pinbox]',
+  'sc-kind': '[data-sc-kind]',
+  'forget-list': '[data-forget-list], [data-forget-color]',
+};
+export function settingsAt(at: string, opts?: { flash?: boolean; focus?: boolean; block?: ScrollLogicalPosition }) {
   const [sec, ...rest] = at.split(':'), line = rest.join(':');
   store.set('settings:tab', sectionAt(homeAt(sec, line)));
   findQ = '';
@@ -293,13 +300,26 @@ export function settingsAt(at: string) {
   else page.openSettings();
   if (!line) return;
   const q = CSS.escape(line);
-  const find = (): Element | null => el.querySelector(`[data-rs="p:${q}"], .set-row:has([data-pref="${q}"]), .hr-row[data-row="${q}"], .hr-row[data-row^="${q}:"], .hr-row[data-hr-keys~="${q}"]`);
+  const find = (): Element | null => {
+    if (NAMED_AT[line]) {
+      const m = el.querySelector(NAMED_AT[line]);
+      return line === 'sc-kind' ? m?.closest('.set-grp') || m : m;
+    }
+    return el.querySelector(`[data-rs="p:${q}"], .set-row:has([data-pref="${q}"]), .hr-row[data-row="${q}"], .hr-row[data-row^="${q}:"], .hr-row[data-hr-keys~="${q}"], [data-hr="${q}"], [data-hr-box="${q}"]`);
+  };
   const hit = find();
   const adv = hit?.closest('.set-adv')?.closest('.set-grp:not(.adv-open)')?.querySelector<HTMLElement>('[data-adv]')?.dataset.adv;
   if (adv) (openAdv.add(adv), renderSettings());
   const hr = hit?.closest<HTMLElement>('.hr-row');
   if (hr?.dataset.hr) (selectRow(hr.dataset.hr), renderSettings());
-  find()?.scrollIntoView({ block: 'center' });
+  const target = find() as HTMLElement | null;
+  if (!target) return;
+  target.scrollIntoView({ block: opts?.block ?? 'center' });
+  if (opts?.focus) target.focus();
+  if (opts?.flash) {
+    target.classList.add('flash');
+    setTimeout(() => target.classList.remove('flash'), 1600);
+  }
 }
 const EXTRA_PREFS = ['marks:names', 'writer:use', 'deck:foldOrder', 'modesHidden'];
 const tracked = () => Object.keys(PREFS).filter((k) => (PREFS[k].box || EXTRA_PREFS.includes(k)) && visible(k));

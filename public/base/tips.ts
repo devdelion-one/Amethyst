@@ -1,5 +1,5 @@
 import { onTwice, show } from './binds.ts';
-import { ICONS } from './controls.ts';
+import { ICONS, MENU_SEL } from './controls.ts';
 import { icon } from './icon.ts';
 import { CAPTURE_NOTE, keyText, pressKey, pressTwice } from './keycap.ts';
 import { raise } from './lift.ts';
@@ -17,6 +17,8 @@ const MODS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
 const TIP_WAIT = 800, TIP_NOW = 50, TIP_CROSS = 300;
 let tipOf: HTMLElement | null = null, tipNext: HTMLElement | null = null, tipWait: ReturnType<typeof setTimeout> | 0 = 0, tipLeave: ReturnType<typeof setTimeout> | 0 = 0;
 let tipCap: string | null = null, tipMsg = '';
+let railBoxFn: (el: Element) => DOMRect | null = () => null;
+export const setRailBox = (fn: (el: Element) => DOMRect | null) => void (railBoxFn = fn);
 export function tipTo(el: HTMLElement, text: string) {
   if ((el.dataset.tip ?? el.getAttribute('title') ?? '') === text) return;
   el.removeAttribute('title');
@@ -99,8 +101,8 @@ function showTip(el: HTMLElement) {
   t.classList.toggle('wide', !gem && !out && el.hasAttribute('data-tip-wide'));
   t.hidden = false;
   raise(t);
-  const menu = !gem && el.closest<HTMLElement>('#colormenu, [role="menu"]'), rail = !gem && !menu && !el.closest('.rf-box') && el.closest<HTMLElement>('#activity');
-  const [x, y] = tipSpot(el.getBoundingClientRect(), t.offsetWidth, t.offsetHeight, gem, menu ? menuBox(menu) : rail ? rail.getBoundingClientRect() : null);
+  const menu = !gem && el.closest<HTMLElement>(`${MENU_SEL}, [role="menu"]`), railRect = !gem && !menu ? railBoxFn(el) : null;
+  const [x, y] = tipSpot(el.getBoundingClientRect(), t.offsetWidth, t.offsetHeight, gem, menu ? menuBox(menu) : railRect);
   t.style.left = x + 'px';
   t.style.top = y + 'px';
   tipOf = el;

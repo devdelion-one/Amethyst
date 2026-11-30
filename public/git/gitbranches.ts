@@ -1,8 +1,7 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask } from '../base/dialog.ts';
-import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
+import { bands, ICONS, menuHead, onMenu, onMenuClose, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import { $ } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
@@ -121,19 +120,17 @@ export async function branchMenu(btn: HTMLElement) {
     r.remote.map((ref) => `<button class="mi" data-gbr="${esc(ref.slice(ref.indexOf('/') + 1))}" data-gref="${esc(ref)}">${esc(ref.slice(ref.indexOf('/') + 1))}<span class="d">on ${esc(ref.slice(0, ref.indexOf('/')))}</span>${dots}</button>`).join('') +
     `<div class="sep"></div><button class="mi" data-gbrnew>+ new branch<span class="d">from here, with your changes</span></button>` +
     `<button class="mi" data-gtags>tags…<span class="d">${r.tags.length ? esc(r.tags[0]) : 'none yet'}</span></button>`;
-  const m = $('#colormenu');
   let more = false;
   const press = (e: Event) => (more = e.type === 'contextmenu' || !!(e.target as Element).closest('[data-gmore]'));
-  const menu = (e: MouseEvent) => {
+  const menu = (e: Event) => {
     const row = (e.target as Element).closest<HTMLElement>('[data-gbr]');
     if (!row) return;
     e.preventDefault();
     press(e);
     row.click();
   };
-  m.addEventListener('pointerdown', press, true);
-  m.addEventListener('contextmenu', menu);
-  m.addEventListener('menuclose', () => (m.removeEventListener('pointerdown', press, true), m.removeEventListener('contextmenu', menu)), { once: true });
+  const offDown = onMenu('pointerdown', press, true), offCtx = onMenu('contextmenu', menu);
+  onMenuClose(() => (offDown(), offCtx()), { once: true });
   popMenu(x, y, html, (el: HTMLElement) => {
     if ('gbrnew' in el.dataset) return newBranch();
     if ('gtags' in el.dataset) return tagMenu(x, y, r.tags);

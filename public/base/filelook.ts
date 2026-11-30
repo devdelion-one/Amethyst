@@ -71,9 +71,7 @@ export function pickExt(b: HTMLElement): boolean {
     return true;
   }
   if (!('fextcol' in b.dataset)) return false;
-  store.set('settings:tab', 'files');
-  page.openSettings?.();
-  setTimeout(() => document.querySelector('[data-hr="f:extcol"]')?.scrollIntoView({ block: 'center' }), 100);
+  page.openSettingsAt?.('files:f:extcol');
   return true;
 }
 

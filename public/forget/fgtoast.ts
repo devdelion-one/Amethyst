@@ -1,9 +1,8 @@
-import { setTheme } from '../base/theme.ts';
+import '../base/theme.ts';
 import { store } from '../base/util.ts';
 
 type Row = { id?: string; text: string; time: string };
 
-setTheme(store.text('theme3')!);
 const q = new URLSearchParams(location.search), card = document.getElementById('ft')!, t = document.getElementById('ft-t')!;
 if (q.get('k') === 'usage') document.title = 'usage · Amethyst';
 const el = (tag: string, cls: string, text?: string) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });

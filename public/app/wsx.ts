@@ -44,6 +44,7 @@ async function fetchDir(rel: string) {
   renderWsx();
 }
 
+export const wsxHeadPic = (): string => '<div class="wx-head"><span class="bt">Explorer</span><span class="grow"></span><button class="x" data-wxnew>+ file</button><button class="x" data-wxdir>+ folder</button><button class="x" data-wxfold>fold</button><button class="x" data-wxload aria-label="refresh">⟳</button></div>';
 export const wxRow = (e: { name: string; dir?: boolean }, p: string, d: number, on: boolean, isPj = false, cur = false) => `<button class="wx-i${e.dir ? ' dir' : ''}${isPj ? ' pj' : ''}${cur ? ' on' : ''}" style="--d:${d}" data-wx="${esc(p)}" role="treeitem"${e.dir ? ` aria-expanded="${on}"` : ''}${isPj ? ' title="Project&#10;A project of this workspace. Click to show or hide its files here."' : ''}><span class="ch">${e.dir ? (on ? '▾' : '▸') : ''}</span><i class="wx-ic">${e.dir ? dirIcon(on) : fileIcon()}</i><span class="nm">${e.dir ? esc(e.name) : nameHtml(e.name)}</span></button>`;
 export function renderWsx() {
   if (!S.wid || S.pid || !S.ws) return;

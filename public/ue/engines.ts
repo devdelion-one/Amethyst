@@ -1,9 +1,9 @@
 import { ask } from '../base/dialog.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { showErr, store } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
 import { refreshChecks, setUht } from './checks.ts';
-import { call, desk, st } from './uestate.ts';
+import { call, desk, st, ueBus } from './uestate.ts';
 import type { Engine, Where } from './uestate.ts';
 
 let engs: Engine[] | null = null;
@@ -24,7 +24,7 @@ export async function changeEngines(body: { add?: string; remove?: string; ok?: 
     engs = (await (at ? api('POST', '/api/ue/engines', body, at.pid, at.wid) : api('POST', '/api/ue/engines', body))).engines;
     ok = true;
     refreshChecks();
-    store.set('ue:engines', Date.now());
+    ueBus.send({ type: 'engines' });
   } catch (e) {
     showErr(e);
   }

@@ -1,11 +1,11 @@
 import { showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { api, colorOf, S } from '../base/model.ts';
+import { api, S } from '../base/model.ts';
+import { patchMeta } from './load.ts';
 import { colorRow, ICONS, MARK_NOS, markName, trayName } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
 import { page } from '../base/page.ts';
-import type { Note } from '../base/types.ts';
 
 type StyleItem = { kind: string; path: string };
 type Item = StyleItem;
@@ -15,14 +15,7 @@ const target = (it: Item) => (it.kind === 'dir' ? S.dirs.get(it.path) : S.though
 function setFileStyle(items: Item[], patch: Record<string, unknown>) {
   const puts: Promise<unknown>[] = [];
   for (const it of items) {
-    const x = target(it);
-    if (!x) continue;
-    x.meta ||= {};
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null) delete x.meta[k];
-      else x.meta[k] = v;
-    }
-    if (it.kind === 'file') (x as Note).color = colorOf(x);
+    if (!patchMeta(it.kind, it.path, patch)) continue;
     puts.push(api('PUT', '/api/meta', { path: it.path, kind: it.kind, patch }).catch(showErr));
   }
   page.render();

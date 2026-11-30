@@ -1,7 +1,7 @@
-import { ask } from '../base/dialog.ts';
+import { ask, modalOpen, onModalClose } from '../base/dialog.ts';
 import { api } from '../base/model.ts';
 import { follow } from '../base/stream.ts';
-import { $, showErr } from '../base/util.ts';
+import { showErr } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 
 type Item = { id: number };
@@ -13,32 +13,31 @@ export function askQueue<T extends Item>(what: Record<string, unknown>, show: (a
   const desk = window.amethyst;
   const queue: T[] = [];
   const gone = new Set<number>();
-  let open: T | null = null;
+  let open: { item: T; ac: AbortController } | null = null;
   const next = async () => {
-    if (open || !queue.length) return;
-    if (!$<HTMLElement>('#modal').hidden) return void setTimeout(next, 500);
-    const a = (open = queue.shift()!);
+    if (open || !queue.length || modalOpen()) return;
+    const a = queue.shift()!;
+    const ac = new AbortController();
+    open = { item: a, ac };
     desk?.flash?.();
-    const said = ask({ ...show(a), choices: [{ label: 'Allow', value: true, main: true }], held: true });
-    const no = $<HTMLElement | null>('#modal [data-cancel]');
-    if (no) no.innerHTML = '<kbd>esc</kbd>not now';
-    const yes = await said;
+    const yes = await ask({ ...show(a), choices: [{ label: 'Allow', value: true, main: true }], held: true, cancelLabel: 'not now', signal: ac.signal });
     open = null;
     if (!gone.delete(a.id)) await answer(a, yes === true).catch(showErr);
     next();
   };
+  onModalClose(() => !open && queue.length && next());
   follow(what, (e: Ev<T>) => {
     if (e.type === 'ask' && e.ask) {
-      if (open?.id === e.ask.id || queue.some((a) => a.id === e.ask!.id)) return;
+      if (open?.item.id === e.ask.id || queue.some((a) => a.id === e.ask!.id)) return;
       queue.push(e.ask);
       return void next();
     }
     if (e.type !== 'end') return;
     const i = queue.findIndex((a) => a.id === e.id);
     if (i >= 0) queue.splice(i, 1);
-    if (open && open.id === e.id) {
+    if (open && open.item.id === e.id) {
       gone.add(e.id);
-      $<HTMLElement | null>('#modal [data-cancel]')?.click();
+      open.ac.abort();
     }
   });
 }

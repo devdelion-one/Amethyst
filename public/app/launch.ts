@@ -1,4 +1,4 @@
-import { hideMenu, ICONS, rowIcons } from '../base/controls.ts';
+import { closeMenu, hideMenu, ICONS, menuOpen, rowIcons } from '../base/controls.ts';
 import { markdown } from '../base/markdown.ts';
 import { isOff } from '../base/prefs.ts';
 import { onPjHidden, pjHidden, setPjHidden } from './pjhide.ts';
@@ -136,9 +136,8 @@ export function renderLaunch() {
 const laStops = () => [$<HTMLElement>('#launch .la-acts [data-newws]'), ...$<HTMLElement>('#la-grid').querySelectorAll<HTMLElement>('[data-wssel]')];
 document.addEventListener('keydown', (e) => {
   if (!atLaunch() || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !$('#modal').hidden) return;
-  const menu = $<HTMLElement>('#colormenu');
-  if (e.key === 'Tab' && !menu.hidden) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  else if (!menu.hidden) return;
+  if (e.key === 'Tab' && menuOpen()) closeMenu();
+  else if (menuOpen()) return;
   const a = document.activeElement as HTMLElement | null;
   if (a && a !== document.body && !a.closest('#launch, #status')) return;
   if (e.key === 'Tab') {

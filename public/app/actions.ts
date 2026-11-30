@@ -6,7 +6,7 @@ import { web } from '../minds/minds.ts';
 import { page } from '../base/page.ts';
 import { setPref, wasSet } from '../base/prefs.ts';
 import { record, undoer } from '../base/undo.ts';
-import { $, parentOf, quietly, setSave, showErr, baseName } from '../base/util.ts';
+import { parentOf, quietly, setSave, showErr, baseName } from '../base/util.ts';
 import { NAME } from '../base/kinds.ts';
 import { refuse } from '../base/notify.ts';
 import type { Folder, Pin } from '../base/types.ts';
@@ -62,10 +62,7 @@ const restore = async (id: string): Promise<string> => (await api('POST', '/api/
 async function putText(path: string, now: string, to: string) {
   const changed = () => new Error('it changed since');
   if (S.open?.path === path && !S.open.board) {
-    const ta = $('#ed-body');
-    if (ta.value !== now) throw changed();
-    ta.value = to;
-    ta.dispatchEvent(new Event('input'));
+    if (!page.replaceOpenBody(now, to)) throw changed();
     return page.flushNow();
   }
   const { content } = await api('GET', '/api/file?path=' + encodeURIComponent(path));
@@ -127,12 +124,11 @@ export async function moveItem(key: string, to: string) {
   if (!S.dirs.has(to)) return;
   if ((t ? t.dir : (c as Folder).parent) === to) return;
   if (c && within(to, key)) return refuse(document.body, { title: `Can't put “${c.name}” inside itself` });
-  const o = S.open;
   await touching([key], async () => {
     const now = await relocate(key, to);
     step(`moved “${t ? t.title : (c as Folder).name}” → ${dirLabel(to)}`, [{ op: 'move', from: key, to: now }]);
-    if (t && o?.path === now) {
-      o.dir = to;
+    if (t && S.open?.path === now) {
+      page.setOpenDir(now, to);
       page.renderEditorMeta();
     }
     setSave(`moved → ${dirLabel(to)}`);
@@ -209,17 +205,17 @@ export async function moveMany(keys: string[], to: string) {
   const skipped = skip.length ? ` · can't move ${skip.join(', ')}` : '';
   if (!go.length) return skip.length && setSave(skipped.slice(3), true);
   if (go.some((k) => S.dirs.has(k)) && !(await ask({ title: `Move ${go.length} items?`, text: `Into ${dirLabel(to)}.`, confirm: true }))) return;
-  const o = S.open, ops: Op[] = [];
+  const ops: Op[] = [];
   await touching(go, async () => {
     try {
       for (const k of go) {
         const t = S.thoughts.get(k), now = await relocate(k, to);
         ops.push({ op: 'move', from: k, to: now });
-        if (t && o?.path === now) o.dir = to;
+        if (t) page.setOpenDir(now, to);
       }
     } finally {
       step(`moved ${ops.length} items → ${dirLabel(to)}`, ops);
-      if (o && ops.some((x) => x.to === o.path)) page.renderEditorMeta();
+      if (S.open && ops.some((x) => x.to === S.open?.path)) page.renderEditorMeta();
     }
     mark(null, 'clear');
     setSave(`moved ${ops.length} items → ${dirLabel(to)}${skipped}`, !!skip.length);

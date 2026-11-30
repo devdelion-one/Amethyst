@@ -7,7 +7,7 @@ import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { QT_KINDS } from '../base/qtkinds.ts';
 import { createTerm, warmTerm } from './term.ts';
-import { setTheme } from '../base/theme.ts';
+import '../base/theme.ts';
 import { $, addrPlace, amTag, placeKey, store } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
@@ -115,8 +115,6 @@ onPlace(placeQuick);
 
 if (POP) {
   document.body.classList.add('qt-pop');
-  setTheme(store.text('theme3')!);
-  store.watch('theme3', (raw) => setTheme(raw!));
   let mounted = false;
   const mountPop = (kind: string, place: { wid: string; pid: string }, am = 0) => {
     if (mounted || !PROG[kind]) return;

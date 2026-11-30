@@ -1,5 +1,5 @@
 import { agentWord } from '../base/agents.ts';
-import { markBadge } from '../base/controls.ts';
+import { ICONS, markBadge } from '../base/controls.ts';
 import { dirIcon, fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
 import { DEFAULT, GLYPH, NAME, gem } from '../base/kinds.ts';
 import { S, dirGem, hexOr, inboxLoc, inboxTint, levelKey, matches, styleMark, tintOf, within } from '../base/model.ts';
@@ -103,6 +103,17 @@ export function treeRows(root: Folder, filter = true): TreeRow[] {
   };
   folder(root, 0);
   return out;
+}
+
+export function sidePic(focusIcon: string): string {
+  const rows = [
+    `<div class="ti tf" style="--d:0"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">Project</span>${inboxGo()}</div>`,
+    `<div class="ti tf" style="--d:1"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">src</span></div>`,
+    `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('CLAUDE.md')}</span>${agentTag('claude')}</div>`,
+    `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('plan.md')}</span>${markBadge(1)}</div>`,
+    `<div class="ti tt" style="--d:1"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('README.md')}</span></div>`,
+  ].join('');
+  return `<aside class="box hr-side" id="side"><span class="bt">Explorer</span><button class="x" id="tree-fold">${ICONS.foldAll}</button><button class="x" id="tree-focus">${focusIcon}</button><input id="search" placeholder="search (/)" readonly tabindex="-1"><div id="tree" class="hr-area">${rows}</div></aside>`;
 }
 
 export function containerOptions(skip: string | null = null, indent = 0): string {

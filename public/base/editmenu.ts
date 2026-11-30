@@ -1,4 +1,4 @@
-import { bands, chip, menuHead, popMenu } from './controls.ts';
+import { bands, chip, inMenu, menuHead, popMenu } from './controls.ts';
 import { pref } from './prefs.ts';
 import { setSave } from './util.ts';
 import { esc } from './text.ts';
@@ -68,7 +68,7 @@ export const writeText = (text: string) => navigator.clipboard.writeText(text).c
 
 addEventListener('contextmenu', (e) => {
   const edit = window.amethyst?.edit;
-  if (e.defaultPrevented || !(e.target instanceof Element) || !edit || !pref('editmenu:on') || e.target.closest('#colormenu')) return;
+  if (e.defaultPrevented || !(e.target instanceof Element) || !edit || !pref('editmenu:on') || inMenu(e.target)) return;
   const t = e.target, own = ownOf(t), field = own ? null : t.closest<HTMLElement>(FIELD) || t.closest('.cm-editor')?.querySelector<HTMLElement>(':scope > .cm-scroller > .cm-content[contenteditable="true"]') || null;
   const box = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field : null;
   const editable = !!field && !(box && (box.readOnly || box.disabled)), secret = box?.type === 'password';
