@@ -31,7 +31,7 @@ export interface Page {
   renderSettings: () => void;
   activity: (chat: string | null | undefined, sub?: string | null, cmd?: string | null) => void;
   review: (chat: string, path?: string | null) => void;
-  reviewTab: (chat: string) => Opened;
+  reviewTab: (chat: string, path?: string | null) => Opened;
   openReviewFile: (chat: string, abs: string, line?: number, from?: Element | null) => Promise<void>;
   openDiff: (d: FileDiff) => Opened;
   openPage: (to: string) => void | Promise<unknown>;

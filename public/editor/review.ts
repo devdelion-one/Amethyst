@@ -15,7 +15,7 @@ import type { EditorView } from '/vendor/codemirror.mjs';
 import { plural } from '../base/words.ts';
 
 type Lib = Awaited<ReturnType<typeof codeLib>>;
-type Block = { key: string; path: string; el: HTMLElement; view: EditorView | null; mtime: number; text: string; base: string; ro: boolean; turn?: number; open: boolean; merge: any };
+type Block = { key: string; path: string; el: HTMLElement; view: EditorView | null; mtime: number; text: string; base: string; ro: boolean; turn?: number; open: boolean; merge: any; bin?: boolean; none?: string; loaded: boolean; loading: boolean; near: boolean; height: number };
 type Opts = { docked: boolean; dock: () => void };
 
 const OWN = !!window.amethyst?.desktop;
@@ -25,6 +25,7 @@ const split = (p: string) => {
   return [p.slice(at + 1), at > 0 ? p.slice(0, at) : ''];
 };
 const when = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const estHeight = (add: number, del: number) => Math.min(Math.max((add + del + 8) * 21, 64), 1200);
 
 export function reviewView(chat: string, o: Opts) {
   const el = document.createElement('div');
@@ -34,9 +35,89 @@ export function reviewView(chat: string, o: Opts) {
   const body = el.querySelector<HTMLElement>('.rv-body')!, findBar = el.querySelector<HTMLElement>('.rv-find')!, findIn = findBar.querySelector('input')!;
   let L: Lib | null = null, part: 'review' | 'all' = 'review', turns: Turn[] | null = null, stopped = false;
   const blocks = new Map<string, Block>();
+  const byEl = new Map<Element, Block>();
   const openTurns = new Set<number>();
   let q = '', hits: { b: Block; at: number }[] = [], cur = 0, findFx: any = null;
   let want: string | null = null, ready = false;
+  const keepMounted = (b: Block) => !!(b.view?.hasFocus || (q && hits[cur]?.b === b));
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (stopped) return;
+      const toMount: Block[] = [], toUnmount: Block[] = [];
+      for (const e of entries) {
+        const b = byEl.get(e.target);
+        if (!b) continue;
+        b.near = e.isIntersecting;
+        if (b.near) toMount.push(b);
+        else if (b.view) toUnmount.push(b);
+      }
+      const heights = toUnmount.map((b) => (keepMounted(b) ? 0 : b.el.querySelector<HTMLElement>('.rv-code')?.offsetHeight || b.height));
+      toUnmount.forEach((b, i) => {
+        if (!keepMounted(b)) unmount(b, heights[i]);
+      });
+      for (const b of toMount) ensureMounted(b);
+    },
+    { root: body, rootMargin: '600px 0px' },
+  );
+  function watch(b: Block) {
+    byEl.set(b.el, b);
+    io.observe(b.el);
+  }
+  function dropBlock(k: string, b: Block) {
+    io.unobserve(b.el);
+    byEl.delete(b.el);
+    b.view?.destroy();
+    b.view = null;
+    b.el.remove();
+    blocks.delete(k);
+  }
+  function unmount(b: Block, h?: number) {
+    if (!b.view) return;
+    const host = b.el.querySelector<HTMLElement>('.rv-code');
+    if (h) b.height = h;
+    b.view.destroy();
+    b.view = null;
+    if (host) {
+      host.innerHTML = '';
+      host.style.minHeight = b.open && b.height ? `${b.height}px` : '';
+    }
+  }
+  function ensureMounted(b: Block, force = false) {
+    if (!L || stopped || b.bin || b.none || !b.open || (!force && !b.near)) return;
+    if (b.view) return;
+    if (b.loaded) return mount(b, b.base, b.text);
+    if (b.loading) return;
+    loadBlock(b, force);
+  }
+  async function loadBlock(b: Block, force = false) {
+    if (b.loading || b.bin || b.none) return;
+    b.loading = true;
+    try {
+      if (b.turn != null) {
+        const d = await turnFile(chat, b.turn, b.path);
+        b.base = d.before ?? '';
+        b.text = d.after ?? '';
+      } else {
+        const f = await editFile(chat, b.path);
+        b.mtime = f.mtime;
+        b.base = f.base ?? '';
+        b.text = f.now ?? '';
+      }
+      b.loaded = true;
+      if (stopped || blocks.get(b.key) !== b) return;
+      if ((force || b.near) && b.open) mount(b, b.base, b.text);
+      if (q) runFind(false);
+    } catch (e: any) {
+      if (stopped || blocks.get(b.key) !== b) return;
+      const host = b.el.querySelector<HTMLElement>('.rv-code');
+      if (host) {
+        host.style.minHeight = '';
+        host.innerHTML = `<p class="rv-note">${esc(e.message)}</p>`;
+      }
+    } finally {
+      b.loading = false;
+    }
+  }
 
   function controls(b: Block) {
     return (type: 'accept' | 'reject') => {
@@ -86,29 +167,26 @@ export function reviewView(chat: string, o: Opts) {
     if (!L || stopped) return;
     b.base = base ?? '';
     b.text = now ?? '';
+    b.loaded = true;
     b.view?.destroy();
     const host = b.el.querySelector<HTMLElement>('.rv-code')!;
+    host.style.minHeight = '';
     host.innerHTML = '';
     b.merge = new L.Compartment();
     const name = baseName(b.path);
+    const exts = [L.minimalSetup, lineNumbers(L, false), L.look, L.languageFor(name), L.EditorState.readOnly.of(true), b.merge.of(mergeOf(b, !(q && has(b)))), hitDeco(b)];
+    if (!b.ro) exts.push(chunkMeta(L));
     b.view = new L.EditorView({
       parent: host,
-      state: L.EditorState.create({
-        doc: b.text,
-        extensions: [L.codeSetup, lineNumbers(L, false), L.look, L.languageFor(name), L.EditorState.readOnly.of(true), b.merge.of(mergeOf(b, !(q && has(b)))), chunkMeta(L), hitDeco(b)],
-      }),
+      state: L.EditorState.create({ doc: b.text, extensions: exts }),
     });
     selTo(b);
     land();
   }
   async function refill(b: Block) {
-    try {
-      const f = await editFile(chat, b.path);
-      b.mtime = f.mtime;
-      mount(b, f.base, f.now);
-    } catch (e: any) {
-      b.el.querySelector('.rv-code')!.innerHTML = `<p class="rv-note">${esc(e.message)}</p>`;
-    }
+    b.loaded = false;
+    if (b.near && b.open) await loadBlock(b, true);
+    else if (b.view) unmount(b, b.el.querySelector<HTMLElement>('.rv-code')?.offsetHeight || b.height);
   }
 
   function selTo(b: Block) {
@@ -164,11 +242,11 @@ export function reviewView(chat: string, o: Opts) {
     q = findIn.value.toLowerCase();
     hits = [];
     for (const b of blocks.values()) {
-      if (!b.view) continue;
+      if (q && !b.loaded && !b.loading && !b.bin && !b.none) loadBlock(b, false);
       if (q && has(b) && !b.open) foldBlock(b, true);
-      b.view.dispatch({ effects: b.merge.reconfigure(mergeOf(b, !(q && has(b)))) });
-      if (!q) continue;
-      const text = b.view.state.doc.toString().toLowerCase();
+      if (b.view) b.view.dispatch({ effects: b.merge.reconfigure(mergeOf(b, !(q && has(b)))) });
+      if (!q || !b.loaded) continue;
+      const text = b.text.toLowerCase();
       for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + 1)) hits.push({ b, at: i });
     }
     if (cur >= hits.length) cur = 0;
@@ -178,7 +256,11 @@ export function reviewView(chat: string, o: Opts) {
     for (const b of blocks.values()) b.view?.dispatch({ effects: findFx.of(null) });
     el.querySelector('.rv-fn')!.textContent = q ? (hits.length ? `${cur + 1}/${hits.length}` : 'none') : '';
     const h = hits[cur];
-    if (scroll && h?.b.view) h.b.view.dispatch({ effects: L!.EditorView.scrollIntoView(h.at, { y: 'center' }) });
+    if (scroll && h) {
+      if (!h.b.view) ensureMounted(h.b, true);
+      if (h.b.view) h.b.view.dispatch({ effects: L!.EditorView.scrollIntoView(h.at, { y: 'center' }) });
+      else body.scrollTop += h.b.el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    }
   }
   const step = (d: number) => hits.length && ((cur = (cur + d + hits.length) % hits.length), paintFind(true));
   function openFind() {
@@ -186,6 +268,7 @@ export function reviewView(chat: string, o: Opts) {
     findIn.focus();
     findIn.select();
     if (part === 'all' && turns) turns.forEach((t) => openTurns.add(t.n)), drawAll(true);
+    for (const b of blocks.values()) if (!b.loaded && !b.loading && !b.bin && !b.none) loadBlock(b, false);
   }
   function closeFind() {
     findBar.hidden = true;
@@ -213,6 +296,8 @@ export function reviewView(chat: string, o: Opts) {
     b.open = on;
     b.el.classList.toggle('shut', !on);
     b.el.querySelector('[data-rv="fold"]')?.setAttribute('aria-expanded', String(on));
+    if (!on) unmount(b, b.el.querySelector<HTMLElement>('.rv-code')?.offsetHeight || b.height);
+    else ensureMounted(b);
   }
   function head(name: string, dir: string, extra: string, acts: string, key: string) {
     return `<div class="rv-bh"><button type="button" class="rv-chev" data-rv="fold" data-k="${esc(key)}" aria-expanded="true" aria-label="fold this file"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button><span class="rv-nm" data-tip-mono>${esc(name)}</span><span class="rv-dir" data-tip-mono>${esc(dir)}</span>${extra}<span class="grow"></span>${acts}</div><div class="rv-code"></div>`;
@@ -221,7 +306,7 @@ export function reviewView(chat: string, o: Opts) {
   function drawReview() {
     const rows = editsOf(chat)?.files || [];
     const keep = new Set(rows.map((f) => 'r:' + f.path));
-    for (const [k, b] of blocks) if (!keep.has(k) || b.turn != null) (b.view?.destroy(), b.el.remove(), blocks.delete(k));
+    for (const [k, b] of blocks) if (!keep.has(k) || b.turn != null) dropBlock(k, b);
     if (!rows.length) {
       body.innerHTML = `<div class="rv-empty"><b>Nothing left to review</b><span>Every change this chat made in Edit automatically is kept or rejected. All of this chat still shows them.</span></div>`;
       return;
@@ -236,17 +321,25 @@ export function reviewView(chat: string, o: Opts) {
       if (!b) {
         const blk = document.createElement('section');
         blk.className = 'rv-blk';
-        b = { key, path: f.path, el: blk, view: null, mtime: 0, text: '', base: '', ro: false, open: true, merge: null };
+        b = { key, path: f.path, el: blk, view: null, mtime: 0, text: '', base: '', ro: false, open: true, merge: null, bin: !!f.bin, none: f.none, loaded: false, loading: false, near: false, height: estHeight(f.add, f.del) };
         blocks.set(key, b);
         blk.dataset.sig = '';
+        watch(b);
       }
       if (b.el.dataset.sig !== sig) {
+        b.bin = !!f.bin;
+        b.none = f.none;
         const code = b.el.querySelector('.rv-code');
         b.el.innerHTML = head(name, dir, rowLabel(f), acts, key);
-        if (code && b.view) b.el.querySelector('.rv-code')!.replaceWith(code);
-        else if (f.none) b.el.querySelector('.rv-code')!.innerHTML = `<p class="rv-note">Restore points keep no copy of this file from before (${esc(f.none)}): the tool card's open diff shows each edit.</p>`;
-        else if (f.bin) b.el.querySelector('.rv-code')!.innerHTML = '<p class="rv-note">Not text: no lines to show.</p>';
-        else refill(b);
+        const host = b.el.querySelector<HTMLElement>('.rv-code')!;
+        if (code && b.view) host.replaceWith(code);
+        else if (f.none) host.innerHTML = `<p class="rv-note">Restore points keep no copy of this file from before (${esc(f.none)}): the tool card's open diff shows each edit.</p>`;
+        else if (f.bin) host.innerHTML = '<p class="rv-note">Not text: no lines to show.</p>';
+        else {
+          host.style.minHeight = `${b.height}px`;
+          b.loaded = false;
+          if (b.near && b.open) ensureMounted(b);
+        }
         if (b.el.dataset.sig && b.view) refill(b);
         b.el.dataset.sig = sig;
         foldBlock(b, b.open);
@@ -267,7 +360,7 @@ export function reviewView(chat: string, o: Opts) {
     const wn = want ? turns.find((t) => t.files.some((f) => f.path === want)) : null;
     if (wn) openTurns.add(wn.n);
     if (!openTurns.size && turns[0]) openTurns.add(turns[0].n);
-    for (const [k, b] of blocks) if (b.turn == null) (b.view?.destroy(), blocks.delete(k));
+    for (const [k, b] of blocks) dropBlock(k, b);
     if (!turns.length) {
       body.innerHTML = `<div class="rv-empty"><b>No changes yet</b><span>Once this chat changes a file, every turn shows here, in any mode.</span></div>`;
       return;
@@ -290,13 +383,14 @@ export function reviewView(chat: string, o: Opts) {
       blk.className = 'rv-blk';
       blk.innerHTML = head(name, dir, f.bin ? '<span class="ed-tag">binary</span>' : '', `<span class="ed-c">${f.bin ? '' : counts(f.add, f.del)}</span>`, key);
       box.append(blk);
-      const b: Block = { key, path: f.path, el: blk, view: null, mtime: 0, text: '', base: '', ro: true, turn: t.n, open: true, merge: null };
+      const b: Block = { key, path: f.path, el: blk, view: null, mtime: 0, text: '', base: '', ro: true, turn: t.n, open: true, merge: null, bin: !!f.bin, loaded: false, loading: false, near: false, height: estHeight(f.add, f.del) };
       blocks.set(key, b);
-      if (f.bin) blk.querySelector('.rv-code')!.innerHTML = '<p class="rv-note">Not text: no lines to show.</p>';
-      else
-        turnFile(chat, t.n, f.path)
-          .then((d) => (mount(b, d.before, d.after), q && runFind(false)))
-          .catch((e) => (blk.querySelector('.rv-code')!.innerHTML = `<p class="rv-note">${esc(e.message)}</p>`));
+      const host = blk.querySelector<HTMLElement>('.rv-code')!;
+      if (f.bin) host.innerHTML = '<p class="rv-note">Not text: no lines to show.</p>';
+      else {
+        host.style.minHeight = `${b.height}px`;
+        watch(b);
+      }
     }
   }
 
@@ -326,6 +420,7 @@ export function reviewView(chat: string, o: Opts) {
     if (!b) return;
     if (!b.open) foldBlock(b, true);
     body.scrollTop += b.el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (!b.view) ensureMounted(b, true);
   }
   function show(path: string) {
     want = path;
@@ -346,8 +441,7 @@ export function reviewView(chat: string, o: Opts) {
   function setPart(p: 'review' | 'all') {
     if (p === part) return;
     part = p;
-    for (const b of blocks.values()) b.view?.destroy();
-    blocks.clear();
+    for (const [k, b] of blocks) dropBlock(k, b);
     body.innerHTML = '';
     if (p === 'all') turns = null;
     draw();
@@ -379,9 +473,15 @@ export function reviewView(chat: string, o: Opts) {
         const n = +b.dataset.n!, t = turns?.find((x) => x.n === n);
         if (openTurns.has(n)) openTurns.delete(n);
         else openTurns.add(n);
-        b.closest('.rv-turn')!.classList.toggle('shut', !openTurns.has(n));
-        b.setAttribute('aria-expanded', String(openTurns.has(n)));
-        if (t && openTurns.has(n)) fillTurn(t);
+        const on = openTurns.has(n);
+        b.closest('.rv-turn')!.classList.toggle('shut', !on);
+        b.setAttribute('aria-expanded', String(on));
+        if (!on) {
+          for (const x of blocks.values()) if (x.turn === n && x.view) unmount(x);
+        } else if (t) {
+          fillTurn(t);
+          for (const x of blocks.values()) if (x.turn === n && x.near) ensureMounted(x);
+        }
         return;
       }
       case 'prev':
@@ -421,6 +521,8 @@ export function reviewView(chat: string, o: Opts) {
     stop() {
       stopped = true;
       off();
+      io.disconnect();
+      byEl.clear();
       for (const b of blocks.values()) b.view?.destroy();
       blocks.clear();
     },
@@ -457,7 +559,7 @@ function close(chat: string) {
 function dock(chat: string) {
   if (SOLO) {
     send('reviewtab', { chat });
-    return window.close();
+    return void setTimeout(() => window.close(), 50);
   }
   close(chat);
   page.reviewTab?.(chat);

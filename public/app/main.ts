@@ -40,10 +40,9 @@ import type { Page } from '../base/page.ts';
 import { renderSettings, settingsAt, settingsName } from './settings.ts';
 import { watchUpdate } from '../install/update.ts';
 import { level as tabsLevel } from './groups.ts';
-import { chatsFor, openDiff, openReviewFile, openReviewTab, refToChat } from './frames.ts';
+import { chatsFor, openDiff, openReviewFile, openReviewTab, refToChat, showReview } from './frames.ts';
 import { agentPanel } from './tabdrop.ts';
 import { openInWindow } from './popout.ts';
-import { openReview } from '../editor/review.ts';
 import { openPage } from './pagewin.ts';
 import { openActivity } from '../chat/activity.ts';
 import { activeGroup, editorsOfAm, keepTab, openInTab, openView, shown, shows, sync, tabsState } from './tabs.ts';
@@ -55,7 +54,7 @@ import { hereIs, POP, SOLO, WIN } from '../base/windows.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
-const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: openReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, inboxTab, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
+const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: showReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d: any) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, inboxTab, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
 Object.assign(page, calls);
 
 let held = false;

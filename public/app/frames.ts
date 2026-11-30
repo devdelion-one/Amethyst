@@ -8,7 +8,7 @@ import { createDiff } from '../editor/diff.ts';
 import { openReview, reviewView } from '../editor/review.ts';
 import { loadEdits } from '../base/edits.ts';
 import { ask } from '../base/dialog.ts';
-import { agentPin, atWs, edShown, S, toEditor } from '../base/model.ts';
+import { agentPin, atWs, edShown, mode, S, toEditor } from '../base/model.ts';
 import { moveAway, setsMenu } from '../decks/move.ts';
 import { takeHere, toOrch } from '../decks/sets.ts';
 import { agentHead, HEAD_SEL, headClick, paintHead, toolsSlot } from './chathead.ts';
@@ -21,7 +21,7 @@ import { chatsOn, pref, PREFS, setPref } from '../base/prefs.ts';
 import { pinOf } from '../base/agentmenu.ts';
 import { AM, baseName, chatTabOf, isChatTab, setSave } from '../base/util.ts';
 import { gem } from '../base/kinds.ts';
-import { heldElsewhere } from '../base/windows.ts';
+import { heldElsewhere, POP } from '../base/windows.ts';
 import { activate, activeGroup, addEditor, allEds, allTabs, chats, closeTab, closeTabAsking, commit, diffs, editors, eds, findTab, giveAway, goLineOf, group, groupById, groupOf, groups, lastEd, openExternal, openInTab, orchOn, panes, placeBeside, put, putAway, reviews, save, showEditor, shown, tab, tabById, targetGroup, terms, textTabs, use, W } from './tabs.ts';
 import type { Agent } from '../base/stream.ts';
 import type { FileDiff, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
@@ -153,15 +153,27 @@ function chatToSet(t: Tab, btn: HTMLElement) {
   }, editors(), agents.all.get(id), toOrchHere());
 }
 
-export function openReviewTab(chat: string) {
+export function openReviewTab(chat: string, path?: string | null) {
   if (!W || !chat) return;
   if (!edShown()) toEditor();
+  if (mode() === 'orch' && !pref('orch:files')) setPref('orch:files', true);
   const hit = findTab((t) => t.type === 'review' && t.rev === chat && reviews.has(t.id));
-  if (hit) return activate(hit.g, hit.t);
+  if (hit) {
+    const r = activate(hit.g, hit.t);
+    if (path) reviews.get(hit.t.id)?.show(path);
+    return r;
+  }
   const t = { ...tab('review'), rev: chat, title: `Review · ${agents.all.get(chat)?.title || 'chat'}` };
-  reviews.set(t.id, reviewView(chat, { docked: true, dock: () => (closeTab(t.id), openReview(chat)) }));
+  const v = reviewView(chat, { docked: true, dock: () => (closeTab(t.id), openReview(chat)) });
+  reviews.set(t.id, v);
   put(findTab((x) => x.type === 'review')?.g || targetGroup(true), t);
+  if (path) v.show(path);
   return commit();
+}
+export function showReview(chat: string, path?: string | null) {
+  if (!chat) return;
+  if (!POP && edShown() && W) return void openReviewTab(chat, path);
+  openReview(chat, path);
 }
 export async function openReviewFile(chat: string, abs: string, line = 1, from?: Element | null) {
   if (!W) return;

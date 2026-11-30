@@ -55,7 +55,7 @@ export function chunkMeta(L: any) {
         queueMicrotask(() => paint(view));
       }
       update(u: any) {
-        paint(u.view);
+        if (u.docChanged || u.viewportChanged || u.transactions.some((t: any) => t.reconfigured || t.effects.some((e: any) => e.is(L.updateOriginalDoc)))) paint(u.view);
       }
     },
   );
