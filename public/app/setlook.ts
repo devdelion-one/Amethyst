@@ -7,7 +7,7 @@ import { esc } from '../base/text.ts';
 import { resetSetColors, setColors, setColorsChanged, setSetColors } from '../decks/sets.ts';
 import { useTheme } from './railbtns.ts';
 import { winBar } from './setgen.ts';
-import { addPart, box, pic, rowHtml, selectRow } from './setstd.ts';
+import { addPart, box, chipAt, dot, HEX, pic, pickHex, rowHtml, selectRow } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
 import { themeCards } from './themecards.ts';
 import { andList, upFirst } from '../base/words.ts';
@@ -15,29 +15,9 @@ import { andList, upFirst } from '../base/words.ts';
 export const LOOK_LEAD = 'The theme, the accent colour, the title bar, brightness, corners and chat text size for every window. Also the colours offered in colour menus, and the colours new editors and terminals get.';
 
 const at = (key: string, place: string): At => ({ key, place, on: () => true });
-const HEX = /^#[0-9a-f]{6}$/i;
-const dot = (c: string) => `<span class="tsw"><i style="background:${esc(c)}"></i></span>`;
 const pickOf = (r: Row, id: string, def: string, choices: () => Choice[], get: () => string, set: (v: string) => void): Row => ({
   ...r, pick: { get, set, def, choices, reset: `s:${id}` }, state: () => (choices().find(([v]) => v === get()) || ['', '', ''])[2],
 });
-
-function pickHex(from: Element | null, now: string, put: (hex: string) => void) {
-  document.querySelector('.lk-pick')?.remove();
-  const b = from?.getBoundingClientRect(), i = document.createElement('input');
-  i.type = 'color';
-  i.value = HEX.test(now) ? now : '#888888';
-  i.className = 'lk-pick';
-  i.tabIndex = -1;
-  i.style.cssText = `position:fixed;left:${b ? b.left : 0}px;top:${b ? b.bottom : 0}px;width:1px;height:1px;opacity:0;pointer-events:none`;
-  document.body.append(i);
-  i.addEventListener('change', () => (put(i.value.toLowerCase()), i.remove()));
-  try {
-    i.showPicker();
-  } catch {
-    i.click();
-  }
-}
-const chipAt = (id: string, v: string) => document.querySelector(`#settings [data-hr-pk="${CSS.escape(`${id}|${v}`)}"]`);
 
 function pickAccent(key: string, v: unknown) {
   setLook(key, v);

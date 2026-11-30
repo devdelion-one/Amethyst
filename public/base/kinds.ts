@@ -40,13 +40,19 @@ export const workGem = (): string =>
 export const workCorner = (): string => `<b class="wk-corner">${workGem()}</b>`;
 export const busyNow = (a?: { status?: string }): boolean => a?.status === 'working' || a?.status === 'starting';
 if (store.get('work:mark', null) === 'still') (setPref('work:mark', 'star'), setPref('work:moves', false));
+const WK_HEX = /^#[0-9a-f]{6}$/i;
 const markWork = () => {
-  document.documentElement.dataset.work = pref('work:mark');
-  document.documentElement.dataset.workStill = pref('work:moves') ? '' : '1';
+  const root = document.documentElement, c = String(pref('work:color') || '').trim().toLowerCase();
+  root.dataset.work = pref('work:mark');
+  root.dataset.workStill = pref('work:moves') ? '' : '1';
+  if (c === 'accent') root.style.setProperty('--wk-c', 'var(--accent)');
+  else if (WK_HEX.test(c)) root.style.setProperty('--wk-c', c);
+  else root.style.removeProperty('--wk-c');
 };
 markWork();
 onPref('work:mark', markWork);
 onPref('work:moves', markWork);
+onPref('work:color', markWork);
 
 export const pjMark = () => '<svg class="pjm" viewBox="0 0 18 14" aria-hidden="true"><rect x="3.5" y="1.5" width="13" height="9" rx="1" fill="var(--raised)" stroke="var(--pc)"/><rect x="1.5" y="3.5" width="13" height="9" rx="1" fill="var(--raised)" stroke="currentColor"/></svg>';
 

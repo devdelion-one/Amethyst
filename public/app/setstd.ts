@@ -432,3 +432,23 @@ export function fitLooks(root: ParentNode) {
     if (z < 1) bar.style.zoom = String(Math.max(BAR_MIN, Math.floor(z * 1000) / 1000));
   }
 }
+
+export const HEX = /^#[0-9a-f]{6}$/i;
+export const dot = (c: string) => `<span class="tsw"><i style="background:${esc(c)}"></i></span>`;
+export const chipAt = (id: string, v: string) => document.querySelector(`#settings [data-hr-pk="${CSS.escape(`${id}|${v}`)}"]`);
+export function pickHex(from: Element | null, now: string, put: (hex: string) => void) {
+  document.querySelector('.lk-pick')?.remove();
+  const b = from?.getBoundingClientRect(), i = document.createElement('input');
+  i.type = 'color';
+  i.value = HEX.test(now) ? now : '#888888';
+  i.className = 'lk-pick';
+  i.tabIndex = -1;
+  i.style.cssText = `position:fixed;left:${b ? b.left : 0}px;top:${b ? b.bottom : 0}px;width:1px;height:1px;opacity:0;pointer-events:none`;
+  document.body.append(i);
+  i.addEventListener('change', () => (put(i.value.toLowerCase()), i.remove()));
+  try {
+    i.showPicker();
+  } catch {
+    i.click();
+  }
+}

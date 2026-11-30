@@ -7,11 +7,12 @@ import { gem } from '../base/kinds.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, isChanged, isOff, keyed, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
+import { theme as tokens } from '../base/theme.ts';
 import { CHATS, setSave, showErr, shortAgent } from '../base/util.ts';
 import { writerLine, writerRowClick, writerRowHtml } from '../base/writer.ts';
 import { marksRowHtml } from './setchat.ts';
 import { pinClick, pinHtml, pinInit } from './setpin.ts';
-import { addPart, box, rowHtml } from './setstd.ts';
+import { addPart, box, chipAt, dot, HEX, pickHex, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
 import { andList, upFirst } from '../base/words.ts';
 
@@ -71,7 +72,35 @@ const writerRow = (): Row => ({
   state: writerLine, ctl: writerRowHtml, changed: () => isChanged('writer:use'),
 });
 
-const workRows = (): Row[] => [pk('work:mark', 'Something working shows'), sw('work:moves', 'Working mark moves'), pk('tab:done', 'a tab whose agent finished')];
+const workColorNow = () => {
+  const c = String(pref('work:color') || '').trim().toLowerCase();
+  return c === 'accent' ? 'accent' : HEX.test(c) ? 'any' : '';
+};
+const workColorChoices = (): Choice[] => {
+  const c = String(pref('work:color') || '').trim().toLowerCase();
+  return [
+    ['', 'Grey', 'The working mark is grey.'],
+    ['accent', 'Accent', 'The working mark is in the accent colour.', dot(tokens().accent)],
+    ['any', 'Any colour', 'The working mark is in the colour you picked.', dot(HEX.test(c) ? c : '#888888')],
+  ];
+};
+const workColorRow = (): Row => ({
+  id: 'work:color', key: 'work:color', plain: true, noPic: true, at: [at('work:color')],
+  own: { label: PREFS['work:color'].label, desc: PREFS['work:color'].desc, find: 'working mark color grey accent pick any colour' },
+  pick: {
+    get: workColorNow,
+    set: (v) => {
+      if (v !== 'any') return setPref('work:color', v);
+      pickHex(chipAt('work:color', 'any'), String(pref('work:color') || ''), (hex) => (setPref('work:color', hex), setSave(`Working mark colour: ${hex}`), redraw()));
+    },
+    def: '',
+    choices: workColorChoices,
+    reset: 'p:work:color',
+  },
+  state: () => (workColorChoices().find(([v]) => v === workColorNow()) || ['', '', ''])[2],
+});
+
+const workRows = (): Row[] => [pk('work:mark', 'Something working shows'), sw('work:moves', 'Working mark moves'), workColorRow(), pk('tab:done', 'a tab whose agent finished')];
 const cacheRows = (): Row[] => [...(shown('cache:notice') ? [sw('cache:notice', "Notice before a chat's cache runs out")] : []), sw('cache:color', "Color a chat's time as its cache runs out")];
 const noticeRows = (): Row[] => (shown('notice:screen') ? [pk('notice:screen', 'chat notifications show on')] : []);
 const moveRows = (): Row[] => [

@@ -107,6 +107,7 @@ export const PREFS: Record<string, Pref> = {
     ['crystals', 'Crystals', 'Crystals are used. They rise in height.'],
   ] },
   'work:moves': { def: true, box: 'agents', label: 'Working mark moves', on: 'The mark moves while something works.', off: 'The mark stands still.', desc: 'It goes for the mark you pick above, in every place it shows.' },
+  'work:color': { def: '', box: 'agents', label: 'Working mark colour', desc: 'It goes for the mark you pick above, in every place it shows.' },
   'cache:notice': { def: true, box: 'agents', desktop: true, label: "Notice before a chat's cache runs out", on: "A notice comes 15 minutes before a Claude chat's cache runs out. A chat's menu can stop it for that chat.", off: "No notice comes before a Claude chat's cache runs out.", desc: 'The first message after the cache is gone costs more, because the whole chat is sent again. Only in the desktop app.' },
   'cache:color': { def: true, box: 'agents', label: "Color a chat's time as its cache runs out", on: "A waiting Claude chat's time in the lists turns yellow at 45 minutes and red from an hour, when its cache is gone.", off: 'The time stays grey.', desc: "The time is at the right of a chat's row, in the chat lists." },
   'notice:screen': { desc: 'It only counts while that Amethyst is minimized.', def: 'own', box: 'agents', desktop: true, label: 'Monitor for chat notifications', choices: [
