@@ -5,6 +5,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import * as chatlog from './chatlog.ts';
 import * as live from '../base/live.ts';
+import { quoteCommand } from '../base/proc.ts';
 import * as points from './checkpoints.ts';
 import * as tails from './tails.ts';
 import * as submodel from './submodel.ts';
@@ -177,7 +178,91 @@ function warmUp() {
   auth.readClaudeCode();
   if (AGENTS.claude.adapter) cacheDir();
 }
-const recheck = () => Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
+const NPM_PKG: Record<string, string> = {
+  claude: '@anthropic-ai/claude-code',
+  codex: '@openai/codex',
+  copilot: '@github/copilot',
+  grok: '@xai-official/grok',
+};
+function parseCliVersion(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const line = String(raw).trim().split(/\r?\n/)[0]?.trim() || '';
+  if (!line) return null;
+  const dateBuild = /\b(\d{4}\.\d{2}\.\d{2}(?:-[0-9a-f]+)?)\b/i.exec(line);
+  if (dateBuild) return dateBuild[1];
+  const semver = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/.exec(line);
+  if (semver) return semver[1];
+  return line;
+}
+function newerVersion(cur: string | null | undefined, latest: string | null | undefined): boolean {
+  if (!cur || !latest) return false;
+  const a = cur.split('-')[0].split('.').map(Number);
+  const b = latest.split('-')[0].split('.').map(Number);
+  if (a.length < 2 || b.length < 2 || a.some(Number.isNaN) || b.some(Number.isNaN)) return false;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const x = a[i] || 0, y = b[i] || 0;
+    if (y > x) return true;
+    if (y < x) return false;
+  }
+  return false;
+}
+async function cliVersionOf(id: string, a: AgentDef, force = false): Promise<string | null> {
+  if (id === 'claude') return parseCliVersion(await auth.claudeCliVersion(force));
+  return parseCliVersion(await installed(a));
+}
+const latestCache = new Map<string, { at: number; p: Promise<string | null> }>();
+function latestCliVersion(id: string, force = false): Promise<string | null> {
+  const pkg = NPM_PKG[id];
+  if (!pkg) return Promise.resolve(null);
+  const hit = latestCache.get(id);
+  if (!force && hit && Date.now() - hit.at < 600e3) return hit.p;
+  const p = (async () => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5e3);
+    try {
+      const r = await fetch(`https://registry.npmjs.org/${pkg}/latest`, { signal: ctrl.signal });
+      if (!r.ok) return null;
+      const d = (await r.json()) as { version?: string };
+      return parseCliVersion(d?.version);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
+  })();
+  latestCache.set(id, { at: Date.now(), p });
+  return p;
+}
+async function updateAgentCli(id: string): Promise<{ ok: boolean; version: string | null; latest: string | null; updateAvailable: boolean; output: string; error?: string }> {
+  const a = AGENTS[id];
+  if (!a) throw new HttpError(404, 'unknown agent');
+  let cmd = '';
+  if (id === 'claude') {
+    const bin = await auth.claudeCliPath();
+    if (!bin) return { ok: false, version: null, latest: await latestCliVersion(id), updateAvailable: false, output: '', error: 'Claude CLI is not installed.' };
+    cmd = `${quoteCommand(bin)} update`;
+  } else if (id === 'copilot' || id === 'cursor' || id === 'antigravity') {
+    cmd = `${quoteCommand(a.cmd)} update`;
+  } else if (id === 'codex') {
+    cmd = 'npm install -g @openai/codex@latest';
+  } else if (id === 'grok') {
+    cmd = 'npm install -g @xai-official/grok@latest';
+  } else {
+    return { ok: false, version: await cliVersionOf(id, a), latest: null, updateAvailable: false, output: '', error: 'No automatic update command for this agent.' };
+  }
+  const run = await new Promise<{ ok: boolean; out: string; err: string }>((res) =>
+    exec(cmd, { timeout: 120e3, windowsHide: true }, (err, stdout, stderr) => res({ ok: !err, out: String(stdout || '').trim(), err: String(stderr || err?.message || '').trim() })),
+  );
+  recheck();
+  auth.forgetSignIn();
+  const [version, latest] = await Promise.all([cliVersionOf(id, a, true), latestCliVersion(id, true)]);
+  return { ok: run.ok, version, latest, updateAvailable: newerVersion(version, latest), output: run.out || run.err, ...(run.ok ? {} : { error: run.err || 'Update failed.' }) };
+}
+const recheck = () => {
+  Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
+  latestCache.clear();
+};
 
 
 const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
@@ -859,4 +944,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };

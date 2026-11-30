@@ -8,6 +8,9 @@ import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, isChanged, isOff, keyed, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
 import { theme as tokens } from '../base/theme.ts';
+import { agentOf } from '../base/agents.ts';
+import { agentPrograms } from '../base/stream.ts';
+import { esc } from '../base/text.ts';
 import { CHATS, setSave, showErr, shortAgent } from '../base/util.ts';
 import { writerLine, writerRowClick, writerRowHtml } from '../base/writer.ts';
 import { marksRowHtml } from './setchat.ts';
@@ -218,8 +221,84 @@ addPart({ rows: () => parts.flatMap((f) => f()), example: () => '', home: 'agent
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 const boxOf = (id: string, title: string, list: Row[], sub: string, pre = '', post = '') => (list.length || pre ? box(id, title, pre + rows(list) + post, sub) : '');
+type CliInfo = { id: string; name: string; version: string | null; cliVersion?: string | null; latest?: string | null; updateAvailable?: boolean; hint: string };
+let cliList: CliInfo[] | null = null, cliLoading = false, cliCheckedLatest = false;
+const cliUpdating = new Set<string>(), cliErr = new Map<string, string>();
+function loadClis(again = false, latest = false, draw = true) {
+  if (cliLoading && !again) return;
+  cliLoading = true;
+  if (latest) cliCheckedLatest = true;
+  if (draw) redraw();
+  agentPrograms({ fresh: true, again, latest: latest || cliCheckedLatest }).p.then(
+    (r) => {
+      cliList = r?.agents || [];
+      cliLoading = false;
+      redraw();
+    },
+    (e) => {
+      cliLoading = false;
+      showErr(e);
+      redraw();
+    },
+  );
+}
+function cliBoxHtml() {
+  if (!cliList && !cliLoading) loadClis(false, false, false);
+  const items = cliList || CHATS.map(([id, name]): CliInfo => ({ id, name, version: null, cliVersion: null, hint: '' }));
+  const trs = items.map((a) => {
+    const [m, c] = agentOf(a.id)?.mark || ['•', ''];
+    const ver = a.cliVersion || (a.id === 'claude' ? null : a.version);
+    const busy = cliUpdating.has(a.id), err = cliErr.get(a.id);
+    let st = '<span class="cli-st cli-dim">Checking…</span>', act = '';
+    if (cliList) {
+      if (err) st = `<span class="cli-st cli-err" title="${esc(err)}">Update failed</span>`;
+      else if (!ver) st = `<span class="cli-st cli-dim" title="${esc(a.hint || '')}">Not installed</span>`;
+      else if (a.updateAvailable && a.latest) {
+        st = `<span class="cli-st cli-new">New: ${esc(a.latest)}</span>`;
+        act = `<button class="chip primary cli-upd" data-cli-update="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Updating…' : 'Update'}</button>`;
+      } else if (a.latest) st = '<span class="cli-st cli-ok">Up to date</span>';
+      else st = '<span class="cli-st cli-ok">Installed</span>';
+    }
+    return `<tr><td class="cli-ag"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(shortAgent(a.name))}</td><td class="cli-ver" title="${ver ? esc(ver) : ''}">${ver ? esc(ver) : '—'}</td><td>${st}</td><td class="cli-act">${act}</td></tr>`;
+  }).join('');
+  const bar = `<div class="cli-bar"><button class="chip" data-cli-check${cliLoading ? ' disabled' : ''}>${cliLoading ? 'Checking…' : 'Check for updates'}</button></div>`;
+  const table = `<div class="cli-wrap"><table class="cli-tbl"><thead><tr><th>Agent</th><th>Installed</th><th>Status</th><th></th></tr></thead><tbody>${trs}</tbody></table></div>`;
+  return box('ag-clis', 'Agent CLIs', bar + table, 'Current CLI version of each agent. Nothing updates on its own: check for updates and click Update when you want one.');
+}
+function cliClick(t: Element): boolean {
+  const chk = t.closest<HTMLElement>('[data-cli-check]');
+  if (chk) {
+    cliErr.clear();
+    loadClis(true, true);
+    return true;
+  }
+  const upd = t.closest<HTMLElement>('[data-cli-update]');
+  if (!upd) return false;
+  const id = upd.dataset.cliUpdate!;
+  if (cliUpdating.has(id)) return true;
+  cliUpdating.add(id);
+  cliErr.delete(id);
+  redraw();
+  api('POST', '/api/agent/cli-update', { agent: id }).then(
+    (r) => {
+      cliUpdating.delete(id);
+      if (r?.ok) setSave(`${shortAgent(agentOf(id)?.name || id)} updated${r.version ? ' to ' + r.version : ''}`);
+      else cliErr.set(id, r?.error || 'Update failed');
+      loadClis(true, true);
+    },
+    (e) => {
+      cliUpdating.delete(id);
+      cliErr.set(id, e?.message || 'Update failed');
+      showErr(e);
+      redraw();
+    },
+  );
+  return true;
+}
+
 export function agentsHtml() {
   return boxOf('ag-use', 'Agents you use', [agentsRow()], 'The agents in every + list, new chat tile and picker. You open them from any + in the app.') +
+    cliBoxHtml() +
     boxOf('ag-new', 'New chat (+)', ringsRows(), 'The + buttons that start a chat: the new agent button in the dashboard and in the chat list, + new in Agents, + chat in the scratch pad, Add to chat and the Quick Agent.', pinHtml()) +
     boxOf('ag-writer', 'Writing helper (✦)', [writerRow()], "The ✦ button in source control's commit box and in a new pull request.") +
     boxOf('ag-work', 'Working and finished', workRows(), "How a chat shows it is working or done: on chat tabs, agent rows, list headers, the chat's Working line, project tabs and the mode buttons' corner.") +
@@ -236,5 +315,5 @@ export function agentsHtml() {
     boxOf('ag-tools', 'Amethyst tools', toolRows(), "What chats, agents outside Amethyst and terminals may do with the amethyst command and the MCP server.");
 }
 
-export const agentsClick = (t: Element): boolean => pinClick(t) || writerRowClick(t);
+export const agentsClick = (t: Element): boolean => cliClick(t) || pinClick(t) || writerRowClick(t);
 export const agentsInit = (root: HTMLElement) => pinInit(root);

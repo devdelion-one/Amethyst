@@ -6,6 +6,7 @@ import { $, setSave, showErr, store, baseName } from '../base/util.ts';
 import { AGENTS as ALL } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, onPref } from '../base/prefs.ts';
+import { agentPrograms } from '../base/stream.ts';
 
 const AGENTS = ALL.map((a) => [a.id, a.word]);
 const U: { key: string | null; info: any; agent: string } = { key: null, info: null, agent: store.get('setup:agent', 'claude') };
@@ -109,6 +110,20 @@ function plugins(i: any) {
 
 export const setupPic = () => `<div class="su-agents">${AGENTS.filter(([k]) => chatOn(k)).slice(0, 2).map(([k, w], i) => `<button class="chip${i ? '' : ' on'}" data-su-agent="${k}">${esc(w)}</button>`).join('')}</div><div class="su-acct"><b>main</b><span class="su-dir">~/.claude</span><span class="su-mode">${SHARE_WORDS.main}</span></div><div class="su-body">${section('memory', 2, `<button class="su-clear" data-su="clear">clear</button>${plus('data-su="pic"', 'new memory')}`, row('project', 'dock-order.md', 'dock-order.md') + row('project', 'themes.md', 'themes.md'))}</div>`;
 const SHARE_WORDS: Record<string, string> = { main: 'the main setup', all: 'shared with main', own: 'its own setup' };
+let cliVers: Map<string, string | null> | null = null, cliAsked = false;
+function loadCliVers() {
+  if (cliAsked) return;
+  cliAsked = true;
+  agentPrograms().p.then((r) => {
+    cliVers = new Map((r?.agents || []).map((a: any) => [a.id, a.cliVersion || (a.id === 'claude' ? null : a.version) || null]));
+    if (shown()) draw();
+  }, () => (cliAsked = false));
+}
+function versionRow() {
+  if (!cliVers && !cliAsked) loadCliVers();
+  const ver = cliVers?.get(U.agent);
+  return `<div class="su-ver-row">${ver ? `<span class="su-ver" title="${esc(`${nameOf()} CLI version ${ver}`)}">CLI ${esc(ver)}</span>` : ''}</div>`;
+}
 function account(i: any) {
   const a = U.agent === 'claude' && U.key && !i?.error ? i?.account : null;
   if (!a) return '<div class="su-acct"></div>';
@@ -120,7 +135,7 @@ function draw() {
   const i = U.info;
   const chips = AGENTS.filter(([k]) => chatOn(k)).map(([k, w]) => `<button class="chip ${k === U.agent ? 'on' : ''}" data-su-agent="${k}" title="${esc(w)}\nThe skills, memory and instructions ${esc(w)} uses here." data-tip-icon="agent">${esc(w)}</button>`).join('');
   const body = !U.key ? `<p class="su-empty">open a workspace or a project</p>` : !i ? '' : i.error ? `<p class="su-empty err">${esc(i.error)}</p>` : instructions(i) + memory(i) + skills(i) + config(i) + plugins(i);
-  panel.innerHTML = `<div class="su-agents">${chips}</div>${account(i)}<div class="su-body">${body}</div>`;
+  panel.innerHTML = `<div class="su-agents">${chips}</div>${account(i)}${versionRow()}<div class="su-body">${body}</div>`;
 }
 
 const run = async (call: () => Promise<any>, word?: string) => {

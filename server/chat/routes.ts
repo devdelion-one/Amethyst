@@ -17,7 +17,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, closeChat, contextOf, emit, hydrate, installed, mcpFor, nap, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, wake, whyOf } from './agents.ts';
+import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatEvent, ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -192,7 +192,8 @@ const ROUTES: Routes = {
   'GET /api/img': async (_, q, root: string) => readImage(root, String(q!.get('name') || '')),
   'GET /api/agents': async (_b, q, _r, _p, _R, am = 1) => {
     auth.pinAm(am);
-    if (q?.get('again')) {
+    const again = !!q?.get('again'), wantLatest = !!q?.get('latest');
+    if (again) {
       recheck();
       auth.forgetSignIn();
       forgetModels();
@@ -201,7 +202,12 @@ const ROUTES: Routes = {
       auth.claudeCodeNow(),
       AGENTS.codex.signedIn!(),
       Promise.all(Object.entries(AGENTS).flatMap(([id, a]) => (a.info ? [Promise.resolve(a.info()).then((v) => [id, v])] : []))),
-      Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, version: await installed(a), hint: a.hint }))),
+      Promise.all(
+        Object.entries(AGENTS).map(async ([id, a]) => {
+          const [version, cliVersion, latest] = await Promise.all([installed(a), cliVersionOf(id, a, again), wantLatest ? latestCliVersion(id, again) : Promise.resolve(null)]);
+          return { id, name: a.name, version, cliVersion, ...(wantLatest ? { latest, updateAvailable: newerVersion(cliVersion, latest) } : {}), hint: a.hint };
+        }),
+      ),
     ]);
     return {
       available: true,
@@ -211,6 +217,7 @@ const ROUTES: Routes = {
       agents,
     };
   },
+  'POST /api/agent/cli-update': async (body) => updateAgentCli(String(body.agent || '')),
   'GET /api/agent/models': async (_b, q) => {
     const agent = String(q?.get('agent') || '');
     helperDef(agent);

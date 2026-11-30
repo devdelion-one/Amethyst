@@ -196,11 +196,12 @@ export function whenAgent(id: string, ms: number): Promise<Agent | null> {
     const t = setTimeout(() => end(null), ms);
   });
 }
-type Programs = { at: number; p: Promise<any>; v?: any };
+type Programs = { at: number; p: Promise<any>; v?: any; latest?: boolean };
 let programs: Programs | null = null;
-export function agentPrograms({ fresh = false, again = false }: { fresh?: boolean; again?: boolean } = {}): Programs {
-  if (!fresh && !again && programs && Date.now() - programs.at < 15e3) return programs;
-  const e: Programs = { at: Date.now(), p: api('GET', '/api/agents' + (again ? '?again=1' : '')), v: programs?.v };
+export function agentPrograms({ fresh = false, again = false, latest = false }: { fresh?: boolean; again?: boolean; latest?: boolean } = {}): Programs {
+  if (!fresh && !again && (!latest || programs?.latest) && programs && Date.now() - programs.at < 15e3) return programs;
+  const qs = [again && 'again=1', latest && 'latest=1'].filter(Boolean).join('&');
+  const e: Programs = { at: Date.now(), p: api('GET', '/api/agents' + (qs ? '?' + qs : '')), v: programs?.v, latest };
   programs = e;
   e.p.then((v) => (e.v = v), () => programs === e && (programs = null));
   return e;

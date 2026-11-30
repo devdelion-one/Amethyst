@@ -20,7 +20,7 @@ import type { WorkspaceEntry } from '../base/types.ts';
 import { tourDue } from './tutorial.ts';
 import { andList, plural } from '../base/words.ts';
 
-type Agent = { id: string; name: string; version: string | null; hint: string };
+type Agent = { id: string; name: string; version: string | null; cliVersion?: string | null; hint: string };
 type Found = { path: string; agents: string[]; last: number };
 type Engine = { id: string; dir: string; from?: string };
 type Place = { key: string; name: string; path: string; draft: boolean };
@@ -69,7 +69,8 @@ function agentRows() {
       const [m, c] = agentOf(a.id)?.mark || ['•', ''], name = shortAgent(a.name), can = !!agentOf(a.id), on = !can || chatOn(a.id), lock = can && on && last;
       const tip = lock ? `${name}: in use\nAt least one agent stays on.` : on ? `${name}: in use\n${name} shows in every new agent menu, tile and picker. Click to hide it from all of them.` : `${name}: off\n${name} is hidden from every new agent menu, tile and picker. Click to use it ${a.version ? 'again' : 'once it is installed'}.`;
       const sw = can ? `<button class="wl-sw${on ? ' on' : ''}" data-wl-agent="${esc(a.id)}" role="switch" aria-checked="${on}" aria-label="use ${esc(name)}" title="${esc(tip)}" data-tip-icon="agent"${lock ? ' aria-disabled="true"' : ''}></button>` : '<span></span>';
-      const st = a.version ? `<span class="wl-ok">✓ found${a.id === 'claude' ? '' : ' · ' + esc(a.version)}</span>` : '<span class="wl-dim">not found</span>';
+      const ver = a.cliVersion || (a.id === 'claude' ? null : a.version);
+      const st = a.version || ver ? `<span class="wl-ok">✓ found${ver ? ', ' + esc(ver) : ''}</span>` : '<span class="wl-dim">not found</span>';
       return `<div class="wl-ag${on ? '' : ' wl-off'}">${sw}<span class="wl-an"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(shortAgent(a.name))}</span><span class="wl-hint">${a.version ? '' : esc(needs(a.hint))}</span>${st}</div>`;
     })
     .join('');

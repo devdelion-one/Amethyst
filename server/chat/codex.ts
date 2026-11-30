@@ -14,12 +14,12 @@ import { quoteCommand } from '../base/proc.ts';
 import { appVersion } from '../base/util.ts';
 import type { AgentDef, Chat, CodexModel, Kit, Queued, RpcMsg, Shrunk } from './chat.ts';
 
-const CODEX_CMD = (() => {
+function codexCmd() {
   if (!WIN) return 'codex';
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const installed = path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
   return fs.existsSync(installed) ? installed : 'codex';
-})();
+}
 const decisionName: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Always allow this session', decline: 'Decline', cancel: 'Cancel' };
 const persistName: Record<string, string> = { session: 'Always allow this session' };
 const CODEX_MODE_TEXT: Record<string, string> = { plan: 'Reads and plans, changes nothing', default: 'Follows your Codex approvals' };
@@ -305,9 +305,15 @@ export function codexAgent(k: Kit) {
     } else throw new HttpError(400, 'That Codex option is not available.');
     return configEvent(c);
   }
+  let cmdOver: string | null = null, probeOver: string | null = null;
   const def: AgentDef = {
-    name: 'Codex Agent', word: 'Codex', program: 'codex', cmd: CODEX_CMD, args: ['app-server', '--listen', 'stdio://'],
-    probe: `${quoteCommand(CODEX_CMD)} --version`, hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
+    name: 'Codex Agent', word: 'Codex', program: 'codex',
+    get cmd() { return cmdOver ?? codexCmd(); },
+    set cmd(v: string) { cmdOver = v; },
+    args: ['app-server', '--listen', 'stdio://'],
+    get probe() { return probeOver ?? `${quoteCommand(codexCmd())} --version`; },
+    set probe(v: string) { probeOver = v; },
+    hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
     protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], plans: [],
     spareKey: () => 'codex',
     signedIn,

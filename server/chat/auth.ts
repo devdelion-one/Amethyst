@@ -259,7 +259,29 @@ function signIn(key: string, check: () => Promise<boolean>) {
   p.then((v) => (e.ok = v));
   return p;
 }
-const forgetSignIn = (key?: string) => void (key == null ? signedCache.clear() : signedCache.delete(key));
+let ccVer: { at: number; p: Promise<string | null> } | null = null;
+async function claudeCliPath() {
+  return claudeCode.path || (await ccLocate());
+}
+function claudeCliVersion(force = false) {
+  if (force) ccVer = null;
+  if (ccVer && Date.now() - ccVer.at < 60e3) return ccVer.p;
+  const p = (async () => {
+    const file = await claudeCliPath();
+    if (!file) return null;
+    const r = await ccExec(file, ['--version'], envFor({ method: null, cfg: {} }));
+    const line = String(r.out || '').trim().split(/\r?\n/)[0] || '';
+    return r.err && !line ? null : line || null;
+  })();
+  ccVer = { at: Date.now(), p };
+  return p;
+}
+const forgetSignIn = (key?: string) => {
+  if (key == null) {
+    signedCache.clear();
+    ccVer = null;
+  } else signedCache.delete(key);
+};
 
 const awake = (c: Chat) => c.agent === 'claude' && !c.quiet && c.kept && !c.asleep && !c.ended;
 const answering = (c: Chat) => awake(c) && (c.busy || c.queue.length);
@@ -353,4 +375,4 @@ async function wakeAccount(id: string, am: number) {
   return wakes.get(id);
 }
 
-export { wire, init, METHODS, FAKE_CC, claudeCode, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, termsOff };
+export { wire, init, METHODS, FAKE_CC, claudeCode, claudeCliPath, claudeCliVersion, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, termsOff };

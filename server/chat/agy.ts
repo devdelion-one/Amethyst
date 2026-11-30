@@ -13,10 +13,10 @@ import { fakeAgyHub } from './host.ts';
 import { need, tail, text } from './keyed.ts';
 import type { AgentDef, AgyAccount, AgySeen, AgyTokenEntry, Chat, Kit } from './chat.ts';
 
-const AGY_CMD = (() => {
+function agyCmd() {
   const installed = path.join(os.homedir(), '.gemini', 'bin', WIN ? 'agy.exe' : 'agy');
   return fs.existsSync(installed) ? installed : 'agy';
-})();
+}
 let ways = [
   { id: 'oauth-personal', name: 'Log in with Google', description: 'Log in with your Google account' },
   { id: 'oauth-business', name: 'Log in with Gemini Enterprise', description: 'Log in with your Gemini Enterprise account' },
@@ -193,19 +193,22 @@ export function antigravityAgent(k: Kit) {
     const key = keyNow();
     if (!read || read.key !== key || Date.now() - read.at > max) {
       const fake = fakeAgyHub();
-      const now = { at: Date.now(), key, said: agyQuota(fake ? process.execPath : AGY_CMD, fake ? [fake] : [], env()) };
+      const now = { at: Date.now(), key, said: agyQuota(fake ? process.execPath : agyCmd(), fake ? [fake] : [], env()) };
       read = now;
       now.said.then((list) => list || (now.at = 0));
     }
     return read.said;
   }
+  let cmdOver: string | null = null, probeOver: string | null = null;
   const def: AgentDef = {
     name: 'Antigravity Agent',
     word: 'Antigravity',
     program: 'antigravity',
-    cmd: AGY_CMD,
+    get cmd() { return cmdOver ?? agyCmd(); },
+    set cmd(v: string) { cmdOver = v; },
     args: ['acp'],
-    probe: `${quoteCommand(AGY_CMD)} --version`,
+    get probe() { return probeOver ?? `${quoteCommand(agyCmd())} --version`; },
+    set probe(v: string) { probeOver = v; },
     hint: 'Antigravity Agent needs Antigravity CLI 1.5 or newer on this PC: antigravity.google/docs/cli.',
     protocol: 'acp',
     rewind: 'copy',
@@ -222,7 +225,7 @@ export function antigravityAgent(k: Kit) {
       const busy = saveWay(body.method == null ? null : String(body.method), body.apiKey);
       return { ...info(), busy };
     },
-    login: { cmd: () => `${quoteCommand(AGY_CMD)} acp --login` },
+    login: { cmd: () => `${quoteCommand(agyCmd())} acp --login` },
     boot: (c) => void Object.assign(c, { agyAcc: way().id || null, agyAt: Date.now() }),
     flags: (c) => [...(c.agySkip ? ['--dangerously-skip-permissions'] : []), ...(c.agySandbox ? ['--sandbox'] : [])],
     authenticate: async (c, init) => {
