@@ -1,6 +1,7 @@
 import { sideShown } from '../app/side.ts';
 import { dashSpot } from '../app/slots.ts';
 import { bound, is, show } from '../base/binds.ts';
+import { menuEl, menuOpen as listOpen } from '../base/controls.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
 import { notify } from '../base/notify.ts';
@@ -43,7 +44,6 @@ const shown = (sel: string) => {
   return b && b.getClientRects().length ? b : null;
 };
 const modeBtn = (k: string) => () => shown(`#dash .sv[data-ref^="${k}:"] button, #switch .sets[data-kind="${k}"] button, #switch .sv[data-ref^="${k}:"] button`);
-const listOpen = () => !$('#colormenu').hidden;
 const popOpen = () => !!document.querySelector('.ch-pop:popover-open');
 const menuOpen = () => listOpen() || popOpen();
 const bottomHidden = () => $('#app').classList.contains('nostatus');
@@ -270,7 +270,7 @@ addEventListener(
       e.preventDefault();
       e.stopPropagation();
       if (!listOpen()) return close();
-      return void $('#colormenu').onkeydown?.(new KeyboardEvent('keydown', { key: 'Escape' }));
+      return void menuEl()?.onkeydown?.(new KeyboardEvent('keydown', { key: 'Escape' }));
     }
     const s = list[at];
     if (s?.key && is(e, s.key)) s.acted = true;
