@@ -37,7 +37,7 @@ import { capturingKey, keyNote, onKeyMsg } from './keys.ts';
 import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from '../install/license.ts';
-import { upFirst } from '../base/words.ts';
+import { rulesOf, rulesText, upFirst } from '../base/words.ts';
 
 type Field = Event & { target: HTMLInputElement };
 type RowOpts = { desc?: string; rs?: string; on?: boolean; cls?: string; attrs?: string };
@@ -129,16 +129,15 @@ function prefCards(box: string, o: CardOpts = {}) {
   return [...cards].map(([t, c]) => card(t, c.join(''))).join('');
 }
 let hide: { pid: string | null; gitignore: boolean; hidden: string | null; shown: string | null } = { pid: null, gitignore: false, hidden: '', shown: '' };
-const hideLines = (s: string | null) => (s ?? '').split('\n').map((n) => n.trim()).filter(Boolean);
 const loadHide = () => api('GET', '/api/hidden').then((r) => {
   hide.gitignore = !!r.gitignore;
-  hide.hidden = (r.hidden || []).join('\n');
-  hide.shown = (r.shown || []).join('\n');
+  hide.hidden = rulesText(r.hidden || []);
+  hide.shown = rulesText(r.shown || []);
   renderSettings();
 }, showErr);
 function saveHide(msg?: string) {
-  const hidden = hideLines(hide.hidden), shown = hideLines(hide.shown), gitignore = hide.gitignore;
-  api('PUT', '/api/hidden', { gitignore, hidden, shown }).then(() => (setSave(msg || `hidden folders: ${hidden.length}`), page.reload(), loadHide()), showErr);
+  const hidden = rulesOf(hide.hidden), shown = rulesOf(hide.shown), gitignore = hide.gitignore;
+  api('PUT', '/api/hidden', { gitignore, hidden, shown }).then(() => (setSave(msg || `hidden files and folders: ${hidden.length}`), page.reload(), loadHide()), showErr);
 }
 function dirsBox() {
   if (!S.pid) return '';
@@ -147,9 +146,9 @@ function dirsBox() {
     loadHide();
   }
   const dis = hide.hidden === null ? 'disabled' : '';
-  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Folders hidden in this project</span><div class="hr-sub">Controls what the explorer leaves out, in this project only. Agents see everything either way.</div>` +
+  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Files and folders hidden in this project</span><div class="hr-sub">Controls what the explorer leaves out, in this project only. Agents see everything either way.</div>` +
     row('Follow .gitignore', seg(chip(!hide.gitignore, `data-hide-git="0" ${dis} title="Off&#10;Nothing is hidden by .gitignore."`, 'Off') + chip(hide.gitignore, `data-hide-git="1" ${dis} title="On&#10;Hides .git and anything named in .gitignore."`, 'On')), { desc: 'Hides .git and anything named in .gitignore automatically.' }) +
-    row('Also hide', `<textarea data-hide rows="4" style="width: 260px" ${dis} title="Also hide&#10;One per line, like .gitignore: Intermediate, *.log.">${esc(hide.hidden ?? '')}</textarea>`, { desc: 'One per line, like .gitignore: Intermediate, *.log.' }) +
+    row('Also hide', `<textarea data-hide rows="4" style="width: 260px" ${dis} title="Also hide&#10;Files or folders, one per line or with commas: Intermediate, .env, *.log.">${esc(hide.hidden ?? '')}</textarea>`, { desc: 'Files or folders, one per line or with commas: Intermediate, .env, *.log.' }) +
     row('Always show', `<textarea data-hide-show rows="3" style="width: 260px" ${dis} title="Always show&#10;Shows these even if .gitignore or the hide list matches them.">${esc(hide.shown ?? '')}</textarea>`, { desc: 'Shows these even if .gitignore or the hide list matches them.' }) + '</div>';
 }
 for (const k of Object.keys(PREFS)) onPref(k, () => renderSettings());
@@ -473,7 +472,7 @@ function secHead(top: string, sub: string | undefined, lead: string) {
 }
 function head(cur: string, ws: string[]) {
   if (ws.length) return `<div class="set-ph"><div><h3>Found</h3><p class="lead">in every section, keys too; the section's name is over each card</p></div></div>`;
-  if (cur === 'changed') return `<div class="set-ph"><div><h3>Changed</h3><p class="lead">Every setting and key that isn't at its default. ↺ puts one back; things kept per project, like hidden folders, are not here.</p></div><button class="set-rsall" data-rs-all ${changedTokens().length ? '' : 'disabled'}>reset all</button></div>`;
+  if (cur === 'changed') return `<div class="set-ph"><div><h3>Changed</h3><p class="lead">Every setting and key that isn't at its default. ↺ puts one back; things kept per project, like hidden files and folders, are not here.</p></div><button class="set-rsall" data-rs-all ${changedTokens().length ? '' : 'disabled'}>reset all</button></div>`;
   const p = parts().find((x) => x.id === cur)!;
   const [top, sub] = p.name.split(' › ');
   return secHead(top, sub, p.lead) +
@@ -661,7 +660,7 @@ el.addEventListener('change', (e: Field) => {
   }
   if (e.target.matches('[data-hide-show]')) {
     hide.shown = e.target.value;
-    return saveHide(`always shown: ${hideLines(hide.shown).length}`);
+    return saveHide(`always shown: ${rulesOf(hide.shown).length}`);
   }
   if (e.target.matches('select[data-pref-sel]')) {
     const k = e.target.dataset.pref!, e2 = PREFS[k];

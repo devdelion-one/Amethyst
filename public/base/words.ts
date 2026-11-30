@@ -1,6 +1,8 @@
 export const plural = (n: number | undefined, word: string, many = word + 's'): string => `${n} ${n === 1 ? word : many}`;
 export const andList = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] || '');
 export const upFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+export const rulesOf = (text: string | null): string[] => (text ?? '').split(/\n|(?<!\\),/).map((n) => n.trim()).filter(Boolean);
+export const rulesText = (rules: string[]): string => rules.map((n) => n.replace(/(?<!\\),/g, '\\,')).join('\n');
 
 export const tokens = (n: number): string => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(Math.round(n)));
 
