@@ -1,10 +1,10 @@
 import { forgetColors, forgetListChanged, forgetListHere, forgetListOn, forgetListText, forgetListTimes, forgetRows, listCard, listItem, resetForgetList, setForgetColor, setForgetListOn, setForgetListText } from '../forget/forget.ts';
 import type { FgNote } from '../forget/forget.ts';
 import { openWelcome } from '../welcome/welcome.ts';
-import { openTour } from '../welcome/tutorial.ts';
+import { openTour, resetTips } from '../welcome/tutorial.ts';
 import { noticeInner, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
-import { pref } from '../base/prefs.ts';
+import { pref, setPref } from '../base/prefs.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './timer.ts';
@@ -14,7 +14,7 @@ import { addPart, box, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 import { andList } from '../base/words.ts';
 
-export const GEN_LEAD = "Closing and starting, don't forget's reminders, the timer, the welcome page, the tutorial and phone remote control.";
+export const GEN_LEAD = "Closing and starting, don't forget's reminders, the timer, the welcome page, launch tips and phone remote control.";
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const at = (key: string, place: string, o: Partial<At> = {}): At => ({ key, place, on: () => true, ...o });
@@ -98,9 +98,17 @@ const button = (id: string, label: string, state: string, desc: string, btn: str
   id, key: id, sw: 'none', plain: true, noReset: true, noPic: true,
   own: { label, desc }, at: [at(id, 'g-none')], state: () => state, ctl: () => btn,
 });
+const TIPS_ON = 'One interactive tip appears when you open a project after launch.', TIPS_OFF = 'Launch tips are off. You can still open a tip any time from here.';
 const welcomeRows = (): Row[] => [
   button('g:wl', 'Welcome page', 'Opens the page from your first start again, to set things up.', 'Opening it changes nothing. What you pick on it changes at once.', '<button class="chip" data-welcome-open>open the welcome page</button>'),
-  button('g:tour', 'Tutorial', 'A few steps to try in the app. It takes about a minute.', 'It runs in the project you have open. With none open, it starts when you open one.', '<button class="chip" data-tour-open>start the tutorial</button>'),
+  {
+    id: 'g:tips', key: 'g:tips', sw: 'onoff', plain: true, noPic: true,
+    own: { label: 'Launch tips', desc: 'Teaches shortcuts and layout tricks one at a time when you open a project.', find: `${TIPS_ON} ${TIPS_OFF}` },
+    at: [at('g:tips', 'g-none', { on: () => !!pref('tips:on'), set: (v) => setPref('tips:on', v), def: true })],
+    state: () => (pref('tips:on') ? TIPS_ON : TIPS_OFF), alt: () => (pref('tips:on') ? TIPS_OFF : TIPS_ON),
+    reset: () => setPref('tips:on', true), changed: () => !pref('tips:on'),
+  },
+  button('g:tour', 'Show a tip', 'Opens the next interactive tip in your current project.', 'With no project open, tips appear as soon as you open one.', '<button class="chip" data-tour-open>show a tip</button><button class="chip" data-tips-reset>reset tips</button>'),
 ];
 const forgetRowsOf = (): Row[] => [listRow(), colorRow()];
 
@@ -145,15 +153,18 @@ export function genHtml() {
   return (close.length ? box('gclose', 'Closing and starting', rows(close), 'Only in the desktop app.') : '') +
     box('gforget', "Don't forget's reminders", rows(forgetRowsOf())) +
     box('gtimer', 'Timer', rows([timerRow()])) +
-    box('gwelcome', 'Welcome page and tutorial', rows(welcomeRows())) +
+    box('gwelcome', 'Welcome page and tips', rows(welcomeRows())) +
     box('gphone', 'Phone remote control', phoneHtml(), 'A page your phone opens over your home Wi-Fi after you pair it here.');
 }
 
 export function genClick(t: Element): boolean {
-  const b = t.closest<HTMLElement>('[data-welcome-open], [data-tour-open]');
+  const b = t.closest<HTMLElement>('[data-welcome-open], [data-tour-open], [data-tips-reset]');
   if (!b) return false;
   if (b.matches('[data-welcome-open]')) openWelcome();
-  else openTour();
+  else if (b.matches('[data-tips-reset]')) {
+    resetTips();
+    setSave('tips reset');
+  } else openTour();
   return true;
 }
 

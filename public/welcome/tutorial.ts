@@ -1,38 +1,49 @@
-import { sideShown, toggleIndex } from '../app/side.ts';
-import { setMode } from '../app/modes.ts';
-import { closeMenu, closeSub, menuOpen as isMenuOpen } from '../base/controls.ts';
+import { sideShown } from '../app/side.ts';
+import { dashSpot } from '../app/slots.ts';
 import { bound, is, show } from '../base/binds.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
-import { toggleBottomBar } from '../base/bottombar.ts';
-import { pref, chatOn } from '../base/prefs.ts';
+import { pref, setPref, chatOn } from '../base/prefs.ts';
 import { $, CHATS, store, shortAgent } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { upFirst } from '../base/words.ts';
 
-type Step = {
+type Tip = {
+  id: string;
   title: string;
   line: string;
+  ic: string;
   key?: string;
+  also?: string;
+  digit?: () => number;
   at?: () => HTMLElement | null;
   flip?: () => boolean;
   mode?: string;
-  acted?: boolean;
-  also?: string;
-  digit?: () => number;
   grow?: boolean;
   pill?: boolean;
+  drag?: boolean;
   need?: string;
+  acted?: boolean;
+};
+
+const IC = {
+  chat: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3.5v11M3.5 9h11"/></svg>',
+  model: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5 11.2 7l4.8.7-3.5 3.4.8 4.9L9 13.7 4.7 16l.8-4.9L2 7.7 6.8 7z"/></svg>',
+  dash: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="4" rx="1"/><path d="M6 11.5h6M9 8.5v6"/></svg>',
+  orch: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="1.5"/><path d="M7 3v12"/></svg>',
+  editor: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="5.5" height="12" rx="1"/><rect x="10" y="3" width="5.5" height="12" rx="1"/></svg>',
+  tree: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 4.5h12M3 9h8M3 13.5h10"/></svg>',
+  bar: '<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="11" width="13" height="4" rx="1"/><path d="M6 7.5 9 4.5l3 3"/></svg>',
 };
 
 const shown = (sel: string) => {
   const b = document.querySelector<HTMLElement>(sel);
   return b && b.getClientRects().length ? b : null;
 };
-const modeBtn = (k: string) => () => shown(`#switch .sets[data-kind="${k}"] button`);
-const listOpen = () => isMenuOpen();
+const modeBtn = (k: string) => () => shown(`#dash .sv[data-ref^="${k}:"] button, #switch .sets[data-kind="${k}"] button, #switch .sv[data-ref^="${k}:"] button`);
+const listOpen = () => !$('#colormenu').hidden;
 const popOpen = () => !!document.querySelector('.ch-pop:popover-open');
 const menuOpen = () => listOpen() || popOpen();
 const bottomHidden = () => $('#app').classList.contains('nostatus');
@@ -43,33 +54,46 @@ const pill = () => {
   if (mine && mine.getClientRects().length) return mine;
   return [...document.querySelectorAll<HTMLElement>('.ch-pill[data-pick]')].find((b) => b.getClientRects().length) || null;
 };
+const dashTarget = () => {
+  if (!pref('dash:on')) return null;
+  const nc = shown('#dash > .slots > .sv[data-ref="btn:newchat"]');
+  if (nc) return nc;
+  return [...document.querySelectorAll<HTMLElement>('#dash > .slots > .sv[data-ref]')].find((b) => b.getClientRects().length && b.dataset.ref !== 'btn:fold') || null;
+};
 const firstChat = () => CHATS.findIndex(([k]) => chatOn(k)) + 1;
 const chatName = () => shortAgent(CHATS[firstChat() - 1]?.[1] || '');
 
-const STEPS: Step[] = [
-  { title: 'Hide the bottom bar', line: 'The same for the bar at the bottom: once to hide it, again to bring it back.', key: 'bottomBarKey', flip: bottomHidden },
-  { title: 'The explorer', line: "Opens your project's files on the side. Press it again to close them.", key: 'explorerKey', at: () => shown('#btn-index'), flip: explorerOpen },
-  { title: 'A new chat', line: 'Opens the list of agents. Pick one to start a chat with it.', key: 'newAgentKey', at: () => shown('#btn-newchat'), grow: true },
-  { title: 'Change the model', line: 'The model is the pill under the text box. Click it, or press the keys in the text box for the next model or the one before.', key: 'modelNextKey', also: 'modelPrevKey', at: pill, pill: true, need: 'newAgentKey' },
-  { title: 'A chat in one key', line: '', key: 'newChatN', digit: firstChat, grow: true },
-  { title: 'The editor', line: 'Your files, with chats as tabs beside them. Press the key or click the lit button.', key: 'modeEditor', at: modeBtn('editor'), mode: 'editor' },
-  { title: 'Orchestration', line: 'One chat at a time, big. Tab goes to the next one.', key: 'modeOrch', at: modeBtn('orch'), mode: 'orch' },
+const TIPS: Tip[] = [
+  { id: 'chat', title: 'Start an agent chat', line: 'Click the lit button or press the key to pick an agent and open a chat.', ic: IC.chat, key: 'newAgentKey', at: () => shown('#btn-newchat'), grow: true },
+  { id: 'model', title: 'Change the model', line: 'Click the lit model pill under the text box, or press the keys while typing.', ic: IC.model, key: 'modelNextKey', also: 'modelPrevKey', at: pill, pill: true, need: 'newAgentKey' },
+  { id: 'dash', title: 'Arrange your top dashboard', line: 'Drag the lit button to another slot on the top bar, or onto the left rail.', ic: IC.dash, at: dashTarget, drag: true },
+  { id: 'orch', title: 'Try Orchestration mode', line: 'Shows one chat full-size so you can focus. Press the key or click the lit icon.', ic: IC.orch, key: 'modeOrch', at: modeBtn('orch'), mode: 'orch' },
+  { id: 'editor', title: 'Back to the Editor', line: 'Your files and chats side by side as tabs. Press the key or click the lit icon.', ic: IC.editor, key: 'modeEditor', at: modeBtn('editor'), mode: 'editor' },
+  { id: 'quickchat', title: 'A chat in one key', line: '', ic: IC.chat, key: 'newChatN', digit: firstChat, grow: true },
+  { id: 'explorer', title: 'Toggle the file explorer', line: "Opens or closes your project's files on the side.", ic: IC.tree, key: 'explorerKey', at: () => shown('#btn-index'), flip: explorerOpen },
+  { id: 'bottom', title: 'Hide or show the bottom bar', line: 'Press once to hide the bar at the bottom, and again to bring it back.', ic: IC.bar, key: 'bottomBarKey', flip: bottomHidden },
 ];
 
-let el: HTMLElement | null = null, ring: HTMLElement | null = null, at = 0, first = false, list: Step[] = [], start = 0;
-let was: { bottom: boolean; explorer: boolean; mode: string } | null = null;
+let el: HTMLElement | null = null, ring: HTMLElement | null = null, at = 0, list: Tip[] = [], start = 0;
 let flipped = false, ticked = 0, modeAt = '', seen = new Set<HTMLElement>(), poll = 0;
 let model: { el: HTMLElement | null; text: string } = { el: null, text: '' };
-const TICK = { name: 'tutorial', write: () => (el ? place() : maybeStart()) };
+let dragWas: { ref: string; spot: number | null } | null = null;
+const TICK = { name: 'tutorial', write: () => (el ? place() : maybeStart(false)) };
 
-const capsOf = (id: string) => show(bound(id)).split(' ').filter(Boolean).map((k) => upFirst(k));
-const keysOf = (s: Step) => {
+const doneIds = (): string[] => store.get('tips:done', []);
+const markDone = (id: string) => {
+  const cur = doneIds();
+  if (!cur.includes(id)) store.set('tips:done', [...cur, id]);
+};
+const capsOf = (id: string) => (id ? show(bound(id)).split(' ').filter(Boolean).map((k) => upFirst(k)) : []);
+const keysOf = (s: Tip) => {
   const k = capsOf(s.key || '');
   return k.length && s.digit ? [...k, String(s.digit())] : k;
 };
 const caps = (k: string[]) => k.map((x) => `<kbd>${esc(x)}</kbd>`).join('');
-const lineOf = (s: Step) => (s.digit ? `Opens a ${chatName()} chat straight away, without the list. The other numbers open the other agents.` : s.line);
-const usable = (s: Step) => {
+const lineOf = (s: Tip) => (s.digit ? `Opens a ${chatName()} chat straight away, without the list. The other numbers open the other agents.` : s.line);
+const usable = (s: Tip) => {
+  if (s.drag) return !!pref('dash:on');
   if (s.mode) return !!s.at?.();
   if (s.pill) return !(pref('chrow:chips') as string[]).includes('model');
   if (s.digit && !s.digit()) return false;
@@ -77,84 +101,84 @@ const usable = (s: Step) => {
 };
 
 export function tourDue() {
-  store.set('tour:due', 'first');
   nextFrame(TICK);
+}
+export function resetTips() {
+  store.del('tips:done');
+  sessionStorage.removeItem('tips:shown');
 }
 export function openTour() {
   if (S.settingsOpen) page.openSettings(true);
   if (el) return;
-  store.set('tour:due', 'settings');
   nextFrame({
     name: 'tutorial open',
     write: () => {
-      maybeStart();
-      if (!el) notify('The tutorial starts when you open a project.', { ms: 6000 });
+      maybeStart(true);
+      if (!el) notify('Tips appear when you open a project.', { ms: 5000 });
     },
   });
 }
 
-function maybeStart() {
-  const due = store.get('tour:due', '');
-  if (el || !due || document.getElementById('welcome') || atLaunch() || atWs()) return;
-  store.del('tour:due');
-  first = due === 'first';
-  list = STEPS.filter(usable).map((s) => ({ ...s, acted: false }));
-  was = { bottom: bottomHidden(), explorer: explorerOpen(), mode: mode() };
-  at = 0;
+function maybeStart(manual: boolean) {
+  if (el || document.getElementById('welcome') || atLaunch() || atWs()) return;
+  if (!manual) {
+    if (!pref('tips:on') || sessionStorage.getItem('tips:shown')) return;
+  }
+  list = TIPS.filter(usable).map((s) => ({ ...s, acted: false }));
+  if (!list.length) return;
+  const done = new Set(doneIds());
+  const next = list.findIndex((s) => !done.has(s.id));
+  if (!manual && next < 0) return;
+  at = next >= 0 ? next : 0;
+  if (!manual) sessionStorage.setItem('tips:shown', '1');
   el = Object.assign(document.createElement('div'), { id: 'tutorial' });
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'tutorial');
+  el.setAttribute('aria-label', 'launch tip');
   ring = Object.assign(document.createElement('div'), { id: 'tutorial-ring' });
   ring.hidden = true;
   document.body.append(ring, el);
+  begin();
   draw();
 }
 
-const total = () => list.length + 2;
-
 function begin() {
-  const s = list[at - 1];
+  const s = list[at];
   flipped = false;
   start = s?.flip ? +s.flip() : 0;
   modeAt = mode();
   seen = new Set(chats());
   const p = pill();
   model = { el: p?.closest<HTMLElement>('.chat') || null, text: p?.textContent || '' };
+  const dt = s?.drag ? dashTarget() : null;
+  const ref = dt?.dataset.ref || '';
+  dragWas = ref ? { ref, spot: dashSpot(ref) } : null;
   clearInterval(poll);
-  if (s?.grow || s?.pill) poll = setInterval(() => nextFrame({ name: 'tutorial check', write: check }), 300);
+  if (s?.grow || s?.pill || s?.drag) poll = setInterval(() => nextFrame({ name: 'tutorial check', write: check }), 250);
   if (s) s.acted = false;
 }
 
 function draw() {
   if (!el) return;
-  const s = list[at - 1], last = at === total() - 1, n = `<div class="tu-n">Step ${at + 1} of ${total()}</div>`;
-  const dots = `<div class="tu-dots">${Array.from({ length: total() }, (_, i) => `<i${i <= at ? ' class="on"' : ''}></i>`).join('')}</div>`;
-  const x = `<button class="tu-x" data-tu-close aria-label="close the tutorial" title="Close the tutorial&#10;You can always open it from Settings.">✕</button>`;
-  let body = '', foot = '';
-  if (at === 0) {
-    body = first
-      ? `<h3>Do you want a quick tutorial?</h3><p>A few steps to try, about a minute.</p><p class="tu-dim">You can always open it from Settings.</p>`
-      : `<h3>A quick walk round Amethyst</h3><p>Try each thing as you go. It takes about a minute.</p>`;
-    foot = `<div></div><div class="tu-btns"><button data-tu-close title="${first ? 'Skip for now&#10;You can always start it later from Settings.' : 'Close&#10;You can always start it later from Settings.'}">${first ? 'skip' : 'close'}</button><button class="tu-go" data-tu-next>start</button></div>`;
-  } else if (last) {
-    body = `<h3>That's it</h3><p>You can start the tutorial again any time from Settings.</p>`;
-    foot = `${dots}<div class="tu-btns"><button data-tu-back>back</button><button class="tu-go" data-tu-done>done</button></div>`;
-  } else {
-    const more = s.also && capsOf(s.also).length ? `<span class="tu-or">or</span>${caps(capsOf(s.also))}` : '';
-    const need = s.need ? `<div class="tu-keys tu-need" hidden><span class="tu-or">Open a chat first:</span>${caps(capsOf(s.need))}</div>` : '';
-    body = `<h3>${esc(s.title)}</h3><p>${esc(lineOf(s))}</p><div class="tu-keys tu-do">${caps(keysOf(s))}${more}<span class="tu-tick" hidden>✓ done</span></div>${need}`;
-    foot = `${dots}<div class="tu-btns"><button class="tu-skip" data-tu-close title="Skip the tutorial&#10;Ends it here. You can always start it again from Settings." data-tip-keys="=esc:skip">skip tour</button><button data-tu-back>back</button><button class="tu-go" data-tu-next>next</button></div>`;
-  }
-  el.innerHTML = `${x}${at ? n : ''}${body}<div class="tu-f">${foot}</div>`;
-  el.dataset.step = String(at);
+  const s = list[at];
+  if (!s) return close();
+  const x = `<button class="tu-x" data-tu-close aria-label="close tip" title="Close this tip">✕</button>`;
+  const more = s.also && capsOf(s.also).length ? `<span class="tu-or">or</span>${caps(capsOf(s.also))}` : '';
+  const k = keysOf(s);
+  const need = s.need ? `<div class="tu-keys tu-need" hidden><span class="tu-or">Open a chat first:</span>${caps(capsOf(s.need))}</div>` : '';
+  const keys = k.length ? `<div class="tu-keys tu-do">${caps(k)}${more}<span class="tu-tick" hidden>✓ got it</span></div>` : `<div class="tu-keys tu-do"><span class="tu-or">Try it now</span><span class="tu-tick" hidden>✓ got it</span></div>`;
+  el.innerHTML =
+    `${x}<div class="tu-head"><span class="tu-ic">${s.ic}</span><div><div class="tu-n">Tip ${at + 1} of ${list.length}</div><h3>${esc(s.title)}</h3></div></div>` +
+    `<p>${esc(lineOf(s))}</p>${keys}${need}` +
+    `<div class="tu-f"><button class="tu-off" data-tu-off title="Turn off launch tips. You can turn them back on in Settings.">Don't show tips</button><div class="tu-btns"><button class="tu-go" data-tu-next>Next tip</button></div></div>`;
+  el.dataset.step = s.id;
   place();
-  const box = s?.pill ? pill()?.closest('.chat')?.querySelector<HTMLElement>('.ch-ta .cm-content') : null;
-  if (!menuOpen()) (box || el.querySelector<HTMLElement>('[data-tu-next], [data-tu-done]'))?.focus({ preventScroll: true });
+  const box = s.pill ? pill()?.closest('.chat')?.querySelector<HTMLElement>('.ch-ta .cm-content') : null;
+  if (box && !menuOpen()) box.focus({ preventScroll: true });
 }
 
 function place() {
   if (!el || !ring) return;
-  const s = list[at - 1], t = s?.at?.();
+  const s = list[at], t = s?.at?.();
   const need = el.querySelector<HTMLElement>('.tu-need'), done = !!el.querySelector('.tu-tick:not([hidden])');
   if (need) {
     need.hidden = !!t || done;
@@ -167,72 +191,73 @@ function place() {
 }
 
 function go(to: number) {
-  if (!el) return;
+  if (!el || !list.length) return;
   clearTimeout(ticked);
   clearInterval(poll);
-  at = Math.max(0, Math.min(to, total() - 1));
+  at = (to + list.length) % list.length;
   begin();
   draw();
 }
 
 function note() {
-  const s = list[at - 1];
+  const s = list[at];
   if (el && s?.flip && +s.flip() !== start) flipped = true;
 }
 
 function check() {
   note();
-  const s = list[at - 1];
+  const s = list[at];
   if (!el || !s || el.querySelector('.tu-tick:not([hidden])')) return;
   let ok = false;
-  if (s.pill) {
+  if (s.drag) {
+    ok = !!dragWas && dashSpot(dragWas.ref) !== dragWas.spot;
+  } else if (s.pill) {
     const p = pill();
     const c = p?.closest<HTMLElement>('.chat') || null;
     if (c !== model.el) model = { el: c, text: p?.textContent || '' };
     ok = !!p && p.textContent !== model.text;
   } else if (s.grow) ok = !!s.acted && chats().some((c) => !seen.has(c));
-  else if (s.flip) {
-    ok = flipped && +s.flip() === start;
-  } else if (s.mode) ok = mode() === s.mode && (s.acted || modeAt !== s.mode);
+  else if (s.flip) ok = flipped && +s.flip() === start;
+  else if (s.mode) ok = mode() === s.mode && (s.acted || modeAt !== s.mode);
   else ok = !!s.acted;
   if (!ok) return place();
+  markDone(s.id);
   el.querySelector('.tu-tick')?.removeAttribute('hidden');
   el.querySelectorAll('.tu-keys kbd').forEach((k) => k.classList.add('ok'));
-  const here = at, on = () => {
-    if (at !== here) return;
-    if (menuOpen()) return void (ticked = setTimeout(on, 300));
-    go(at + 1);
+  const here = at;
+  const finish = () => {
+    if (at !== here || !el) return;
+    if (menuOpen()) return void (ticked = setTimeout(finish, 300));
+    close();
   };
-  ticked = setTimeout(on, 900);
+  ticked = setTimeout(finish, 1100);
 }
 
-function end(quit: boolean) {
+function close() {
   clearTimeout(ticked);
   clearInterval(poll);
-  const w = was;
   el?.remove();
   ring?.remove();
   el = ring = null;
-  was = null;
-  store.set('tour:done', true);
-  if (!w) return;
-  if (bottomHidden() !== w.bottom) toggleBottomBar(w.bottom);
-  if (explorerOpen() !== w.explorer) toggleIndex(w.explorer);
-  if (mode() !== w.mode) setMode(w.mode);
-  if (quit) notify('Closed. You can always open the tutorial from Settings.', { ms: 5000 });
+  dragWas = null;
+}
+
+function turnOff() {
+  setPref('tips:on', false);
+  close();
+  notify('Launch tips turned off. You can turn them back on in Settings.', { ms: 5000 });
 }
 
 document.addEventListener('click', (e) => {
   if (!el) return;
   const t = e.target as HTMLElement;
   if (el.contains(t)) {
-    if (t.closest('[data-tu-close]')) return end(true);
-    if (t.closest('[data-tu-done]')) return end(false);
+    if (t.closest('[data-tu-close]')) return close();
+    if (t.closest('[data-tu-off]')) return turnOff();
     if (t.closest('[data-tu-next]')) return go(at + 1);
-    if (t.closest('[data-tu-back]')) return go(at - 1);
     return;
   }
-  const s = list[at - 1];
+  const s = list[at];
   if (s && s.at?.()?.contains(t)) s.acted = true;
   nextFrame({ name: 'tutorial check', write: check });
 });
@@ -244,10 +269,10 @@ addEventListener(
       if (popOpen()) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!listOpen()) return end(true);
-      return void (closeSub() || closeMenu());
+      if (!listOpen()) return close();
+      return void $('#colormenu').onkeydown?.(new KeyboardEvent('keydown', { key: 'Escape' }));
     }
-    const s = list[at - 1];
+    const s = list[at];
     if (s?.key && is(e, s.key)) s.acted = true;
     nextFrame({ name: 'tutorial check', write: check });
   },
@@ -255,8 +280,10 @@ addEventListener(
 );
 addEventListener('resize', () => el && nextFrame(TICK));
 new MutationObserver(() => nextFrame(TICK)).observe($('#switch'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(() => nextFrame(TICK)).observe($('#dash'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(() => {
   if (!el) return;
   note();
   nextFrame({ name: 'tutorial check', write: check });
 }).observe($('#app'), { attributes: true, attributeFilter: ['class'] });
+nextFrame(TICK);

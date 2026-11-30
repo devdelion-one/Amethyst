@@ -4774,27 +4774,26 @@ body.dbg-pop #dbg .dgrip { display: none; }
 #welcome .wl-pj.wl-un .wl-to { opacity: .6; }
 #welcome .wl-says-w { flex: none; height: 34px; margin: 0 36px; padding: 0; line-height: 34px; }
 #welcome .wl-wiz .wl-scroll { flex: 1 1 auto; }
-#tutorial { position: fixed; z-index: 48; left: 50%; top: 58%; translate: -50% -50%; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 22px 24px 16px; border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--float); }
+#tutorial { position: fixed; z-index: 48; right: 16px; bottom: 38px; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 54px); overflow-y: auto; padding: 14px 16px 12px; border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--float); }
+#tutorial .tu-head { display: flex; align-items: flex-start; gap: 10px; padding-right: 26px; margin-bottom: 6px; }
+#tutorial .tu-ic { width: 32px; height: 32px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent); display: grid; place-items: center; flex: none; }
+#tutorial .tu-ic .ic { width: 18px; height: 18px; }
 #tutorial .tu-n { color: var(--text-dim); font: var(--label-weight) var(--label-size) var(--label-font); letter-spacing: var(--label-track); text-transform: uppercase; }
-#tutorial h3 { margin: 6px 0 6px; padding-right: 24px; color: var(--text-strong); font: 600 22px/1.25 var(--font-display); }
-#tutorial p { margin: 0 0 10px; color: var(--text); font-size: var(--fs-md); line-height: 1.45; }
-#tutorial p.tu-dim { color: var(--text-dim); font-size: var(--fs-sm); }
-#tutorial .tu-keys { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 6px 0 14px; }
+#tutorial h3 { margin: 2px 0 0; color: var(--text-strong); font: 600 var(--fs-lg)/1.25 var(--font-display); }
+#tutorial p { margin: 0 0 8px; color: var(--text); font-size: var(--fs-sm); line-height: 1.45; }
+#tutorial .tu-keys { display: flex; align-items: center; gap: 6px; min-height: 30px; margin: 4px 0 10px; }
 #tutorial .tu-keys[hidden] { display: none; }
 #tutorial .tu-or { color: var(--text-dim); font-size: var(--fs-sm); }
-#tutorial kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 36px; padding: 0 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 0 -3px 0 color-mix(in srgb, #000 30%, transparent); color: var(--text-strong); font-weight: 600; font-size: var(--fs-xl); line-height: 1; transition: background var(--t-fast); }
+#tutorial kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, #000 30%, transparent); color: var(--text-strong); font-weight: 600; font-size: var(--fs-sm); line-height: 1; transition: background var(--t-fast); }
 #tutorial kbd.ok { background: color-mix(in srgb, var(--ok, #3fb37f) 45%, transparent); }
-#tutorial .tu-tick { color: var(--ok, #3fb37f); font-weight: 600; }
-#tutorial .tu-f { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: 8px; }
-#tutorial .tu-dots { display: flex; gap: 6px; }
-#tutorial .tu-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 18%, transparent); }
-#tutorial .tu-dots i.on { background: var(--accent); }
+#tutorial .tu-tick { color: var(--ok, #3fb37f); font-weight: 600; font-size: var(--fs-sm); margin-left: auto; }
+#tutorial .tu-f { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding-top: 8px; border-top: 1px solid var(--line); }
 #tutorial .tu-btns { display: flex; gap: var(--s2); }
-#tutorial .tu-skip { color: var(--text-dim); margin-right: var(--s2); }
-#tutorial button { min-height: 0; height: 30px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+#tutorial .tu-off { color: var(--text-dim); padding: 0 8px; }
+#tutorial button { min-height: 0; height: 26px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 #tutorial button:hover { background: var(--hover); color: var(--text-strong); }
 #tutorial .tu-go, #tutorial .tu-go:hover { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#tutorial .tu-x { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; padding: 0; }
+#tutorial .tu-x { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; padding: 0; }
 #tutorial button:focus-visible { outline: none; box-shadow: var(--focus); }
 #tutorial-ring { position: fixed; z-index: 47; border-radius: var(--r-sm); box-shadow: 0 0 0 2px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); pointer-events: none; }
 #tutorial-ring[hidden] { display: none; }
