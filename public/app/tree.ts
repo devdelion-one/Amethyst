@@ -106,6 +106,8 @@ function patchRows(want: Want[]) {
   if (had && had !== document.activeElement && had.isConnected && treeBox.contains(had)) had.focus({ preventScroll: true });
 }
 
+export const rowPaths = (): string[] => lines.filter((r) => r.key !== 'n').map((r) => r.key.slice(2));
+
 export function treeRow(key: string): HTMLElement | null {
   const got = drawn.get(key)?.el;
   if (got?.isConnected) return got;

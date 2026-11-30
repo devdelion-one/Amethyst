@@ -133,11 +133,10 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       }
       meta[key] = out;
     }
-    const i = meta.order.indexOf(from);
-    if (i >= 0) {
-      if (to && !to.includes('/')) meta.order[i] = to;
-      else meta.order.splice(i, 1);
-    }
+    meta.order = meta.order.flatMap((p: string) => {
+      if (p === from) return to !== null && parentOf(to) === parentOf(from) ? [to] : [];
+      return !p.startsWith(from + '/') ? [p] : to === null ? [] : [to + p.slice(from.length)];
+    });
     meta.pins = cleanPins(meta.pins).flatMap((p) => (p.kind !== 'file' || (p.path !== from && !p.path.startsWith(from + '/')) ? [p] : to === null ? [] : [{ ...p, path: to + p.path.slice(from.length) }]));
   }
 
@@ -526,7 +525,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
         delete meta.layout[to];
         delete bag[to]?.pin;
       }
-      if (!to.includes('/') && a.type === 'folder' && !meta.order.includes(to)) meta.order.splice(Math.min(a.order ?? Infinity, meta.order.length), 0, to);
+      if ((a.order != null || !to.includes('/')) && a.type === 'folder' && !meta.order.includes(to)) meta.order.splice(Math.min(a.order ?? Infinity, meta.order.length), 0, to);
       meta.archive = archiveList().filter((x) => x !== a);
       await saveMeta();
       return { path: to, back, left };

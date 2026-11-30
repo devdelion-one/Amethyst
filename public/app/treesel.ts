@@ -27,25 +27,27 @@ export function pick(path: string | null) {
   S.picked = path;
 }
 let anchor: string | null = null;
-export function mark(key: string | null, how: string): boolean {
+const isRoot = (key: string) => S.dirs.get(key)?.kind === 'root';
+export function mark(key: string | null, how: string, rows: string[] = []): boolean {
   if (how === 'clear' || how === 'one') {
     S.marked = new Set(how === 'one' ? [key!] : []);
     anchor = how === 'one' ? key : null;
     return true;
   }
-  if (!S.marked.size && S.picked) S.marked = new Set([S.picked]);
   if (how === 'toggle') {
+    if (isRoot(key!)) return false;
+    if (!S.marked.size && S.picked) S.marked = new Set([S.picked]);
+    for (const k of S.marked) if (isRoot(k)) S.marked.delete(k);
     if (S.marked.has(key!)) S.marked.delete(key!);
     else S.marked.add(key!);
     anchor = key;
     return true;
   }
-  const a = S.thoughts.get(anchor as string), t = S.thoughts.get(key!);
-  if (!a || !t || a.dir !== t.dir) return false;
-  const rows = (S.dirs.get(a.dir)?.thoughts ?? []).filter(matches).map((t) => t.path);
-  const i = rows.indexOf(anchor as string), j = rows.indexOf(key!);
-  if (i < 0 || j < 0) return false;
-  S.marked = new Set(rows.slice(Math.min(i, j), Math.max(i, j) + 1));
+  const j = rows.indexOf(key!);
+  if (j < 0) return false;
+  anchor = [anchor, S.picked].find((k) => k != null && rows.includes(k)) ?? key!;
+  const i = rows.indexOf(anchor);
+  S.marked = new Set(rows.slice(Math.min(i, j), Math.max(i, j) + 1).filter((k) => !isRoot(k)));
   return true;
 }
 const marked = (key: string) => S.marked.size > 1 && S.marked.has(key);
@@ -68,8 +70,8 @@ function fileRow(t: Note, depth: number, lit: string | null | undefined): string
 function folderRow(c: Folder, depth: number, top: boolean, filter = true): string {
   const tip = top && c.path ? ` title="${esc(`${c.path}
 Where this folder is on disk.`)}" data-tip-mono` : '';
-  const attrs = `data-drop="${esc(c.loc)}" ${c.kind !== 'root' && !c.path.includes('/') ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
-  return `<div class="ti ${ROW_CLS[c.kind]} ${S.ctx === c.loc ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'root' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${markBadge(styleMark(c))}</div>`;
+  const attrs = `data-drop="${esc(c.loc)}" ${c.kind !== 'root' && !top ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
+  return `<div class="ti ${ROW_CLS[c.kind]} ${S.ctx === c.loc && (!S.marked.size || S.marked.has(c.loc)) ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'root' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${markBadge(styleMark(c))}</div>`;
 }
 
 let kept = '';

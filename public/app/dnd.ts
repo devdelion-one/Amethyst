@@ -1,5 +1,5 @@
-import { copyIn, moveDir, moveItem, moveMany, newFolder, placeThought, reorderFolder } from './actions.ts';
-import { dragKeys } from './treesel.ts';
+import { copyIn, moveDir, moveItem, moveMany, newFolder, placeFolder, placeThought } from './actions.ts';
+import { dragKeys, isOpen } from './treesel.ts';
 import { web } from '../minds/minds.ts';
 import { levelKey, S, within } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
@@ -22,6 +22,14 @@ const thoughtSpot = (e: DragEvent, src: string | null) => {
   const r = th.getBoundingClientRect();
   return { el: th, path: th.dataset.th!, after: e.clientY > r.top + r.height / 2 };
 };
+
+const folderSpot = (e: DragEvent, src: string | null) => {
+  const el = src?.startsWith('dir:') && !several(src) && (e.target as HTMLElement).closest?.<HTMLElement>('#tree [data-fold]');
+  if (!el || within(el.dataset.dir!, src!.slice(4))) return null;
+  const r = el.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, after = y > 0.7;
+  return y < 0.3 || (after && !isOpen(el.dataset.dir!)) ? { el, path: el.dataset.dir!, after } : null;
+};
+const spotOf = (e: DragEvent, src: string | null) => thoughtSpot(e, src) || folderSpot(e, src);
 
 document.addEventListener('dragstart', (e) => {
   const el = (e.target as HTMLElement).closest?.('[data-drag]') as HTMLElement;
@@ -59,11 +67,6 @@ function intoItself(src: string, drop: string | undefined) {
   }
   return '';
 }
-const reorderZone = (e: DragEvent, t: HTMLElement, src: string) => {
-  if (!src.startsWith('dir:') || src.startsWith('dir:@') || several(src) || !t.closest('#tree') || !('fold' in t.dataset) || src.slice(4).includes('/')) return false;
-  const r = t.getBoundingClientRect();
-  return e.clientY < r.top + r.height * 0.45;
-};
 
 const overWeb = (e: DragEvent) => S.dragging?.startsWith('new:') && (e.target as HTMLElement).closest?.('.web');
 const notForRows = () => S.dragging?.startsWith('link:');
@@ -87,7 +90,7 @@ document.addEventListener('dragover', (e) => {
     web.dropAt(e);
     return;
   }
-  const spot = thoughtSpot(e, S.dragging);
+  const spot = spotOf(e, S.dragging);
   clearOver();
   if (spot) {
     e.preventDefault();
@@ -98,10 +101,9 @@ document.addEventListener('dragover', (e) => {
   if (!t || notForRows()) return;
   const inside = intoItself(S.dragging, t.dataset.drop);
   if (inside) return void tell(t, { title: `Can't put “${inside}” inside itself` });
-  const reorder = reorderZone(e, t, S.dragging);
-  if (!reorder && alreadyIn(S.dragging, t.dataset.drop)) return;
+  if (alreadyIn(S.dragging, t.dataset.drop)) return;
   e.preventDefault();
-  t.classList.add(reorder ? 'over-before' : 'over');
+  t.classList.add('over');
 });
 document.addEventListener('drop', async (e) => {
   const os = osRow(e);
@@ -118,14 +120,14 @@ document.addEventListener('drop', async (e) => {
     document.body.classList.remove('dragging');
     return createAt(kind, hit!.dir, hit!.at);
   }
-  const spot = thoughtSpot(e, S.dragging);
+  const spot = spotOf(e, S.dragging);
   if (spot) {
     e.preventDefault();
-    const src = S.dragging!.slice(5);
+    const src = S.dragging!, path = src.slice(src.indexOf(':') + 1);
     S.dragging = null;
     clearOver();
     document.body.classList.remove('dragging');
-    return placeThought(src, spot.path, spot.after);
+    return (src.startsWith('dir:') ? placeFolder : placeThought)(path, spot.path, spot.after);
   }
   const t = (e.target as HTMLElement).closest?.('[data-drop]') as HTMLElement;
   if (!S.dragging || !t || notForRows()) return;
@@ -139,6 +141,5 @@ document.addEventListener('drop', async (e) => {
   if (kind === 'new') return createAt(path, to);
   if (several(src)) return moveMany(draggedKeys(src), to);
   if (kind === 'file') return moveItem(path, to);
-  if (reorderZone(e, t, src)) return path !== to && reorderFolder(path, to);
   moveDir(path, to);
 });

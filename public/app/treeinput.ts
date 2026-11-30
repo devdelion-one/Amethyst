@@ -13,7 +13,7 @@ import { roving } from '../base/roving.ts';
 import { inMenu } from '../base/controls.ts';
 import { $, showErr } from '../base/util.ts';
 import { render } from './views.ts';
-import { renderTree, treeNear } from './tree.ts';
+import { renderTree, rowPaths, treeNear } from './tree.ts';
 import { refreshNewTabs } from './newtab.ts';
 
 const fromIndex = (el: HTMLElement) => !!el.closest('#tree');
@@ -35,7 +35,7 @@ document.addEventListener('click', (e) => {
   if ('movews' in d) return moveWsThoughts();
   const many = fromIndex(el) && (d.open != null || d.dir != null) && (e.ctrlKey || e.metaKey || e.shiftKey);
   if (many) {
-    if (e.shiftKey ? d.open != null && mark(d.open, 'range') : mark((d.open ?? d.dir)!, 'toggle')) renderTree();
+    if (mark((d.open ?? d.dir)!, e.shiftKey ? 'range' : 'toggle', rowPaths())) renderTree();
     return;
   }
   if (fromIndex(el) && ('open' in d || 'dir' in d)) mark((d.open ?? d.dir)!, 'one');

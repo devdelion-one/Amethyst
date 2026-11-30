@@ -242,12 +242,39 @@ export async function placeThought(path: string, next: string, after: boolean) {
   });
 }
 
+const askMove = (key: string, to: string) => ask({ title: `Move “${dirLabel(key)}”?`, text: `The ${NAME.folder} goes into ${dirLabel(to)}.`, confirm: true });
+export async function placeFolder(path: string, next: string, after: boolean) {
+  const c = S.dirs.get(path), n = S.dirs.get(next);
+  if (!c?.path || !n?.path || n.parent == null || within(next, path)) return;
+  const to = n.parent, from = path, moves = c.parent !== to, before = S.data!.order || [];
+  const was = S.dirs.get(to)!.kids.map((k) => k.path), list = was.filter((p) => p !== from);
+  list.splice(list.indexOf(next) + (after ? 1 : 0), 0, from);
+  if (!moves && list.every((p, i) => p === was[i])) return;
+  if (moves && !(await askMove(from, to))) return;
+  await touching([from], async () => {
+    const ops: Op[] = [];
+    try {
+      if (moves) {
+        path = await relocate(from, to);
+        ops.push({ op: 'move', from, to: path });
+      }
+      const rest = before.filter((p) => p !== from && parentOf(p) !== to).map((p) => (p.startsWith(from + '/') ? path + p.slice(from.length) : p));
+      const order = [...rest, ...list.map((p) => (p === from ? path : p))];
+      await api('PUT', '/api/order', { order });
+      ops.push({ op: 'order', before, after: order });
+    } finally {
+      step(moves ? `moved “${c.name}” → ${dirLabel(to)}` : `the order of the ${NAME.folder}s`, ops);
+    }
+    setSave(moves ? `moved → ${dirLabel(to)}` : 'order saved');
+  });
+}
+
 export async function moveDir(key: string, to: string) {
   const c = S.dirs.get(key);
   if (!c?.path) return;
   if (to === key || to === c.parent) return;
   if (within(to, key)) return refuse(document.body, { title: `Can't put “${c.name}” inside itself` });
-  if (await ask({ title: `Move “${dirLabel(key)}”?`, text: `The ${NAME.folder} goes into ${dirLabel(to)}.`, confirm: true })) moveItem(key, to);
+  if (await askMove(key, to)) moveItem(key, to);
 }
 
 export function selectDir(dir: string, fromIndex = false, zoom = false, stay = false, panel = dir) {
@@ -408,20 +435,3 @@ async function trashDir(path: string, forever = false) {
   page.reload();
 }
 
-export async function reorderFolder(path: string, before: string) {
-  const order = S.data!.order || [];
-  const rk = (c: Folder) => (order.includes(c.path) ? order.indexOf(c.path) : Infinity);
-  const names = [...S.dirs.values()]
-    .filter((c) => c.kind !== 'root' && !c.path.includes('/'))
-    .sort((a, b) => rk(a) - rk(b) || a.name.localeCompare(b.name))
-    .map((c) => c.path)
-    .filter((p) => p !== path);
-  names.splice(names.indexOf(before), 0, path);
-  try {
-    await api('PUT', '/api/order', { order: names });
-    step(`the order of the ${NAME.folder}s`, [{ op: 'order', before: order, after: names }]);
-  } catch (e) {
-    showErr(e);
-  }
-  page.reload();
-}
