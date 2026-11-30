@@ -2,7 +2,7 @@ import { every } from './life.ts';
 import { gem, workGem } from './kinds.ts';
 import { agentName, store } from './util.ts';
 import { crystalOf } from './codes.ts';
-import { ask } from './controls.ts';
+import { ask } from './dialog.ts';
 export { crystalOf };
 const STILL: Record<string, string> = { idle: gem('ai'), ended: gem('ai'), done: '✓' };
 const VERBS = ['Amethystying', 'Clauding', 'Deciphering', 'Pondering', 'Conjuring', 'Crystallizing', 'Faceting', 'Polishing', 'Brewing', 'Musing', 'Mulling', 'Scheming', 'Weaving', 'Distilling'];

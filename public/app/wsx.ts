@@ -1,4 +1,5 @@
-import { ask, barMenu, extColors } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, extColors } from '../base/controls.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { dirIcon, extMenu, fileIcon, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';

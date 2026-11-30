@@ -1,4 +1,4 @@
-import { ask } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { codeView } from '../base/textbox.ts';

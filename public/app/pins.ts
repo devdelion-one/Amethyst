@@ -1,6 +1,6 @@
 import { savePins, togglePin } from './actions.ts';
 import type { Agent } from '../base/stream.ts';
-import { sortable, sorting } from '../base/controls.ts';
+import { sortable, sorting } from '../base/sortable.ts';
 import { markOf, titleOf } from '../base/agentlook.ts';
 import { gem } from '../base/kinds.ts';
 import { atWs, gemOf, S, samePin, toEditor } from '../base/model.ts';

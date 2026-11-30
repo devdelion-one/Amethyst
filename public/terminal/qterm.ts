@@ -1,5 +1,7 @@
 import { is } from '../base/binds.ts';
-import { ask, dragWindow, fwHead, ICONS, RS, sizeBar, winX } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { dragWindow, fwHead, RS, sizeBar, winX } from '../base/winframe.ts';
+import { ICONS } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { S } from '../base/model.ts';
 import { page } from '../base/page.ts';
@@ -146,7 +148,7 @@ if (POP) {
   } else if (KINDS[0]) mountPop(KINDS[0], here());
 } else if (WIN === 1) {
   KINDS.forEach(makeWin);
-  import('../app/float.ts').then(({ frame, preset }) => {
+  import('../app/frame.ts').then(({ frame, preset }) => {
     for (const kind of KINDS) {
       const w = wins[kind];
       w.fr = frame(w.el, 'qtWin:' + kind, () => preset(4));

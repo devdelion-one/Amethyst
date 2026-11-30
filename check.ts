@@ -154,17 +154,20 @@ for (const loop of loops) problems.push(`public/ imports in a loop: ${loop}`);
 
 const OWNERS = {
   'levels.ts': ['wid', 'pid', 'wsEditor', 'switching', 'ws', 'projects'],
-  'model.ts': ['workspaces', 'wsNewSuggest', 'wsSuggest', 'data', 'roots', 'inbox', 'thoughts', 'dirs', 'cut', 'hidden'],
-  'actions.ts': ['pins', 'marks', 'side', 'sideView', 'ctx', 'solo'],
-  'controls.ts': ['collapsed', 'expanded', 'picked', 'marked'],
+  'load.ts': ['workspaces', 'wsNewSuggest', 'wsSuggest', 'data', 'roots', 'inbox', 'thoughts', 'dirs', 'cut', 'hidden'],
+  'actions.ts': ['pins', 'marks', 'ctx', 'solo'],
+  'side.ts': ['side', 'sideView'],
+  'treesel.ts': ['collapsed', 'expanded', 'picked', 'marked'],
   'editor.ts': ['open', 'boardWide'],
-  'float.ts': ['pages'],
+  'pagewin.ts': ['pages'],
   'modes.ts': ['settingsOpen'],
-  'views.ts': ['archive', 'query', 'hits'],
+  'archive.ts': ['archive'],
+  'views.ts': ['query', 'hits'],
   'dnd.ts': ['dragging'],
 };
 const ownerOf = new Map(Object.entries(OWNERS).flatMap(([f, keys]) => keys.map((k) => [k, f])));
 const modelAt = byName.get('model.ts');
+const loadAt = byName.get('load.ts');
 const model = srcOf.get(modelAt)!;
 const sAt = model.search(/^export const S\b[^=]*= \{/m);
 const fields = new Set([...model.slice(sAt, model.indexOf('\n};', sAt)).matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]));
@@ -182,7 +185,7 @@ const S_CHANGES = [
 for (const f of modules) {
   const src = srcOf.get(f)!;
   if (f !== modelAt && ![...src.matchAll(IMPORT_FROM)].some(([, list, spec]) => /\bS\b/.test(list || '') && resolve(f, spec) === modelAt)) continue;
-  const mine = (k: string) => ownerOf.get(k) === nameOf(f) || (f === modelAt && LOADS.includes(k));
+  const mine = (k: string) => ownerOf.get(k) === nameOf(f) || ((f === modelAt || f === loadAt) && LOADS.includes(k));
   src.split('\n').forEach((line, i) => {
     const code = line.replace(/(^|\s)\/\/.*$/, '');
     const seen = new Set<string>();
@@ -193,7 +196,7 @@ for (const f of modules) {
   });
 }
 
-const MOUNTS = ['actions', 'dnd', 'float', 'groups', 'header', 'keys', 'levels', 'main', 'modes', 'panel', 'setchat', 'setheads', 'setlist', 'setdock', 'setedit', 'setfiles', 'setgen', 'setkeys', 'setlook', 'setpages', 'settings', 'settop', 'setue', 'tabs', 'treemenu', 'views'].map((m) => `app/${m}.ts`);
+const MOUNTS = ['actions', 'dnd', 'float', 'frame', 'frames', 'groups', 'keys', 'landing', 'levels', 'main', 'modes', 'newfile', 'pagewin', 'panel', 'quick', 'railbtns', 'setchat', 'setheads', 'setlist', 'setdock', 'setedit', 'setfiles', 'setgen', 'setkeys', 'setlook', 'setpages', 'settings', 'settop', 'setue', 'setupd', 'side', 'tabs', 'tree', 'treeinput', 'treemenu', 'views', 'winlink'].map((m) => `app/${m}.ts`);
 const EXCEPTIONS: string[] = [];
 const folderOf = (f: string) => (f.includes('/') ? f.split('/')[0] : '');
 const rule = (from: string, to: string) => {
@@ -452,7 +455,7 @@ for (const f of modules.filter((m) => m !== 'base/util.ts' && !m.startsWith('sit
     if (/\blocalStorage\b/.test(l)) problems.push(`public/${f}:${i + 1} reads or writes localStorage itself: go through store in base/util.ts (pref for what the user sets)`);
   });
 }
-const SILENT_DEBT: Record<string, number> = { 'app/keys.ts': 1, 'app/palette.ts': 3, 'app/views.ts': 1, 'base/reviewmarks.ts': 1, 'chat/chat.ts': 1, 'chat/rewind.ts': 1, 'chat/wtchip.ts': 1, 'dash/dash.ts': 1, 'debug/column.ts': 1, 'debug/debug.ts': 1, 'debug/gutter.ts': 2, 'git/gitbranches.ts': 1, 'git/githead.ts': 1, 'report/report.ts': 1, 'ue/checks.ts': 4, 'ue/ue.ts': 1, 'usage/usage.ts': 1, 'welcome/welcome.ts': 1 };
+const SILENT_DEBT: Record<string, number> = { 'app/keys.ts': 1, 'app/palette.ts': 3, 'app/views.ts': 1, 'base/reviewmarks.ts': 1, 'chat/chat.ts': 1, 'chat/rewind.ts': 1, 'chat/wtchip.ts': 1, 'dash/dash.ts': 1, 'debug/column.ts': 1, 'debug/debug.ts': 1, 'debug/gutter.ts': 2, 'git/gitbranches.ts': 1, 'git/githead.ts': 1, 'report/report.ts': 1, 'ue/checks.ts': 1, 'ue/nav.ts': 3,'ue/uestate.ts': 1, 'usage/usage.ts': 1, 'welcome/welcome.ts': 1 };
 const pastQuote = (src: string, at: number): number => {
   const q = src[at];
   let i = at + 1;
@@ -572,9 +575,9 @@ for (const f of writers) {
 }
 for (const f of new Set([...Object.keys(RAW_WRITE_DEBT), ...Object.keys(RAW_WRITE_OK)])) if (!writers.includes(f)) problems.push(`RAW_WRITE_DEBT or RAW_WRITE_OK names ${f}, which is not there: take it out`);
 
-const INTERVAL_DEBT: Record<string, number> = { 'app/voice.ts': 1, 'base/controls.ts': 1, 'base/util.ts': 1, 'freeze-log/hitchview.ts': 1, 'report/card.ts': 1, 'welcome/tutorial.ts': 1 };
+const INTERVAL_DEBT: Record<string, number> = { 'chat/voice.ts': 1, 'base/controls.ts': 1, 'base/util.ts': 1, 'freeze-log/hitchview.ts': 1, 'report/card.ts': 1, 'welcome/tutorial.ts': 1 };
 const SIZE_DEBT: Record<string, number> = { 'app/edges.ts': 1, 'app/settings.ts': 2, 'base/chatfolders.ts': 1, 'report/notice.ts': 1 };
-const DRAG_DEBT: Record<string, number> = { 'app/slots.ts': 1, 'debug/column.ts': 2, 'debug/gutter.ts': 1, 'editor/board.ts': 1 };
+const DRAG_DEBT: Record<string, number> = { 'app/slots.ts': 1, 'debug/gutter.ts': 1, 'editor/board.ts': 1 };
 const ONE_WAY = [
   { table: 'INTERVAL_DEBT', debt: INTERVAL_DEBT, home: 'base/life.ts', line: /\bsetInterval\(/, what: 'repeats a timer with setInterval', fix: 'use every() in base/life.ts (it rests while the window is hidden)' },
   { table: 'SIZE_DEBT', debt: SIZE_DEBT, home: 'base/measure.ts', line: /\bnew ResizeObserver\b/, what: 'watches a size with a ResizeObserver of its own', fix: 'use onSize() in base/measure.ts (every job reads, then every job writes, so the page lays out once)' },

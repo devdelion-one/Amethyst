@@ -5,6 +5,7 @@ import { within } from '../../base/paths.ts';
 import { network } from '../../base/open.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/http.ts';
+import { logErr } from '../../base/util.ts';
 import { ago, byUser, chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';
 import { askOut, optionsLine, permissionLike, setOption } from './answer.ts';
 import { asksIn, heldQids, heldText } from './modes.ts';
@@ -42,6 +43,17 @@ type Result = { status: string; text: string; [k: string]: unknown };
 
 const MAX_TURN = 50;
 const TELL_AFTER = 1500;
+const MAX_SENT = 2000;
+
+const isGone = (e: unknown) => {
+  const st = (e as HttpError)?.status;
+  return st === 404 || st === 410;
+};
+const isEnded = (id: string, endedId?: string) => {
+  if (endedId && id === endedId) return true;
+  const a = live.get(id) as Live | undefined;
+  return !a || a.status === 'ended';
+};
 
 const sent = new Map<string, Sent>();
 const current = new Map<string, string>();
@@ -79,11 +91,46 @@ export function seeEvent(c: Chat, ev: any) {
       if (s && s.state === 'queued') Object.assign(s, { state: 'done', reason: 'unsent' }), changed(s);
     }
   } else if (t === 'end') {
+    current.delete(c.id);
+    turnSends.delete(c.id);
+    wantWt.delete(c.id);
+    const tmr = tells.get(c.id);
+    if (tmr) {
+      clearTimeout(tmr);
+      tells.delete(c.id);
+    }
     for (const s of sent.values()) if (s.worker === c.id && s.state !== 'done' && s.state !== 'ended') heldQids.delete(s.qid), Object.assign(s, { state: 'ended', reason: ev.why || 'ended' }), changed(s);
   } else return;
   poke();
   recheck();
+  if (t === 'end') pruneEnded(c.id);
 }
+
+export function pruneEnded(endedId?: string) {
+  for (const [qid, s] of sent) {
+    if (s.state !== 'done' && s.state !== 'ended') continue;
+    const workerGone = isEnded(s.worker, endedId);
+    if (!workerGone) continue;
+    if (s.by === 'cli' ? s.seen : isEnded(s.by, endedId)) sent.delete(qid);
+  }
+  if (sent.size > MAX_SENT) {
+    for (const [qid, s] of sent) {
+      if (sent.size <= MAX_SENT) break;
+      if (s.state === 'done' || s.state === 'ended') sent.delete(qid);
+    }
+  }
+  for (const k of reported.keys()) {
+    const sep = k.indexOf(':');
+    const by = k.slice(0, sep), worker = k.slice(sep + 1);
+    if (isEnded(worker, endedId) && (by === 'cli' || isEnded(by, endedId))) reported.delete(k);
+  }
+  for (const [chatId, by] of started) {
+    if (!isEnded(chatId, endedId)) continue;
+    if (by === 'cli' ? !live.get(chatId) : isEnded(by, endedId)) started.delete(chatId);
+  }
+}
+
+export const trackSizes = () => ({ sent: sent.size, reported: reported.size, started: started.size });
 
 
 const waitingFor = (by: string, worker: string) => [...waiters].some((w) => w.by === by && w.ids.includes(worker));
@@ -116,6 +163,7 @@ function tellNow(by: string) {
   if (!live.get(by) || live.get(by).status === 'ended') return;
   const due = [...sent.values()].filter((s) => s.by === by && s.tell && !s.seen && !waitingFor(by, s.worker) && (s.state === 'asks' ? s.askTold !== askNow(s.worker) : (s.state === 'done' || s.state === 'ended') && !s.told));
   if (!due.length) return;
+  const prev = due.map((s) => ({ s, told: s.told, askTold: s.askTold }));
   for (const s of due) {
     if (s.state === 'asks') s.askTold = askNow(s.worker);
     else s.told = true;
@@ -128,7 +176,14 @@ function tellNow(by: string) {
       for (const s of due) s.notice = r.qid;
       recheck();
     })
-    .catch(() => {});
+    .catch((e) => {
+      for (const p of prev) {
+        p.s.told = p.told;
+        if (p.askTold === undefined) delete p.s.askTold;
+        else p.s.askTold = p.askTold;
+      }
+      if (!isGone(e)) logErr(`track.tell(${by})`, e);
+    });
 }
 
 function drop(qid: string) {
@@ -145,7 +200,9 @@ function recheck() {
     if (!n.told.some(stale)) continue;
     drop(qid);
     if (!agents.chatFor(n.by, false)?.queue.some((m) => m.qid === qid)) continue;
-    route('POST /api/agent/unqueue')({ id: n.by, qid }, new URLSearchParams()).catch(() => {});
+    route('POST /api/agent/unqueue')({ id: n.by, qid }, new URLSearchParams()).catch((e) => {
+      if (!isGone(e)) logErr(`track.unqueue(${n.by})`, e);
+    });
     for (const t of n.told) {
       if (stale(t)) continue;
       if (t.ask != null) delete t.s.askTold;
@@ -307,7 +364,7 @@ async function deliver(o: Send, a: Live, prompt: string, images: Pics, worktree:
   const s = sent.get(r.qid);
   if (s) s.state = s.state === 'queued' ? st : s.state;
   else sent.set(r.qid, { qid: r.qid, by: o.by || 'cli', worker: a.id, at: Date.now(), tell: o.tell !== false, tool: o.tool || 'chat', state: st, seen: false, told: false });
-  if (o.now === true && r.queued) await route('POST /api/agent/now')({ id: a.id, qid: r.qid }, new URLSearchParams()).catch(() => {});
+  if (o.now === true && r.queued) await route('POST /api/agent/now')({ id: a.id, qid: r.qid }, new URLSearchParams()).catch((e) => logErr(`track.now(${a.id})`, e));
   const how = r.queued && current.get(a.id) !== r.qid ? `queued: ${code} is busy, it takes it when its turn ends` : `${code} works on it now`;
   return { qid: r.qid as string, queued: !!r.queued, held: false, how };
 }

@@ -1,4 +1,5 @@
-import { barMenu, dragWindow, rowIcons, sizeBar } from '../base/controls.ts';
+import { barMenu, rowIcons } from '../base/controls.ts';
+import { dragWindow, sizeBar } from '../base/winframe.ts';
 import { icon } from '../base/icon.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';

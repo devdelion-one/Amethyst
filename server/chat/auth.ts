@@ -8,7 +8,7 @@ import * as live from '../base/live.ts';
 import * as accts from '../base/accounts.ts';
 import * as spares from './spares.ts';
 import type { Account, Share } from '../base/accounts.ts';
-import { readJson, replaceSync } from '../base/util.ts';
+import { logErr, readJson, replaceSync } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { need, tail, text } from './keyed.ts';
@@ -89,7 +89,17 @@ function accountSetup(acc: Account) {
 }
 const FAKE_CC = process.env.MIND_CLAUDE_CODE;
 let claudeCode: { path: string | null; signedIn: boolean; accounts: Partial<Record<string, { signedIn: boolean; email: string; plan: string }>>; at: number } = { path: null, signedIn: false, accounts: {}, at: 0 }, ccReading: Promise<void> | null = null;
-const ccRun = (file: string, args: string[], env: NodeJS.ProcessEnv) => new Promise<string>((res) => execFile(FAKE_CC ? process.execPath : file, FAKE_CC ? [FAKE_CC, ...args] : args, { timeout: 15e3, windowsHide: true, env }, (_err, out) => res(String(out || ''))));
+const ccExec = (file: string, args: string[], env: NodeJS.ProcessEnv) =>
+  new Promise<{ out: string; err: Error | null; stderr: string }>((res) =>
+    execFile(FAKE_CC ? process.execPath : file, FAKE_CC ? [FAKE_CC, ...args] : args, { timeout: 15e3, windowsHide: true, env }, (err, out, stderr) =>
+      res({ out: String(out || ''), err: err || null, stderr: String(stderr || '') }),
+    ),
+  );
+const ccRun = async (file: string, args: string[], env: NodeJS.ProcessEnv) => {
+  const r = await ccExec(file, args, env);
+  if (r.err && !r.out.trim()) logErr(`auth.ccRun(${args.join(' ')})`, r.stderr.trim() || r.err);
+  return r.out;
+};
 function ccProgram(found: string[]) {
   const real = found.find((p) => !WIN || /\.exe$/i.test(p));
   if (real) return real;
@@ -114,9 +124,12 @@ function readClaudeCode() {
       await Promise.all(accountsOf().map(async (acc) => {
         tidy(acc);
         let s: any = {};
+        const r = await ccExec(file, ['auth', 'status'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) });
         try {
-          s = JSON.parse(await ccRun(file, ['auth', 'status'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) }));
-        } catch {}
+          s = JSON.parse(r.out);
+        } catch (e) {
+          logErr(`auth.status(${acc.id})`, r.err ? `${r.err.message}${r.stderr.trim() ? `: ${r.stderr.trim()}` : ''}` : e);
+        }
         accounts[acc.id] = { signedIn: s.loggedIn === true, email: String(s.email || ''), plan: String(s.subscriptionType || '') };
       }));
     }

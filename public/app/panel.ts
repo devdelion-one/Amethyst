@@ -1,5 +1,6 @@
 import { setCtx } from './actions.ts';
-import { floatBox, mark } from '../base/controls.ts';
+import { floatBox } from '../base/winframe.ts';
+import { mark } from './treesel.ts';
 import { closeEditor } from '../editor/editor.ts';
 import { S } from '../base/model.ts';
 import { $, store } from '../base/util.ts';

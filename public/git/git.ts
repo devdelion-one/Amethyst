@@ -1,5 +1,6 @@
 import { filesChanged } from '../app/actions.ts';
-import { ask, barMenu, hideMenu, ICONS, rowIcons } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, hideMenu, ICONS, rowIcons } from '../base/controls.ts';
 import { writerBody, writerModel, writerName, writerTip, writerUnder } from '../base/writer.ts';
 import { icon } from '../base/icon.ts';
 import { $, store } from '../base/util.ts';

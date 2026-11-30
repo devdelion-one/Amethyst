@@ -1,5 +1,6 @@
 import { IMG_TYPES, pastedImages, readB64 } from '../base/chips.ts';
-import { bands, barMenu, chip, copyPicture, ICONS, menuHead, popMenu, rowIcons, viewImage } from '../base/controls.ts';
+import { bands, barMenu, chip, ICONS, menuHead, popMenu, rowIcons } from '../base/controls.ts';
+import { copyPicture, viewImage } from '../base/images.ts';
 import { icon } from '../base/icon.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { api } from '../base/model.ts';

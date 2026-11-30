@@ -1,8 +1,9 @@
 import { filesChanged } from '../app/actions.ts';
-import { ask, bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { icon } from '../base/icon.ts';
-import * as groups from '../app/groups.ts';
+import * as groups from '../app/frames.ts';
 import * as tabs from '../app/tabs.ts';
 import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';

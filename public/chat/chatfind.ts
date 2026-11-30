@@ -1,5 +1,5 @@
 import { createFind } from '../base/find.ts';
-import type { chatBox } from '../base/textbox.ts';
+import type { chatBox } from './chatbox.ts';
 import type { recentRows } from './recent.ts';
 import type { stick } from './stick.ts';
 import { setFold } from './steps.ts';

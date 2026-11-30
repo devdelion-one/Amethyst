@@ -1,4 +1,4 @@
-import * as groups from '../app/groups.ts';
+import * as groups from '../app/frames.ts';
 import * as tabs from '../app/tabs.ts';
 import { popMenu } from '../base/controls.ts';
 import { showErr, agoShort, baseName } from '../base/util.ts';

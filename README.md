@@ -7,27 +7,41 @@
 [Join the Discord](https://discord.gg/yppAbHmMXG) for help, feedback and news.
 
 Amethyst is an ADE (Agentic Development Environment) for software engineers. Run your coding agents in
-parallel on your own accounts, give every task its own space, and switch projects in one click while every agent
-keeps working. Arrange the window around the work, from a wall of chats to chats beside your code, with orchestration
-and context passing between agents built in.
+parallel on your own accounts, watch your code right beside the chat, and switch projects in one click while every agent
+keeps working. Arrange the window around the work, with orchestration, phone remote control, and context passing between
+agents built in.
 
-![Amethyst](https://amethyst.run/shots/og.png)
+![Amethyst Orchestration](https://amethyst.run/shots/og.png)
 
 ## Why Amethyst
 
-Amethyst is built in Amethyst. A couple of days after it first ran, I moved my work on it inside it, and I've built it
-there ever since. I like working in lots of small chats: an idea, a fix, a question that comes up mid-task each gets
-its own chat right away, and I come back to it when I'm ready. The tools I used before could hold a few, but launching
-that many and keeping them in order was a fight. Amethyst is the tool I wanted for that.
+Amethyst is built in Amethyst. Almost from day one, I moved my work on it inside it, and I've built it there ever since.
+I work mostly in Orchestration, keeping all my agent chats organized in one place across projects while watching the code
+right beside them so it's always clear what's going on, with notifications and 1-hour cache reminders keeping work moving.
+Amethyst is the tool I wanted for that.
+
+## Screenshots
+
+| Orchestration | Editor |
+|---|---|
+| ![Orchestration](https://amethyst.run/shots/orchestration.webp) | ![Editor](https://amethyst.run/shots/editor.webp) |
+
+| Agent Setup | Usage and accounts |
+|---|---|
+| ![Agent Setup](https://amethyst.run/shots/agents-setup.webp) | ![Usage and accounts](https://amethyst.run/shots/usage.webp) |
+
+| Notifications | Settings |
+|---|---|
+| ![Notifications](https://amethyst.run/shots/notification.webp) | ![Settings](https://amethyst.run/shots/settings.webp) |
 
 ## Features
 
-### Chat management
+### Orchestration and chat management
 
-- **Agent decks.** Give each line of work its own set of live chats, and switch between sets as your focus moves. The
-  ones waiting for you are always listed first.
-- **The bench.** Put the chats that can wait on the bench. They keep running out of view, and you take them back one
-  at a time when you're ready.
+- **Orchestration view.** Keep one chat in focus with your code diffs beside it, a terminal underneath, and folders to
+  sort the rest. Chats waiting on your answer stay pinned at the top.
+- **Notifications and 1-hour cache reminders.** Get notified when an agent is ready or asks a question, and see live
+  1-hour prompt-cache countdowns and reminders so warm sessions don't go cold silently.
 - **Every chat kept.** Your chats stay listed after they leave the view and come back after a restart. Sessions you
   started in a terminal open here too.
 
@@ -36,36 +50,46 @@ that many and keeping them in order was a fight. Amethyst is the tool I wanted f
 Your projects sit in a dock at the bottom. One click switches, and the agents in the project you left keep working.
 When one window isn't enough, open a second one or a Quick Window, and each project remembers its own.
 
-### The window you want
+### Minimal, customizable UI
 
-Fill the window with chats, put them beside your code, or follow one chat with its subagents in tabs. Right-click
-anything you don't use to hide it for good, and pick from five themes, any accent colour and your own shortcuts. If
-something still gets in your way, ask for a switch on Discord or in the issues.
+Switch between **Orchestration**, **Editor** (code editor with agent chats in tabs beside your code), and **Terminals**.
+Make the app look and feel the way you want:
 
-### Orchestration
+- **Themes and colours:** 7 built-in themes (`ink dark`, `ink light`, `ash dark`, `ash light`, `slate dark`, `slate light`, and `paper`), any accent colour and strength, custom title bar colour, window brightness, square or rounded corners, and role-by-role syntax colours.
+- **Layout and icons:** show or hide almost any icon or UI piece for good, rearrange slot-based buttons in the side rail and top dashboard, move the rail to either side, and rebind any shortcut.
+
+### Phone remote control
+
+Pair your phone over Wi-Fi to see your workspace chats streaming live, send messages, stop a turn, and answer agent
+questions or permission asks away from your desk.
+
+### Agent orchestration and handoff
 
 Ask one chat to split a job, and it starts other chats, gives them work, waits for them and reads their answers. You
 can do the same from a terminal with the `amethyst` command, and agents outside Amethyst can join in through its MCP
-server.
+server. Switch a chat from one agent to another midway, and the conversation context goes with it.
 
-### Context passing
+### Multiple Claude accounts and live usage
 
-Switch a chat from one agent to another midway, and the conversation goes with it.
+Switch Claude accounts in one click, and see session, weekly, Codex, and Antigravity limits and reset times in one
+window.
 
-### Multiple Claude accounts
+### Security hardened
 
-Switch accounts in one click, and see every account's limits and reset times.
+External CLI and MCP callers go through explicit permission gates, file and debugger boundaries are strictly enforced,
+and project metadata lives outside your repositories so Amethyst leaves no `.amethyst/` folder in your repos.
 
 ### Unreal Engine C++ (beta)
 
 Turn it on in settings, and Amethyst builds your project with the engine it names, shows errors in your C++ as you
-type, and gives you a debugger your agents can drive. Testers needed: say what's missing on
-[Discord](https://discord.gg/yppAbHmMXG).
+type, gives you a debugger your agents can drive, and exposes Unreal Editor console, Python, screenshot, and asset tools
+over MCP. Testers needed: say what's missing on [Discord](https://discord.gg/yppAbHmMXG).
 
 ### Also in it
 
-A code editor with splits and tab groups, real terminals, git, rewind with file checkpoints, edit review, a worktree
-per chat, a browser tab, a scratch pad on `alt s`, a quick terminal, an inbox, clips, don't forget, and a freeze log.
+A code editor with splits and tab groups, local live voice typing (English and Polish), real terminals, git and GitHub
+PRs/issues, rewind with file checkpoints, edit review, a worktree per chat, a browser tab, a scratch pad on `alt s`, a
+quick terminal, an inbox, clips, don't forget, and a freeze log.
 
 ## Supported agents
 

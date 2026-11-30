@@ -38,8 +38,8 @@ Add your project folder to a workspace, then click projects in the dock (or pres
 
 ## 5. Run several tasks in parallel
 
-- **Agent decks (`Alt+A`):** arrange live chats in sets. Chats waiting for your answer are listed first; press `Alt+N` to jump straight to the next chat that needs you.
-- **The bench (`Alt+B`):** move chats that can wait out of view while they keep running, and bring them back when you are ready.
+- **Orchestration (`Alt+Q`):** keep one chat in focus with your files beside it, a terminal underneath, and your full chat list sorted by state. Chats waiting for your answer are pinned first; press `Alt+N` to jump straight to the next chat that needs you.
+- **Editor tabs (`Alt+E`):** open agent chats in tabs right beside your code files, with saved layouts.
 - **Worktrees:** toggle the worktree button in a new chat's box before sending its first message so it works on its own branch in an isolated folder. See [Worktrees and context handoff](worktrees-and-handoff.md).
 - **Review and Rewind:** inspect every file a chat changed in the Edits strip or Review window, and rewind both the chat and files if an approach does not pan out. See [Reviewing edits and rewind](review-and-rewind.md).
 

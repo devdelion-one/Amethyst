@@ -4,6 +4,7 @@ import type { AgentInfo, FileDiff, Tab, TabGroup } from './types.ts';
 type Opened = Promise<unknown> | undefined;
 export interface Page {
   render: () => void;
+  sideNow: () => void;
   reload: (paths?: string[] | Set<string>) => Promise<unknown>;
   layout: () => void;
   moved: (from: string, to: string, tell?: boolean) => void;
@@ -49,8 +50,10 @@ export interface Page {
   switchLevel: (pid: string, over?: Element) => Promise<void>;
   switchWorkspace: (wid: string, over?: Element) => Promise<void>;
   showWsEditor: (on: boolean) => Promise<void>;
-  addProject: (body: { name: string; path: string }) => Promise<void>;
+  addProject: (body: { id?: string; name: string; path: string }) => Promise<void>;
   showGit: () => void;
+  showSide: (view: string, show: boolean) => void;
+  sideOver: () => boolean;
   gitRepo: () => string;
   gitRefresh: () => void;
   openPr: (n: number) => void;

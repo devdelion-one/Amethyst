@@ -6,7 +6,7 @@ import { setSave } from '../base/util.ts';
 import { AGENTS as ALL } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { PROG } from '../terminal/qterm.ts';
-import { modelKeys, optFor, seenModels, setModelKey } from './composer.ts';
+import { modelKeys, optFor, seenModels, setModelKey } from '../chat/pickers.ts';
 import { ESC_KEY, FIXED_KEYS, fixedKeys, keyButton, keyChanged, resetKey } from './keys.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';

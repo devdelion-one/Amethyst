@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { handoff, lastSpoke } from './handoff.ts';
 import { AGENT_FILES } from '../../public/base/text.ts';
-import { stamp } from '../base/util.ts';
+import { logErr, stamp } from '../base/util.ts';
 import { HttpError, raw } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
 import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
@@ -86,12 +86,16 @@ function handoffOf(c: Chat, to: string, o: { from?: string; since?: number; befo
   const events = o.before ? c.events.filter((e) => (e.at || 0) < o.before!) : c.events;
   const n = events.filter((e) => e.type === 'switch').length;
   const at = handoffFile(c, `${c.id}-${n}.md`);
-  const made = handoff(events, { from, to, since: o.all ? 0 : since, cwd: c.cwd, wt: c.wt && !c.wt.gone ? c.wt : null, files: Object.keys(c.review?.files || {}), rules: rulesFor(c, from, to), saved: o.all ? null : at, imageAt: (rel) => imageFile(k.home(c), rel), budget: o.all ? Infinity : undefined, names: k.names() });
+  const opts = { from, to, since: o.all ? 0 : since, cwd: c.cwd, wt: c.wt && !c.wt.gone ? c.wt : null, files: Object.keys(c.review?.files || {}), rules: rulesFor(c, from, to), saved: o.all ? null : at, imageAt: (rel: string) => imageFile(k.home(c), rel), budget: o.all ? Infinity : undefined, names: k.names() };
+  let made = handoff(events, opts);
   if (o.write) {
     try {
       fs.mkdirSync(path.dirname(at), { recursive: true });
       fs.writeFileSync(at, made.full + '\n');
-    } catch {}
+    } catch (e) {
+      logErr('images.handoff', e);
+      made = handoff(events, { ...opts, saved: null });
+    }
   }
   return { ...made, from, since, k: n };
 }
@@ -102,7 +106,8 @@ function saveWhole(c: Chat) {
     fs.mkdirSync(path.dirname(at), { recursive: true });
     fs.writeFileSync(at, handoffOf(c, c.agent, { all: true }).full + '\n');
     return { file: file.split(path.sep).join('/'), at };
-  } catch {
+  } catch (e) {
+    logErr('images.saveWhole', e);
     return null;
   }
 }

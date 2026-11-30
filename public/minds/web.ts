@@ -1,6 +1,6 @@
 import { DEFAULT, NAME } from '../base/kinds.ts';
 import { col, mix, theme } from '../base/theme.ts';
-import { folderOf } from '../base/shapes.ts';
+import { folderOf } from './shapes.ts';
 import { CHIP_H, CHIP_K, CHIP_PAD, FAR, FONT, STACK, TAU, ZMIN, chipLabel, clamp, orbit, painter, reach } from './paint.ts';
 import type { Cb, GNode, Park, Placed, Pt, Snap, Spot, St, Theme, View } from './paint.ts';
 import type { Folder, Note } from '../base/types.ts';

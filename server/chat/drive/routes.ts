@@ -1,6 +1,7 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/http.ts';
+import { logErr } from '../../base/util.ts';
 import { ago, alias, argsOf, askerOf, byUser, callerOf, knownCaller, cfg, chatById, chatOf, codeOf, dropAliases, find, inScope, listOf, mayAnswer, nameFor, quote, route, scopeOf, setCfg, shellFor } from './caller.ts';
 import { answerAsk, answerOf, askOut, optionsOf, setOption } from './answer.ts';
 import { heldText } from './modes.ts';
@@ -65,7 +66,7 @@ const ROUTES: Routes = {
     const r = await startChat({ who, agent: String(body.agent || 'claude'), root: s.root, pid: s.pid, R, am: n, q, by: by || null, worktree: body.worktree === true, model: body.model, mode: body.mode });
     const notes = r.notes;
     const place = spotOf(body.set) || (follow ? { orch: true } : null);
-    if (place || n !== (who?.am || am)) await route('PUT /api/agent/owner')({ id: r.id, to: n, place, go: follow }, q, s.root, s.pid, R, who?.am || am).catch(() => {});
+    if (place || n !== (who?.am || am)) await route('PUT /api/agent/owner')({ id: r.id, to: n, place, go: follow }, q, s.root, s.pid, R, who?.am || am).catch((e) => logErr('drive.owner', e));
     const code = codeOf(r.id);
     if (body.report === true) markReport(live.get(r.id) as Live, true);
     const head = `started ${code} (${r.name})${n !== (who?.am || am) ? ` in Amethyst ${n}` : ''}`;

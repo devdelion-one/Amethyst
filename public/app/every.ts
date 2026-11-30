@@ -1,4 +1,4 @@
-import { retip } from '../base/controls.ts';
+import { retip } from '../base/tips.ts';
 import { tell } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { projectOf, S } from '../base/model.ts';

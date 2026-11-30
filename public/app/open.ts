@@ -1,7 +1,7 @@
 import { edShown, pageUrl } from '../base/model.ts';
 import { outside } from '../base/follow.ts';
 import { floatOpen } from './float.ts';
-import { openInWindow } from './groups.ts';
+import { openInWindow } from './popout.ts';
 import { goLineIn, openInTab } from './tabs.ts';
 
 export type Where = 'here' | 'tab' | 'quick' | 'window' | 'group' | 'browser';

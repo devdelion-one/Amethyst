@@ -1,4 +1,4 @@
-import { ask } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
 import { cleanExt, EXT_DEFAULTS, extColors, setExtColors } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';

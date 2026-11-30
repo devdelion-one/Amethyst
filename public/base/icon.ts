@@ -54,4 +54,13 @@ const ICON: Record<string, string> = {
   subWin: '<path d="M7 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9M9.5 2.5h4v4M13.5 2.5L7.5 8.5"/>',
   subs: '<circle cx="4" cy="3.5" r="1.6"/><circle cx="12" cy="8" r="1.6"/><circle cx="12" cy="12.8" r="1.6"/><path d="M4 5.1v5.4c0 1.4.9 2.3 2.3 2.3h4.1M4 6.5c0 1 .6 1.5 1.6 1.5h4.8"/>',
 };
+const solo = (d: string) => `<svg viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
+const LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+export const GLYPH = {
+  play: solo('<path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/>'),
+  stop: solo('<rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/>'),
+  again: solo(`<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" ${LINE} stroke-width="1.4"/>`),
+  more: solo('<circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/>'),
+};
+export const glyphExt = (width: number) => solo(`<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5l-6 6" ${LINE} stroke-width="${width}"/>`);
 export const icon = (k: string, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[k] || ICON.option}</svg>`;

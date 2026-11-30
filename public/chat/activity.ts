@@ -1,5 +1,6 @@
 import { icon } from '../base/icon.ts';
-import { floatWin, ICONS, raiseWin } from '../base/controls.ts';
+import { floatWin, raiseWin } from '../base/winframe.ts';
+import { ICONS } from '../base/controls.ts';
 import { clearedOf, onCleared, setCleared } from '../base/agentlook.ts';
 import { gem } from '../base/kinds.ts';
 import { every } from '../base/life.ts';
@@ -102,7 +103,7 @@ The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mo
 
 type Shell = { el: HTMLElement; v: ReturnType<typeof view>; fr: any };
 const shells = new Map<string, Shell>();
-let float: typeof import('../app/float.ts') | null = null;
+let float: typeof import('../app/frame.ts') | null = null;
 function shell(chat: string) {
   const { el, body } = floatWin({ cls: 'actwin', label: 'Agent Activity', name: `${icon('subs')}<span class="nm">Agent Activity</span><span class="act-of dim"></span>`, close: { attr: 'data-act-close', tip: 'Close&#10;Closes this window. The chat goes on.' }, onClose: () => close(chat) });
   const v = view(chat);
@@ -146,7 +147,7 @@ function beActivity(chat: string, sub: string | null) {
 }
 if (SOLO.startsWith('activity-')) beActivity(SOLO.slice('activity-'.length), new URLSearchParams(location.search).get('sub'));
 else if (!OWN) {
-  import('../app/float.ts').then((f) => {
+  import('../app/frame.ts').then((f) => {
     float = f;
     shells.forEach((s) => (s.fr = f.frame(s.el, 'actWin', () => f.preset(4)), s.fr.fit()));
   });

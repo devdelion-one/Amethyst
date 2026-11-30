@@ -1,4 +1,5 @@
-import { ask, ICONS, MARK_NOS, markName } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { ICONS, MARK_NOS, markName } from '../base/controls.ts';
 import { setToolsNow } from '../base/drive.ts';
 import type { Tools } from '../base/drive.ts';
 import { repairLine, setShare } from '../base/accounts.ts';

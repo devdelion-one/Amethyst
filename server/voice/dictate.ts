@@ -5,6 +5,7 @@ import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
+import { logErr } from '../base/util.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { ENGINE, langOf, modelOf, onRemove } from './voice.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -194,7 +195,7 @@ function tidy(s: Session, x: Sentence) {
     .then((t: string) => {
       if (t) x.text = t;
     })
-    .catch(() => {})
+    .catch((e) => logErr('voice.transcribe', e))
     .finally(() => {
       x.tidy = true;
       bump(s);

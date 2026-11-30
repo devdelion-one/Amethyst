@@ -6,7 +6,7 @@ import type { Project, Routes } from '../../public/base/types.ts';
 import type { Live } from './live.ts';
 import { HttpError, HEX, ID, newId } from './http.ts';
 import { DOT, pathKey, samePath, within } from './paths.ts';
-import { exists, isDir } from './util.ts';
+import { exists, isDir, logErr } from './util.ts';
 import { dataDir } from './datadir.ts';
 import { openRoot } from './routes.ts';
 import { cleanName } from './meta.ts';
@@ -49,7 +49,7 @@ export function rootAt(dir: string): Root {
     } catch {}
     const R = Object.assign(openRoot(nodeDisk(dir), saved, archiveStore(dir), nodeDisk(data)), { ROOT: dir });
     if (R.broken) console.error(`${path.join(data, 'meta.json')} doesn't parse (${R.broken}): it is not saved until it is fixed`);
-    setTimeout(() => R.pruneGone().catch(() => {}), 5000).unref();
+    setTimeout(() => R.pruneGone().catch((e) => logErr('workspaces.pruneGone', e)), 5000).unref();
     roots.set(key, R);
   }
   return roots.get(key)!;
@@ -223,6 +223,40 @@ export function resolveWorkspace(a: ResolveWsArgs): Ws {
   throw new HttpError(400, 'a project goes in a workspace: open or make one in Amethyst first');
 }
 
+export async function checkWorkspace(dir: unknown) {
+  const p = folderArg(dir);
+  const twin = wsList().find((w) => samePath(w.path, p));
+  if (twin) throw new HttpError(409, `that folder already is the workspace “${twin.name}”`);
+  if (within(WS_DIR, p) || within(p, WS_DIR)) throw new HttpError(400, `that folder is Amethyst's own (${WS_DIR}): pick another`);
+  const own = HOME_ROOT.meta.projects.find((x: Project) => samePath(x.path, p));
+  if (own) throw new HttpError(409, `that folder is the project “${own.name}”`);
+  for (const w of wsList()) {
+    if (!(await isDir(w.path))) continue;
+    const pj = wsRoot(w).meta.projects.find((x: Project) => samePath(x.path, p));
+    if (pj) throw new HttpError(409, `that folder is the project “${pj.name}”`);
+  }
+  if ((await exists(p)) && !(await isDir(p))) throw new HttpError(400, 'that is a file, not a folder');
+  return p;
+}
+
+export async function makeWorkspace(name: unknown, dir: unknown) {
+  const p = await checkWorkspace(dir);
+  await makeFolder(p);
+  const w: WsEntry = { id: newId(), name: cleanName(name) || path.basename(p) || 'Workspace', path: p, color: null };
+  const R = wsRoot(w);
+  if (!R.meta.projects.length) {
+    for (const d of await fsp.readdir(p, { withFileTypes: true }).catch(() => [])) {
+      const sub = path.join(p, d.name);
+      if (d.isDirectory() && !d.name.startsWith('.') && !wsList().some((x) => samePath(x.path, sub)) && (await isDir(dataDir(sub)))) R.meta.projects.push({ id: newId(), name: d.name, path: sub, desc: '', color: null });
+    }
+    R.meta.projects = cleanProjects(R.meta.projects);
+    if (R.meta.projects.length) await R.saveMeta();
+  }
+  HOME_ROOT.meta.workspaces.push(w);
+  await HOME_ROOT.saveMeta();
+  return w;
+}
+
 export const ROUTES: Routes = {
   'GET /api/workspaces': async () => {
     const last = [...wsList()].reverse().find((w) => w.id !== HOME);
@@ -247,33 +281,7 @@ export const ROUTES: Routes = {
     return { ok: true };
   },
 
-  'POST /api/workspace': async ({ name, path: dir }) => {
-    const p = folderArg(dir);
-    const twin = wsList().find((w) => samePath(w.path, p));
-    if (twin) throw new HttpError(409, `that folder already is the workspace “${twin.name}”`);
-    if (within(WS_DIR, p) || within(p, WS_DIR)) throw new HttpError(400, `that folder is Amethyst's own (${WS_DIR}): pick another`);
-    const own = HOME_ROOT.meta.projects.find((x: Project) => samePath(x.path, p));
-    if (own) throw new HttpError(409, `that folder is the project “${own.name}”`);
-    for (const w of wsList()) {
-      if (!(await isDir(w.path))) continue;
-      const pj = wsRoot(w).meta.projects.find((x: Project) => samePath(x.path, p));
-      if (pj) throw new HttpError(409, `that folder is the project “${pj.name}”`);
-    }
-    await makeFolder(p);
-    const w: WsEntry = { id: newId(), name: cleanName(name) || path.basename(p) || 'Workspace', path: p, color: null };
-    const R = wsRoot(w);
-    if (!R.meta.projects.length) {
-      for (const d of await fsp.readdir(p, { withFileTypes: true }).catch(() => [])) {
-        const sub = path.join(p, d.name);
-        if (d.isDirectory() && !d.name.startsWith('.') && !wsList().some((x) => samePath(x.path, sub)) && (await isDir(dataDir(sub)))) R.meta.projects.push({ id: newId(), name: d.name, path: sub, desc: '', color: null });
-      }
-      R.meta.projects = cleanProjects(R.meta.projects);
-      if (R.meta.projects.length) await R.saveMeta();
-    }
-    HOME_ROOT.meta.workspaces.push(w);
-    await HOME_ROOT.saveMeta();
-    return w;
-  },
+  'POST /api/workspace': async ({ name, path: dir }) => makeWorkspace(name, dir),
 
   'GET /api/where': async (_, q) => {
     const name = String(q!.get('project') || '').trim(), raw = String(q!.get('path') || '').trim();
@@ -335,6 +343,23 @@ export const WS_ROUTES: Routes = {
     if (folder) await fsp.mkdir(to);
     else await fsp.writeFile(touch(to), String(content).slice(0, 1e6), { flag: 'wx' });
     return { path: to, rel: path.relative(W.path, to) };
+  },
+
+  'GET /api/wsnote': async (_, __, W: Ws) => {
+    const p = path.join(W.path, 'workspace.md');
+    const text = await fsp.readFile(p, 'utf8').catch((e) => {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw e;
+    });
+    return { path: p, text };
+  },
+
+  'POST /api/wsnote': async (_, __, W: Ws) => {
+    const p = path.join(W.path, 'workspace.md');
+    await fsp.writeFile(touch(p), `# ${W.name}\n\n`, { flag: 'wx' }).catch((e) => {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    });
+    return { path: p };
   },
 
   'PUT /api/projects': async ({ projects }, _, W: Ws) => {

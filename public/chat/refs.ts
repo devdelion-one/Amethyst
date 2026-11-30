@@ -1,4 +1,6 @@
-import { bands, copyPicture, dragKeys, fileManager, ICONS, menuHead, miRow, popMenu, viewImage } from '../base/controls.ts';
+import { bands, fileManager, ICONS, menuHead, miRow, popMenu } from '../base/controls.ts';
+import { copyPicture, viewImage } from '../base/images.ts';
+import { dragKeys } from '../app/treesel.ts';
 import { gem } from '../base/kinds.ts';
 import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';

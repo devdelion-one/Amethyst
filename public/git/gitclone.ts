@@ -1,5 +1,6 @@
 import { api, S } from '../base/model.ts';
-import { ask, popMenu } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { popMenu } from '../base/controls.ts';
 import { quietly, setSave, showErr, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';

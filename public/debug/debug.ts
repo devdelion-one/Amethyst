@@ -1,5 +1,5 @@
 import { bound, is, show } from '../base/binds.ts';
-import { ask } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
 import { addBarPart, addCodePart } from '../base/codeparts.ts';
 import { api, atWs, S } from '../base/model.ts';
 import { notify, tell } from '../base/notify.ts';

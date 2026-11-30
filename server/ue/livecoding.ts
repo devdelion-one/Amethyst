@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
+import { isEnoent, logErr } from '../base/util.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import * as link from './link.ts';
 import * as lcGuard from './guard.ts';
@@ -50,7 +51,7 @@ async function liveCoding(root: string | null, body: any = {}) {
   let off = await fs.promises.stat(file).then((s) => s.size, () => 0);
   const run = newRun(k, 'livecoding', editorTarget(f)?.name || f.name, '');
   onLine(k, run, `Live Coding ${f.name} in the open Unreal Editor`);
-  let timer: ReturnType<typeof setTimeout> | null = null, prev: editor.Row | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null, prev: editor.Row | null = null, lastPollErr = '';
   const stopAt = Date.now() + 10 * 60e3;
   const end = async (state: string, why = '') => {
     if (timer) clearTimeout(timer);
@@ -100,7 +101,16 @@ async function liveCoding(root: string | null, body: any = {}) {
           return stopWith(hit);
         }
       }
-    } catch {}
+      lastPollErr = '';
+    } catch (e) {
+      if (!isEnoent(e)) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg !== lastPollErr) {
+          lastPollErr = msg;
+          logErr('ue.livecoding.poll', e);
+        }
+      }
+    }
     if (Date.now() > stopAt) return end('failed', 'No answer from Live Coding in 10 minutes.');
     timer = setTimeout(poll, 250);
   };

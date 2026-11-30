@@ -1,17 +1,18 @@
-import { ask, dragKeys, mark } from '../base/controls.ts';
-import { decks } from '../decks/decks.ts';
-import { api, atLaunch, atWs, countOf, dirLabel, inboxLoc, isPinned, mode, projectOf, S, samePin, setLayout, soloOf, toEditor, within } from '../base/model.ts';
+import { ask } from '../base/dialog.ts';
+import { dragKeys, mark } from './treesel.ts';
+import { api, countOf, dirLabel, inboxLoc, isPinned, mode, S, samePin, soloOf, toEditor, within } from '../base/model.ts';
+import { setLayout } from './load.ts';
 import { web } from '../minds/minds.ts';
 import { page } from '../base/page.ts';
-import { isOff, onPref, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
+import { setPref, wasSet } from '../base/prefs.ts';
 import { record, undoer } from '../base/undo.ts';
-import { $, parentOf, quietly, setSave, showErr, store, baseName } from '../base/util.ts';
+import { $, parentOf, quietly, setSave, showErr, baseName } from '../base/util.ts';
 import { NAME } from '../base/kinds.ts';
 import { refuse } from '../base/notify.ts';
-import type { Folder, Pin, Project } from '../base/types.ts';
+import type { Folder, Pin } from '../base/types.ts';
 import { followFocus } from '../focus/focus.ts';
 
-type Op = { op: string; at?: string; path?: string; from?: string; to?: string; id?: string; before?: any; after?: any };
+type Op = { op: string; at?: string; path?: string; from?: string; to?: string; id?: string; before?: any; after?: any; fromProject?: string; toProject?: string };
 type Clip = { mode: string; project: string; paths: string[]; os: string };
 
 async function relocate(path: string, toDir: string): Promise<string> {
@@ -80,6 +81,15 @@ async function runOp(op: Op, back: boolean) {
   else if (op.op === 'ranks') await api('PUT', '/api/ranks', { paths: back ? op.before : op.after });
   else if (op.op === 'order') await api('PUT', '/api/order', { order: back ? op.before : op.after });
   else if (op.op === 'text') await putText(at, back ? op.after : op.before, back ? op.before : op.after);
+  else if (op.op === 'xmove') {
+    if (back) {
+      const { paths: made } = await api('POST', '/api/paste', { items: [{ project: op.toProject, path: op.at ?? op.to }], project: op.fromProject, dir: parentOf(op.from!), cut: true }, '');
+      if (made?.[0]) op.from = made[0];
+    } else {
+      const { paths: made } = await api('POST', '/api/paste', { items: [{ project: op.fromProject, path: op.from }], project: op.toProject, dir: parentOf(op.to!), cut: true }, '');
+      if (made?.[0]) op.at = made[0];
+    }
+  }
 }
 export async function runOps(d: { ops: Op[] }, back: boolean) {
   const paths = new Set<string>();
@@ -169,15 +179,21 @@ export async function pasteItems(to: string) {
   }
   if (!clip) return;
   const { mode, project, paths } = clip;
+  const label = paths.length > 1 ? `${paths.length} items` : `“${baseName(paths[0])}”`;
   if (mode === 'cut' && project === S.pid) {
     clip = null;
     return paths.length > 1 ? moveMany(paths, to) : moveItem(paths[0], to);
   }
-  const ok = await pasteInto(to, { items: paths.map((path) => ({ project, path })) }, paths.length > 1 ? `${paths.length} items` : `“${baseName(paths[0])}”`);
-  if (ok && mode === 'cut') {
+  if (mode === 'cut') {
     clip = null;
-    for (const path of paths) await api('POST', '/api/archive', { path }, project).catch(showErr);
+    return touching([], async () => {
+      const made: string[] = (await api('POST', '/api/paste', { items: paths.map((path) => ({ project, path })), project: S.pid, dir: to, cut: true }, '')).paths;
+      step(`pasted ${label} → ${dirLabel(to)}`, made.map((path, i) => ({ op: 'xmove', from: paths[i], to: path, fromProject: project, toProject: S.pid })));
+      setSave(`pasted ${label} → ${dirLabel(to)}`);
+      return made;
+    });
   }
+  await pasteInto(to, { items: paths.map((path) => ({ project, path })) }, label);
 }
 
 export async function moveMany(keys: string[], to: string) {
@@ -252,55 +268,6 @@ export const selectInbox = (fromIndex = false, zoom = false, stay = false) => se
 export const setCtx = (loc: string) => (S.ctx = loc);
 export const setSolo = (loc: string | null) => (S.solo = loc);
 
-const SIDE_AT = 'side:at', SIDE_KEEP = 400;
-let sideAt = '';
-function keepSide() {
-  store.set('side', S.side);
-  store.set('sideView', S.sideView);
-  if (!sideAt || pref('side:follow')) return;
-  const all: Record<string, { on: boolean; view: string }> = store.get(SIDE_AT, {});
-  delete all[sideAt];
-  all[sideAt] = { on: S.side, view: S.sideView };
-  const keys = Object.keys(all);
-  for (const k of keys.slice(0, Math.max(0, keys.length - SIDE_KEEP))) delete all[k];
-  store.set(SIDE_AT, all);
-}
-let drawer = false;
-export const narrowQ = matchMedia('(max-width: 860px)');
-const narrowOrch = () => narrowQ.matches && mode() === 'orch';
-export const sideOver = () => !atLaunch() && !atWs() && (isOff('side:over', mode()) || narrowOrch());
-narrowQ.addEventListener('change', () => {
-  if (mode() === 'orch' && !isOff('side:over', mode())) drawer = narrowQ.matches && S.side;
-});
-export const drawerOpen = () => drawer;
-export function sideHere(key: string) {
-  if (key === sideAt) return;
-  sideAt = key;
-  drawer = false;
-  if (pref('side:follow')) return;
-  const had = store.get(SIDE_AT, {})[key];
-  if (had) {
-    S.side = !!had.on;
-    S.sideView = had.view || 'tree';
-  }
-  keepSide();
-}
-onPref('side:follow', () => pref('side:follow') || keepSide());
-export function setSideOver(on: boolean) {
-  drawer = on && S.side;
-  setOff('side:over', mode(), on);
-}
-export function showSide(view: string, show: boolean) {
-  if (show) S.sideView = view;
-  if (sideOver()) {
-    drawer = show;
-    if (show) store.set('sideView', view);
-    return;
-  }
-  S.side = show;
-  keepSide();
-}
-
 export function savePins(list: Pin[]) {
   S.pins = list;
   api('PUT', '/api/pins', { pins: list }).catch(showErr);
@@ -328,31 +295,6 @@ export const filesChanged = () => {
   clearTimeout(changed);
   changed = setTimeout(() => page.reload().catch(showErr), 600);
 };
-
-export async function updateProject(id: string, patch: Partial<Project>) {
-  try {
-    await api('PUT', '/api/projects', { projects: S.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, '');
-    Object.assign(projectOf(id) || {}, patch);
-  } catch (e) {
-    showErr(e);
-  }
-  if (atWs()) await page.reload();
-  else page.render();
-}
-
-export async function removeProject(id: string) {
-  const p = projectOf(id);
-  if (!p) return;
-  if (!(await ask({ title: `remove project`, text: `Take “${p.name}” off the workspace “${S.ws?.name}”? Nothing is deleted: its folder stays at ${p.path}.`, confirm: true }))) return;
-  try {
-    await api('PUT', '/api/projects', { projects: S.projects.filter((x) => x.id !== id) }, '');
-    decks.forget(`${S.wid}|${id}`);
-  } catch (e) {
-    showErr(e);
-  }
-  if (S.pid === id) return page.switchLevel('');
-  page.reload();
-}
 
 export async function newFolder(where = S.ctx, pos: { x: number; y: number } | null = null) {
   const name = await page.nameInTree({ dir: where, kind: 'folder' });
@@ -423,10 +365,11 @@ async function removeMany(keys: string[]) {
     page.closeEditorNow();
   }
   const ops: Op[] = [];
+  let gone = 0;
   try {
     for (const k of keys) {
-      const { id } = await api('POST', '/api/archive', { path: k });
-      if (a.tick) await api('POST', '/api/purge', { id });
+      const { id } = await api('POST', '/api/archive', { path: k, ...(a.tick ? { forever: true } : {}) });
+      if (a.tick) gone++;
       else ops.push({ op: 'archive', path: k, id });
       if (inside(S.ctx, k)) S.ctx = '';
       if (inside(S.solo, k)) S.solo = null;
@@ -436,7 +379,7 @@ async function removeMany(keys: string[]) {
   }
   step(`archived ${ops.length} items`, ops);
   mark(null, 'clear');
-  setSave(a.tick ? `deleted ${keys.length} items for good` : `archived ${ops.length} items · 4 opens the archive`);
+  setSave(a.tick ? `deleted ${gone} items for good` : `archived ${ops.length} items · 4 opens the archive`);
   page.reload();
 }
 
@@ -445,9 +388,8 @@ export async function archiveFile(path: string, forever = false) {
   if (!t) return;
   await touching([path], async () => {
     if (S.open?.path === path) page.closeEditorNow();
-    const { id } = await api('POST', '/api/archive', { path });
-    if (forever) await api('POST', '/api/purge', { id });
-    else step(`archived “${t.title}”`, [{ op: 'archive', path, id }]);
+    const { id } = await api('POST', '/api/archive', { path, ...(forever ? { forever: true } : {}) });
+    if (!forever) step(`archived “${t.title}”`, [{ op: 'archive', path, id }]);
     setSave(forever ? `deleted “${t.title}” for good` : `archived “${t.title}” · 4 opens the archive`);
   });
 }
@@ -460,9 +402,8 @@ async function trashDir(path: string, forever = false) {
     page.closeEditorNow();
   }
   try {
-    const { id } = await api('POST', '/api/archive', { path });
-    if (forever) await api('POST', '/api/purge', { id });
-    else step(`archived “${dirLabel(path)}”`, [{ op: 'archive', path, id }]);
+    const { id } = await api('POST', '/api/archive', { path, ...(forever ? { forever: true } : {}) });
+    if (!forever) step(`archived “${dirLabel(path)}”`, [{ op: 'archive', path, id }]);
     if (S.ctx === path || S.ctx?.startsWith(path + '/')) S.ctx = '';
     if (S.solo === path || S.solo?.startsWith(path + '/')) S.solo = null;
     setSave(forever ? `deleted “${dirLabel(path)}” for good` : `archived “${dirLabel(path)}” with its ${countOf(d)} file(s) · 4 opens the archive`);
@@ -472,28 +413,6 @@ async function trashDir(path: string, forever = false) {
   page.reload();
 }
 
-export async function pinOrder(ids: string[]) {
-  const rank = new Map<any, number>(ids.map((id, i) => [id, i + 1]));
-  const next = S.workspaces.map((x) => ({ ...x, pin: rank.get(x.id) || null }));
-  try {
-    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    for (const x of S.workspaces) x.pin = rank.get(x.id) || null;
-  } catch (e) {
-    showErr(e);
-  }
-  page.reload();
-}
-export async function resetOrder() {
-  if (!S.workspaces.some((x) => x.pin)) return;
-  const next = S.workspaces.map((x) => ({ ...x, pin: null }));
-  try {
-    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    for (const x of S.workspaces) x.pin = null;
-  } catch (e) {
-    showErr(e);
-  }
-  page.reload();
-}
 export async function reorderFolder(path: string, before: string) {
   const order = S.data!.order || [];
   const rk = (c: Folder) => (order.includes(c.path) ? order.indexOf(c.path) : Infinity);

@@ -1,7 +1,8 @@
-import { agentTag, ICONS, inboxGo, markBadge } from '../base/controls.ts';
+import { agentTag, inboxGo } from './treesel.ts';
+import { ICONS, markBadge } from '../base/controls.ts';
 import { noticeInner } from '../base/notify.ts';
 import { keyed, pref } from '../base/prefs.ts';
-import { txBar } from '../base/textbox.ts';
+import { txBar } from './textfile.ts';
 import { FOCUS_ICON } from '../focus/focuslook.ts';
 import { scmHtml } from '../git/git.ts';
 import { setupPic } from '../setup/setup.ts';

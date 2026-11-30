@@ -1,20 +1,20 @@
-import { isOff } from '../base/prefs.ts';
+import { isOff, pref } from '../base/prefs.ts';
 import { FAR_LOOKS, farLook, setFarLook } from '../base/theme.ts';
 import type { Project, WorkspaceEntry } from '../base/types.ts';
 import { webBar } from '../minds/minds.ts';
-import { newTabHtml } from './groups.ts';
+import { newTabHtml, newTabSwitchHtml } from './newtab.ts';
 import { addPart, box, markAll, pic, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
 import { newTabOrder, tileOn } from './tabs.ts';
-import { startPic, wsTile } from './views.ts';
+import { startPic, wsTile } from './launch.ts';
 
 export const PAGES_LEAD = "A workspace's page, the launch screen, the new tab page and the mind web. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking the page in the app, or the mind web's bar, does the same.";
 
 const SEL: Record<string, string> = {
   'wspage:off:desc': '#st-desc', 'wspage:off:note': '#st-note', 'wspage:off:newpj': '.st-newg', 'wspage:off:head': '.pjr.head', 'wspage:off:folder': '.pr-p', 'wspage:off:eye': '.pr-eye',
-  'launch:off:pin': '.wt-pin', 'newtab-hidden:more': '.nt-more',
+  'launch:off:pin': '.wt-pin', 'newtab-hidden:more': '.nt-more', 'newtab:explorer': '.nt-head',
 };
-const sel = (a: At) => SEL[`${a.key}:${a.id}`] || (a.key === 'web:off' ? `[data-web="${a.id}"]` : `[data-newtype="${a.id}"]`);
+const sel = (a: At) => SEL[a.id ? `${a.key}:${a.id}` : a.key] || (a.key === 'web:off' ? `[data-web="${a.id}"]` : `[data-newtype="${a.id}"]`);
 
 const item = (key: string, id: string, place: string, o: Partial<Row> = {}): Row => ({ id: `${key}:${id}`, key, at: [{ key, place, id }], ...o });
 const TILES = 'newtab-hidden';
@@ -22,7 +22,8 @@ const noWay = (id: string) => (isOff(TILES, id) && isOff(TILES, 'more') ? 'Not o
 const tiles = () => newTabOrder().filter(tileOn);
 const wsRows = (): Row[] => ['desc', 'note', 'newpj', 'head', 'folder', 'eye'].map((id) => item('wspage:off', id, 'wspage'));
 export const launchRows = (): Row[] => [item('launch:off', 'pin', 'launch')];
-const tileRows = (): Row[] => [...tiles().map((id) => item(TILES, id, 'newtab', { blocked: () => noWay(id) })), item(TILES, 'more', 'newtab')];
+const explorerRow = (): Row => ({ id: 'newtab:explorer', key: 'newtab:explorer', at: [{ key: 'newtab:explorer', place: 'newtab' }] });
+const tileRows = (): Row[] => [...tiles().map((id) => item(TILES, id, 'newtab', { blocked: () => noWay(id) })), item(TILES, 'more', 'newtab'), explorerRow()];
 const webRows = (): Row[] => ['undo', 'reset', 'fit', 'home'].map((id) => item('web:off', id, 'web', { adv: true }));
 const FAR: Record<string, string> = { soft: 'Hubs show as soft squares.', glint: 'Hubs show as a glint.', marks: 'Hubs show as marks.' };
 const farChoices = (): Choice[] => Object.entries(FAR_LOOKS).map(([v, label]) => [v, label, FAR[v] || '']);
@@ -52,7 +53,7 @@ function bare(html: string) {
 }
 const startHtml = () => bare(startPic('Northwind', 'The three client sites and their shared tools.', '# Northwind\n\nAtlas ships first, then Beacon.', PROJECTS));
 const launchHtml = () => bare(`<div class="hr-la">${wsTile(ws('Northwind', PROJECTS), true)}${wsTile(ws('Studio', []), true)}</div>`);
-const tilesHtml = (keys: string[], more: boolean) => bare(`<div class="newtab hr-nt">${newTabHtml(keys, more ? [] : null)}</div>`);
+const tilesHtml = (keys: string[], more: boolean, explorer: boolean) => bare(`<div class="newtab hr-nt">${newTabHtml(keys, more ? [] : null, explorer ? newTabSwitchHtml() : '')}</div>`);
 const webHtml = () => bare(`<div class="mind hr-mind">${webBar()}</div>`);
 
 function example(a: At) {
@@ -60,8 +61,9 @@ function example(a: At) {
   if (a.place === 'wspage') return p(startHtml(), wsRows());
   if (a.place === 'launch') return p(launchHtml(), launchRows());
   if (a.place === 'web') return p(webHtml(), webRows());
-  const on = tileRows().filter((r) => r.at[0].id === a.id || !isOff(TILES, r.at[0].id!)), ids = on.map((r) => r.at[0].id!);
-  return p(tilesHtml(ids.filter((id) => id !== 'more'), ids.includes('more')), on);
+  const on = tileRows().filter((r) => (r.at[0].id ? r.at[0].id === a.id || !isOff(TILES, r.at[0].id!) : a.key === r.key || pref(r.key)));
+  const ids = on.filter((r) => r.at[0].id).map((r) => r.at[0].id!);
+  return p(tilesHtml(ids.filter((id) => id !== 'more'), ids.includes('more'), on.some((r) => r.key === 'newtab:explorer')), on);
 }
 
 addPart({ rows: () => [...wsRows(), ...launchRows(), ...tileRows(), farRow(), ...webRows()], example, home: 'show/pages' });

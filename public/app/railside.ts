@@ -1,4 +1,5 @@
-import { ICONS, keepMenu, topBarMenu, topRow } from '../base/controls.ts';
+import { ICONS, keepMenu, topRow } from '../base/controls.ts';
+import { topBarMenu } from './topbar.ts';
 import { atLaunch, S } from '../base/model.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { $, track } from '../base/util.ts';

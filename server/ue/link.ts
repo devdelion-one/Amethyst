@@ -3,6 +3,7 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { logErr } from '../base/util.ts';
 
 interface Node {
   id: number;
@@ -103,7 +104,7 @@ function init(dir: string) {
   key = crypto.randomBytes(32);
   const s = net.createServer(onConn);
   srv = s;
-  s.on('error', () => {});
+  s.on('error', (e) => logErr('ue.link.server', e));
   s.listen(0, BIND, () => {
     const body = JSON.stringify({ port: (s.address() as net.AddressInfo).port, key: key.toString('hex') });
     try {
@@ -112,7 +113,9 @@ function init(dir: string) {
       fs.writeFileSync(tmp, body, { mode: 0o600 });
       fs.renameSync(tmp, file);
       written = body;
-    } catch {}
+    } catch (e) {
+      logErr('ue.link.writeFile', e);
+    }
   });
   s.unref();
 }

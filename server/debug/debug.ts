@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { HttpError } from '../base/http.ts';
+import { logErr } from '../base/util.ts';
 import { startDap } from './dap.ts';
 import { adapterCommand, engineState } from './engine.ts';
 import { absOf, fold, readBps, setFile, writeBps } from './store.ts';
@@ -234,9 +235,24 @@ export async function start(root: string, config: Config, by = 'you') {
       ? dap.req('attach', { processId: config.pid, ...common }, 300e3)
       : dap.req('launch', { program: config.program, args: config.args || [], cwd: config.cwd || path.dirname(config.program || root), stopAtEntry: false, ...common }, 300e3);
     go.catch(() => {});
-    await Promise.race([initialized, go.then(() => initialized), new Promise((_, no) => setTimeout(() => no(new Error('the debug adapter did not get ready in 2 minutes')), 120e3))]);
+    let readyTimer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      await Promise.race([
+        initialized,
+        go.then(() => initialized),
+        new Promise((_, no) => {
+          readyTimer = setTimeout(() => no(new Error('the debug adapter did not get ready in 2 minutes')), 120e3);
+          readyTimer.unref();
+        }),
+      ]);
+    } finally {
+      if (readyTimer) clearTimeout(readyTimer);
+    }
     await bps.sendAll(s);
-    await dap.req('setExceptionBreakpoints', { filters: config.exceptions || [] }).catch(() => {});
+    await dap.req('setExceptionBreakpoints', { filters: config.exceptions || [] }).catch((e) => {
+      logErr('debug.setExceptionBreakpoints', e);
+      addOutput(s, `debugger: could not set exception breakpoints: ${(e as Error).message}`, 'stderr');
+    });
     await dap.req('configurationDone', {}, 30e3);
     await go;
     if (config.mode === 'attach') await settleAttach(s);

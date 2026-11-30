@@ -10,6 +10,11 @@ export const TAIL = 4000;
 export const exists = (p: string): Promise<boolean> => fsp.access(p).then(() => true, () => false);
 export const isDir = (p: string): Promise<boolean> => fsp.stat(p).then((s) => s.isDirectory(), () => false);
 
+export const isEnoent = (err: unknown): boolean => (err as NodeJS.ErrnoException)?.code === 'ENOENT';
+export const logErr = (where: string, err: unknown): void => {
+  console.error(`[${where}]`, err instanceof Error ? err.message : String(err));
+};
+
 export const unBom = (s: string): string => s.replace(/^\uFEFF/, '');
 
 export function readJson<T = any>(file: string, fallback: NoInfer<T>): T {

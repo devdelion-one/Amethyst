@@ -4,6 +4,7 @@ import readline from 'readline';
 import { spawn } from 'child_process';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 import { killTree } from '../base/proc.ts';
+import { isEnoent, logErr, replace } from '../base/util.ts';
 import { checkUnreal } from '../../public/ue/check.ts';
 
 type Msg = { sev: string; file: string; line: number; col: number; code: string; text: string };
@@ -12,6 +13,7 @@ type St = { running: boolean; again: boolean; timer: ReturnType<typeof setTimeou
 type Ctx = { key: string; root: string; uproject: string; engine: string; busy: () => boolean; parse: (s: string) => Msg | null; tell: (e: Record<string, unknown>) => void; log: string };
 
 const SOON = 2000;
+const MISSED_LOG_MAX = 256 * 1024;
 const states = new Map<string, St>();
 const probes = new Set<ChildProcessWithoutNullStreams>();
 const ready = new Map<string, Promise<boolean>>();
@@ -54,19 +56,29 @@ function supported(engine: string, root: string) {
   const k = path.normalize(engine).toLowerCase();
   let p = ready.get(k);
   if (!p) {
+    const child = launch(engine, root, ['-Mode=UnrealHeaderTool', '-NoLog']);
+    if (!child) return Promise.resolve(false);
     p = new Promise<boolean>((res) => {
-      const child = launch(engine, root, ['-Mode=UnrealHeaderTool', '-NoLog']);
-      if (!child) return res(false);
-      let out = '';
-      const done = (ok: boolean) => res(ok);
+      let out = '', settled = false;
+      const killTimer = setTimeout(() => killTree(child), 60000);
+      killTimer.unref();
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(killTimer);
+        probes.delete(child);
+        res(ok);
+      };
       child.stdout.on('data', (b) => (out += b));
       child.stderr.on('data', (b) => (out += b));
-      child.on('error', () => done(false));
+      child.on('error', () => finish(false));
       probes.add(child);
-      child.on('close', () => (probes.delete(child), done(/-NoOutput\b/.test(out))));
-      setTimeout(() => killTree(child), 60000);
+      child.on('close', () => finish(/-NoOutput\b/.test(out)));
     });
     ready.set(k, p);
+    p.then((ok) => {
+      if (!ok && ready.get(k) === p) ready.delete(k);
+    });
   }
   return p;
 }
@@ -96,7 +108,19 @@ async function missed(c: Ctx, messages: Msg[]) {
     const marked = new Set(checkUnreal(src, path.basename(file)).map((x) => starts.findLastIndex((s) => s <= x.from) + 1));
     for (const m of list) if (!marked.has(m.line)) lines.push(`${new Date().toISOString()}\t${file}(${m.line}): ${m.sev}: ${m.text}`);
   }
-  if (lines.length) await fs.promises.appendFile(c.log, lines.join('\n') + '\n').catch(() => {});
+  if (lines.length) {
+    try {
+      const st = await fs.promises.stat(c.log).catch((e) => {
+        if (!isEnoent(e)) logErr('ue.uht.missedStat', e);
+        return null;
+      });
+      const text = lines.join('\n') + '\n';
+      if (st && st.size >= MISSED_LOG_MAX) await replace(c.log, text);
+      else await fs.promises.appendFile(c.log, text);
+    } catch (e) {
+      logErr('ue.uht.missedLog', e);
+    }
+  }
 }
 
 async function run(c: Ctx) {
@@ -168,4 +192,4 @@ function stopUht() {
   probes.clear();
 }
 
-export { uht, stopUht };
+export { uht, stopUht, supported };

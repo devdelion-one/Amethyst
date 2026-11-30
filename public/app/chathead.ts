@@ -8,11 +8,28 @@ import { esc } from '../base/text.ts';
 import { busyNow, gem } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
 import { codeOf, groupOf, markOf, providerOf, spark, stepWord, titleOf } from '../base/agentlook.ts';
-import { cacheFlip, cacheOpt, doneInner, markBtn, markSign, noteBtn, noteSign, renameAsk, renameItem } from '../base/agentrow.ts';
+import { cacheFlip, cacheOpt, clearTip, doneInner, markBtn, markSign, noteBtn, noteSign, renameAsk, renameItem } from '../base/agentrow.ts';
 import { anchorOf, foldHead, SPOT_IC } from './fold.ts';
 import { agents } from '../base/stream.ts';
 import { modelTip } from '../base/words.ts';
 import type { Agent } from '../base/stream.ts';
+
+const pillTip = (id: string) => `${PREFS['chpill:off'].each![id].label}\n${PREFS['chpill:off'].tips![id]}`;
+export const signinTip = (name: string) => pillTip('signin').replace("this chat's agent", name);
+export const chatHead = (name: string, tools = chatTools(name)) => `<header class="ch-head"><i class="ch-mark">${gem('ai')}</i><button type="button" class="ch-name" data-ch="swap" title="${esc(pillTip('swap'))}" aria-haspopup="menu"><span>${name}</span></button><span class="ch-state"></span>
+      <span class="ch-cwd dim"></span><span class="grow"></span>
+      ${tools}</header>`;
+export const swapRow = () => `<button type="button" role="menuitem" class="ch-sw" data-ch="swap" aria-haspopup="menu" title="${esc(pillTip('swap'))}">${icon('agent')}continue with<span class="pk-ar">›</span></button>`;
+export const chatMenu = (swap = '') => `<div class="ch-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-ch="history">${icon('history')}earlier chats</button>
+      <button type="button" role="menuitem" data-ch="signin">${icon('key')}sign-in</button>
+      <button type="button" role="menuitem" data-ch="clear" title="${esc(clearTip())}" data-tip-keys="clearKey:clear">${icon('clear')}clear this chat</button>${swap}</div>`;
+export const chatTools = (name: string, o: { rev?: boolean; subs?: string } = {}) => `<span class="ch-tools"><button class="ch-pill ch-rev" data-ch="review" title="Review&#10;What this chat changed, in a window of its own." aria-label="Review"${o.rev ? '' : ' hidden'}><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v6M5 5.5h6M5 12.5h6"/></svg></button><button class="ch-pill ch-subs" data-ch="subs" title="Agent activity&#10;This chat's subagents, in a window of its own." aria-label="Agent activity"${o.subs ? '' : ' hidden'}>${icon('subs')}<span>${o.subs || ''}</span></button><span class="ch-model dim"></span>
+      <button class="ch-pill" data-ch="history" title="${esc(pillTip('history'))}" aria-label="earlier chats">${icon('history')}<span>history</span></button>
+      <button class="ch-pill" data-ch="signin" title="${esc(signinTip(name))}" aria-label="sign-in">${icon('key')}<span>sign-in</span></button>
+      <button class="ch-pill" data-ch="clear" title="${esc(clearTip())}" data-tip-keys="clearKey:clear" aria-label="clear this chat">${icon('clear')}<span>clear</span></button>
+      <button class="ch-pill" data-ch="swap" title="${esc(pillTip('swap'))}" aria-label="continue with" aria-haspopup="menu">${icon('agent')}<span>continue with</span></button>
+      <button class="ch-pill ch-more" data-ch="more" title="More&#10;Everything else for this chat: earlier chats, sign-in, clear and continue with." aria-label="more" aria-haspopup="menu" aria-expanded="false">${icon('more')}</button></span>`;
 
 rowIcons({
   'subagents:chat': () => icon('subs'), 'edits:head': () => ICONS.review, 'deck:spotBtn': () => SPOT_IC, 'deck:markBtn': () => ICONS.mark0, 'deck:reportBtn': () => ICONS.bell, 'deck:noteBtn': () => ICONS.note, 'deck:pinBtn': () => ICONS.pin, 'deck:benchBtn': () => ICONS.bench, 'deck:setBtn': () => icon('move'), 'deck:orchBtn': () => gem('orch'), 'deck:tabBtn': () => '<b class="tb-tx">⤢</b>', 'deck:closeBtn': () => ICONS.x, 'deck:more': () => icon('more'),

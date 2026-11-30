@@ -1,7 +1,7 @@
-import * as groups from '../app/groups.ts';
-import { ask, popMenu } from '../base/controls.ts';
+import * as groups from '../app/frames.ts';
+import { ask } from '../base/dialog.ts';
+import { popMenu } from '../base/controls.ts';
 import { markdown } from '../base/markdown.ts';
-import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { setSave, showErr, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -25,14 +25,11 @@ async function startOn(i: any) {
   if (!where) return;
   try {
     setSave(`starting on #${i.n}…`);
-    const r = await ghapi('POST', '/api/gh/issue/start', { n: i.n, where: where === 'here' ? 'here' : 'folder' });
+    const r = await ghapi('POST', '/api/gh/issue/start', { n: i.n, where });
     setSave(r.line);
     if (where === 'here') return page.gitRefresh();
-    await page.addProject({ name: `#${i.n} ${i.title}`.slice(0, 60), path: r.path });
-    if (where === 'chat') {
-      const text = `#${i.n} ${i.title}\n${i.url}\n\n${i.body}${i.talk.length ? '\n\n' + i.talk.map((c: any) => `${c.who}: ${c.body}`).join('\n\n') : ''}`;
-      await api('POST', '/api/chats/new', { text, follow: true });
-    }
+    await page.addProject({ id: r.project?.id, name: r.project?.name || `#${i.n} ${i.title}`.slice(0, 60), path: r.path });
+    if (r.line) setSave(r.line);
   } catch (e) {
     showErr(e);
   }

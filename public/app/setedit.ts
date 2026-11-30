@@ -4,7 +4,7 @@ import { BTN_OF, isOff, keyed, MENUS, PREFS } from '../base/prefs.ts';
 import { selBarHtml } from '../base/quote.ts';
 import { esc } from '../base/text.ts';
 import { brBarPic } from '../browser/browser.ts';
-import { styleRows } from '../editor/filestyle.ts';
+import { styleRows } from './filestyle.ts';
 import { padBarPic } from '../editor/pad.ts';
 import { addPart, box, mark, pic, rowHtml, subh } from './setstd.ts';
 import type { At, Row } from './setstd.ts';

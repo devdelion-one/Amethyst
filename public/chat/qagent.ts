@@ -1,4 +1,6 @@
-import { ask, barMenu, ICONS, rowIcons, RS, winX } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, ICONS, rowIcons } from '../base/controls.ts';
+import { RS, winX } from '../base/winframe.ts';
 import { icon } from '../base/icon.ts';
 
 export const qaPlus = () => winX('+', 'title="New chat&#10;Starts a new quick chat. This one moves to orchestration and keeps running." aria-label="new chat"');
@@ -319,6 +321,8 @@ if (SOLO === 'qagent') {
   if (!OWN) make();
   import('../app/float.ts').then((f) => {
     soloOut = f.soloOut;
+  });
+  import('../app/frame.ts').then((f) => {
     if (w) w.fr = f.frame(w.el, 'qaWin', () => f.preset(4));
     page.layout();
   });

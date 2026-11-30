@@ -2,7 +2,7 @@ import { execSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { readJson, replaceSync } from '../base/util.ts';
+import { logErr, readJson, replaceSync } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { q } from './programs.ts';
 
@@ -26,7 +26,8 @@ export function init({ dataDir, port, hookPath }: { dataDir: string; port: numbe
     fs.mkdirSync(dataDir, { recursive: true });
     hookFile = path.join(dataDir, 'claude-hooks.json');
     replaceSync(hookFile, JSON.stringify({ hooks: { UserPromptSubmit: run('working'), Notification: run('asks'), Stop: run('done') } }, null, 2));
-  } catch {
+  } catch (e) {
+    logErr('terminal.hooks.init', e);
     hookFile = null;
   }
 }
@@ -42,7 +43,8 @@ function settingsFor(acc: ReturnType<ClaudeAccount> | null, root: string) {
     const file = path.join(path.dirname(hookFile!), `claude-hooks-${acc!.id}-${crypto.createHash('sha1').update(root).digest('hex').slice(0, 10)}.json`);
     replaceSync(file, JSON.stringify({ ...hooks, ...extra }, null, 2));
     return file;
-  } catch {
+  } catch (e) {
+    logErr('terminal.hooks.settings', e);
     return hookFile!;
   }
 }

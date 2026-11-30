@@ -131,28 +131,34 @@ export const WS_ROUTES: Routes = {
     return { path: path.relative(R.ROOT, to).split(path.sep).join('/') };
   },
 
-  'POST /api/paste': async ({ items = [], abs = [], project, dir = '' }, _, W: Ws) => {
+  'POST /api/paste': async ({ items = [], abs = [], project, dir = '', cut = false }, _, W: Ws) => {
     const { R, into } = await intoProject(W, project, dir);
-    const sources: string[] = [];
+    if (cut && abs.length) throw new HttpError(400, 'only files of a project are cut');
+    const sources: { src: string; from?: ReturnType<typeof projectRoot> }[] = [];
     for (const it of items) {
-      const root = projectRoot(W, String(it.project)).ROOT, src = path.resolve(root, String(it.path));
+      const from = projectRoot(W, String(it.project)), root = from.ROOT, src = path.resolve(root, String(it.path));
       const first = path.relative(root, src).split(path.sep)[0];
       if (!it.path || !within(src, root) || first === DOT || first === '.git') throw new HttpError(400, 'outside the project');
-      sources.push(src);
+      sources.push({ src, from });
     }
     for (const p of abs) {
       if (typeof p !== 'string' || !path.isAbsolute(p)) throw new HttpError(400, 'give the full path');
       if (network(p)) throw new HttpError(400, 'network paths are not copied');
-      sources.push(path.normalize(p));
+      sources.push({ src: path.normalize(p) });
     }
-    const made: string[] = [];
-    for (const src of sources) {
+    const made: string[] = [], left: string[] = [];
+    const rel = (root: string, p: string) => path.relative(root, p).split(path.sep).join('/');
+    for (const { src, from } of sources) {
       if (!(await fsp.stat(src).catch(() => null))) throw new HttpError(404, `not on the disk: ${src}`);
       if (within(into, src)) throw new HttpError(400, `can't copy “${path.basename(src)}” into itself`);
       const to = await freeName(into, src);
-      await fsp.cp(src, touch(to), { recursive: true, errorOnExist: true, force: false });
-      made.push(path.relative(R.ROOT, to).split(path.sep).join('/'));
+      if (cut && from) {
+        const r = await moveAcross(src, to);
+        if (r.left) left.push(r.left);
+        await R.takeMeta(rel(R.ROOT, to), await from.giveMeta(rel(from.ROOT, src)));
+      } else await fsp.cp(src, touch(to), { recursive: true, errorOnExist: true, force: false });
+      made.push(rel(R.ROOT, to));
     }
-    return { paths: made };
+    return { paths: made, ...(left.length ? { left: left.join(', ') } : {}) };
   },
 };

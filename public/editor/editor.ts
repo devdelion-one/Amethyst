@@ -1,6 +1,8 @@
 import { moveItem, runOps, setCtx } from '../app/actions.ts';
 import { createBoard, emptyBoard } from './board.ts';
-import { containerOptions, hideMenu, ICONS, viewImage } from '../base/controls.ts';
+import { containerOptions } from '../app/treesel.ts';
+import { hideMenu, ICONS } from '../base/controls.ts';
+import { viewImage } from '../base/images.ts';
 import { agentRight } from '../base/agentmenu.ts';
 import { isOff } from '../base/prefs.ts';
 import { noteView, saveImages } from '../base/textbox.ts';

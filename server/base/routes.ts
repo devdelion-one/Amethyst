@@ -4,10 +4,10 @@ import { readFile } from 'fs/promises';
 import { HttpError, ID, limiter, newId, raw as fileReply } from './http.ts';
 import { show } from './open.ts';
 import { DOT, guard } from './paths.ts';
-import type { ArchiveStore, Disk, DiskEntry } from './disk.ts';
+import type { ArchiveStore, Disk } from './disk.ts';
 import { BINARY_EXT, CODE_EXT, MAX_TEXT, baseName, extOf, join, kindOf, parentOf, titleOf, treeCache, type CachedFile } from './tree.ts';
 import { gitignore } from './ignore.ts';
-import { cleanForget, cleanForgetList, cleanMarks, cleanName, cleanPins, cleanUe, parseMeta, pickMeta, STYLE_OK, type RootMeta } from './meta.ts';
+import { cleanMarks, cleanName, cleanPins, cleanUe, parseMeta, pickMeta, STYLE_OK, type RootMeta } from './meta.ts';
 import { linesOf, MAX_LINE_FILES, searchIndex } from './search.ts';
 
 interface ArchiveEntry {
@@ -171,30 +171,58 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return !(await disk.bytes(rel, 4096)).includes(0);
   }
 
-  let hideRule: { at: number; test: Rule } = { at: -1, test: () => false };
+  type HideConfig = { gitignore: boolean; hidden: string[]; shown: string[] };
+  let hideCache: { at: number; cfg: HideConfig; hide: Rule; show: Rule } = { at: -1, cfg: { gitignore: false, hidden: [], shown: [] }, hide: () => false, show: () => false };
+  let gitCache: { at: number; test: Rule } = { at: -1, test: () => false };
+  const gitDirRule = gitignore('.git', disk.caseless);
+  let activeRule: Rule = () => false;
   const cleanHide = (l: unknown): string[] => (Array.isArray(l) ? l : []).map((n) => String(n).trim()).filter((n) => n && n.length <= 200 && !/[\r\n]/.test(n)).slice(0, 200);
-  async function hideList() {
+  async function hideConfig(): Promise<HideConfig> {
     try {
-      return cleanHide(JSON.parse((await data.read(HIDE)) ?? '[]'));
+      const raw = JSON.parse((await data.read(HIDE)) ?? '[]');
+      if (Array.isArray(raw)) return { gitignore: false, hidden: cleanHide(raw), shown: [] };
+      if (raw && typeof raw === 'object') return { gitignore: !!raw.gitignore, hidden: cleanHide(raw.hidden), shown: cleanHide(raw.shown) };
+      return { gitignore: false, hidden: [], shown: [] };
     } catch {
-      return [];
+      return { gitignore: false, hidden: [], shown: [] };
     }
   }
   let rules: { at: number; p: Promise<Ignored> } | null = null;
   const ignores = () => (rules && Date.now() - rules.at < 300 ? rules : (rules = { at: Date.now(), p: readRules() })).p;
   function rulesChanged() {
     tree.forget();
-    hideRule.at = -1;
+    hideCache.at = -1;
+    gitCache.at = -1;
     rules = null;
     return ignores().catch(() => {});
   }
   async function readRules(): Promise<Ignored> {
     const hat = (await data.stat(HIDE))?.mtime || 0;
-    if (hat !== hideRule.at) hideRule = { at: hat, test: hat ? gitignore((await hideList()).join('\n'), disk.caseless) : () => false };
-    return hideRule.test;
+    if (hat !== hideCache.at) {
+      const cfg = hat ? await hideConfig() : { gitignore: false, hidden: [], shown: [] };
+      hideCache = {
+        at: hat,
+        cfg,
+        hide: cfg.hidden.length ? gitignore(cfg.hidden.join('\n'), disk.caseless) : () => false,
+        show: cfg.shown.length ? gitignore(cfg.shown.join('\n'), disk.caseless) : () => false,
+      };
+    }
+    if (hideCache.cfg.gitignore) {
+      const gat = (await disk.stat('.gitignore'))?.mtime || 0;
+      if (gat !== gitCache.at) gitCache = { at: gat, test: gat ? gitignore(await disk.read('.gitignore'), disk.caseless) : () => false };
+    }
+    const { cfg, hide, show } = hideCache;
+    const gi = gitCache.test;
+    const test: Ignored = (rel, dir) => {
+      if (show(rel, dir)) return false;
+      if (cfg.gitignore && (gitDirRule(rel, dir) || gi(rel, dir))) return true;
+      return hide(rel, dir);
+    };
+    activeRule = test;
+    return test;
   }
   const leftOut = (name: string, rel: string, dir: boolean, ignored: Ignored) => IGNORE.has(name) || ignored(rel, dir);
-  const hiddenTop = (rel: string) => hideRule.test(rel.split('/')[0], true);
+  const hiddenTop = (rel: string) => activeRule(rel.split('/')[0], true);
   const listed = async (rel: string) => (await disk.list(rel)).sort((a, b) => a.name.localeCompare(b.name));
 
   const slots = limiter(8);
@@ -203,43 +231,46 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
 
   async function scan(rel: string): Promise<TreeNode> {
     const ignored = await ignores(), budget = { left: MAX_ENTRIES, hidden: 0, cut: false };
-    const jobs: Promise<unknown>[] = [], ahead = new Map<string, Promise<DiskEntry[]>>();
-    const walk = async (rel: string): Promise<TreeNode> => {
-      const node: TreeNode = { path: rel, name: baseName(rel), dirs: [], files: [] };
-      const list = tree.listed(rel) ?? (await (ahead.get(rel) ?? listing(rel)));
-      for (const e of list) {
-        const r = join(rel, e.name);
-        if (e.dir && budget.left > 0 && !ahead.has(r) && !leftOut(e.name, r, true, ignored)) ahead.set(r, quiet(listing(r)));
-      }
-      for (const e of list) {
-        const r = join(rel, e.name);
-        if (leftOut(e.name, r, e.dir, ignored)) {
-          if (!IGNORE.has(e.name)) budget.hidden++;
-          continue;
-        }
-        if (budget.left-- <= 0) {
-          budget.cut = true;
-          break;
-        }
-        if (e.dir) node.dirs.push(await walk(r));
-        else if (e.file) {
-          const c = tree.known(r);
-          if (c) {
-            node.files.push(infoOf(r, e.name, c));
+    const jobs: Promise<unknown>[] = [];
+    const root: TreeNode = { path: rel, name: baseName(rel), dirs: [], files: [] };
+    const queue: TreeNode[] = [root];
+    while (queue.length && !budget.cut) {
+      const batch = queue.splice(0, queue.length);
+      const lists = await Promise.all(batch.map((n) => tree.listed(n.path) ?? listing(n.path)));
+      for (let i = 0; i < batch.length; i++) {
+        const node = batch[i];
+        for (const e of lists[i]) {
+          const r = join(node.path, e.name);
+          if (leftOut(e.name, r, e.dir, ignored)) {
+            if (!IGNORE.has(e.name)) budget.hidden++;
             continue;
           }
-          const f = {} as FileInfo;
-          node.files.push(f);
-          jobs.push(quiet(fileInfo(r).then((i) => Object.assign(f, i))));
+          if (budget.left-- <= 0) {
+            budget.cut = true;
+            break;
+          }
+          if (e.dir) {
+            const child: TreeNode = { path: r, name: e.name, dirs: [], files: [] };
+            node.dirs.push(child);
+            queue.push(child);
+          } else if (e.file) {
+            const c = tree.known(r);
+            if (c) {
+              node.files.push(infoOf(r, e.name, c));
+              continue;
+            }
+            const f = {} as FileInfo;
+            node.files.push(f);
+            jobs.push(quiet(fileInfo(r).then((inf) => Object.assign(f, inf))));
+          }
         }
+        if (budget.cut) break;
       }
-      return node;
-    };
-    const node = await walk(rel);
+    }
     await Promise.all(jobs);
-    if (!rel && budget.cut) node.cut = MAX_ENTRIES;
-    if (!rel && budget.hidden) node.hidden = budget.hidden;
-    return node;
+    if (!rel && budget.cut) root.cut = MAX_ENTRIES;
+    if (!rel && budget.hidden) root.hidden = budget.hidden;
+    return root;
   }
 
   async function fileInfo(rel: string): Promise<FileInfo> {
@@ -287,6 +318,28 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return n;
   }
 
+  function metaUnder(src: string) {
+    const kept: Record<string, Record<string, unknown>> = {};
+    for (const key of ['files', 'dirs', 'layout']) {
+      kept[key] = {};
+      for (const [k, v] of Object.entries(meta[key])) if (k === src || k.startsWith(src + '/')) kept[key][k.slice(src.length)] = v;
+    }
+    return kept;
+  }
+  function metaAt(to: string, kept: Record<string, Record<string, unknown>> | undefined) {
+    for (const key of ['files', 'dirs', 'layout']) for (const [k, v] of Object.entries(kept?.[key] || {})) meta[key][to + k] = v;
+  }
+  async function giveMeta(src: string) {
+    const kept = metaUnder(src);
+    remap(src, null);
+    await saveMeta();
+    return kept;
+  }
+  async function takeMeta(to: string, kept: Record<string, Record<string, unknown>>) {
+    metaAt(to, kept);
+    await saveMeta();
+  }
+
   async function relocate(from: string, dest: string) {
     await disk.move(from, dest);
     remap(from, dest);
@@ -320,11 +373,13 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       return { ok: true };
     },
 
-    'GET /api/hidden': async () => ({ hidden: await hideList() }),
+    'GET /api/hidden': async () => await hideConfig(),
 
-    'PUT /api/hidden': async ({ hidden }) => {
+    'PUT /api/hidden': async ({ hidden, shown, gitignore: gi }) => {
       if (!Array.isArray(hidden)) throw new HttpError(400, 'hidden must be a list');
-      await data.write(HIDE, JSON.stringify(cleanHide(hidden), null, 2) + '\n', { atomic: true });
+      if (shown !== undefined && !Array.isArray(shown)) throw new HttpError(400, 'shown must be a list');
+      const cfg: HideConfig = { gitignore: !!gi, hidden: cleanHide(hidden), shown: cleanHide(shown ?? []) };
+      await data.write(HIDE, JSON.stringify(cfg, null, 2) + '\n', { atomic: true });
       await rulesChanged();
       return { ok: true };
     },
@@ -335,22 +390,6 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       if (!ue || typeof ue !== 'object' || Array.isArray(ue)) throw new HttpError(400, 'ue must be an object');
       meta.ue = cleanUe(ue);
       if (!Object.keys(meta.ue).length) delete meta.ue;
-      await saveMeta();
-      return { ok: true };
-    },
-
-    'GET /api/forget': async () => ({ items: cleanForget(meta.forget), list: cleanForgetList(meta.forgetList) }),
-
-    'PUT /api/forget-list': async (list) => {
-      if (!list || typeof list !== 'object') throw new HttpError(400, 'list must be an object');
-      meta.forgetList = cleanForgetList(list);
-      await saveMeta();
-      return { ok: true };
-    },
-
-    'PUT /api/forget': async ({ items }) => {
-      if (!Array.isArray(items)) throw new HttpError(400, 'items must be a list');
-      meta.forget = cleanForget(items);
       await saveMeta();
       return { ok: true };
     },
@@ -441,7 +480,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       return { items };
     },
 
-    'POST /api/archive': async ({ path: rel }) => {
+    'POST /api/archive': async ({ path: rel, forever = false }) => {
       if (!rel) throw new HttpError(400, 'path required');
       const src = guard(rel);
       const st = await disk.stat(src);
@@ -452,18 +491,18 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const ext = st.dir ? '' : extOf(name);
       const dest = await uniquePath(dir, name.slice(0, name.length - ext.length), ext, null, store);
       const { left } = (await store.take(src, dest)) ?? {};
-      const kept: Record<string, Record<string, unknown>> = {};
-      for (const key of ['files', 'dirs', 'layout']) {
-        kept[key] = {};
-        for (const [k, v] of Object.entries(meta[key])) if (k === src || k.startsWith(src + '/')) kept[key][k.slice(src.length)] = v;
-      }
+      const kept = metaUnder(src);
       const order = meta.order.indexOf(src);
       remap(src, null);
       meta.archive = archiveList();
-      const id = newId();
-      meta.archive.unshift({ id, type: st.dir ? 'folder' : 'thought', title: titleOf(name), name: baseName(dest), from: src, at: Date.now(), meta: kept, order: order >= 0 ? order : undefined });
+      const id = newId(), a: ArchiveEntry = { id, type: st.dir ? 'folder' : 'thought', title: titleOf(name), name: baseName(dest), from: src, at: Date.now(), meta: kept, order: order >= 0 ? order : undefined };
+      meta.archive.unshift(a);
       await saveMeta();
-      return { ok: true, id, left };
+      if (!forever) return { ok: true, id, left };
+      await store.remove(archivedPath(a));
+      meta.archive = archiveList().filter((x) => x !== a);
+      await saveMeta();
+      return { ok: true, left };
     },
 
     'POST /api/restore': async ({ id }) => {
@@ -482,7 +521,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const ext = a.type === 'folder' ? '' : extOf(name);
       const to = await uniquePath(guard(parent), name.slice(0, name.length - ext.length), ext);
       const { left } = (await store.give(src, to)) ?? {};
-      for (const key of ['files', 'dirs', 'layout']) for (const [k, v] of Object.entries(a.meta?.[key] || {})) meta[key][to + k] = v;
+      metaAt(to, a.meta);
       const bag = a.type === 'folder' ? meta.dirs : meta.files;
       if (!back) {
         delete meta.layout[to];
@@ -622,5 +661,5 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return changed;
   }
 
-  return { ROUTES, disk, walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
+  return { ROUTES, disk, walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, giveMeta, takeMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
 }

@@ -8,7 +8,7 @@ import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
-import { wtStripLive, wtStripOn } from '../app/composer.ts';
+import { wtStripLive, wtStripOn } from './composer.ts';
 import type { ChatWorktree } from '../base/types.ts';
 import { whereIn } from './shape.ts';
 

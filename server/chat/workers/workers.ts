@@ -1,6 +1,7 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
 import { HttpError } from '../../base/http.ts';
+import { logErr } from '../../base/util.ts';
 import { codeOf, route } from '../drive/caller.ts';
 import { answerOf } from '../drive/answer.ts';
 import { sendTo, startChat, waitFor } from '../drive/track.ts';
@@ -33,6 +34,11 @@ const CLI_RUN = /(?:^|[;&|]\s*|\n\s*)(?:(?:"[^"]*[\\/])?|[^\s"']*[\\/])?amethyst
 const CLI_VAL = new Set(['model', 'effort', 'mode', 'timeout']);
 const WAIT_SECS = 86400;
 export const secsOf = (v: unknown) => (Number(v) > 0 ? Math.min(WAIT_SECS, Math.max(5, Math.round(Number(v)))) : WAIT_SECS);
+
+const isGone = (e: unknown) => {
+  const st = (e as HttpError)?.status;
+  return st === 404 || st === 410;
+};
 
 const workers = new Map<string, Worker>();
 const calls = new Map<string, Map<string, Call>>();
@@ -158,7 +164,7 @@ function forward(w: Worker, ev: any) {
     const form = ev.form ? { ...ev.form, message: `${name}: ${ev.form.message || ''}` } : undefined;
     const { type: _t, ask: _a, at: _at, ...rest } = ev;
     agents.addAsk(parent, ask, { ...rest, toolCall, ...(form ? { form } : {}) }, (optionId, content) => {
-      route('POST /api/agent/answer')({ id: w.id, ask: ev.ask, optionId, content }, new URLSearchParams()).catch(() => {});
+      route('POST /api/agent/answer')({ id: w.id, ask: ev.ask, optionId, content }, new URLSearchParams()).catch((e) => logErr(`workers.answer(${w.id})`, e));
     });
     return;
   }
@@ -182,10 +188,10 @@ function seen(c: Chat, ev: any) {
   const w = workers.get(c.id);
   if (w) return forward(w, ev);
   if (ev.type === 'cancel') {
-    for (const x of workers.values()) if (x.parent === c.id && x.v.running) route('POST /api/agent/cancel')({ id: x.id }, new URLSearchParams()).catch(() => {});
+    for (const x of workers.values()) if (x.parent === c.id && x.v.running) route('POST /api/agent/cancel')({ id: x.id }, new URLSearchParams()).catch((e) => { if (!isGone(e)) logErr(`workers.cancel(${x.id})`, e); });
   } else if (ev.type === 'end') {
     calls.delete(c.id);
-    for (const x of [...workers.values()]) if (x.parent === c.id) route('DELETE /api/agent')({}, new URLSearchParams({ id: x.id })).catch(() => {});
+    for (const x of [...workers.values()]) if (x.parent === c.id) route('DELETE /api/agent')({}, new URLSearchParams({ id: x.id })).catch((e) => { if (!isGone(e)) logErr(`workers.end(${x.id})`, e); });
   }
 }
 
@@ -229,7 +235,7 @@ export async function run(who: NonNullable<Caller>, o: Run) {
   agents.emitSub(parent, call ? { sessionUpdate: 'tool_call_update', toolCallId: call.id, _meta: { sub } } : { sessionUpdate: 'tool_call', toolCallId: w.v.call, kind: 'other', title: name, status: 'in_progress', _meta: { sub } });
   const s = await sendTo({ who, a: live.get(r.id) as Live, text: prompt, base: who.root, worktree: o.worktree === true, by: who.id, tool: 'agent' }).catch((e) => {
     for (const u of mirror(w.v, { type: 'status', state: 'error', text: e.message })) agents.emitSub(parent, u);
-    route('DELETE /api/agent')({}, new URLSearchParams({ id: r.id })).catch(() => {});
+    route('DELETE /api/agent')({}, new URLSearchParams({ id: r.id })).catch((e) => { if (!isGone(e)) logErr(`workers.cleanup(${r.id})`, e); });
     throw e;
   });
   const notes = r.notes.length ? ` (${r.notes.join(' ')})` : '';

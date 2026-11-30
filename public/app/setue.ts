@@ -1,4 +1,4 @@
-import { addEngine, changeEngines, lookEngines, lookIndex, runUht, ueEngines, ueIndex } from '../ue/ue.ts';
+import { addEngine, changeEngines, lookEngines, lookIndex, runUht, ueEngines, ueIndex } from '../ue/engines.ts';
 import { ueUht } from '../ue/checks.ts';
 import { ueChecksFor } from '../ue/checks.ts';
 import { downloadDebugger, engineNow, loadEngine, removeDebugger } from '../debug/debug.ts';

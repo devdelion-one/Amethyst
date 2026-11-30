@@ -30,8 +30,18 @@ export function alias(from: string, to: string) {
   aliases.set(from, to);
 }
 
+export function dropKey(id: string) {
+  keys.delete(id);
+}
+
 export function dropAliases(id: string) {
-  for (const [k, v] of aliases) if (k === id || v === id) aliases.delete(k);
+  dropKey(id);
+  for (const [k, v] of aliases) {
+    if (k === id || v === id) {
+      aliases.delete(k);
+      dropKey(k);
+    }
+  }
 }
 
 export const codeOf = (id: string) => crystalOf(id).code;
@@ -41,7 +51,7 @@ export const askerOf = (a: Args) => {
 };
 const nameOf = (a: Live) => `${codeOf(a.id)}${a.title ? ` · ${a.title}` : ''}`;
 export const ago = (t: number) => runTime(Math.max(0, Math.round((Date.now() - t) / 1000)));
-export const route = (key: string) => ROUTES[key] as (...a: any[]) => Promise<any>;
+export const route = (key: string) => async (...a: any[]) => (ROUTES[key] as (...x: any[]) => any)(...a);
 export const quote = (s: string, n = 80) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 export const listOf = (v: unknown) => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean);
 

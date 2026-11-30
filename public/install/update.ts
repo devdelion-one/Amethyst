@@ -1,4 +1,5 @@
-import { ask, ICONS } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { ICONS } from '../base/controls.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
@@ -7,8 +8,8 @@ import { $, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { licenseNow, openLicense } from './license.ts';
-import { openSettings } from './modes.ts';
-import { shows } from './tabs.ts';
+import { openSettings } from '../app/modes.ts';
+import { shows } from '../app/tabs.ts';
 import { plural } from '../base/words.ts';
 
 interface UpState {

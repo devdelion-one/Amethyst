@@ -6,9 +6,12 @@ import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
 import { notify, tell } from '../base/notify.ts';
-import { ask, bands, ICONS, menuHead, popMenu, untipIn } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
+import { untipIn } from '../base/tips.ts';
 import { POP, WIN } from '../base/windows.ts';
-import { basicPins, useTheme } from '../app/header.ts';
+import { basicPins } from '../app/quick.ts';
+import { useTheme } from '../app/railbtns.ts';
 import { themeCards } from '../app/themecards.ts';
 import { countMore, countNow, countReady, countTog, hasCount, onCount, setCount, toggleCountMore } from '../app/count.ts';
 import { COUNT, countDetails } from '../app/count-words.ts';
@@ -397,35 +400,21 @@ async function leave(start: boolean) {
     if (start) {
       if (showCount()) await setCount({ on: pick });
       setPref('ue:on', ueOn);
-      const paths = tickedPaths(), groups = new Map<string, string[]>(), used = new Set<string>();
-      for (const d of [...drafts]) {
-        let w;
-        try {
-          w = await api('POST', '/api/workspace', { name: d.name, path: d.path }, '', '');
-        } catch (e) {
-          throw new Error(`the new workspace “${d.name}” can't be made at ${d.path}: ${(e as Error).message}. Change its folder from its card (⋯), then start again`);
-        }
-        made.push({ key: w.id, name: w.name, path: w.path, draft: false });
-        drafts = drafts.filter((x) => x !== d);
-        for (const [p, k] of places) if (k === d.key) places.set(p, w.id);
-        if (dflt === d.key) dflt = w.id;
-        used.add(w.id);
-      }
-      for (const p of paths) groups.set(placeOf(p), [...(groups.get(placeOf(p)) || []), p]);
-      const failed: { path: string; error: string }[] = [];
-      let added = 0;
-      for (const [k, list] of groups) {
-        const r = await api('POST', '/api/welcome/import', { paths: list, workspace: k || null }, '', '');
-        failed.push(...(r.failed || []));
-        added += r.added?.length || 0;
-        if (k && r.added?.length) used.add(k);
-      }
-      if (failed.length) notify(`Not brought in: ${failed.map((f) => `<code>${esc(f.path)}</code> (${esc(f.error)})`).join(', ')}`, { ms: 15000 });
-      if (added || made.length) reloadAll();
+      const groups = new Map<string, string[]>();
+      for (const p of tickedPaths()) groups.set(placeOf(p), [...(groups.get(placeOf(p)) || []), p]);
+      const r: { made: { id: string; name: string; path: string }[]; added: { workspace: string; paths: string[] }[]; failed: { path: string; error: string }[] } = await api('POST', '/api/welcome/start', {
+        drafts: drafts.map((d) => ({ key: d.key, name: d.name, path: d.path })),
+        groups: [...groups].map(([workspace, paths]) => ({ workspace, paths })),
+      }, '', '');
+      made.push(...r.made.map((w) => ({ key: w.id, name: w.name, path: w.path, draft: false })));
+      drafts = [];
+      const used = new Set([...r.made.map((w) => w.id), ...r.added.filter((g) => g.workspace && g.paths.length).map((g) => g.workspace)]);
+      const added = r.added.reduce((n, g) => n + g.paths.length, 0);
+      if (r.failed.length) notify(`Not brought in: ${r.failed.map((f) => `<code>${esc(f.path)}</code> (${esc(f.error)})`).join(', ')}`, { ms: 15000 });
+      if (added || r.made.length) reloadAll();
       const into = atLaunch() && used.size === 1 ? [...used][0] : '';
       if (into) switchWorkspace(into);
-    }
-    await api('PUT', '/api/welcome', { welcomed: true }, '', '');
+    } else await api('PUT', '/api/welcome', { welcomed: true }, '', '');
     if (!start && showCount()) await setCount({ asked: true });
     const tour = first;
     close();

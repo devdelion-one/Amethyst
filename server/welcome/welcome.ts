@@ -11,6 +11,7 @@ import { folders as grokFolders } from '../base/grokstore.ts';
 import type { Routes } from '../../public/base/types.ts';
 import { isDir } from '../base/util.ts';
 import { pathKey as key, within } from '../base/paths.ts';
+import { checkWorkspace, makeWorkspace } from '../base/workspaces.ts';
 
 type Found = { path: string; agents: string[]; last: number };
 type Deps = {
@@ -122,32 +123,61 @@ async function found() {
   return { projects: fresh.slice(0, LISTED), more: Math.max(0, fresh.length - LISTED), already: list.length - fresh.length };
 }
 
+async function importInto(paths: unknown, workspace: unknown) {
+  if (!Array.isArray(paths) || !paths.length) throw new HttpError(400, 'paths: a list of folders');
+  if (paths.length > MAX_PATHS) throw new HttpError(400, `at most ${MAX_PATHS} folders at once`);
+  const added: string[] = [], failed: { path: string; error: string }[] = [];
+  for (const p of paths) {
+    if (typeof p !== 'string' || !path.isAbsolute(p) || network(p)) {
+      failed.push({ path: String(p), error: 'give the full folder path' });
+      continue;
+    }
+    if (!(await isDir(p))) {
+      failed.push({ path: p, error: 'folder not found' });
+      continue;
+    }
+    try {
+      await deps.addProject(path.resolve(p), typeof workspace === 'string' ? workspace : null);
+      added.push(path.resolve(p));
+    } catch (e) {
+      failed.push({ path: p, error: (e as Error).message });
+    }
+  }
+  return { added, failed };
+}
+
 export const ROUTES: Routes = {
   'GET /api/welcome': async (_b, q) => (q?.get('status') ? { welcomed: deps.welcomed() } : { welcomed: deps.welcomed(), ...(await found()) }),
   'PUT /api/welcome': async ({ welcomed }) => {
     await deps.setWelcomed(welcomed !== false);
     return { welcomed: deps.welcomed() };
   },
-  'POST /api/welcome/import': async ({ paths, workspace }) => {
-    if (!Array.isArray(paths) || !paths.length) throw new HttpError(400, 'paths: a list of folders');
-    if (paths.length > MAX_PATHS) throw new HttpError(400, `at most ${MAX_PATHS} folders at once`);
-    const added: string[] = [], failed: { path: string; error: string }[] = [];
-    for (const p of paths) {
-      if (typeof p !== 'string' || !path.isAbsolute(p) || network(p)) {
-        failed.push({ path: String(p), error: 'give the full folder path' });
-        continue;
-      }
-      if (!(await isDir(p))) {
-        failed.push({ path: p, error: 'folder not found' });
-        continue;
-      }
+  'POST /api/welcome/import': async ({ paths, workspace }) => importInto(paths, workspace),
+  'POST /api/welcome/start': async ({ drafts, groups }) => {
+    if (!Array.isArray(drafts) || !Array.isArray(groups)) throw new HttpError(400, 'drafts and groups: two lists');
+    const list = drafts.map((d) => ({ key: String(d?.key ?? ''), name: String(d?.name ?? ''), path: d?.path }));
+    for (const d of list) {
       try {
-        await deps.addProject(path.resolve(p), typeof workspace === 'string' ? workspace : null);
-        added.push(path.resolve(p));
+        await checkWorkspace(d.path);
       } catch (e) {
-        failed.push({ path: p, error: (e as Error).message });
+        throw new HttpError((e as HttpError).status || 400, `the new workspace “${d.name}” can't be made at ${d.path}: ${(e as Error).message}. Change its folder from its card (⋯), then start again`);
       }
     }
-    return { added, failed };
+    const ids = new Map<string, string>(), made: { key: string; id: string; name: string; path: string }[] = [];
+    for (const d of list) {
+      const w = await makeWorkspace(d.name, d.path);
+      ids.set(d.key, w.id);
+      made.push({ key: d.key, id: w.id, name: w.name, path: w.path });
+    }
+    const added: { workspace: string; paths: string[] }[] = [], failed: { path: string; error: string }[] = [];
+    for (const g of groups) {
+      const k = String(g?.workspace ?? ''), into = ids.get(k) ?? k;
+      if (!Array.isArray(g?.paths) || !g.paths.length) continue;
+      const r = await importInto(g.paths, into || null);
+      added.push({ workspace: into, paths: r.added });
+      failed.push(...r.failed);
+    }
+    await deps.setWelcomed(true);
+    return { made, added, failed, welcomed: deps.welcomed() };
   },
 };

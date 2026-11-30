@@ -1,5 +1,6 @@
 import { filesChanged } from '../app/actions.ts';
-import { ask, ICONS, popMenu } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { ICONS, popMenu } from '../base/controls.ts';
 import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';

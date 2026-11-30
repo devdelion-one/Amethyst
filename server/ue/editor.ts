@@ -6,7 +6,7 @@ import * as guard from './guard.ts';
 import { WIN } from '../base/paths.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { unBom } from '../base/util.ts';
+import { logErr, unBom } from '../base/util.ts';
 
 interface Row {
   n: number;
@@ -45,6 +45,7 @@ interface Watch {
   ticks: number;
   busy: boolean;
   stopGuard: (() => void) | null;
+  lastErr: string;
 }
 
 const KEEP = 20000;
@@ -277,20 +278,29 @@ async function look(w: Watch) {
   }
 }
 
+function logWatchErr(w: Watch, where: string, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg === w.lastErr) return;
+  w.lastErr = msg;
+  logErr(where, e);
+}
+
 async function tick(w: Watch) {
   if (w.busy) return;
   w.busy = true;
   try {
     await readNew(w);
     if (w.ticks++ % 2 === 0) await look(w);
-  } catch {
+    w.lastErr = '';
+  } catch (e) {
+    logWatchErr(w, 'ue.editor.tick', e);
   } finally {
     w.busy = false;
   }
 }
 
 async function start(key: string, proj: Proj) {
-  const w: Watch = { key, proj, file: logFile(proj), subs: new Set(), rows: [], n: 0, off: 0, ino: 0, rest: Buffer.alloc(0), ed: { open: false, linked: false, playing: false, guard: [] }, started: 0, pid: 0, timer: null, ticks: 0, busy: true, stopGuard: null };
+  const w: Watch = { key, proj, file: logFile(proj), subs: new Set(), rows: [], n: 0, off: 0, ino: 0, rest: Buffer.alloc(0), ed: { open: false, linked: false, playing: false, guard: [] }, started: 0, pid: 0, timer: null, ticks: 0, busy: true, stopGuard: null, lastErr: '' };
   watches.set(key, w);
   const r = await readTail(w.file);
   if (r) {
@@ -304,7 +314,7 @@ async function start(key: string, proj: Proj) {
   }
   w.busy = false;
   w.ticks = 0;
-  await look(w).catch(() => {});
+  await look(w).catch((e) => logWatchErr(w, 'ue.editor.look', e));
   w.timer = setInterval(() => tick(w), 500);
   return w;
 }

@@ -1,4 +1,7 @@
-import { ask, barMenu, floatBox, ICONS, rowIcons, tipTo } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, ICONS, rowIcons } from '../base/controls.ts';
+import { floatBox } from '../base/winframe.ts';
+import { tipTo } from '../base/tips.ts';
 import { icon } from '../base/icon.ts';
 import { guideHtml, paintColors } from './fgguide.ts';
 import { api, atLaunch, S } from '../base/model.ts';
@@ -11,11 +14,9 @@ import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
+import { HOUR, LEVELS, nextAt, noteOf, readLine, type Fg } from './line.ts';
 
-const HOUR = 3600e3;
 const MIN_W = 180, MIN_H = 80;
-const LEVELS = ['general', 'soon', 'urgent'];
-type Fg = { id: string; text: string; due: number | null; span: number | null; pid: string; level: string; every?: boolean; at?: number | null };
 const lv = (n: { level: string }) => LEVELS.indexOf(n.level) + 1 || 1;
 const btn = $('#fg-btn'), win = $('#forget'), form = $('#fg-form'), input = $('#fg-text'), list = $('#fg-list'), head = $('#fg-head');
 const mir = $('#fg-form .fg-mir'), pv = $('#fg-form .fg-pv'), hint = $('#fg-form .fg-hint');
@@ -50,11 +51,20 @@ const lineOn = () => adding || pref('forget:addLine');
 const sorted = () => [...notes].sort((a, b) => (a.due || Infinity) - (b.due || Infinity));
 const isDue = (n: Fg) => n.due && n.due <= Date.now();
 
-function save(pid: string) {
-  const { wid } = here(), items = notes.filter((n) => n.pid === pid);
+function send(pid: string, what: 'add' | 'done' | 'snooze', body: Record<string, unknown>) {
+  const { wid } = here(), at = loaded;
   changes++;
   saving++;
-  trySave(`forget:${wid}:${pid}`, "don't forget", () => api('PUT', '/api/forget', { items }, pid, wid).then(() => store.set('forget:saved', Date.now()))).finally(() => saving--);
+  const sent = () => api('POST', `/api/forget/${what}`, body, pid, wid).then((r) => {
+    store.set('forget:saved', Date.now());
+    if (at === loaded && saving === 1) take(pid, r.items);
+  });
+  trySave(`forget:${wid}:${pid}:${what}:${uid()}`, "don't forget", sent).finally(() => saving--);
+}
+
+function take(pid: string, items: Fg[]) {
+  notes = [...notes.filter((n) => n.pid !== pid), ...items.filter((n: any) => !n.done).map((n) => ({ ...n, pid }))];
+  paint();
 }
 
 function fetchNotes() {
@@ -120,47 +130,28 @@ export function newForget() {
   input.focus();
 }
 
-function readLine(raw: string, pid: string = here().pid) {
-  const m = raw.match(/^(\$?)(([!#])\3*)?(?:(\d{1,2}):(\d{2})|(\d*))\s*([\s\S]*)$/);
-  const at = m?.[4] && +m[4] < 24 && +m[5] < 60 ? (m[4] as unknown as number) * 60 + +m[5] : null;
-  const min = m && (m[1] || m[2]) && !m[4] ? Math.min(+m[6] || 0, 525600) : 0;
-  const timed = !!(m?.[1] || m?.[2]) && (min > 0 || at !== null);
-  if (!m || (m[4] && at === null) || ((!m[2] || m[1]) && !timed)) return { text: raw.trim(), min: 0, at: null, pid: '', level: 1, every: false, tok: '' };
-  return { text: m[7].trim(), min, at, pid: m[3] === '!' ? pid : '', level: Math.min(m[2]?.length || 1, 3), every: !!m[1], tok: m[1] + (m[2] || '') + (m[4] ? `${m[4]}:${m[5]}` : m[6]) };
-}
-
-function nextAt(at: number) {
-  const now = Date.now(), d = new Date(now);
-  d.setHours(Math.floor(at / 60), at % 60, 0, 0);
-  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
-  return d.getTime();
-}
-
 function shake() {
   form.querySelector('.fg-line').animate([{ transform: 'none' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 180);
 }
 
 async function add() {
-  const typed = input.value, r = readLine(typed);
-  if (!r.text) return shake();
+  const typed = input.value, pid = here().pid;
+  if (!noteOf(typed, '', pid)) return shake();
   input.value = '';
   paintForm();
   await loading;
   if (!loaded) return void ((input.value ||= typed), paintForm());
-  const time = r.min * 60e3, clocked = r.at !== null;
-  fresh = uid();
-  notes.push({
-    id: fresh, text: r.text, due: clocked ? nextAt(r.at!) : time ? Date.now() + time : null, span: clocked ? (r.every ? 24 * HOUR : null) : time || null,
-    pid: r.pid, level: LEVELS[r.level - 1], ...(r.every ? { every: true } : {}), ...(clocked ? { at: r.at } : {}),
-  });
-  save(r.pid);
+  const n = noteOf(typed, uid(), pid)!;
+  fresh = n.id;
+  notes.push(n);
+  send(n.pid, 'add', { line: typed, id: n.id });
   paint();
 }
 
 async function finish(n: Fg, sure = false) {
   if (!sure && !(await ask({ title: 'done?', text: `“${n.text}”: are you sure you finished that?`, confirm: true }))) return;
   notes = notes.filter((x) => x !== n);
-  save(n.pid);
+  send(n.pid, 'done', { ids: [n.id] });
   rang.delete(n.id);
   if (n.id === lit) lit = '';
   paint();
@@ -174,14 +165,14 @@ function finishAll(ids: string[]) {
     rang.delete(n.id);
     if (n.id === lit) lit = '';
   }
-  for (const pid of new Set(gone.map((n) => n.pid))) save(pid);
+  for (const pid of new Set(gone.map((n) => n.pid))) send(pid, 'done', { ids: gone.filter((n) => n.pid === pid).map((n) => n.id) });
   paint();
 }
 
 function snooze(n: Fg) {
   if (n.id === lit) lit = '';
   n.due = Date.now() + (n.span || HOUR);
-  save(n.pid);
+  send(n.pid, 'snooze', { id: n.id });
   paint();
 }
 
@@ -217,7 +208,7 @@ function whenAt(ms: number) {
 }
 
 function paintForm() {
-  const v = input.value, r = readLine(v), proj = !!r.pid, clocked = r.at !== null;
+  const v = input.value, r = readLine(v, here().pid), proj = !!r.pid, clocked = r.at !== null;
   const where = proj ? 'this project' : 'workspace', urg = r.level > 1 ? ` · ${LEVELS[r.level - 1]}` : '';
   const due = clocked ? nextAt(r.at!) : Date.now() + r.min * 60e3, span = clocked ? clock(r.at!) : spanText(r.min);
   const c = r.tok ? `var(--fg-c${r.level})` : 'var(--accent)';
@@ -255,7 +246,7 @@ function remind(all: Fg[]) {
       if (n.every) {
         rang.add(n.id);
         n.due = after(n);
-        save(n.pid);
+        send(n.pid, 'snooze', { id: n.id, due: n.due });
       }
     }
   }

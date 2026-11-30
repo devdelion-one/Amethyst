@@ -22,8 +22,8 @@ export const EDIT_ICONS = {
 
 const SRC = new WeakMap<Element, Src>();
 export const editSource = (el: Element, src: Src) => void SRC.set(el, src);
-const MORE: ((c: EditCtx) => EditRow[])[] = [];
-export const editRows = (fn: (c: EditCtx) => EditRow[]) => void MORE.push(fn);
+const MORE: { fn: (c: EditCtx) => EditRow[]; at: number }[] = [];
+export const editRows = (fn: (c: EditCtx) => EditRow[], at = 0) => void (MORE.push({ fn, at }), MORE.sort((a, b) => a.at - b.at));
 
 const editRow = (r: EditRow, i: number) => `<button class="mi em" data-em="${i}"${r.tip ? ` title="${esc(r.tip)}"` : ''}><i class="tb-ic">${r.icon}</i><span class="mi-n">${esc(r.label)}</span>${chip(r.key || '')}</button>`;
 
@@ -74,7 +74,7 @@ addEventListener('contextmenu', (e) => {
   const editable = !!field && !(box && (box.readOnly || box.disabled)), secret = box?.type === 'password';
   const sel = getSelection(), range = !own && !box && sel?.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0).cloneRange() : null;
   const text = secret ? '' : own ? own.text() : box ? picked(box) : range ? sel!.toString() : '';
-  const more = MORE.flatMap((fn) => fn({ target: t, text, editable }));
+  const more = MORE.flatMap(({ fn }) => fn({ target: t, text, editable }));
   if (!text.trim() && !editable && !own?.paste && !more.length) return;
   e.preventDefault();
   const run = (what: What) => {

@@ -1,6 +1,6 @@
 import { api } from './model.ts';
 import { lineDiff } from './linediff.ts';
-import { ask } from './controls.ts';
+import { ask } from './dialog.ts';
 import { notify, tell } from './notify.ts';
 import { showErr, baseName } from './util.ts';
 import { esc } from './text.ts';

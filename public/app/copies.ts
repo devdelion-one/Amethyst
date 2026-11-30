@@ -1,5 +1,6 @@
-import { ICONS, TOPBAR, useCopyHook } from '../base/controls.ts';
-import type { TopRowRef } from '../base/controls.ts';
+import { ICONS, useCopyHook } from '../base/controls.ts';
+import { TOPBAR } from './topbar.ts';
+import type { TopRowRef } from './topbar.ts';
 import { tell } from '../base/notify.ts';
 import { setOff, setPref } from '../base/prefs.ts';
 import { $ } from '../base/util.ts';

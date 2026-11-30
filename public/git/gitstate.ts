@@ -1,7 +1,8 @@
 import { api, atWs, levelKey } from '../base/model.ts';
 import { $, quietly, store } from '../base/util.ts';
 import { pref } from '../base/prefs.ts';
-import { ask, miRow } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { miRow } from '../base/controls.ts';
 import { crystalOf } from '../base/codes.ts';
 import { onSize } from '../base/measure.ts';
 

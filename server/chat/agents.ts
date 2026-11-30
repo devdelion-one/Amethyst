@@ -28,7 +28,7 @@ import './cachewarn.ts';
 import { placeOf } from '../base/gitcli.ts';
 import * as accts from '../base/accounts.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
-import { firstLine, readJson, TAIL } from '../base/util.ts';
+import { firstLine, logErr, readJson, TAIL } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
@@ -339,7 +339,11 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
   const acc = c.agent === 'claude' && how?.method === 'claude' ? auth.accountNow(how.cfg) : null;
   c.acct = acc?.id || null;
   c.memory = acc ? accts.memorySetting(acc, home(c)) : null;
-  try { fs.mkdirSync(dataDir(home(c)), { recursive: true }); } catch {}
+  try {
+    fs.mkdirSync(dataDir(home(c)), { recursive: true });
+  } catch (e) {
+    logErr(`agents.mkdir(${c.agent}:${c.id})`, e);
+  }
   const args = [...a.args, ...(a.flags?.(c) || [])];
   if (c.ended) throw new HttpError(409, 'the agent stopped');
   if (entry) c.proc = spawn(process.versions.electron ? 'node' : process.execPath, [entry], { cwd: home(c), env, windowsHide: true, stdio: 'pipe' });
@@ -356,9 +360,18 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
       const l = buf.slice(0, i).trim();
       buf = buf.slice(i + 1);
       if (!l) continue;
+      let msg: RpcMsg;
       try {
-        onMessage(c, JSON.parse(l));
-      } catch {}
+        msg = JSON.parse(l);
+      } catch (e) {
+        logErr(`agents.parse(${c.agent}:${c.id})`, `${e instanceof Error ? e.message : String(e)} line=${l.slice(0, 200)}`);
+        continue;
+      }
+      try {
+        onMessage(c, msg);
+      } catch (e) {
+        logErr(`agents.onMessage(${c.agent}:${c.id})`, e);
+      }
     }
   });
   c.proc.stderr.setEncoding('utf8');
@@ -725,8 +738,11 @@ function answer(c: Chat, ask: any, optionId: string | null, content?: any) {
   const request = c.asks.get(ask);
   c.asks.delete(ask);
   if (request?.onAnswer) {
-    request.onAnswer(optionId, content);
-    emit(c, { type: 'answered', ask, optionId: optionId || (content ? 'answered' : null) });
+    try {
+      request.onAnswer(optionId, content);
+    } finally {
+      emit(c, { type: 'answered', ask, optionId: optionId || (content ? 'answered' : null) });
+    }
     return;
   }
   if (request?.codexElicit) {

@@ -1,7 +1,8 @@
-import { reveal } from './groups.ts';
+import { reveal } from './tree.ts';
 import { api, S } from '../base/model.ts';
 import { goTo, resumeChat, setMode } from './modes.ts';
-import { fileNamed, openExternal } from './tabs.ts';
+import { openExternal } from './tabs.ts';
+import { fileNamed } from './newfile.ts';
 import { hereOf, openFile as open } from './open.ts';
 import { col } from '../base/theme.ts';
 import { DEFAULT } from '../base/kinds.ts';

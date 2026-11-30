@@ -1,5 +1,5 @@
 import { newBtnHtml } from './chatlist.ts';
-import { ncInner } from './header.ts';
+import { ncInner } from './railbtns.ts';
 import { agentMenu, agentShort, newHint, PIN_PLACES, pinOf, pinSame, ringSvg, setPin, setPinSame } from '../base/agentmenu.ts';
 import { isBig } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';

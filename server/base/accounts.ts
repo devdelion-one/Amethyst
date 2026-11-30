@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { configDir } from './agentdirs.ts';
-import { readJson, replaceSync, stamp } from './util.ts';
+import { logErr, readJson, replaceSync, stamp } from './util.ts';
 import { WIN } from './paths.ts';
 
 export type Share = 'all' | 'own';
@@ -160,8 +160,10 @@ function mergeInto(src: string, dst: string, tag: string, kept: string[]) {
 function putAway(a: Account, from: string, name: string) {
   const label = `${stamp()} ${tagOf(a)} ${name}`;
   try {
-    archive?.(from, label).catch(() => {});
-  } catch {}
+    archive?.(from, label).catch((e) => logErr(`accounts.archive(${name})`, e));
+  } catch (e) {
+    logErr(`accounts.archive(${name})`, e);
+  }
 }
 
 function swapDir(a: Account, n: string, from: string, to: string, r: Ready) {
@@ -250,7 +252,9 @@ function syncMcp(a: Account) {
   if (!m.mcpServers || JSON.stringify(want) === JSON.stringify(o.mcpServers || {})) return;
   try {
     replaceSync(own, JSON.stringify({ ...o, mcpServers: want }, null, 2), { tmp: own + '.amethyst.tmp' });
-  } catch {}
+  } catch (e) {
+    logErr('accounts.syncMcp', e);
+  }
 }
 
 export function ready(a: Account, idle: boolean): Ready {
@@ -260,7 +264,8 @@ export function ready(a: Account, idle: boolean): Ready {
   try {
     fs.mkdirSync(path.join(base, 'projects'), { recursive: true });
     fs.mkdirSync(a.dir, { recursive: true });
-  } catch {
+  } catch (e) {
+    logErr('accounts.ready.mkdir', e);
     return r;
   }
   for (const n of [...ALWAYS, ...SETUP]) {
@@ -268,7 +273,8 @@ export function ready(a: Account, idle: boolean): Ready {
     try {
       if (FILES.has(n)) fileItem(a, n, from, to, r);
       else dirItem(a, n, from, to, idle, r);
-    } catch {
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code !== 'EBUSY') logErr(`accounts.ready(${n})`, e);
       if (!r.waits.includes(n)) r.waits.push(n);
     }
   }

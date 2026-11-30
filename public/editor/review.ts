@@ -2,7 +2,8 @@ import { codeLib, lineNumbers } from '../base/textbox.ts';
 import { chunkMeta } from '../base/reviewmarks.ts';
 import { counts, editFile, editsOf, editsSoon, editTurns, keepBase, keepSome, loadEdits, noteReject, onEdits, rejectAll, rejectSome, rowLabel, rowTip, TIPS, turnFile, writeEdit } from '../base/edits.ts';
 import type { Turn } from '../base/edits.ts';
-import { floatWin, ICONS, raiseWin } from '../base/controls.ts';
+import { floatWin, raiseWin } from '../base/winframe.ts';
+import { ICONS } from '../base/controls.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { agents, onAgents } from '../base/stream.ts';
@@ -428,7 +429,7 @@ export function reviewView(chat: string, o: Opts) {
 
 type Shell = { el: HTMLElement; v: ReturnType<typeof reviewView>; fr: any };
 const shells = new Map<string, Shell>();
-let float: typeof import('../app/float.ts') | null = null;
+let float: typeof import('../app/frame.ts') | null = null;
 const titleOf = (chat: string) => agents.all.get(chat)?.title || 'a chat';
 function shell(chat: string) {
   const { el, body } = floatWin({ cls: 'revwin', label: 'Review', name: '<span class="rv-gem">±</span><span class="nm">Review</span><span class="rv-of dim"></span>', close: { attr: 'data-rv-close', tip: "Close&#10;The review stays; ± in the chat's header opens it again." }, onClose: () => close(chat) });
@@ -483,7 +484,7 @@ function beReview(chat: string, path?: string | null) {
 }
 if (SOLO.startsWith('review-')) beReview(SOLO.slice('review-'.length), new URLSearchParams(location.search).get('at'));
 else if (!OWN) {
-  import('../app/float.ts').then((f) => {
+  import('../app/frame.ts').then((f) => {
     float = f;
     shells.forEach((s) => ((s.fr = f.frame(s.el, 'revWin', () => f.preset(2))), s.fr.fit()));
   });

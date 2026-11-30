@@ -1,5 +1,6 @@
-import { chipHtml, composerHtml, HINT_LONG, shapePicker, shrinkHtml, wtStripLive } from './composer.ts';
-import type { Picker } from './composer.ts';
+import { composerHtml, HINT_LONG, wtStripLive } from '../chat/composer.ts';
+import { chipHtml, shapePicker, shrinkHtml } from '../chat/pickers.ts';
+import type { Picker } from '../chat/pickers.ts';
 import { chatRowHtml } from './palette.ts';
 import { winHead } from './setheads.ts';
 import { compactHtml, noticeHtml, usageInner } from '../chat/ring.ts';
@@ -9,7 +10,7 @@ import { editsBar } from '../chat/editstrip.ts';
 import { artifactsInner } from '../chat/artbar.ts';
 import { markBtn } from '../base/agentrow.ts';
 import { counts } from '../base/edits.ts';
-import { quoteBar } from '../base/quote.ts';
+import { quoteBar } from '../chat/quoting.ts';
 import { icon } from '../base/icon.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import type { Artifact } from '../base/types.ts';

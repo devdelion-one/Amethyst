@@ -25,6 +25,7 @@ import * as voice from './server/voice/voice.ts';
 import * as dictate from './server/voice/dictate.ts';
 import * as clips from './server/clips/clips.ts';
 import * as welcome from './server/welcome/welcome.ts';
+import * as forget from './server/forget/forget.ts';
 import * as usage from './server/usage/routes.ts';
 import * as limits from './server/usage/limits.ts';
 import * as drive from './server/chat/drive/routes.ts';
@@ -52,7 +53,7 @@ import { HOME, homeRoot, homeListed, pidOf, projectAt, projectDir, projectRoot, 
 import { toolsNow, worktreesDir } from './server/base/settings.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Project, RouteHandler, Routes } from './public/base/types.ts';
-import { isDir, readJson, replace } from './server/base/util.ts';
+import { isDir, isEnoent, logErr, readJson, replace } from './server/base/util.ts';
 import { DOT, samePath, WIN } from './server/base/paths.ts';
 import { killPids } from './server/base/proc.ts';
 import { asUser, gate } from './server/base/user.ts';
@@ -87,8 +88,11 @@ settings.initSettings({
     return (on ? installCli(process.execPath, CLI) : removeCli()).then((r) => r, (e) => `failed: ${e.message}`);
   },
 });
-project.init({ ownDirs: () => [APP_DATA, WS_DIR, ARCHIVE, archiveDir(), WORKTREES, worktreesDir(), CHECKPOINTS] });
-setTimeout(() => sweepUnused().catch(() => {}), 10000).unref();
+project.init({ ownDirs: () => [APP_DATA, WS_DIR, ARCHIVE, archiveDir(), CHECKPOINTS] });
+setTimeout(() => {
+  sweepUnused().catch((e) => logErr('datadir.sweepUnused', e));
+  ue.sweepGuard().catch((e) => logErr('ue.sweepGuard', e));
+}, 10000).unref();
 agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => terms.claudeOff(account, am), claudeTermsOn: (account) => terms.claudeOn(account), archive: (from, label) => moveAcross(from, path.join(archiveAt('claude accounts'), label)), checkpoints: CHECKPOINTS, limits: { claude: limits.claudeLimits, forget: limits.forget } });
 worktrees.setHome(worktreesDir);
 usage.init({ dataDir: path.join(WS_DIR, DOT), projectsOf: workspaces.projectsOf, worktreesDir, claudeDirs: chatAuth.accountDirs });
@@ -112,17 +116,18 @@ const chatRoot = (a: { by?: unknown; key?: unknown }) => {
   const c = drive.callerOf(a);
   return c ? (c.pid && projectDir(c.pid)) || c.root : null;
 };
-git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, bin: async (abs, label) => {
-  const to = path.join(archiveAt('discarded changes'), label);
-  await moveAcross(abs, to);
-  return to;
-}, unbin: (from, to) => moveAcross(from, to), addProject: async (dir, name, from) => {
+const addProject = async (dir: string, name: string | undefined, from: { by?: unknown; key?: unknown; pid?: string; cwd?: unknown }) => {
   const who = from.by ? drive.callerOf(from) : null, pid = who ? who.pid : from.pid || '', at = who ? who.root : typeof from.cwd === 'string' ? from.cwd : '';
   const live = wsList().filter((x) => x.id !== HOME || homeListed()).filter((x) => fs.existsSync(x.path));
   const w = (pid && live.find((x) => (wsRoot(x).meta.projects as Project[]).some((p) => p.id === pid))) || (at && live.find((x) => samePath(path.resolve(x.path), path.resolve(at))));
   return w ? project.addTo(wsById(w.id), { path: dir, name }) : null;
-}, show: gitShow, chatRoot });
-github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot });
+};
+git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, bin: async (abs, label) => {
+  const to = path.join(archiveAt('discarded changes'), label);
+  await moveAcross(abs, to);
+  return to;
+}, unbin: (from, to) => moveAcross(from, to), addProject, show: gitShow, chatRoot });
+github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot, addProject, newChat: (pid, body, am) => drive.ROUTES['POST /api/chats/new'](body, new URLSearchParams(), projectDir(pid), pid, rootAt(projectDir(pid)), am) as Promise<{ chat?: string }> });
 setup.init({ archiveAt, moveAcross });
 clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
@@ -192,7 +197,7 @@ welcome.init({
 const APP_TABLES = [APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES];
 const PICKS_WS = [project.ROUTES];
 const WS_ROUTES: Routes = { ...workspaces.WS_ROUTES, ...ext.WS_ROUTES, ...project.WS_ROUTES };
-const PART_TABLES = [chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES];
+const PART_TABLES = [chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES, forget.ROUTES];
 const MOVES = new Set([...git.MOVES, ...github.MOVES]);
 const routeIn = (tables: Routes[], key: string): RouteHandler | undefined => tables.find((t) => t[key])?.[key];
 if (args.includes('--routes')) {
@@ -271,7 +276,9 @@ server.on('error', inUse);
 process.on('exit', () => {
   try {
     if (OWN_DATA && readJson<{ pid?: number } | null>(SERVER_FILE, null)?.pid === process.pid) fs.rmSync(SERVER_FILE, { force: true });
-  } catch {}
+  } catch (e) {
+    if (!isEnoent(e)) logErr('server.exit.rmServerFile', e);
+  }
   ue.stopAll();
   killPids([...agents.stopAll(), ...terms.stopAll()]);
 });
@@ -312,8 +319,10 @@ server.listen(PORT, '127.0.0.1', () => void both().then(() => {
   if (OWN_DATA) {
     try {
       fs.mkdirSync(path.dirname(SERVER_FILE), { recursive: true });
-      replace(SERVER_FILE, JSON.stringify({ port: PORT, pid: process.pid, url: `http://127.0.0.1:${PORT}` }) + '\n').catch(() => {});
-    } catch {}
+      replace(SERVER_FILE, JSON.stringify({ port: PORT, pid: process.pid, url: `http://127.0.0.1:${PORT}` }) + '\n').catch((e) => logErr('server.serverFile', e));
+    } catch (e) {
+      logErr('server.serverFile', e);
+    }
   }
   if (toolsNow().path) settings.placeCli(true);
 }));

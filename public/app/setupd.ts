@@ -1,10 +1,10 @@
 import { agoLong } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { countMore, countNow, countTog, hasCount, setCount } from './count.ts';
-import { licenseNow } from './license.ts';
+import { licenseNow } from '../install/license.ts';
 import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Choice, Row } from './setstd.ts';
-import { hasUpdate, setUp, updateCard, upNow } from './update.ts';
+import { hasUpdate, setUp, updateCard, upNow } from '../install/update.ts';
 
 export const UPD_LEAD = 'Your version of Amethyst, how it gets updates, the install count and the license.';
 export const DOCS_LEAD = 'Guides for Amethyst, its CLI and its MCP tools. Each one opens on GitHub in your browser.';

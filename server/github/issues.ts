@@ -15,6 +15,18 @@ const forget = () => kept.clear();
 
 const rowOf = (i: any) => ({ n: i.number, title: i.title, author: i.author?.login || '', state: String(i.state || '').toLowerCase(), labels: (i.labels || []).map((l: any) => ({ name: l.name, color: l.color || '' })), comments: Array.isArray(i.comments) ? i.comments.length : i.comments?.totalCount || 0, assignees: (i.assignees || []).map((a: any) => a.login), at: Date.parse(i.updatedAt) || 0 });
 
+const starts = {
+  addProject: async (_dir: string, _name: string, _from: Record<string, unknown>): Promise<{ id: string; name: string } | null> => null,
+  newChat: async (_pid: string, _body: Record<string, unknown>, _am: number): Promise<{ chat?: string }> => {
+    throw new HttpError(503, 'The chats are not ready yet.');
+  },
+};
+
+const issuePrompt = (i: { number: number; title: string; url?: string; body?: string; comments?: { author?: { login?: string }; body?: string }[] }) => {
+  const talk = (i.comments || []).map((c) => `${c.author?.login || ''}: ${c.body || ''}`);
+  return `#${i.number} ${i.title}\n${i.url || ''}\n\n${i.body || ''}${talk.length ? '\n\n' + talk.join('\n\n') : ''}`;
+};
+
 const branchOf = (cwd: string, n: number, title: string) => nameFor('issue', cwd, { n, title: String(title || '') });
 
 async function defaultBranch(cwd: string, t: Target) {
@@ -125,16 +137,24 @@ const ROUTES: Routes = {
     const who = names(b.addAssignees);
     return said(who.length ? `#${k} is assigned to ${who.join(', ').replace('@me', 'you')}` : `#${k} is changed`);
   },
-  'POST /api/gh/issue/start': async (body, _q, root: string | null) => {
+  'POST /api/gh/issue/start': async (body, _q, root: string | null, pid?: string, _R?: unknown, am = 1) => {
     const { n, where } = body;
     const cwd = inRepo(root), k = num(n), place = String(where || 'here');
-    if (!['here', 'folder'].includes(place)) throw new HttpError(400, 'Start here or in its own folder.');
+    if (!['here', 'folder', 'chat'].includes(place)) throw new HttpError(400, 'Start here, in its own folder or with a chat.');
     await ready();
     const t = await target(cwd);
-    const i = await ghJson(cwd, ['issue', 'view', String(k), '-R', t.repo, '--json', 'title,state']);
+    const i = await ghJson(cwd, ['issue', 'view', String(k), '-R', t.repo, '--json', place === 'chat' ? 'number,title,state,body,url,comments' : 'title,state']);
     if (i.state !== 'OPEN') throw new HttpError(409, `#${k} is closed.`);
     const b = await makeBranch(cwd, t, k, i.title, (ref) => keepOut(body, cwd, 'HEAD', ref));
     const how = b.had ? 'already here' : b.linked ? 'made and linked to the issue on GitHub' : 'made here (not linked on GitHub)';
+    if (place === 'chat') {
+      const w = await branchWorktree(cwd, b.name);
+      const name = `#${k} ${i.title}`.slice(0, 60), prompt = issuePrompt({ ...i, number: i.number ?? k });
+      const p = await starts.addProject(w.path, name, { by: body.by, key: body.key, pid: pid || '', cwd: root || '' });
+      if (!p) throw new HttpError(409, `${b.name} is in its own folder (${w.path}), but no workspace takes it as a project.`);
+      const c = await starts.newChat(p.id, { text: prompt, follow: true, by: body.by, key: body.key }, am);
+      return said(`${b.name}: ${how}. It opens in its own folder ${w.path}, as the project ${p.name}, with a chat${c.chat ? ` (${c.chat})` : ''}.`, { branch: b.name, path: w.path, linked: b.linked, title: i.title, project: p, chat: c.chat || '', prompt });
+    }
     if (place === 'folder') {
       const w = await branchWorktree(cwd, b.name);
       return said(`${b.name}: ${how} · open in its own folder: ${w.path}`, { branch: b.name, path: w.path, linked: b.linked, title: i.title });
@@ -149,4 +169,4 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES };
+export { ROUTES, starts, issuePrompt };

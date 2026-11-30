@@ -1,10 +1,12 @@
-import { pinDefault, pinsHtml, quickKinds, togglePin } from './header.ts';
+import { pinDefault, pinsHtml, quickKinds, togglePin } from './quick.ts';
 import { MODES, railViews } from './modes.ts';
 import { btnShown, dashPicHtml, inDash, picHtml, railSel } from './slots.ts';
 import type { SlotView } from './slots.ts';
-import { UE_ICON, ueBars } from '../ue/ue.ts';
+import { UE_ICON } from '../ue/uestate.ts';
+import { ueBars } from '../ue/window.ts';
 import { dbarHtml } from '../debug/column.ts';
-import { colorTray, keyChip, modeOrder, NB_LOOKS, newBtnColor, setNewBtnColor, TOPBAR } from '../base/controls.ts';
+import { colorTray, keyChip, NB_LOOKS, newBtnColor, setNewBtnColor } from '../base/controls.ts';
+import { modeOrder, TOPBAR } from './topbar.ts';
 import { modeGem, workMark } from '../base/kinds.ts';
 import { atWs } from '../base/model.ts';
 import { BTN_OF, isOff, pref, PREFS, setPref } from '../base/prefs.ts';

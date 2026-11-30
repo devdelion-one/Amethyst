@@ -1,5 +1,7 @@
 import { target } from './links.ts';
-import { bands, ICONS, menuHead, miRow, popMenu, retip, viewImage } from './controls.ts';
+import { bands, ICONS, menuHead, miRow, popMenu } from './controls.ts';
+import { retip } from './tips.ts';
+import { viewImage } from './images.ts';
 import { gem } from './kinds.ts';
 import { api, edShown, projectOf, S } from './model.ts';
 import { page } from './page.ts';

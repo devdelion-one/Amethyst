@@ -1,4 +1,5 @@
-import { barMenu, rowIcons, resetBarOrder, TOPBAR } from '../base/controls.ts';
+import { barMenu, rowIcons, resetBarOrder } from '../base/controls.ts';
+import { TOPBAR } from './topbar.ts';
 import { is } from '../base/binds.ts';
 import { icon } from '../base/icon.ts';
 import { chatHeadHtml, headsInit, QUICK_LEAD, quickHtml, WIN2_LEAD, win2Html } from './setheads.ts';
@@ -23,11 +24,11 @@ import { page } from '../base/page.ts';
 import { chatOn, isChanged, isOff, onPref, pref, PREFS, resetPref, setAt, setOff, setPref } from '../base/prefs.ts';
 import { shows } from './tabs.ts';
 import { UE_LEAD, ueHtml } from './setue.ts';
-import { loadVoice, MODEL_NAME, voiceGet, voiceNow, voiceRemove } from './voice.ts';
+import { loadVoice, MODEL_NAME, voiceGet, voiceNow, voiceRemove } from '../chat/voice.ts';
 import { $, setSave, showErr, store } from '../base/util.ts';
 import { isAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
-import { seenUpdate, tellUpdate, updateClick } from './update.ts';
+import { seenUpdate, tellUpdate, updateClick } from '../install/update.ts';
 import { DOCS_LEAD, docsHtml, UPD_LEAD, updHtml } from './setupd.ts';
 import { tell } from '../base/notify.ts';
 import { prefStep } from '../base/prefundo.ts';
@@ -35,7 +36,7 @@ import { countClick } from './count.ts';
 import { capturingKey, keyNote } from './keys.ts';
 import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
-import { licenseClick } from './license.ts';
+import { licenseClick } from '../install/license.ts';
 import { upFirst } from '../base/words.ts';
 
 type Field = Event & { target: HTMLInputElement };
@@ -127,20 +128,29 @@ function prefCards(box: string, o: CardOpts = {}) {
   for (const [t, html] of o.post || []) add(t, 1, html);
   return [...cards].map(([t, c]) => card(t, c.join(''))).join('');
 }
-let hide: { pid: string | null; text: string | null } = { pid: null, text: '' };
-const loadHide = () => api('GET', '/api/hidden').then((r) => ((hide.text = r.hidden.join('\n')), renderSettings()), showErr);
-function saveHide(list: string[]) {
-  api('PUT', '/api/hidden', { hidden: list }).then(() => (setSave(`hidden folders: ${list.length}`), page.reload(), loadHide()), showErr);
+let hide: { pid: string | null; gitignore: boolean; hidden: string | null; shown: string | null } = { pid: null, gitignore: false, hidden: '', shown: '' };
+const hideLines = (s: string | null) => (s ?? '').split('\n').map((n) => n.trim()).filter(Boolean);
+const loadHide = () => api('GET', '/api/hidden').then((r) => {
+  hide.gitignore = !!r.gitignore;
+  hide.hidden = (r.hidden || []).join('\n');
+  hide.shown = (r.shown || []).join('\n');
+  renderSettings();
+}, showErr);
+function saveHide(msg?: string) {
+  const hidden = hideLines(hide.hidden), shown = hideLines(hide.shown), gitignore = hide.gitignore;
+  api('PUT', '/api/hidden', { gitignore, hidden, shown }).then(() => (setSave(msg || `hidden folders: ${hidden.length}`), page.reload(), loadHide()), showErr);
 }
-const hideListOf = () => hide.text!.split('\n').map((n) => n.trim()).filter(Boolean);
 function dirsBox() {
   if (!S.pid) return '';
   if (hide.pid !== S.pid) {
-    hide = { pid: S.pid, text: null };
+    hide = { pid: S.pid, gitignore: false, hidden: null, shown: null };
     loadHide();
   }
-  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Folders hidden in this project</span><div class="hr-sub">The explorer shows every folder and file. Write here what it should leave out, in this project only. Agents see everything either way.</div>` +
-    row('Hidden by a pattern', `<textarea data-hide rows="4" style="width: 260px" ${hide.text === null ? 'disabled' : ''} title="Hide&#10;One per line, like .gitignore: Intermediate, *.log.">${esc(hide.text ?? '')}</textarea>`, { desc: 'One per line, like .gitignore: Intermediate, *.log.' }) + '</div>';
+  const dis = hide.hidden === null ? 'disabled' : '';
+  return `<div class="box set-grp hr-grp" data-hr-box="dirs"><span class="bt">Folders hidden in this project</span><div class="hr-sub">Controls what the explorer leaves out, in this project only. Agents see everything either way.</div>` +
+    row('Follow .gitignore', seg(chip(!hide.gitignore, `data-hide-git="0" ${dis} title="Off&#10;Nothing is hidden by .gitignore."`, 'Off') + chip(hide.gitignore, `data-hide-git="1" ${dis} title="On&#10;Hides .git and anything named in .gitignore."`, 'On')), { desc: 'Hides .git and anything named in .gitignore automatically.' }) +
+    row('Also hide', `<textarea data-hide rows="4" style="width: 260px" ${dis} title="Also hide&#10;One per line, like .gitignore: Intermediate, *.log.">${esc(hide.hidden ?? '')}</textarea>`, { desc: 'One per line, like .gitignore: Intermediate, *.log.' }) +
+    row('Always show', `<textarea data-hide-show rows="3" style="width: 260px" ${dis} title="Always show&#10;Shows these even if .gitignore or the hide list matches them.">${esc(hide.shown ?? '')}</textarea>`, { desc: 'Shows these even if .gitignore or the hide list matches them.' }) + '</div>';
 }
 for (const k of Object.keys(PREFS)) onPref(k, () => renderSettings());
 rowIcons({ 'settings:find': () => icon('search') });
@@ -604,6 +614,10 @@ el.addEventListener('click', async (e: MouseEvent) => {
     setSave('folds first: the default order');
     return renderSettings();
   }
+  if (d.hideGit != null) {
+    hide.gitignore = d.hideGit === '1';
+    return saveHide(`follow .gitignore: ${hide.gitignore ? 'on' : 'off'}`);
+  }
   if (d.pref) {
     const k = d.pref, e = PREFS[k], lbl = b.getAttribute('aria-label') || b.closest('.set-row')!.querySelector('.lbl')!.textContent;
     if ('prefAll' in d) (prefStep(`${e.name || (typeof e.label === 'string' ? e.label : k)}: show all`, [k], () => setPref(k, [])), setSave(e.all!));
@@ -622,8 +636,12 @@ el.addEventListener('click', async (e: MouseEvent) => {
 });
 el.addEventListener('change', (e: Field) => {
   if (e.target.matches('[data-hide]')) {
-    hide.text = e.target.value;
-    return saveHide(hideListOf());
+    hide.hidden = e.target.value;
+    return saveHide();
+  }
+  if (e.target.matches('[data-hide-show]')) {
+    hide.shown = e.target.value;
+    return saveHide(`always shown: ${hideLines(hide.shown).length}`);
   }
   if (e.target.matches('select[data-pref-sel]')) {
     const k = e.target.dataset.pref!, e2 = PREFS[k];

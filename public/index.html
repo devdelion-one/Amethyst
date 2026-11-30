@@ -4,58 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Amethyst: the ADE built for managing agent chats</title>
-  <meta name="description" content="Amethyst is an ADE for running multiple coding agents in parallel. Give every task its own space, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
+  <meta name="description" content="Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://amethyst.run/">
   <meta property="og:title" content="Amethyst: the ADE built for managing agent chats">
-  <meta property="og:description" content="Amethyst is an ADE for running multiple coding agents in parallel. Give every task its own space, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
+  <meta property="og:description" content="Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
   <meta property="og:image" content="https://amethyst.run/shots/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#100f14">
+  <meta name="theme-color" content="#141416">
   <link rel="canonical" href="https://amethyst.run/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amethyst","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","url":"https://amethyst.run/","downloadUrl":"https://amethyst.run/download","image":"https://amethyst.run/shots/og.png","description":"Amethyst is an ADE for running multiple coding agents in parallel. Give every task its own space, pick up any chat when you're ready, and switch projects in one click while every agent keeps working."}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amethyst","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","url":"https://amethyst.run/","downloadUrl":"https://amethyst.run/download","image":"https://amethyst.run/shots/og.png","description":"Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working."}</script>
   <style>
     :root,
     [data-theme="ink"] {
-      --ground: #100f14;
-      --chrome: #17161d;
-      --surface: #14131a;
-      --elevated: #1c1a24;
-      --hover: #262332;
-      --line: #2c2839;
-      --line-strong: #413a54;
-      --text: #e4e2ec;
+      --ground: #141416;
+      --chrome: #1f1f23;
+      --surface: #26262a;
+      --elevated: #2e2e33;
+      --hover: #323237;
+      --line: #3a3a40;
+      --line-soft: #2c2c31;
+      --line-strong: #484852;
+      --text: #e2e2e7;
       --text-strong: #ffffff;
-      --text-dim: #9d99ad;
-      --text-faint: #6c687c;
-      --accent: #8a3dff;
-      --accent-text: #b380ff;
-      --accent-hover: #9d5cff;
-      --on-accent: #ffffff;
-      --dot-grid: rgb(154 96 255 / 0.10);
-      --shadow: 0 24px 64px rgb(0 0 0 / .72);
+      --text-dim: #8f8f99;
+      --text-faint: #5c5c64;
+      --accent: #a47dff;
+      --accent-text: #b89aff;
+      --accent-hover: #b696ff;
+      --on-accent: #000000;
+      --winbar: #342b49;
+      --shadow: 0 24px 60px rgb(0 0 0 / .68);
       color-scheme: dark;
     }
 
     [data-theme="ink-light"] {
-      --ground: #eceaf3;
-      --chrome: #f3f1f8;
-      --surface: #f9f8fc;
+      --ground: #e9e9ee;
+      --chrome: #f3f3f6;
+      --surface: #fafafc;
       --elevated: #ffffff;
-      --hover: #ece8f6;
-      --line: #dcd6ea;
-      --line-strong: #c6bce0;
-      --text: #23212c;
-      --text-strong: #100e16;
-      --text-dim: #5d586e;
-      --text-faint: #847f96;
+      --hover: #ececf2;
+      --line: #d4d4dc;
+      --line-soft: #e2e2e8;
+      --line-strong: #bdbdc8;
+      --text: #23232a;
+      --text-strong: #101014;
+      --text-dim: #5e5e6a;
+      --text-faint: #848492;
       --accent: #7428eb;
       --accent-text: #651cd8;
       --accent-hover: #5e18cc;
       --on-accent: #ffffff;
-      --dot-grid: rgb(116 40 235 / 0.08);
-      --shadow: 0 24px 60px rgb(30 16 60 / .18);
+      --winbar: #dcd4f0;
+      --shadow: 0 24px 60px rgb(20 20 32 / .16);
       color-scheme: light;
     }
 
@@ -65,8 +67,9 @@
       --surface: #f7f1e3;
       --elevated: #fdfaf2;
       --hover: #ebe3d1;
-      --line: #dcd3bf;
-      --line-strong: #c5b9a0;
+      --line: #d4c9b2;
+      --line-soft: #e2d8c5;
+      --line-strong: #bfb297;
       --text: #27231c;
       --text-strong: #110e09;
       --text-dim: #665e50;
@@ -75,8 +78,8 @@
       --accent-text: #651cd8;
       --accent-hover: #5e18cc;
       --on-accent: #ffffff;
-      --dot-grid: rgb(116 40 235 / 0.08);
-      --shadow: 0 24px 60px rgb(60 45 20 / .24);
+      --winbar: #dcd2c4;
+      --shadow: 0 24px 60px rgb(60 45 20 / .22);
       color-scheme: light;
     }
 
@@ -96,9 +99,7 @@
       font-size: 14px;
       line-height: 1.5;
       color: var(--text);
-      background:
-        radial-gradient(circle, var(--dot-grid) 1px, transparent 1.5px) 0 0 / 26px 26px,
-        var(--ground);
+      background: var(--ground);
       -webkit-font-smoothing: antialiased;
       overflow: hidden;
     }
@@ -116,9 +117,10 @@
 
     .screen {
       height: 100vh;
-      width: 100vw;
+      width: 100%;
+      max-width: 100%;
       display: grid;
-      grid-template-rows: 48px minmax(0, 1fr) 34px;
+      grid-template-rows: 46px minmax(0, 1fr) 32px;
     }
 
     .topbar {
@@ -126,9 +128,8 @@
       align-items: center;
       gap: 14px;
       padding: 0 clamp(18px, 3vw, 40px);
-      border-bottom: 1px solid var(--line);
-      background: color-mix(in srgb, var(--chrome) 88%, transparent);
-      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line-soft);
+      background: var(--chrome);
     }
 
     .brand {
@@ -141,7 +142,7 @@
       font-size: 15px;
       letter-spacing: -0.01em;
     }
-    .brand-mark { width: 19px; height: 23px; display: block; flex: none; }
+    .brand-mark { width: 18px; height: 22px; display: block; flex: none; }
 
     .top-right {
       margin-left: auto;
@@ -150,30 +151,13 @@
       gap: 8px;
     }
 
-    .top-link {
-      height: 30px;
-      padding: 0 10px;
-      border-radius: var(--r-sm);
-      color: var(--text-dim);
-      font-size: 13px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      transition: background 120ms, color 120ms;
-    }
-    .top-link:hover {
-      background: var(--hover);
-      color: var(--text-strong);
-      text-decoration: none;
-    }
-
     .theme-group {
       display: inline-flex;
       align-items: center;
       border: 1px solid var(--line);
       border-radius: var(--r-sm);
       overflow: hidden;
-      height: 30px;
+      height: 28px;
       background: var(--surface);
     }
     .theme-opt {
@@ -190,13 +174,14 @@
     .theme-opt[aria-pressed="true"] {
       background: var(--elevated);
       color: var(--text-strong);
+      font-weight: 600;
     }
 
     .btn {
-      height: 36px;
-      padding: 0 16px;
+      height: 35px;
+      padding: 0 15px;
       border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
+      border: 1px solid var(--line);
       background: var(--elevated);
       color: var(--text-strong);
       font: 500 13.5px/1 var(--font);
@@ -209,7 +194,7 @@
       white-space: nowrap;
     }
     .btn:hover { background: var(--hover); text-decoration: none; }
-    .btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 12.5px; }
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -225,10 +210,10 @@
     .stage {
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(320px, 0.78fr) minmax(0, 1.22fr);
-      gap: clamp(24px, 3.6vw, 52px);
+      grid-template-columns: minmax(310px, 0.72fr) minmax(0, 1.28fr);
+      gap: clamp(24px, 3.4vw, 48px);
       align-items: center;
-      padding: clamp(16px, 2.6vh, 32px) clamp(18px, 3vw, 40px);
+      padding: clamp(16px, 2.4vh, 30px) clamp(18px, 3vw, 40px);
       max-width: 1520px;
       width: 100%;
       margin: 0 auto;
@@ -237,7 +222,7 @@
     .pitch {
       display: flex;
       flex-direction: column;
-      gap: clamp(14px, 2vh, 22px);
+      gap: clamp(13px, 1.9vh, 20px);
       min-width: 0;
     }
 
@@ -250,34 +235,73 @@
     .pill {
       font-family: var(--mono);
       font-size: 11px;
-      padding: 3px 9px;
+      padding: 4px 9px;
       border-radius: 3px;
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
+      background: var(--chrome);
+      border: 1px solid var(--line-soft);
       color: var(--text-dim);
     }
     .pill-accent {
-      border-color: color-mix(in srgb, var(--accent) 58%, transparent);
-      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
       color: var(--accent-text);
     }
 
     .hero-head {
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
     }
-    .crystal-canvas {
-      width: clamp(92px, 8vw, 116px);
-      aspect-ratio: 256 / 296;
-      display: block;
+    .logo-wrap {
+      position: relative;
+      width: clamp(68px, 6vw, 86px);
+      aspect-ratio: 441 / 540;
       flex: none;
+      display: grid;
+      place-items: center;
     }
+    .hero-logo {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    .logo-body {
+      animation: logoFloat 5.5s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .logo-shard-1 { animation: shardFloatA 4.6s ease-in-out infinite; }
+    .logo-shard-2 { animation: shardFloatB 5.2s ease-in-out infinite; }
+    .logo-shard-3 { animation: shardFloatC 4.9s ease-in-out infinite; }
+
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes shardFloatA {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-4px, -12px); }
+    }
+    @keyframes shardFloatB {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-3px, -8px); }
+    }
+    @keyframes shardFloatC {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-5px, -11px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .logo-body, .logo-shard-1, .logo-shard-2, .logo-shard-3 {
+        animation: none;
+      }
+    }
+
     .hero-title {
       font-family: var(--font-display);
-      font-size: clamp(38px, 4.4vw, 56px);
+      font-size: clamp(36px, 4.2vw, 52px);
       font-weight: 700;
-      line-height: 0.96;
+      line-height: 0.98;
       letter-spacing: -0.025em;
       color: var(--text-strong);
       margin: 0;
@@ -293,7 +317,7 @@
     .hero-tagline {
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(19px, 1.9vw, 24px);
+      font-size: clamp(19px, 1.85vw, 23px);
       font-weight: 600;
       line-height: 1.24;
       color: var(--text-strong);
@@ -302,18 +326,18 @@
 
     .hero-lede {
       margin: 0;
-      font-size: clamp(13.5px, 1.1vw, 15px);
+      font-size: clamp(13.5px, 1.05vw, 14.5px);
       line-height: 1.58;
       color: var(--text-dim);
-      max-width: 50ch;
+      max-width: 48ch;
     }
 
     .agents-strip {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
       padding-top: 14px;
-      border-top: 1px solid var(--line);
+      border-top: 1px solid var(--line-soft);
     }
     .agents-label {
       font-family: var(--mono);
@@ -330,16 +354,10 @@
     .agent-chip {
       font-family: var(--mono);
       font-size: 11.5px;
-      padding: 4px 9px;
-      border-radius: 3px;
-      border: 1px solid var(--line);
-      background: var(--elevated);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--text) 8%, transparent);
       color: var(--text);
-    }
-    .agent-chip.soon {
-      background: transparent;
-      border-style: dashed;
-      color: var(--text-faint);
     }
 
     .cta-row {
@@ -350,7 +368,7 @@
     }
 
     .site-users {
-      min-height: 2.6em;
+      min-height: 2.4em;
       margin: 0;
       font-size: 12.5px;
       line-height: 1.4;
@@ -366,56 +384,50 @@
       display: flex;
       flex-direction: column;
       border-radius: var(--r-md);
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      background: var(--chrome);
+      padding: 4px;
       overflow: hidden;
     }
 
     .sheet-head {
       flex: none;
       display: flex;
-      align-items: stretch;
-      border-bottom: 1px solid var(--line);
+      align-items: center;
+      padding: 2px 4px 6px;
       background: var(--chrome);
-      font-family: var(--mono);
-      font-size: 11.5px;
     }
     .sheet-tabs {
       display: flex;
-      align-items: stretch;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
     }
     .sheet-tab {
-      padding: 10px 16px;
+      height: 28px;
+      padding: 0 12px;
       border: 0;
-      border-right: 1px solid var(--line);
+      border-radius: var(--r-sm);
       background: transparent;
       color: var(--text-dim);
-      font: 600 11.5px/1 var(--mono);
-      letter-spacing: 0.02em;
+      font: 500 12.5px/1 var(--font);
       cursor: pointer;
-      position: relative;
       transition: background 120ms, color 120ms;
     }
     .sheet-tab:hover { background: var(--hover); color: var(--text-strong); }
     .sheet-tab[aria-selected="true"] {
       background: var(--surface);
       color: var(--text-strong);
-      box-shadow: 0 1px 0 var(--surface);
-    }
-    .sheet-tab[aria-selected="true"]::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 2px;
-      background: var(--accent);
+      font-weight: 600;
     }
 
     .sheet-body {
       flex: 1;
       min-height: 0;
       display: grid;
+      border-radius: var(--r-sm);
+      background: var(--ground);
+      overflow: hidden;
     }
     .sheet-body > * {
       grid-area: 1 / 1;
@@ -426,68 +438,116 @@
       pointer-events: none;
     }
 
-    .tile-grid {
+    .bento-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      background: var(--ground);
+      min-height: 0;
+    }
+
+    .shot-grid {
+      flex: 1;
+      min-height: 0;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      background: var(--line);
-      gap: 1px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
     }
 
     .tile {
-      background: var(--surface);
-      padding: clamp(10px, 1.35vh, 15px) clamp(12px, 1.4vw, 16px);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      text-align: left;
-      border: 0;
+      background: var(--chrome);
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
       color: inherit;
       font: inherit;
-      position: relative;
-      transition: background 120ms;
+      text-align: left;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 120ms, background 120ms, transform 120ms;
     }
     .tile.has-shot { cursor: pointer; }
-    .tile.has-shot:hover { background: var(--elevated); }
-    .tile.has-shot:hover .pic-icon {
-      color: var(--accent-text);
-      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    .tile.has-shot:hover {
+      border-color: var(--accent);
+      background: var(--surface);
+      transform: translateY(-1px);
     }
-
+    .tile-shot {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      display: block;
+      background: var(--ground);
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .tile-body {
+      padding: 9px 11px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
     .tile-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
     .tile-name {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
       color: var(--text-strong);
       line-height: 1.25;
     }
     .tile-desc {
       margin: 0;
+      font-size: 11.8px;
+      line-height: 1.38;
+      color: var(--text-dim);
+    }
+
+    .bento-strip {
+      flex: none;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .strip-card {
+      background: var(--chrome);
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .strip-card b {
       font-size: 12.5px;
-      line-height: 1.44;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+    .strip-card p {
+      margin: 0;
+      font-size: 11.8px;
+      line-height: 1.38;
       color: var(--text-dim);
     }
 
     .pic-icon {
       flex: none;
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 3px;
-      border: 1px solid var(--line);
-      background: var(--chrome);
+      background: var(--surface);
       color: var(--text-faint);
       display: inline-grid;
       place-items: center;
-      transition: color 120ms, border-color 120ms, background 120ms;
+      transition: color 120ms, background 120ms;
     }
     .pic-icon svg {
-      width: 13px;
-      height: 13px;
+      width: 12px;
+      height: 12px;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.8;
@@ -495,30 +555,32 @@
       stroke-linejoin: round;
     }
 
-    .pricing-pane {
+    .pricing-pane, .ue-pane {
       display: flex;
       flex-direction: column;
-      background: var(--line);
-      gap: 1px;
+      gap: 6px;
+      padding: 6px;
+      background: var(--ground);
     }
     .price-plans {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1px;
-      background: var(--line);
-      height: 176px;
+      gap: 6px;
+      height: 172px;
     }
     .plan-col {
-      background: var(--surface);
-      padding: clamp(16px, 2.2vh, 24px) clamp(16px, 1.8vw, 22px);
+      background: var(--chrome);
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
+      padding: clamp(14px, 2vh, 22px) clamp(16px, 1.8vw, 22px);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       position: relative;
     }
     .plan-col.now {
-      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 62%, transparent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--chrome));
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
     }
     .plan-head {
       display: flex;
@@ -541,7 +603,7 @@
     }
     .plan-num {
       font-family: var(--font-display);
-      font-size: clamp(30px, 3.2vw, 38px);
+      font-size: clamp(28px, 3vw, 36px);
       font-weight: 700;
       line-height: 1;
       letter-spacing: -0.025em;
@@ -558,14 +620,11 @@
       font-size: 12px;
       color: var(--text-dim);
     }
-    .plan-alt strong {
-      color: var(--accent-text);
-      font-weight: 600;
-    }
+    .plan-alt strong { color: var(--accent-text); font-weight: 600; }
     .plan-desc {
       margin: 2px 0 0;
       font-size: 12.5px;
-      line-height: 1.45;
+      line-height: 1.44;
       color: var(--text-dim);
     }
 
@@ -581,8 +640,7 @@
     }
 
     .price-label {
-      background: var(--chrome);
-      padding: 8px 16px;
+      padding: 4px 6px 0;
       font-family: var(--mono);
       font-size: 11px;
       font-weight: 600;
@@ -596,12 +654,13 @@
       min-height: 0;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1px;
-      background: var(--line);
+      gap: 6px;
     }
     .fact-cell {
-      background: var(--surface);
-      padding: clamp(11px, 1.4vh, 16px) clamp(14px, 1.5vw, 18px);
+      background: var(--chrome);
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
+      padding: clamp(10px, 1.3vh, 14px) clamp(12px, 1.4vw, 16px);
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -618,45 +677,43 @@
       content: "";
       width: 6px;
       height: 6px;
-      border-radius: 1px;
+      border-radius: 2px;
       background: var(--accent);
       flex: none;
     }
     .fact-cell p {
       margin: 0;
-      font-size: 12.5px;
-      line-height: 1.44;
+      font-size: 12.2px;
+      line-height: 1.42;
       color: var(--text-dim);
     }
 
-    .ue-pane {
-      display: flex;
-      flex-direction: column;
-      background: var(--line);
-      gap: 1px;
-    }
     .ue-hero {
-      height: 176px;
+      height: 172px;
       justify-content: center;
     }
-    .ue-hero .plan-desc {
-      max-width: none;
-    }
+    .ue-hero .plan-desc { max-width: none; }
 
     .docs-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      background: var(--line);
-      gap: 1px;
+      gap: 6px;
+      padding: 6px;
+      background: var(--ground);
+      overflow-y: auto;
     }
     .doc-tile {
       cursor: pointer;
+      padding: 10px 13px;
+      gap: 4px;
     }
-    .doc-tile:hover { background: var(--elevated); }
+    .doc-tile:hover {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
     .doc-tile:hover .pic-icon {
       color: var(--accent-text);
-      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
     }
 
     dialog.doc-modal {
@@ -673,14 +730,8 @@
       box-shadow: var(--shadow);
       overflow: hidden;
     }
-    dialog.doc-modal[open] {
-      display: flex;
-      flex-direction: column;
-    }
-    dialog.doc-modal::backdrop {
-      background: rgb(0 0 0 / .72);
-      backdrop-filter: blur(4px);
-    }
+    dialog.doc-modal[open] { display: flex; flex-direction: column; }
+    dialog.doc-modal::backdrop { background: rgb(0 0 0 / .72); backdrop-filter: blur(4px); }
     .doc-head {
       flex: none;
       display: flex;
@@ -708,76 +759,19 @@
       scrollbar-width: thin;
       scrollbar-color: var(--line-strong) transparent;
     }
-    .doc-body h1 {
-      margin: 0 0 14px;
-      font-family: var(--font-display);
-      font-size: clamp(22px, 2.4vw, 28px);
-      font-weight: 700;
-      color: var(--text-strong);
-      line-height: 1.2;
-    }
-    .doc-body h2 {
-      margin: 24px 0 10px;
-      padding-top: 16px;
-      border-top: 1px solid var(--line);
-      font-family: var(--font-display);
-      font-size: 17px;
-      font-weight: 600;
-      color: var(--text-strong);
-    }
-    .doc-body h3 {
-      margin: 18px 0 8px;
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--text-strong);
-    }
-    .doc-body p {
-      margin: 0 0 12px;
-      font-size: 14px;
-      line-height: 1.62;
-      color: var(--text-dim);
-      max-width: 72ch;
-    }
+    .doc-body h1 { margin: 0 0 14px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; color: var(--text-strong); line-height: 1.2; }
+    .doc-body h2 { margin: 24px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text-strong); }
+    .doc-body h3 { margin: 18px 0 8px; font-size: 14.5px; font-weight: 600; color: var(--text-strong); }
+    .doc-body p { margin: 0 0 12px; font-size: 14px; line-height: 1.62; color: var(--text-dim); max-width: 72ch; }
     .doc-body strong { color: var(--text-strong); font-weight: 600; }
-    .doc-body ul {
-      margin: 0 0 14px;
-      padding-left: 20px;
-      color: var(--text-dim);
-      font-size: 14px;
-      line-height: 1.6;
-    }
+    .doc-body ul { margin: 0 0 14px; padding-left: 20px; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
     .doc-body li { margin: 5px 0; }
     .doc-body li::marker { color: var(--accent); }
-    .doc-body pre {
-      margin: 12px 0 16px;
-      padding: 12px 14px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line);
-      background: var(--elevated);
-      overflow-x: auto;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.55;
-      color: var(--text);
-    }
+    .doc-body pre { margin: 12px 0 16px; padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--elevated); overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--text); }
     .doc-body pre code { background: none; padding: 0; font-size: inherit; }
-    .doc-body table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 12px 0 16px;
-      font-size: 13px;
-    }
-    .doc-body th, .doc-body td {
-      text-align: left;
-      padding: 8px 10px;
-      border: 1px solid var(--line);
-    }
-    .doc-body th {
-      background: var(--chrome);
-      color: var(--text-strong);
-      font-family: var(--mono);
-      font-size: 11.5px;
-    }
+    .doc-body table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13px; }
+    .doc-body th, .doc-body td { text-align: left; padding: 8px 10px; border: 1px solid var(--line); }
+    .doc-body th { background: var(--chrome); color: var(--text-strong); font-family: var(--mono); font-size: 11.5px; }
     .doc-body td { color: var(--text-dim); }
 
     .footbar {
@@ -785,7 +779,7 @@
       align-items: center;
       gap: 16px;
       padding: 0 clamp(18px, 3vw, 40px);
-      border-top: 1px solid var(--line);
+      border-top: 1px solid var(--line-soft);
       background: var(--chrome);
       font-family: var(--mono);
       font-size: 11.5px;
@@ -797,9 +791,9 @@
     .foot-spacer { flex: 1; }
 
     dialog.lightbox {
-      width: min(80vw, 1380px);
-      max-width: 92vw;
-      max-height: 86vh;
+      width: min(84vw, 1420px);
+      max-width: 94vw;
+      max-height: 88vh;
       margin: auto;
       padding: 0;
       border: 1px solid var(--line-strong);
@@ -809,14 +803,8 @@
       box-shadow: var(--shadow);
       overflow: hidden;
     }
-    dialog.lightbox[open] {
-      display: flex;
-      flex-direction: column;
-    }
-    dialog.lightbox::backdrop {
-      background: rgb(0 0 0 / .72);
-      backdrop-filter: blur(4px);
-    }
+    dialog.lightbox[open] { display: flex; flex-direction: column; }
+    dialog.lightbox::backdrop { background: rgb(0 0 0 / .74); backdrop-filter: blur(4px); }
     .lb-body {
       flex: 1;
       min-height: 55vh;
@@ -828,7 +816,7 @@
     .lb-body img {
       display: block;
       max-width: 100%;
-      max-height: calc(86vh - 60px);
+      max-height: calc(88vh - 60px);
       width: auto;
       height: auto;
       object-fit: contain;
@@ -844,33 +832,14 @@
       border-top: 1px solid var(--line);
       background: var(--chrome);
     }
-    .lb-info {
-      min-width: 0;
-      flex: 1;
-    }
-    .lb-info b {
-      display: block;
-      font-size: 13.5px;
-      color: var(--text-strong);
-    }
-    .lb-info span {
-      display: block;
-      font-size: 12.5px;
-      color: var(--text-dim);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .lb-count {
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--text-faint);
-      flex: none;
-    }
+    .lb-info { min-width: 0; flex: 1; }
+    .lb-info b { display: block; font-size: 13.5px; color: var(--text-strong); }
+    .lb-info span { display: block; font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-count { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); flex: none; }
     .lb-btn {
       height: 28px;
       width: 28px;
-      border: 1px solid var(--line-strong);
+      border: 1px solid var(--line);
       border-radius: var(--r-sm);
       background: var(--surface);
       color: var(--text);
@@ -881,15 +850,17 @@
     }
     .lb-btn:hover { background: var(--hover); color: var(--text-strong); }
 
-    @media (max-width: 1020px), (max-height: 640px) {
-      body { overflow-y: auto; }
-      .screen { height: auto; min-height: 100vh; grid-template-rows: 48px auto 38px; }
-      .stage { grid-template-columns: 1fr; padding-block: 22px; }
+    @media (max-width: 1080px), (max-height: 680px) {
+      body { overflow-y: auto; overflow-x: hidden; }
+      .screen { height: auto; min-height: 100vh; grid-template-rows: 46px auto auto; }
+      .stage { grid-template-columns: minmax(0, 1fr); padding-block: 22px; }
     }
-    @media (max-width: 680px) {
-      .tile-grid, .price-plans, .price-facts, .ue-grid, .docs-grid { grid-template-columns: 1fr; }
+    @media (max-width: 720px) {
+      .shot-grid, .bento-strip, .price-plans, .price-facts, .docs-grid { grid-template-columns: minmax(0, 1fr); }
       .price-plans, .ue-hero { height: auto; }
       .theme-group { display: none; }
+      .footbar { flex-wrap: wrap; gap: 6px 12px; padding-block: 8px; white-space: normal; }
+      .foot-spacer { display: none; }
     }
   </style>
 </head>
@@ -935,7 +906,25 @@
         </div>
 
         <div class="hero-head">
-          <canvas class="crystal-canvas" id="hero-crystal" role="img" aria-label="The Amethyst crystal"></canvas>
+          <div class="logo-wrap" aria-hidden="true">
+            <svg class="hero-logo" viewBox="22.3 -14.0 440.8 540.0">
+              <defs>
+                <mask id="hero-belt" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1000" height="1000">
+                  <rect x="-200" y="-200" width="1000" height="1000" fill="#fff"/>
+                  <polyline points="98.62,129.98 120.96,150 225.88,244 323.48,262 443.04,242 472.63,237.05" fill="none" stroke="#000" stroke-width="14"/>
+                </mask>
+              </defs>
+              <g fill="var(--accent)">
+                <g class="logo-body" mask="url(#hero-belt)">
+                  <polygon points="313.72,6 120.96,150 225.88,244 323.48,262 443.04,242"/>
+                  <polygon points="120.96,150 225.88,244 323.48,262 443.04,242 245.4,506"/>
+                </g>
+                <polygon class="logo-shard-1" points="42.27,209.75 118.52,257.25 65.15,258.5"/>
+                <polygon class="logo-shard-2" points="83.44,273.5 129.19,277.25 129.19,334.75"/>
+                <polygon class="logo-shard-3" points="84.97,309.75 123.09,361 110.9,403.5"/>
+              </g>
+            </svg>
+          </div>
           <div>
             <h1 class="hero-title">Amethyst</h1>
             <p class="hero-spell"><b>A</b>gentic <b>D</b>evelopment <b>E</b>nvironment</p>
@@ -944,15 +933,15 @@
 
         <p class="hero-tagline">The ADE built for managing agent chats.</p>
         <p class="hero-lede">
-          Run your coding agents in parallel on your own accounts, give every task its own space, and switch projects in one click while every agent keeps working.
+          Run your coding agents in parallel on your own accounts, watch your code right beside the chat, and switch projects in one click while every agent keeps working.
         </p>
 
         <div class="agents-strip">
           <span class="agents-label">Works with your installed agent CLIs</span>
           <div class="agents-row">
             <span class="agent-chip">Claude Code</span>
-            <span class="agent-chip">Codex CLI</span>
             <span class="agent-chip">Antigravity</span>
+            <span class="agent-chip">Codex CLI</span>
             <span class="agent-chip">Cursor CLI</span>
             <span class="agent-chip">Copilot CLI</span>
           </div>
@@ -978,99 +967,70 @@
         </div>
 
         <div class="sheet-body">
-          <div class="tile-grid" data-pane="inside">
-            <button type="button" class="tile has-shot" data-shot="shots/tabs-agents.webp" data-title="Agents deck" data-cap="See every live chat in one grid. The ones waiting for you come first.">
-              <span class="tile-top">
-                <span class="tile-name">Agents deck</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">See every live chat in one grid. The ones waiting for you come first.</p>
-            </button>
+          <div class="bento-pane" data-pane="inside">
+            <div class="shot-grid">
+              <button type="button" class="tile has-shot" data-shot="shots/orchestration.webp" data-title="Orchestration" data-cap="Live diffs on the left, your focused chat in the center, and every project chat listed on the right with waiting questions pinned first.">
+                <img class="tile-shot" src="shots/orchestration.webp" alt="Orchestration view in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Orchestration</span>
+                  <p class="tile-desc">Code beside the chat, with waiting questions pinned first.</p>
+                </div>
+              </button>
 
-            <button type="button" class="tile has-shot" data-shot="shots/bench.webp" data-title="Bench" data-cap="Put the chats that can wait on the bench. They keep running until you take them back.">
-              <span class="tile-top">
-                <span class="tile-name">Bench</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Put chats that can wait on the bench. They keep running until you take them back.</p>
-            </button>
+              <button type="button" class="tile has-shot" data-shot="shots/editor.webp" data-title="Editor" data-cap="Split file tabs, explorer, real terminals, git, and agent chats right beside your code, with saved layouts.">
+                <img class="tile-shot" src="shots/editor.webp" alt="Editor view in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Editor</span>
+                  <p class="tile-desc">Split files, git, real terminals and agent tabs.</p>
+                </div>
+              </button>
 
-            <button type="button" class="tile has-shot" data-shot="shots/chat-list.webp" data-title="Chat list" data-cap="Every chat stays listed after it leaves the view, grouped by state and ready to pick up again.">
-              <span class="tile-top">
-                <span class="tile-name">Chat list</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Every chat stays listed after it leaves the view, grouped by state and ready to pick up.</p>
-            </button>
+              <button type="button" class="tile has-shot" data-shot="shots/agents-setup.webp" data-title="Agent Setup" data-cap="Manage each agent's instructions, memory and skills from one panel.">
+                <img class="tile-shot" src="shots/agents-setup.webp" alt="Agent Setup panel in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Agent Setup</span>
+                  <p class="tile-desc">Instructions, memory and skills in one panel.</p>
+                </div>
+              </button>
 
-            <button type="button" class="tile has-shot" data-shot="shots/chat.webp" data-title="Chat and plans" data-cap="Follow each agent's plan, review every diff and answer permission requests.">
-              <span class="tile-top">
-                <span class="tile-name">Chat and plans</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Follow each agent's plan, answer permission cards, and steer or queue follow-ups.</p>
-            </button>
+              <button type="button" class="tile has-shot" data-shot="shots/usage.webp" data-title="Usage and accounts" data-cap="Switch Claude accounts in one click and keep session, weekly, Codex and Antigravity limits in view.">
+                <img class="tile-shot" src="shots/usage.webp" alt="Usage and accounts window in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Usage and accounts</span>
+                  <p class="tile-desc">Multi-account Claude, Codex and Antigravity limits.</p>
+                </div>
+              </button>
 
-            <button type="button" class="tile has-shot" data-shot="shots/review.webp" data-title="Review" data-cap="See everything one chat changed in one window, and keep or reject each change.">
-              <span class="tile-top">
-                <span class="tile-name">Review</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">See everything one chat changed in one window, and keep or reject each change.</p>
-            </button>
+              <button type="button" class="tile has-shot" data-shot="shots/notification.webp" data-title="Notifications" data-cap="Instant cards when an agent asks a question, plus 1-hour prompt-cache expiry reminders.">
+                <img class="tile-shot" src="shots/notification.webp" alt="Notification cards in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Notifications</span>
+                  <p class="tile-desc">Permission prompts and 1-hour cache reminders.</p>
+                </div>
+              </button>
 
-            <button type="button" class="tile has-shot" data-shot="shots/activity.webp" data-title="Agent activity" data-cap="Watch a chat's subagents work: what each was asked, every step and its result.">
-              <span class="tile-top">
-                <span class="tile-name">Agent activity</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Watch a chat's subagents work: what each was asked, every step and its result.</p>
-            </button>
-
-            <button type="button" class="tile has-shot" data-shot="shots/projects.webp" data-title="Projects and modes" data-cap="Switch projects with one click. Their agents and terminals keep working.">
-              <span class="tile-top">
-                <span class="tile-name">Projects and modes</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Switch projects and layouts in one click while every agent and terminal keeps working.</p>
-            </button>
-
-            <button type="button" class="tile has-shot" data-shot="shots/git.webp" data-title="Editor, worktrees and git" data-cap="Review your changes, let an agent write the commit message, and commit.">
-              <span class="tile-top">
-                <span class="tile-name">Editor, worktrees and git</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Split file tabs, project search, a git worktree per chat, live diffs, and AI commit messages.</p>
-            </button>
-
-            <button type="button" class="tile has-shot" data-shot="shots/tabs-terminal.webp" data-title="Terminals and CLI" data-cap="Open real terminals in the project's folder, in tabs, a grid, or a floating quick terminal.">
-              <span class="tile-top">
-                <span class="tile-name">Terminals and CLI</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Real terminals in tabs, a grid, or a quick window, plus <code>amethyst chat</code> CLI and MCP.</p>
-            </button>
-
-            <button type="button" class="tile has-shot" data-shot="shots/usage.webp" data-title="Accounts and usage" data-cap="See each account's Claude and Codex limits, and when each one resets.">
-              <span class="tile-top">
-                <span class="tile-name">Accounts and usage</span>
-                <span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-              </span>
-              <p class="tile-desc">Add several Claude accounts, switch in one click, and keep every limit and reset time in view.</p>
-            </button>
-
-            <div class="tile">
-              <span class="tile-top">
-                <span class="tile-name">Orchestration and handoff</span>
-              </span>
-              <p class="tile-desc">One chat can drive others over MCP, and switching a chat to another agent brings its context along.</p>
+              <button type="button" class="tile has-shot" data-shot="shots/settings.webp" data-title="Themes and customization" data-cap="7 themes (ink, ash, slate dark/light and paper), any accent colour and strength, title bar colour, brightness, square or rounded corners, and hide switches for every icon.">
+                <img class="tile-shot" src="shots/settings.webp" alt="Appearance and theme customization in Amethyst">
+                <div class="tile-body">
+                  <span class="tile-name">Themes and customization</span>
+                  <p class="tile-desc">7 themes, any accent, square/rounded corners, and hide any icon.</p>
+                </div>
+              </button>
             </div>
 
-            <div class="tile">
-              <span class="tile-top">
-                <span class="tile-name">Hide anything</span>
-              </span>
-              <p class="tile-desc">Over 100 hide switches let you turn off any button, panel, or feature you don't use.</p>
+            <div class="bento-strip">
+              <div class="strip-card">
+                <b>Phone remote control</b>
+                <p>Pair over Wi-Fi to read streaming chats, reply, and answer permission asks.</p>
+              </div>
+              <div class="strip-card">
+                <b>Handoff and CLI/MCP</b>
+                <p>Switch agents mid-chat with context, or let chats drive other chats over MCP.</p>
+              </div>
+              <div class="strip-card">
+                <b>Security hardened</b>
+                <p>Permission gates for CLI/MCP callers and no <code>.amethyst/</code> folder in your repos.</p>
+              </div>
             </div>
           </div>
 
@@ -1113,16 +1073,16 @@
                 <p>Chats, layouts, and project state stay on your PC. Code goes only to the agent you choose.</p>
               </div>
               <div class="fact-cell">
-                <b>No telemetry</b>
-                <p>No background tracking or usage analytics. Your workspace stays private.</p>
+                <b>Local voice typing</b>
+                <p>Built-in live speech-to-text running locally on your machine, with English and Polish support.</p>
               </div>
               <div class="fact-cell">
-                <b>Optimized for scale</b>
-                <p>Built to keep many parallel agents, terminals, and projects responsive in one window.</p>
+                <b>Multi-project dock</b>
+                <p>Keep every project one click away while background agents and terminals keep running.</p>
               </div>
               <div class="fact-cell">
                 <b>Your own accounts</b>
-                <p>Sign in with the Claude, Codex, Antigravity, Cursor, and Copilot plans or API keys you already use.</p>
+                <p>Sign in with the Claude, Antigravity, Codex, Cursor, and Copilot plans or API keys you already use.</p>
               </div>
               <div class="fact-cell">
                 <b>Source available</b>
@@ -1145,7 +1105,7 @@
                 <span class="plan-num">Built in</span>
               </div>
               <p class="plan-alt"><strong>Turn it on in settings</strong></p>
-              <p class="plan-desc">The editor adjusts to your Unreal project: build, check, and debug without leaving Amethyst. Making a game in Unreal? Try it on your project and let us know what's missing on Discord.</p>
+              <p class="plan-desc">The editor adjusts to your Unreal project: build, check, automate, and debug without leaving Amethyst.</p>
             </div>
 
             <div class="price-label">Unreal support</div>
@@ -1168,12 +1128,12 @@
                 <p>Your coding agents can set breakpoints, step through code, and inspect variables over MCP.</p>
               </div>
               <div class="fact-cell">
-                <b>Engine templates</b>
-                <p>Create new Unreal classes, modules, and plugins from the engine's own templates.</p>
+                <b>Editor automation and assets</b>
+                <p>Run Unreal console commands, Python scripts, viewport screenshots, and asset tools over MCP.</p>
               </div>
               <div class="fact-cell">
-                <b>Clean explorer</b>
-                <p>Unreal's generated folders stay out of your file tree.</p>
+                <b>Engine templates</b>
+                <p>Create new Unreal classes, modules, and plugins from the engine's own templates.</p>
               </div>
             </div>
           </div>
@@ -1185,7 +1145,7 @@
             </button>
             <button type="button" class="tile doc-tile" data-doc="modes-and-shortcuts">
               <span class="tile-top"><span class="tile-name">Modes and shortcuts</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Editor, Agents, Terminals, Research, quick windows, Freeze Log, and keybinds.</p>
+              <p class="tile-desc">Editor, Orchestration, Terminals, quick windows, Freeze Log, and keybinds.</p>
             </button>
             <button type="button" class="tile doc-tile" data-doc="agent-setup-and-accounts">
               <span class="tile-top"><span class="tile-name">Agent setup and accounts</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
@@ -1254,8 +1214,8 @@
                 <p>Native chat support for Gemini CLI and Grok alongside the five live agents.</p>
               </div>
               <div class="fact-cell">
-                <b>Remote control</b>
-                <p>Check on running agents, read answers, and respond to prompts from your phone.</p>
+                <b>Signed installers</b>
+                <p>Code-signed Windows installers so SmartScreen prompts stay out of your way.</p>
               </div>
               <div class="fact-cell">
                 <b>Full plan view</b>
@@ -1266,8 +1226,8 @@
                 <p>Let coding agents inspect pages and drive the built-in browser over MCP.</p>
               </div>
               <div class="fact-cell">
-                <b>Speed and polish</b>
-                <p>Faster startup, quicker mode switching, and signed desktop installers.</p>
+                <b>Voice and workflow polish</b>
+                <p>More local speech languages, deeper git views, and ongoing performance work.</p>
               </div>
             </div>
           </div>

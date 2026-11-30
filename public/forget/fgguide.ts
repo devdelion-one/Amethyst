@@ -1,4 +1,5 @@
-import { barMenu, dragWindow, ICONS } from '../base/controls.ts';
+import { barMenu, ICONS } from '../base/controls.ts';
+import { dragWindow } from '../base/winframe.ts';
 import { setSolid, setTheme } from '../base/theme.ts';
 import { store } from '../base/util.ts';
 

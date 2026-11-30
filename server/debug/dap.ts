@@ -69,10 +69,33 @@ export function startDap(exe: string, args: string[], cwd: string): Dap {
       } catch {}
     }
   });
-  child.stderr.resume();
+  const STDERR_LINES = 20;
+  let errBuf = '';
+  const errLines: string[] = [];
+  const pushErrLine = (l: string) => {
+    const t = l.trim();
+    if (!t) return;
+    errLines.push(t.slice(0, 400));
+    if (errLines.length > STDERR_LINES) errLines.splice(0, errLines.length - STDERR_LINES);
+  };
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (d: string) => {
+    errBuf += d;
+    for (let i = errBuf.indexOf('\n'); i >= 0; i = errBuf.indexOf('\n')) {
+      pushErrLine(errBuf.slice(0, i));
+      errBuf = errBuf.slice(i + 1);
+    }
+    if (errBuf.length > 4096) errBuf = errBuf.slice(-4096);
+  });
   const gone = (code: number | null) => {
     if (dead) return;
     dead = true;
+    if (errBuf) {
+      pushErrLine(errBuf);
+      errBuf = '';
+    }
+    const tail = errLines.at(-1) || '';
+    if (code && code !== 0 && tail) why = why ? `${why}: ${tail}` : `the debug adapter stopped (exit code ${code}): ${tail}`;
     for (const w of waiting.values()) {
       clearTimeout(w.timer);
       w.reject(new Error(`the debug adapter ended while waiting for ${w.command}`));
@@ -84,7 +107,15 @@ export function startDap(exe: string, args: string[], cwd: string): Dap {
     why = e.message;
     gone(null);
   });
-  child.on('exit', (code) => gone(code));
+  child.on('exit', (code) => {
+    if (child.stderr.readableEnded) return gone(code);
+    const t = setTimeout(() => gone(code), 50);
+    t.unref();
+    child.stderr.once('end', () => {
+      clearTimeout(t);
+      gone(code);
+    });
+  });
   child.stdin.on('error', () => {});
 
   return {

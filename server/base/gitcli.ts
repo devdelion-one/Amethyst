@@ -4,6 +4,7 @@ import path from 'path';
 import { pathKey, WIN } from './paths.ts';
 import { killTree } from './proc.ts';
 import { HttpError } from './http.ts';
+import { logErr } from './util.ts';
 import { NONE, cachedGuards, withFlags } from './gitconfig.ts';
 import type { Guards } from './gitconfig.ts';
 
@@ -43,17 +44,21 @@ const rawGit = (cwd: string, args: string[]) => run('git', [...QUOTE, ...args], 
 const notRepo = new Map<string, number>();
 async function guardsAt(cwd: string, env?: Record<string, string>): Promise<Guards> {
   if (env?.GIT_DIR || (notRepo.get(cwd) || 0) > Date.now()) return NONE;
+  let place: Place | null = null;
   try {
-    const place = await placeOf(cwd);
+    place = await placeOf(cwd);
     if (!place) {
       notRepo.set(cwd, Date.now() + 5e3);
       return NONE;
     }
     return await cachedGuards(place, async () => {
       const r = await rawGit(cwd, ['config', '--list', '--show-scope', '--show-origin', '-z']);
-      return r.code ? null : r.out;
+      if (r.code) throw new HttpError(r.missing ? 424 : 409, `could not read git config guards: ${why(r)}`);
+      return r.out;
     });
-  } catch {
+  } catch (e) {
+    logErr('gitcli.guardsAt', e);
+    if (place) throw e;
     return NONE;
   }
 }

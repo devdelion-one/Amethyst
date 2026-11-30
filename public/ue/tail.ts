@@ -1,4 +1,4 @@
-import { onSize } from './measure.ts';
+import { onSize } from '../base/measure.ts';
 
 export type Tail = { kick(): void; follow(): void; pinned(): boolean };
 const END = 4;

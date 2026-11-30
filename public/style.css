@@ -254,6 +254,14 @@ body.rd-moving, body.rd-moving * { cursor: grabbing !important; user-select: non
 .nt-type kbd { color: var(--text-faint); }
 .nt-type .gem { width: 16px; height: 16px; color: var(--accent); }
 .nt-rc { display: contents; }
+.nt-head { display: flex; align-items: center; gap: 16px; margin: var(--s3) 0 0; border-bottom: 1px solid var(--line); }
+.nt-tab { position: relative; min-height: 26px; height: 26px; padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--text-dim); font: var(--label-weight) var(--label-size)/1 var(--label-font); letter-spacing: var(--label-track); text-transform: uppercase; gap: 5px; }
+.nt-tab:hover { background: none; color: var(--text); }
+.nt-tab[aria-selected="true"] { color: var(--text-strong); }
+.nt-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--text-strong); border-radius: var(--r-mark); }
+.nt-tab .ic { width: 12px; height: 12px; }
+.nt-empty { margin: var(--s2) 0 0; padding: 0 var(--s2); color: var(--text-faint); font-size: var(--fs-sm); }
+.nt-tree { display: flex; flex-direction: column; }
 .nt-recent { display: flex; flex-direction: column; }
 .nt-row { gap: var(--s2); min-width: 0; padding: 0 var(--s2); }
 .nt-row .gl { display: grid; font-style: normal; color: var(--tc); }
@@ -1730,23 +1738,23 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 #search:focus { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 #tree { overflow: auto; flex: 1; margin-right: calc(-1 * var(--s1)); scrollbar-gutter: stable; }
 #tree::-webkit-scrollbar { width: var(--s1); }
-#tree .ti { --step: 10px; gap: 4px; height: var(--tree-row); padding-right: var(--s1); padding-left: calc(1px + var(--d, 0) * var(--step)); font-size: var(--fs-sm); }
-#tree .ti::before { display: none; }
-#tree .ti .tg { width: 14px; height: 16px; }
-#tree .ti .sq, #tree .ti .gl { width: 15px; }
-[data-guides-ex] #tree .ti::before { display: block; left: 0; width: calc(var(--d, 0) * var(--step)); background: repeating-linear-gradient(to right, transparent 0 7px, color-mix(in srgb, var(--line) 75%, transparent) 7px 8px, transparent 8px var(--step)); }
+:is(#tree, .nt-tree) .ti { --step: 10px; gap: 4px; height: var(--tree-row); padding-right: var(--s1); padding-left: calc(1px + var(--d, 0) * var(--step)); font-size: var(--fs-sm); }
+:is(#tree, .nt-tree) .ti::before { display: none; }
+:is(#tree, .nt-tree) .ti .tg { width: 14px; height: 16px; }
+:is(#tree, .nt-tree) .ti .sq, :is(#tree, .nt-tree) .ti .gl { width: 15px; }
+[data-guides-ex] :is(#tree, .nt-tree) .ti::before { display: block; left: 0; width: calc(var(--d, 0) * var(--step)); background: repeating-linear-gradient(to right, transparent 0 7px, color-mix(in srgb, var(--line) 75%, transparent) 7px 8px, transparent 8px var(--step)); }
 .ol { flex: none; width: 15px; height: 15px; overflow: visible; fill: none; stroke: var(--ic, var(--text-dim)); stroke-width: 1.15; stroke-linejoin: round; stroke-linecap: round; }
 .ol path { vector-effect: non-scaling-stroke; }
-[data-ext="dim"] :is(#tree, #wx-tree, #palette) .ext { color: var(--text-faint); }
-[data-ext="color"] :is(#tree, #wx-tree, #palette) .ext { color: var(--ec, var(--text-faint)); }
-#tree .ti.inbox-ti .nm { font-weight: 600; }
-#tree .ti.tf .nm { font-weight: 400; color: var(--text); }
-#tree .ti.tt.on .nm, #tree .ti.sel .nm { color: var(--text-strong); }
-#tree .ti.hid .nm { color: var(--text-faint); }
+[data-ext="dim"] :is(#tree, .nt-tree, #wx-tree, #palette) .ext { color: var(--text-faint); }
+[data-ext="color"] :is(#tree, .nt-tree, #wx-tree, #palette) .ext { color: var(--ec, var(--text-faint)); }
+:is(#tree, .nt-tree) .ti.inbox-ti .nm { font-weight: 600; }
+:is(#tree, .nt-tree) .ti.tf .nm { font-weight: 400; color: var(--text); }
+:is(#tree, .nt-tree) .ti.tt.on .nm, :is(#tree, .nt-tree) .ti.sel .nm { color: var(--text-strong); }
+:is(#tree, .nt-tree) .ti.hid .nm { color: var(--text-faint); }
 #tree .ti.name-ti, #tree .ti.name-ti:hover { background: none; cursor: text; }
 #tree .name-ti input { flex: 1 1 0; width: 0; min-width: 0; height: calc(var(--tree-row) - 4px); padding: 0 4px; font: inherit; border-radius: var(--r-sm); }
-#tree .ib-go { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; min-height: 18px; padding: 0; border-radius: var(--r-sm); background: inherit; }
-#tree .ib-go:hover { background: var(--hover, var(--chrome)); }
+:is(#tree, .nt-tree) .ib-go { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; min-height: 18px; padding: 0; border-radius: var(--r-sm); background: inherit; }
+:is(#tree, .nt-tree) .ib-go:hover { background: var(--hover, var(--chrome)); }
 .ti { --step: 14px; position: relative; display: flex; align-items: center; gap: 6px; height: var(--row); padding: 0 var(--s2) 0 calc(var(--s1) + var(--d, 0) * var(--step)); border-radius: var(--r-sm); color: var(--text); cursor: pointer; white-space: nowrap; }
 .ti::before { content: ""; position: absolute; left: var(--s1); top: 0; bottom: 0; width: calc(var(--d, 0) * var(--step)); background: repeating-linear-gradient(to right, transparent 0 9px, color-mix(in srgb, var(--line) 75%, transparent) 9px 10px, transparent 10px var(--step)); pointer-events: none; }
 .ti:hover { background: var(--hover); }
@@ -1772,8 +1780,8 @@ span.ag-mk[data-ag="antigravity"] { --c: var(--c-cyan); }
 
 .ti.note-ti .nm { color: var(--text-faint); font-size: var(--fs-xs); white-space: normal; }
 .ti.flash { outline: none; }
-#tree .ti:is(.on, .sel, .flash), .wx-i.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-sm); box-shadow: none; color: var(--text-strong); }
-#tree .ti:is(.on, .sel, .flash) .ol, .wx-i.on .ol { stroke: var(--ic, var(--accent)); }
+:is(#tree, .nt-tree) .ti:is(.on, .sel, .flash), .wx-i.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-sm); box-shadow: none; color: var(--text-strong); }
+:is(#tree, .nt-tree) .ti:is(.on, .sel, .flash) .ol, .wx-i.on .ol { stroke: var(--ic, var(--accent)); }
 
 .ck { flex: none; position: relative; width: 13px; height: 13px; margin: 0 1px; border: 1.5px solid var(--tc, var(--text-dim)); border-radius: var(--r-xs); cursor: pointer; }
 .ck:hover { background: color-mix(in srgb, var(--tc, var(--accent)) 25%, transparent); }

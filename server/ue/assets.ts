@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { HttpError } from '../base/http.ts';
+import { logErr } from '../base/util.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
 import { projectPlugins } from './make.ts';
@@ -409,7 +410,9 @@ async function runMigrate(f: FoundLike, req: ParsedRequest) {
         { write: false, timeoutSec: 30 },
       );
       scanned = true;
-    } catch {}
+    } catch (e) {
+      logErr('ue.assets.scan', e);
+    }
   }
 
   return {

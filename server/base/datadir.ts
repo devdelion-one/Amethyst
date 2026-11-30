@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DOT, pathKey as key } from './paths.ts';
+import { isEnoent, logErr } from './util.ts';
 
 const roam = () => process.env.APPDATA || os.homedir();
 const named = (now: boolean) => (process.env.APPDATA ? (now ? 'Amethyst' : 'ProjectMind') : now ? '.amethyst' : '.projectmind');
@@ -33,12 +34,24 @@ export const dataBase = () => base;
 
 const MONTH = 30 * 24 * 3600e3;
 export async function sweepUnused(now = Date.now()) {
-  const dirs = [path.join(home, DOT), ...(await fs.promises.readdir(base).catch(() => [])).map((d) => path.join(base, d))];
+  const sub = await fs.promises.readdir(base).catch((e) => {
+    if (!isEnoent(e)) logErr('datadir.sweepUnused.readdir', e);
+    return [] as string[];
+  });
+  const dirs = [path.join(home, DOT), ...sub.map((d) => path.join(base, d))];
   for (const d of dirs) {
     const un = path.join(d, 'images', 'unused');
-    for (const f of await fs.promises.readdir(un).catch(() => [] as string[])) {
-      const p = path.join(un, f), st = await fs.promises.stat(p).catch(() => null);
-      if (st?.isFile() && now - st.mtimeMs > MONTH) await fs.promises.rm(p, { force: true }).catch(() => {});
+    const files = await fs.promises.readdir(un).catch((e) => {
+      if (!isEnoent(e)) logErr('datadir.sweepUnused.readdir', e);
+      return [] as string[];
+    });
+    for (const f of files) {
+      const p = path.join(un, f);
+      const st = await fs.promises.stat(p).catch((e) => {
+        if (!isEnoent(e)) logErr('datadir.sweepUnused.stat', e);
+        return null;
+      });
+      if (st?.isFile() && now - st.mtimeMs > MONTH) await fs.promises.rm(p, { force: true }).catch((e) => logErr('datadir.sweepUnused.rm', e));
     }
   }
 }

@@ -1,12 +1,11 @@
-import { closeEditor, closeEditorNow, flushNow, focusScratch, newBoard, openScratch, openSketch, openThought, putScratchSel, scratchCaretY, scratchSel } from '../editor/editor.ts';
+import { closeEditorNow, flushNow, focusScratch, newBoard, openScratch, openSketch, openThought, putScratchSel, scratchCaretY, scratchSel } from '../editor/editor.ts';
 import { projectRel } from '../base/textbox.ts';
 import { span, tag } from '../base/hitch.ts';
-import { emptyBoard } from '../editor/board.ts';
-import { agentsOn, agentWords, ask, setOpen } from '../base/controls.ts';
+import { agentsOn, agentWords, setOpen } from './treesel.ts';
+import { ask } from '../base/dialog.ts';
 import { api, atWs, dirLabel, fileColor, gemOf, inboxLoc, levelKey, mode as modeNow, pageUrl, S, styleMark, toEditor, edShown } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { pickFolder } from './folderpick.ts';
-import { chatOn, pref } from '../base/prefs.ts';
+import { chatOn } from '../base/prefs.ts';
 import { col } from '../base/theme.ts';
 import { agents } from '../base/stream.ts';
 import { record, resave, undoer } from '../base/undo.ts';
@@ -16,7 +15,7 @@ import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, s
 import { beside, without } from '../base/split.ts';
 import { busyNow, gem, workCorner, workGem } from '../base/kinds.ts';
 import { askEnd, crystalOf, stillAt, titleOf } from '../base/agentlook.ts';
-import { openAway, popWith, reach, send, share, WIN } from '../base/windows.ts';
+import { openAway, send, share, WIN } from '../base/windows.ts';
 import type { Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
 import { upFirst } from '../base/words.ts';
 
@@ -62,7 +61,7 @@ interface LayoutSet {
   revive: Record<string, Revive>;
 }
 type Cell = [number, number, number, number, string | undefined, boolean];
-type Where = () => TabGroup | null | undefined;
+export type Where = () => TabGroup | null | undefined;
 
 export const TYPES: Record<string, TabKind> = {
   mind: { label: 'mind', gem: 'core', key: '1', what: 'the web of everything here' },
@@ -552,56 +551,10 @@ export function keepTab(id?: string | null) {
   delete t.preview;
   return commit();
 }
-export async function newInTab(type = 'board', into: TabGroup | Where | null = null, dir = '') {
-  if (!W || atWs()) return;
-  const name = await page.nameInTree({ dir, kind: type });
-  if (!name) return;
-  const path = await fileNamed(dir, /\.svg$/i.test(name) ? name : name + '.svg', emptyBoard());
-  return path && openInTab(path, { into: (typeof into === 'function' ? into() : into && groupById(into.g)) || null });
-}
-export async function makeFile(dir: string | null = null, ext = '') {
-  if (dir === null) {
-    const to = pref('newfile:to');
-    dir = to === 'inbox' ? inboxLoc() : to === 'project' ? '' : await pickFolder(ext);
-    if (dir === null) return null;
-  }
-  const name = await page.nameInTree({ dir, kind: 'file', ext });
-  return name && name !== ext ? fileNamed(dir, name) : null;
-}
-export async function fileNamed(dir: string, name: string, content = '') {
-  try {
-    const r = await api('POST', '/api/file', { dir, name, content });
-    record('files', `made “${baseName(r.path)}”`, { ops: [{ op: 'made', path: r.path }] });
-    await page.reload();
-    return r.path;
-  } catch (e) {
-    showErr(e);
-    return null;
-  }
-}
-export async function newFile(dir: string | null = null, where: Where | null = null, ext = '') {
-  if (!W || atWs()) return;
-  const path = await makeFile(dir, ext);
-  return path && openInTab(path, where ? { into: where() } : {});
-}
 export function openQuick(path: string) {
   const hit = docTab(path);
   if (hit) return activate(hit.g, hit.t);
   return S.thoughts.get(path)?.code ? openInTab(path, { beside: true }) : openThought(path);
-}
-async function draft(type: string) {
-  if (!W) return;
-  const hit = findTab((t) => t.type === type);
-  if (hit) return hit.g.on === hit.t.id && hit.g === activeGroup() && modeNow() === 'editor' ? closeTab(hit.t.id) : activate(hit.g, hit.t);
-  if (await raise(type)) return;
-  const mode = type === 'sketch' ? 'board' : 'text';
-  return S.open?.scratch && S.open.mode === mode ? closeEditor() : openScratch(null, mode);
-}
-export const scratch = () => draft('scratch');
-export const sketch = () => draft('sketch');
-export async function raise(type: string) {
-  const n = popWith(levelKey(), type);
-  return !!n && (await reach(n, [['raise', {}]]));
 }
 async function toTab() {
   const o = S.open;
@@ -827,6 +780,7 @@ function change(a: Snap, b: Snap, ed: string): [string, any] {
   const revive = Object.fromEntries(gone.filter((t) => ended.has(t.id)).map((t) => [t.id, ended.get(t.id)]));
   return [label, { ed, kind, before: a, after: b, ...(Object.keys(revive).length ? { revive } : {}) }];
 }
+const revived = (t: Tab, r: Revive): Tab => ({ id: t.id, type: r.type || t.type, path: null, resume: r.session, draft: r.draft, ...(t.title ? { title: t.title } : {}) });
 function restore(id: string, snap: Snap, revive: Record<string, Revive> = {}, end = false) {
   const e = eds.find((x) => x.id === id), root = e && valid(snap.root);
   if (!root) return false;
@@ -837,7 +791,7 @@ function restore(id: string, snap: Snap, revive: Record<string, Revive> = {}, en
     if (!isChatTab(t.type) && t.type !== 'term') return t;
     if (running(t)) return t;
     const r = isChatTab(t.type) && revive[t.id];
-    return r ? { id: t.id, type: r.type || t.type, path: null, resume: r.session, draft: r.draft, ...(t.title ? { title: t.title } : {}) } : null;
+    return r ? revived(t, r) : null;
   };
   const fill = (n: TabNode): void => {
     if (!n.g) return n.kids!.forEach(fill);
@@ -857,7 +811,7 @@ function revivedEditor({ at, ed, revive }: LayoutSet) {
   const root = valid(ed.root) || blank(), fill = (n: TabNode): void => {
     if (!n.g) return n.kids!.forEach(fill);
     n.tabs = n.tabs
-      .map((t) => (t.type === 'term' ? null : !isChatTab(t.type) ? t : revive[t.id] ? { id: t.id, type: revive[t.id].type || t.type, path: null, resume: revive[t.id].session, draft: revive[t.id].draft, ...(t.title ? { title: t.title } : {}) } : null))
+      .map((t) => (t.type === 'term' ? null : !isChatTab(t.type) ? t : revive[t.id] ? revived(t, revive[t.id]) : null))
       .filter(Boolean) as Tab[];
     if (!n.tabs.length) n.tabs = [tab('new')];
     if (!n.tabs.some((t) => t.id === n.on)) n.on = n.tabs[0].id;
@@ -916,19 +870,6 @@ export function split(g: TabGroup | null = W && activeGroup(), dir = 'row') {
   if (!g) return;
   use(placeBeside(g, group([tab('new')]), dir === 'row' ? 'right' : 'bottom'));
   return commit();
-}
-export function newOfType(type: string, g: TabGroup) {
-  if (type === 'open') return pickFiles();
-  if (type === 'board') return newInTab(type, g);
-  if (type === 'text' || TYPES[type].ext) return newFile(null, () => groupById(g.g), TYPES[type].ext);
-  if (type === 'new' || isChatTab(type) || type === 'term' || type === 'browser') {
-    const t = tab(type);
-    put(g, t);
-    const c = commit();
-    if (type !== 'new') c.then(() => (chats.get(t.id) || terms.get(t.id) || browsers.get(t.id))?.focus());
-    return c;
-  }
-  return openView(type, g);
 }
 export function openBrowser(url: string, from: string | null = null, behind = false, into: TabGroup | null = null) {
   if (!W) return;

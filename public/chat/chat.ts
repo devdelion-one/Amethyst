@@ -1,33 +1,38 @@
 import { bound, is, onTwice, show as keyName } from '../base/binds.ts';
-import { ask, barMenu, holdFocus, ICONS, offClasses, popMenu, rowIcons, viewImage } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, holdFocus, ICONS, offClasses, popMenu, rowIcons } from '../base/controls.ts';
+import { viewImage } from '../base/images.ts';
 import { chatHere, shownEl } from '../base/chatat.ts';
-import { composerHtml, createComposer, keepModels } from '../app/composer.ts';
+import { composerHtml, createComposer } from './composer.ts';
+import { keepModels } from './pickers.ts';
 import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
-import { chatHead, chatMenu, signinTip, swapRow } from '../base/agentrow.ts';
+import { chatHead, chatMenu, signinTip, swapRow } from '../app/chathead.ts';
 import { artifactsInner } from './artbar.ts';
 import { land, lift } from '../base/lift.ts';
 import { report, span } from '../base/hitch.ts';
 import { dropFrame, nextFrame } from '../base/measure.ts';
 import { stick } from './stick.ts';
 import { recentRows } from './recent.ts';
-import { chatBox } from '../base/textbox.ts';
+import { chatBox } from './chatbox.ts';
 import { fileLinks, IMG_MD, imgLink, imgsIn, outKeys, outTo, relIn, withHint } from '../base/links.ts';
 import { showPath } from '../base/follow.ts';
-import { api, edShown, isSelected, mode, S, seenWhenPicked } from '../base/model.ts';
+import { api, edShown, mode, S } from '../base/model.ts';
+import { isSelected, seenWhenPicked } from '../base/seen.ts';
 import { fullPath, inProject, quotePieces, quoteSplit, quoteToken, refLabel, streamed, youLinks } from '../base/chattext.ts';
-import { agentPrograms, agents, follow as stream, forgetAgent, onAgents, started } from '../base/stream.ts';
-import { agentName, bigStore, chatProgram, chatTabOf, quietly, setSave, showErr, store, uid, baseName } from '../base/util.ts';
+import { agentPrograms, agents, forgetAgent, onAgents, started } from '../base/stream.ts';
+import { agentName, bigStore, chatProgram, chatTabOf, quietly, showErr, store, uid, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { on, POP, send, WIN } from '../base/windows.ts';
 import { editsStrip } from './editstrip.ts';
 import { clearNote, editFile, editsOf, firstChange, noteOf, onEdits, onNote } from '../base/edits.ts';
 import { draftOf, keepDraft as putDraft } from '../base/place.ts';
 import { workGem } from '../base/kinds.ts';
-import { limitUpdate, refuse, tell } from '../base/notify.ts';
+import { limitUpdate } from '../base/limits.ts';
+import { refuse, tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { chatOn, onPref, pref, setPref } from '../base/prefs.ts';
-import { quoting } from '../base/quote.ts';
+import { quoting } from './quoting.ts';
 import { record } from '../base/undo.ts';
 import { CHAT_SIZES, lookOf } from '../base/theme.ts';
 import { every } from '../base/life.ts';
@@ -51,8 +56,9 @@ import { createRewind, mounts } from './rewind.ts';
 import { chatFind } from './chatfind.ts';
 import { stepWord } from '../base/agentlook.ts';
 import { wtChip } from './wtchip.ts';
-import { handCard } from './handoff.ts';
-import type { HandReply } from './handoff.ts';
+import { createHands, handTip } from './handoff.ts';
+import { createFeed } from './feed.ts';
+import type { Feed } from './feed.ts';
 import type { Earlier } from './pastchats.ts';
 type Hand = NonNullable<Extract<ChatEvent, { type: 'you' }>['handoff']>;
 type ChatEl = HTMLDivElement & { renderWt?: () => void; marks?: () => void; draws?: { events: number; frames: number }; showModel?: () => void; showParts?: () => void; showAll?: () => void; showArtifacts?: () => void; missed?: string };
@@ -93,7 +99,6 @@ onPref('chat:recent', (on) => !on && document.querySelectorAll<ChatEl>('.chat').
 
 const UP_TIP = 'Up to the start of a message&#10;Each click goes up one more message.';
 const QUIET = 20000;
-const handTip = (to: string, open: boolean) => (open ? `With the chat so far\nClick to fold what ${agentName(to)} was given.` : `With the chat so far\n${agentName(to)} got the chat so far with this message. Click to see what it was given.`);
 const nameOf = (tab: Tab) => agentName(chatProgram(tab.type));
 const agentOf = (tab: Tab) => chatProgram(tab.type);
 
@@ -149,7 +154,6 @@ export async function toChat(key: string, { image, pick, quote }: { image?: File
 }
 
 const pool = new Map();
-const HEAR_MS = 8000, HEAR_MAX = 30000, HEAR_FAILED = 1000, HEAR_TRIES = 3, HEAR_SHOW = 15000;
 const NOOP = () => {};
 const loose = (id: string, a: any): Tab => ({ id: 'pool-' + uid(), type: chatTabOf(a?.program), chat: id, pid: a?.pid ?? S.pid });
 const LOOSE = { saved: NOOP, filesChanged: NOOP, openFile: NOOP, titled: NOOP, openBeside: NOOP };
@@ -877,75 +881,46 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
 
   const mount = { restart, put: (d: string) => composer.put(d), id: () => tab.chat, from: (id: string | null) => (fromChat = id), used: () => !!everywhere('.ch-you').length || !!composer.value() };
   let mountedAt: string | null = null;
-  let feed = { queued: () => 0, frame: () => false }, drawn = { type: '', at: 0 }, hearing = () => true;
-  function follow(id: string, tries = 0, since = Date.now()) {
-    unfollow?.();
-    mounts.set((mountedAt = id), mount);
-    let queue: ChatEvent[] = [], raf = 0, heard = false, wd = 0;
-    hearing = () => heard;
-    feed = { queued: () => queue.length, frame: () => raf !== 0 };
-    const drop = () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      queue = [];
-    };
-    const draw = () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      const evs = queue;
-      queue = [];
-      el.draws!.frames++;
-      let replay = false;
-      span('chat.draw', () => {
-        batch = true;
-        try {
-          for (const ev of evs) {
-            if (ev.type === 'history') replay = true;
-            for (const one of ev.type === 'history' ? ev.events : [ev]) {
-              drawn = { type: one.type, at: performance.now() };
-              try {
-                onEvent(one);
-              } catch (e) {
-                showErr(e);
-              }
+  let feed: Feed | null = null, drawn = { type: '', at: 0 };
+  function drawEvents(evs: ChatEvent[]) {
+    let replay = false;
+    span('chat.draw', () => {
+      batch = true;
+      try {
+        for (const ev of evs) {
+          if (ev.type === 'history') replay = true;
+          for (const one of ev.type === 'history' ? ev.events : [ev]) {
+            drawn = { type: one.type, at: performance.now() };
+            try {
+              onEvent(one);
+            } catch (e) {
+              showErr(e);
             }
           }
-        } finally {
-          batch = false;
         }
-        if (replay) recent.settle();
-        paintShown();
-      });
-      if (!document.hidden) recent.trim();
-      else trimT ||= setTimeout(() => ((trimT = 0), recent.trim()), 200);
-    };
-    const on = (ev: ChatEvent) => {
-      el.draws!.events++;
-      if (!heard) {
-        heard = true;
-        clearTimeout(wd);
-        unheardLine(false);
-        drop();
-        if (flow.childElementCount) reset(true);
+      } finally {
+        batch = false;
       }
-      queue.push(ev);
-      if (document.hidden) draw();
-      else raf ||= requestAnimationFrame(draw);
-    };
-    const wait = (ms = HEAR_MS) => {
-      clearTimeout(wd);
-      wd = window.setTimeout(() => {
-        if (heard || mountedAt !== id) return;
-        if (tries + 1 >= HEAR_TRIES || Date.now() - since >= HEAR_SHOW) unheardLine(true);
-        follow(id, tries + 1, since);
-      }, Math.min(ms * 2 ** tries, HEAR_MAX));
-    };
-    const stop = stream({ chat: id }, on, {
-      again: () => (drop(), (heard = false), wait()),
-      failed: () => ((heard = false), wait(HEAR_FAILED)),
+      if (replay) recent.settle();
+      paintShown();
     });
-    wait();
-    unfollow = () => (drop(), clearTimeout(wd), stop());
+    if (!document.hidden) recent.trim();
+    else trimT ||= setTimeout(() => ((trimT = 0), recent.trim()), 200);
+  }
+  function follow(id: string) {
+    unfollow?.();
+    mounts.set((mountedAt = id), mount);
+    feed = createFeed(id, {
+      draws: el.draws!,
+      current: () => mountedAt,
+      onFirst: () => {
+        unheardLine(false);
+        if (flow.childElementCount) reset(true);
+      },
+      onEvents: drawEvents,
+      onUnheard: () => unheardLine(true),
+    });
+    unfollow = feed.stop;
   }
   let unheard: HTMLElement | null = null;
   function unheardLine(on: boolean) {
@@ -970,7 +945,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const rowAt = row ? `${row.isConnected ? 'in ' + (row.parentElement?.className || '?') : 'detached'}${row.hidden ? ', hidden' : ''}` : 'none';
     const workAt = !working ? 'none' : working.isConnected ? `${kids.indexOf(working)} of ${kids.length}` : 'detached';
     const last = kids.slice(-4).map((e) => (e.className.split(' ')[0] || e.tagName.toLowerCase()) + (e.hidden ? '[hidden]' : '')).join(' ');
-    return `chat ${tab.chat}: ask ${id} waits but is not in the chat; following ${!!unfollow}, pooled ${pool.get(tab.chat) === view}, last drawn ${drawn.type || 'nothing'}${drawn.at ? ` ${Math.round(performance.now() - drawn.at)} ms ago` : ''}, queued ${feed.queued()}, frame pending ${feed.frame()}, page hidden ${document.hidden}, its row ${rowAt}, asks ${asks.size}, last rows ${last}, working row ${workAt}, log ${Math.round(log.scrollTop)}/${log.scrollHeight}/${log.clientHeight}, pinned ${st.pinned()}, jump ${jump.hidden ? 'hidden' : 'shown'}`;
+    return `chat ${tab.chat}: ask ${id} waits but is not in the chat; following ${!!unfollow}, pooled ${pool.get(tab.chat) === view}, last drawn ${drawn.type || 'nothing'}${drawn.at ? ` ${Math.round(performance.now() - drawn.at)} ms ago` : ''}, queued ${feed?.queued() ?? 0}, frame pending ${feed?.frame() ?? false}, page hidden ${document.hidden}, its row ${rowAt}, asks ${asks.size}, last rows ${last}, working row ${workAt}, log ${Math.round(log.scrollTop)}/${log.scrollHeight}/${log.clientHeight}, pinned ${st.pinned()}, jump ${jump.hidden ? 'hidden' : 'shown'}`;
   }
   function checkAsk() {
     if (missT || !waitingAsk()) return;
@@ -1169,7 +1144,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const worktree = wtc.wants();
     const r = await api('POST', '/api/agent/prompt', { id: tab.chat, prompt: t, images, points: !!pref('rewind:files'), ...(worktree ? { worktree } : {}) });
     wtc.setSpoke(true);
-    if (!hearing() && tab.chat) follow(tab.chat);
+    if (!(feed?.hearing() ?? true) && tab.chat) follow(tab.chat);
     if (r.images?.length) filesChanged();
   }
   function fire(t: string, images: unknown[], go: boolean) {
@@ -1315,7 +1290,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
         return;
       }
       if (beside) menu.show(false);
-      if (m.dataset.k === 'copy') return copyHandoff(at());
+      if (m.dataset.k === 'copy') return hands.copyAll(at());
       if (m.getAttribute('aria-disabled')) return tell(at(), { title: `Can't continue with ${agentName(m.dataset.k)}`, line: m.dataset.why || '', ms: 4000 });
       return swapTo(m.dataset.k!, at());
     });
@@ -1369,75 +1344,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       swapping = false;
     }
   }
-  async function copyHandoff(at: HTMLElement) {
-    try {
-      const r = await api('GET', `/api/agent/handoff?id=${encodeURIComponent(tab.chat as string)}&to=${AGENT_IDS.find((a) => a !== agentOf(tab))}&all=1`);
-      await copy(r.text, at);
-      setSave('the chat copied as a handoff');
-    } catch (e) {
-      showErr(e);
-    }
-  }
-  const hands = new WeakMap<HTMLElement, HandReply>();
-  const handChip = (card: Element | null) => card?.previousElementSibling?.querySelector<HTMLElement>('.ch-hand') || null;
-  function markHand(chip: HTMLElement, open: boolean) {
-    const h = JSON.parse(chip.dataset.hand!);
-    chip.classList.toggle('on', open);
-    chip.setAttribute('aria-expanded', String(open));
-    chip.title = handTip(h.to, open);
-  }
-  function foldHand(card: HTMLElement, focus = true) {
-    const chip = handChip(card), msg = card.previousElementSibling;
-    const fold = () => {
-      card.remove();
-      if (!chip) return;
-      markHand(chip, false);
-      if (focus) chip.focus({ preventScroll: true });
-    };
-    if (msg) handStill(msg, fold);
-    else fold();
-  }
-  async function toggleHand(chip: HTMLElement) {
-    const msg = chip.closest<HTMLElement>('.ch-you');
-    if (!msg) return;
-    const had = msg.nextElementSibling as HTMLElement | null;
-    if (had?.classList.contains('hof')) return foldHand(had);
-    if (chip.dataset.busy) return;
-    const h: Hand & { at: number } = JSON.parse(chip.dataset.hand!);
-    chip.dataset.busy = '1';
-    let r: HandReply;
-    try {
-      r = await api('GET', `/api/agent/handoff?id=${encodeURIComponent(tab.chat as string)}&to=${h.to}&from=${h.from}&since=${h.since}&before=${h.at}`);
-    } catch (e) {
-      return showErr(e);
-    } finally {
-      delete chip.dataset.busy;
-    }
-    if (!msg.isConnected || (msg.nextElementSibling as HTMLElement | null)?.classList.contains('hof')) return;
-    const card = document.createElement('div');
-    card.className = 'hof';
-    card.setAttribute('role', 'region');
-    card.setAttribute('aria-label', `what ${agentName(h.to)} was given`);
-    hands.set(card, r);
-    card.innerHTML = handCard(r, where(pid()));
-    handStill(msg, () => msg.after(card));
-    markHand(chip, true);
-  }
-  function handStill(at: Element, fn: () => void) {
-    const y = at.getBoundingClientRect().top;
-    fn();
-    st.pin(false);
-    st.settle();
-    log.scrollTop += at.getBoundingClientRect().top - y;
-  }
-  function handView(card: HTMLElement, raw: boolean) {
-    const r = hands.get(card);
-    if (!r) return;
-    handStill(card, () => {
-      card.innerHTML = handCard(r, where(pid()), raw);
-      card.querySelector<HTMLElement>(`[data-hand-view="${raw ? 'raw' : 'read'}"]`)?.focus({ preventScroll: true });
-    });
-  }
+  const hands = createHands({ log, st, chat: () => tab.chat, agent: () => agentOf(tab), where: () => where(pid()) });
 
   const hist = pastChatsPopup({ el, tab: () => tab, can, pid, input, blank: () => !flow.querySelector('.ch-msg') && !composer.value().trim(), openBeside: (s: Earlier) => openBeside(s), restart: (r: string | null) => restart(r), retitle: (t: string) => ((named = true), titled(t)) });
   onShut(hist.shut);
@@ -1560,7 +1467,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     signIn.enter(e);
   });
   const onClick = (e: MouseEvent) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-art],[data-ch],[data-hand],[data-hand-view],[data-hand-copy],[data-hand-x],[data-opt],[data-pick],[data-send-answer],[data-chopen],[data-recheck],[data-si-use],[data-si-login],[data-si-save],[data-si-start],[data-si-back],[data-si-out],[data-copy],[data-copy-msg],[data-copy-io],[data-copy-img],[data-copy-path],[data-unq],[data-now],[data-img],.ch-img,[data-diff],[data-edit],.ch-io.long,.sa > .row,.sa > .sa-now,[data-sv-back],[data-cmd-pop],.ch-io:has(> pre.term.run)');
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(`${hands.sel},${signIn.sel},${cards.sel},[data-art],[data-ch],[data-chopen],[data-recheck],[data-copy],[data-copy-msg],[data-copy-io],[data-copy-img],[data-copy-path],[data-unq],[data-now],[data-img],.ch-img,[data-diff],[data-edit],.ch-io.long,.sa > .row,.sa > .sa-now,[data-sv-back],[data-cmd-pop],.ch-io:has(> pre.term.run)`);
     if (!b) return;
     if (b.dataset.art === 'toggle') {
       artifactsOpen = !artifactsOpen;
@@ -1621,15 +1528,11 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const moreBtn = bar.querySelector<HTMLElement>('.ch-more')!, at = !inMenu ? b : moreBtn.offsetWidth ? moreBtn : el.parentElement?.closest('.dk-cell, .qawin, .oc-main')?.querySelector<HTMLElement>('.dk-ch') || moreBtn;
     if (d.ch === 'swap') return swapMenu(at);
     if (d.ch === 'swapto') return swapTo(d.to!, at);
-    if (d.ch === 'swapcopy') return copyHandoff(at);
-    if (d.hand != null) return toggleHand(b);
-    if (d.handView) return handView(b.closest<HTMLElement>('.hof')!, d.handView === 'raw');
-    if (d.handCopy != null) return copy(hands.get(b.closest<HTMLElement>('.hof')!)?.text || '', b);
-    if (d.handX != null) return foldHand(b.closest<HTMLElement>('.hof')!);
+    if (d.ch === 'swapcopy') return hands.copyAll(at);
+    if (hands.click(b)) return;
     if (d.ch === 'clear') return clearAsk(at);
     if (d.ch === 'history') return hist.toggle(at);
     if (d.ch === 'signin') return signIn.show();
-    if (d.siBack != null) return void b.closest('.si-win')!.remove();
     if (signIn.click(d, b)) return;
     if (cards.click(d, b)) return;
     if (d.chopen) {
@@ -1639,13 +1542,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   };
   refs.listen();
   el.addEventListener('click', onClick);
-  el.addEventListener('keydown', (e) => {
-    const card = e.key === 'Escape' && (e.target as Element).closest?.<HTMLElement>('.hof');
-    if (!card) return;
-    e.preventDefault();
-    e.stopPropagation();
-    foldHand(card);
-  });
+  el.addEventListener('keydown', hands.key);
   bar.addEventListener('click', (e) => {
     if (!el.contains(bar)) onClick(e);
   });

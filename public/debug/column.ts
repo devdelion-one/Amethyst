@@ -1,11 +1,12 @@
 import { bound, show } from '../base/binds.ts';
-import { ask, bands, ICONS, keepMenu, menuHead, popMenu, rowIcons, topRow } from '../base/controls.ts';
-import { icon } from '../base/icon.ts';
+import { ask } from '../base/dialog.ts';
+import { bands, ICONS, keepMenu, menuHead, popMenu, rowIcons, topRow } from '../base/controls.ts';
+import { GLYPH, glyphExt, icon } from '../base/icon.ts';
 import { gem } from '../base/kinds.ts';
 import { projectOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, pref, PREFS, setPref } from '../base/prefs.ts';
-import { $, showErr, store, baseName } from '../base/util.ts';
+import { $, showErr, store, baseName, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { mrow } from './menu.ts';
@@ -16,17 +17,17 @@ import { upFirst, plural } from '../base/words.ts';
 const svg = (d: string, fill = false) => `<svg viewBox="0 0 16 16" aria-hidden="true">${fill ? d : `<g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</g>`}</svg>`;
 export const I = {
   bug: svg('<path d="M5.5 5.5a2.5 2.5 0 0 1 5 0M4.5 6.5h7v3.5a3.5 3.5 0 0 1-7 0zM8 6.5V13.5M2.5 8h2M11.5 8h2M3 12l1.8-1.2M13 12l-1.8-1.2M3.5 4.5l1.5 1.3M12.5 4.5 11 5.8"/>'),
-  play: svg('<path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/>', true),
+  play: GLYPH.play,
   pause: svg('<rect x="4" y="3.5" width="2.6" height="9" rx=".8" fill="currentColor"/><rect x="9.4" y="3.5" width="2.6" height="9" rx=".8" fill="currentColor"/>', true),
   over: svg('<path d="M2.5 9.5a5.5 5.5 0 0 1 10.6-2M13.6 3.8v4h-4"/><circle cx="8" cy="12.6" r="1.3" fill="currentColor" stroke="none"/>'),
   into: svg('<path d="M8 2.2v7M4.8 6.2 8 9.4l3.2-3.2"/><circle cx="8" cy="13" r="1.3" fill="currentColor" stroke="none"/>'),
   out: svg('<path d="M8 10.2v-7M4.8 6.4 8 3.2l3.2 3.2"/><circle cx="8" cy="13" r="1.3" fill="currentColor" stroke="none"/>'),
-  stop: svg('<rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/>', true),
-  again: svg('<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/>'),
-  more: svg('<circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/>', true),
+  stop: GLYPH.stop,
+  again: GLYPH.again,
+  more: GLYPH.more,
   down: svg('<path d="M4 6l4 4 4-4"/>'),
   x: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
-  pop: svg('<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5l-6 6"/>'),
+  pop: glyphExt(1.4),
   frame: svg('<path d="M2 5.5h7V2l7 6-7 6v-3.5H2z" fill="currentColor"/>', true),
   blueprint: svg('<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.2h11"/><circle cx="5.5" cy="9.6" r="1"/><path d="M8.5 9.6h2.5"/>'),
 };
@@ -88,16 +89,15 @@ ${DBAR('')}
 function grip(g: HTMLElement) {
   g.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    g.setPointerCapture(e.pointerId);
     const x0 = e.clientX, w0 = el!.getBoundingClientRect().width;
-    const move = (m: PointerEvent) => el!.style.setProperty('--dbg-w', `${Math.max(280, Math.min(w0 + x0 - m.clientX, 900))}px`);
-    const up = () => {
-      g.removeEventListener('pointermove', move);
-      store.set('debug:width', Math.round(el!.getBoundingClientRect().width));
-      page.layout?.();
-    };
-    g.addEventListener('pointermove', move);
-    g.addEventListener('pointerup', up, { once: true });
+    track(e, {
+      capture: g,
+      move: (m) => el!.style.setProperty('--dbg-w', `${Math.max(280, Math.min(w0 + x0 - m.clientX, 900))}px`),
+      end: () => {
+        store.set('debug:width', Math.round(el!.getBoundingClientRect().width));
+        page.layout?.();
+      },
+    });
   });
 }
 

@@ -1,4 +1,5 @@
-import { ask, offClasses, popMenu } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
+import { offClasses, popMenu } from '../base/controls.ts';
 import { api, atLaunch, levelKey } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
 import { $, setSave, showErr, store, baseName } from '../base/util.ts';

@@ -52,6 +52,7 @@ export function watchFiles(R: Root, out: Out) {
       x.w = fs.watch(R.ROOT, { recursive: true }, (_, name) => {
         if (!name) return R.tree.changed(null), R.rulesChanged(), R.search.touched(null);
         const rel = name.split(path.sep).join('/');
+        if (rel === '.gitignore') return R.tree.changed(null), R.rulesChanged(), R.search.touched(null), ring(null);
         if (!rel.includes('/') || !R.hiddenTop(rel)) R.tree.changed(rel);
         if (rel.startsWith('.git/') && gitState(rel.slice(5))) return;
         if (R.hiddenTop(rel)) return;

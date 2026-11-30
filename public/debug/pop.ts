@@ -1,5 +1,5 @@
 import { bound, is } from '../base/binds.ts';
-import { dragWindow } from '../base/controls.ts';
+import { dragWindow } from '../base/winframe.ts';
 import { setTheme } from '../base/theme.ts';
 import { addrPlace, amTag, placeKey, store } from '../base/util.ts';
 import { paint, setHooks } from './column.ts';

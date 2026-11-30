@@ -4,6 +4,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { samePath, WIN } from './paths.ts';
 import { HttpError } from './http.ts';
+import { isEnoent, logErr } from './util.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug } from './branchnames.ts';
 import { branchOf } from './gitrepo.ts';
@@ -88,7 +89,9 @@ async function copyIncluded(top: string, dir: string) {
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.copyFileSync(from, to);
       copied.push(rel);
-    } catch {}
+    } catch (e) {
+      if (!isEnoent(e)) logErr(`worktrees.copyIncluded(${rel})`, e);
+    }
   }
   return copied;
 }
@@ -152,12 +155,12 @@ async function makeWorktree(root: string, id: string, start: StartFrom = {}) {
     try {
       carried = await carryInto(place.top, dir, from);
     } catch (e) {
-      await removeWorktree(root, dir).catch(() => {});
+      await removeWorktree(root, dir).catch((err) => logErr('worktrees.rollback', err));
       await git(root, ['branch', '-D', branch]);
       throw e;
     }
   }
-  const copied = await copyIncluded(place.top, dir).catch(() => [] as string[]);
+  const copied = await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
   const left = carry ? 0 : countLines((await git(place.top, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } })).out);
   forgetWorktrees();
   return { path: dir, cwd: path.join(dir, place.prefix), branch, base, from, copied, left, ...(carried ? { carried } : {}) };
@@ -174,7 +177,7 @@ async function branchWorktree(root: string, branch: string) {
   for (let n = 2; fs.existsSync(dir); n++) dir = path.join(home, `${safe}-${n}`);
   const r = await git(place.top, ['worktree', 'add', dir, branch], { timeout: 120e3 });
   if (r.code) throw new HttpError(r.missing ? 424 : 409, /already (checked out|used by worktree)/i.test(r.err) ? `${branch} is open in another checkout already: a branch can be in one at a time.` : `Couldn't make the worktree: ${why(r)}`);
-  await copyIncluded(place.top, dir).catch(() => [] as string[]);
+  await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
   forgetWorktrees();
   return { path: dir, cwd: path.join(dir, place.prefix) };
 }

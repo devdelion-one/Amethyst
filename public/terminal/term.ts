@@ -1,7 +1,8 @@
 import { BINDS, bound, howOf, is } from '../base/binds.ts';
 import { editSource } from '../base/editmenu.ts';
 import { span } from '../base/hitch.ts';
-import { api, modeOfFn, S, seenWhenPicked } from '../base/model.ts';
+import { api, modeOfFn, S } from '../base/model.ts';
+import { seenWhenPicked } from '../base/seen.ts';
 import { selHide, selShow } from '../base/quote.ts';
 import { follow as stream } from '../base/stream.ts';
 import { onSelEnd, quietly, showErr } from '../base/util.ts';

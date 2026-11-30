@@ -147,3 +147,4 @@ const ROUTES: Routes = {
 
 export { ROUTES, follow, stopAll, init };
 export const followAsks = asks.follow;
+export const sweepGuard = lcGuard.sweepGuard;

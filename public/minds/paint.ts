@@ -1,7 +1,7 @@
 import { GEMS } from '../base/kinds.ts';
 import { farLook, mix } from '../base/theme.ts';
-import { folder, offset, page, pageOf, trace } from '../base/shapes.ts';
-import type { folderOf } from '../base/shapes.ts';
+import { folder, offset, page, pageOf, trace } from './shapes.ts';
+import type { folderOf } from './shapes.ts';
 
 export interface Pt {
   x: number;

@@ -7,7 +7,7 @@ Any chat in Amethyst can orchestrate other full chats in the same project: start
 Amethyst gives you two ways to delegate work:
 
 - **Subagents (`amethyst agent ...`):** live under the calling chat in Agent Activity, are meant for focused tasks, and stop when the parent chat stops. See [docs/agents.md](agents.md).
-- **Chats (`amethyst chat ...`):** full, visible chats in your project. You can open them, type into them, move them between sets or windows, bench them, and keep them after the orchestrator finishes.
+- **Chats (`amethyst chat ...`):** full, visible chats in your project. You can open them, type into them, move them between Orchestration, editor layouts, or windows, and keep them after the orchestrator finishes.
 
 ## How to ask your agent
 

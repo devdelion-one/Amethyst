@@ -517,6 +517,273 @@ export function rpcDefs(src: string) {
   return out;
 }
 
+function basesAt(toks: Tok[], k: number) {
+  const out: string[] = [];
+  if (toks[k]?.v === 'final') k++;
+  if (toks[k]?.v !== ':' || toks[k + 1]?.v === ':') return out;
+  let name = '', d = 0;
+  for (let j = k + 1; j < toks.length && j < k + 200; j++) {
+    const x = toks[j];
+    if (x.v === '{' && d === 0) break;
+    if (x.v === '<') d++;
+    else if (x.v === '>') d--;
+    else if (x.v === ',' && d === 0) {
+      if (name) out.push(name);
+      name = '';
+    } else if (x.t === 'id' && d === 0 && !/^(public|protected|private|virtual)$/.test(x.v)) name = x.v;
+  }
+  if (name) out.push(name);
+  return out;
+}
+
+function skipMacros(toks: Tok[], k: number) {
+  while (toks[k]?.t === 'id' && (ALLCAPS.test(toks[k].v) || toks[k].v === 'alignas')) {
+    if (toks[k + 1]?.v === '(') {
+      k = close(toks, k + 1) + 1;
+      if (k <= 0) return -1;
+    } else if (toks[k + 1]?.t === 'id') k++;
+    else break;
+  }
+  return k;
+}
+
+function removeItem(toks: Tok[], list: Item[], k: number, endTok: Tok): Change {
+  const it = list[k];
+  if (k < list.length - 1) return { from: it.tok.from, to: list[k + 1].tok.from, insert: '' };
+  if (k > 0) return { from: toks[it.at - 2].to, to: endTok.from, insert: '' };
+  return { from: it.tok.from, to: endTok.from, insert: '' };
+}
+function addItem(list: Item[], endTok: Tok, text: string): Change {
+  return { from: endTok.from, to: endTok.from, insert: (list.length ? ', ' : '') + text };
+}
+function removeTok(toks: Tok[], t: Tok): Change {
+  return { from: t.from, to: toks[toks.indexOf(t) + 1]?.from ?? t.to, insert: '' };
+}
+function find(list: Item[] | null | undefined, ...names: string[]) {
+  return list?.find((x) => names.includes(x.low) && truthy(x.value));
+}
+
+function metaOf(toks: Tok[], list: Item[] | null | undefined) {
+  const out = new Map<string, { key: Tok; vals: Tok[] }>();
+  const m = list?.find((x) => x.low === 'meta');
+  if (!m || toks[m.at + 1]?.v !== '=' || toks[m.at + 2]?.v !== '(') return { out, open: null as Tok | null };
+  const open = m.at + 2, e = close(toks, open);
+  if (e < 0) return { out, open: null };
+  let k = open + 1;
+  while (k < e) {
+    const key = toks[k];
+    const vals: Tok[] = [];
+    let j = k + 1, d = 0;
+    if (toks[j]?.v === '=') {
+      j++;
+      while (j < e && !(d === 0 && toks[j].v === ',')) {
+        if (toks[j].v === '(') d++;
+        if (toks[j].v === ')') d--;
+        vals.push(toks[j++]);
+      }
+    }
+    if (key.t === 'id') out.set(key.v.toLowerCase(), { key, vals });
+    while (j < e && toks[j].v !== ',') j++;
+    k = j + 1;
+  }
+  return { out, open: toks[open] };
+}
+function metaTrue(meta: Map<string, { vals: Tok[] }>, key: string) {
+  const m = meta.get(key);
+  return !!m && truthy(m.vals.length ? m.vals.map((x) => x.v).join('') : null);
+}
+
+function engineName(v: string) {
+  if (/^[IAU]/.test(v)) return v.length > 12 && v.slice(1).startsWith('DEPRECATED_') ? v.slice(12) : v.slice(1);
+  return /^[FT]/.test(v) ? v.slice(1) : v;
+}
+
+type Add = (from: number, to: number, severity: string, message: string, actions?: Action[] | null) => unknown;
+type Scan = { src: string; toks: Tok[]; types: UType[]; add: Add; sound: boolean };
+
+function knownMarks({ src, toks, types, add, sound }: Scan, k: Known) {
+  names();
+  if (!sound) return;
+  parents();
+  for (const ty of types) {
+    if (ty.macro !== 'UINTERFACE' || ty.native || !ty.name || !/^U[A-Z]/.test(ty.name.v)) continue;
+    const want = 'I' + ty.name.v.slice(1);
+    if (toks.some((x) => x.v === want)) continue;
+    const r = k.type(want);
+    if (r === undefined) k.ask.types.add(want);
+    else if (!r.ok) add(ty.name.from, ty.name.to, 'error', `UINTERFACE ${ty.name.v} needs a matching class ${want}`);
+  }
+
+  function parents() {
+    if (!k.parent) return;
+    const info = (n: string) => {
+      const r = k.parent!(n);
+      if (r === undefined) k.ask.parents?.add(n);
+      return r && r.ok ? r : null;
+    };
+    const lineStart = (p: number) => src.lastIndexOf('\n', p - 1) + 1;
+    const rename = (name: Tok, want: string) => [{ name: `Rename to ${want} in this file`, changes: toks.filter((x) => x.t === 'id' && x.v === name.v).map((x) => ({ from: x.from, to: x.to, insert: want })) }];
+    const dropMacro = (f: Fn): Change[] => {
+      const next = toks[toks.indexOf(f.end) + 1];
+      if (!next) return [];
+      const ls = lineStart(f.macro.from);
+      const alone = !src.slice(ls, f.macro.from).trim() && src.slice(f.end.to, next.from).includes('\n');
+      return [{ from: alone ? ls : f.macro.from, to: alone ? lineStart(next.from) : next.from, insert: '' }];
+    };
+    for (const ty of types) {
+      if (!ty.closed || !ty.name || (ty.macro !== 'UCLASS' && ty.macro !== 'UINTERFACE')) continue;
+      const name = ty.name, bases = ty.bases || [];
+      if (ty.list?.some((x) => x.low.startsWith('verse'))) continue;
+      const deprecated = !!ty.list?.some((x) => x.low === 'deprecated') || name.v.includes('DEPRECATED_');
+      if (ty.macro === 'UINTERFACE') {
+        const want = 'U' + engineName(name.v);
+        if (!deprecated && want !== name.v) add(name.from, name.to, 'error', `Interface '${name.v}' should be '${want}': a UINTERFACE starts with U`, rename(name, want));
+        continue;
+      }
+      const sup = bases[0] ? info(bases[0]) : null;
+      if (!sup) continue;
+      if (sup.complete && sup.chain?.includes('UObject') && !sup.deprecated && !deprecated) {
+        const actor = sup.actor || name.v === 'AActor';
+        const want = (actor ? 'A' : 'U') + engineName(name.v);
+        if (want !== name.v) add(name.from, name.to, 'error', `Class '${name.v}' should be '${want}': ${actor ? 'an Actor class starts with A' : 'a UObject class starts with U'}`, rename(name, want));
+      }
+      const props = new Map<string, string>(), fns = new Map<string, string>();
+      for (const [n, owner, dep] of sup.props || []) if (!dep && !props.has(n.toLowerCase())) props.set(n.toLowerCase(), owner);
+      for (const [n, owner] of sup.fns || []) if (!fns.has(n.toLowerCase())) fns.set(n.toLowerCase(), owner);
+      for (const f of ty.fns) {
+        if (!f.name) continue;
+        const owner = fns.get(f.name.v.toLowerCase());
+        if (owner) add(f.macro.from, f.end.to, 'error', `'${f.name.v}' overrides a UFUNCTION of ${owner}: remove UFUNCTION(), it keeps ${owner}'s`, [{ name: 'Remove UFUNCTION(…)', changes: dropMacro(f) }]);
+      }
+      for (const n of ty.props || []) {
+        if (n.v.includes('_DEPRECATED')) continue;
+        const low = n.v.toLowerCase();
+        if (props.has(low)) add(n.from, n.to, 'error', `'${n.v}' is already a property of ${props.get(low)}`);
+        else if (fns.has(low)) add(n.from, n.to, 'error', `'${n.v}' is already a function of ${fns.get(low)}`);
+      }
+      for (const f of ty.fns) {
+        for (const q of f.params) {
+          if (!q) continue;
+          const low = q.v.toLowerCase();
+          const mine = (ty.props || []).find((x) => x.from < q.from && x.v.toLowerCase() === low && !x.v.includes('_DEPRECATED'));
+          if (props.has(low)) add(q.from, q.to, 'error', `'${q.v}' is already a property of ${props.get(low)}`);
+          else if (mine) add(q.from, q.to, 'error', `'${q.v}' is already a property of ${name.v}`);
+        }
+      }
+      for (const b of bases.slice(1)) {
+        if (!/^I[A-Z]/.test(b)) continue;
+        const bi = info(b);
+        if (!bi?.iface) continue;
+        for (const [fname, params, ret, flags, decl] of bi.iface.fns) {
+          const mine = ty.fns.find((f) => f.name?.v === fname);
+          const callable = !!(flags & 1), event = !!(flags & 2);
+          if (!mine) {
+            if (callable && !event && !bi.iface.cannot) {
+              const at = ty.rbrace ? lineStart(ty.rbrace.from) : -1;
+              const line = `${/^virtual\b/.test(decl) ? '' : 'virtual '}${decl} override;`;
+              add(name.from, name.to, 'error', `'${fname}' from ${b} needs a UFUNCTION() in ${name.v}`, at >= 0 ? [{ name: `Add ${fname}`, changes: [{ from: at, to: at, insert: `public:\n\tUFUNCTION(BlueprintCallable)\n\t${line}\n` }] }] : null);
+            }
+            continue;
+          }
+          const at = mine.name!;
+          if (event && !mine.event) add(at.from, at.to, 'error', `'${fname}' must be a Blueprint event, as in ${b}`);
+          if (mine.params.length !== params) add(at.from, at.to, 'error', `'${fname}' has ${plural(mine.params.length, 'parameter')}; ${b}'s has ${params}`);
+          else if (mine.ret !== !!ret) add(at.from, at.to, 'error', `'${fname}' ${mine.ret ? 'returns a value' : 'returns nothing'}; ${b}'s ${ret ? 'returns one' : "doesn't"}`);
+        }
+      }
+    }
+  }
+
+  function names() {
+    const own = declarations(src);
+    const ownTypes = new Set(own.types.map((x) => x[0])), ownMacros = new Set(own.macros.map((x) => x[0]));
+    for (let i = 1; i < toks.length; i++) if ((toks[i].v === 'typename' || toks[i].v === 'class') && (toks[i - 1].v === '<' || toks[i - 1].v === ',') && toks[i + 1]?.t === 'id') ownTypes.add(toks[i + 1].v);
+    const macro = (tok: Tok, message: string, fix: string | null | undefined) => {
+      if (ownMacros.has(tok.v) || MACROS.has(tok.v)) return;
+      const r = k.macro(tok.v);
+      if (r === undefined) k.ask.macros.add(tok.v);
+      else if (!r) add(tok.from, tok.to, 'error', message, fix && fix !== tok.v ? [{ name: `Change to ${fix}`, changes: [{ from: tok.from, to: tok.to, insert: fix }] }] : null);
+    };
+    const type = (tok: Tok) => {
+      if (!TYPE_NAME.test(tok.v) || ALLCAPS.test(tok.v) || ownTypes.has(tok.v)) return;
+      const r = k.type(tok.v);
+      if (r === undefined) k.ask.types.add(tok.v);
+      else if (!r.ok && r.near) add(tok.from, tok.to, 'error', `Unknown type '${tok.v}'`, [{ name: `Change to ${r.near}`, changes: [{ from: tok.from, to: tok.to, insert: r.near }] }]);
+    };
+    const span = (list: Tok[], skipName: boolean, top = false) => {
+      let d = 0, last: Tok | null = null, ids = 0;
+      const seen: Tok[] = [];
+      for (let j = 0; j < list.length; j++) {
+        const x = list[j];
+        if (x.v === '(') {
+          const e = close(list, j);
+          if (e < 0) return;
+          j = e;
+          continue;
+        }
+        if (x.v === '<') d++;
+        else if (x.v === '>') d--;
+        if (x.t !== 'id') continue;
+        const before = list[j - 1]?.v, after = list[j + 1]?.v;
+        if (d === 0) (last = x), ids++;
+        if (before === '.' || (before === ':' && list[j - 2]?.v === ':') || before === '>' && list[j - 2]?.v === '-') continue;
+        if (after === '(' || (top && d !== 0)) continue;
+        seen.push(x);
+      }
+      for (const x of seen) if (!(skipName && x === last && ids > 1)) type(x);
+    };
+    const until = (from: number, stop: (x: Tok, j: number) => boolean) => {
+      const out: Tok[] = [];
+      let p = 0;
+      for (let j = from; j < toks.length && j < from + 300; j++) {
+        const x = toks[j];
+        if (x.v === '(') p++;
+        else if (x.v === ')') p--;
+        if (p === 0 && stop(x, j)) break;
+        if (x.v === ';' || x.v === '{' || x.v === '}') break;
+        out.push(x);
+      }
+      return out;
+    };
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i];
+      if (t.t !== 'id') continue;
+      const prev = toks[i - 1];
+      const edge = !prev || prev.v === ';' || prev.v === '}' || prev.v === '{' || (prev.v === ':' && /^(public|protected|private)$/.test(toks[i - 2]?.v || ''));
+      if (edge && ALLCAPS.test(t.v) && toks[i + 1]?.v === '(') {
+        const e = close(toks, i + 1), kw = toks[e + 1];
+        if (e > 0 && kw?.t === 'id' && SLOT[kw.v]) macro(t, `Undefined macro '${t.v}'`, SLOT[kw.v]);
+      }
+      if ((t.v === 'class' || t.v === 'struct') && prev?.v !== '<' && prev?.v !== ',' && prev?.v !== 'enum' && prev?.v !== 'friend') {
+        const w = toks[i + 1], n = toks[i + 2], after = toks[i + 3];
+        let at = i + 2;
+        if (w?.t === 'id' && ALLCAPS.test(w.v) && w.v.length > 1 && n?.t === 'id' && n.v !== 'final' && after && ['{', ':', 'final'].includes(after.v)) {
+          macro(w, `Unknown API macro '${w.v}'`, k.api === undefined ? null : k.api);
+          at = i + 3;
+        } else if (w?.t === 'id' && (n?.v === ':' || n?.v === 'final')) at = i + 2;
+        else continue;
+        if (toks[at]?.v === 'final') at++;
+        if (toks[at]?.v === ':' && toks[at + 1]?.v !== ':') span(until(at + 1, () => false), false, true);
+      }
+      if (t.v === 'UPROPERTY' && toks[i + 1]?.v === '(') {
+        const e = close(toks, i + 1);
+        if (e < 0) continue;
+        span(until(e + 1, (x, j) => x.v === '=' || x.v === '[' || (x.v === ':' && toks[j + 1]?.v !== ':' && toks[j - 1]?.v !== ':')), true);
+      }
+      if (t.v === 'UFUNCTION' && toks[i + 1]?.v === '(') {
+        const e = close(toks, i + 1);
+        const d = e > 0 ? declaration(toks, e + 1) : null;
+        if (!d) continue;
+        span(d.pre, false);
+        for (const p of d.params) {
+          const q = p.findIndex((x, j) => x.v === '=' && p[j - 1]?.v !== '=');
+          span(q < 0 ? p : p.slice(0, q), true);
+        }
+      }
+    }
+  }
+}
+
 export function checkUnreal(src: string, fileName = '', tables: Record<string, string[]> | null = null, known: Known | null = null) {
   const out: Mark[] = [];
   const add = (from: number, to: number, severity: string, message: string, actions?: Action[] | null) => out.push({ from, to, severity, message, source: 'Unreal', ...(actions ? { actions } : {}) });
@@ -552,7 +819,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
   const scopes: any[] = [{ kind: 'file' }];
   let pending: UType | null = null, underflow = false;
   const head = (i: number) => {
-    const k = skipMacros(i + 1);
+    const k = skipMacros(toks, i + 1);
     if (k < 0 || toks[k]?.t !== 'id') return null;
     const api = toks.slice(i + 1, k).find((x) => x.t === 'id' && /_API$/.test(x.v)) || null;
     let j = k + 1;
@@ -669,7 +936,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
       pending.keyword = true;
       pending.kind = t.v;
       const h = head(i);
-      if (h) Object.assign(pending, { name: h.name, api: h.api, base: h.base, bases: basesAt(toks.indexOf(h.name) + 1) });
+      if (h) Object.assign(pending, { name: h.name, api: h.api, base: h.base, bases: basesAt(toks, toks.indexOf(h.name) + 1) });
       typeHead(pending);
     } else if (!pending && t.t === 'id' && t.v === 'class' && top.kind !== 'type' && !['<', ',', 'enum', 'friend'].includes(toks[i - 1]?.v)) {
       const h = head(i);
@@ -679,89 +946,13 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     if (top.kind === 'type') top.stmt.push(t);
   }
 
-  function basesAt(k: number) {
-    const out: string[] = [];
-    if (toks[k]?.v === 'final') k++;
-    if (toks[k]?.v !== ':' || toks[k + 1]?.v === ':') return out;
-    let name = '', d = 0;
-    for (let j = k + 1; j < toks.length && j < k + 200; j++) {
-      const x = toks[j];
-      if (x.v === '{' && d === 0) break;
-      if (x.v === '<') d++;
-      else if (x.v === '>') d--;
-      else if (x.v === ',' && d === 0) {
-        if (name) out.push(name);
-        name = '';
-      } else if (x.t === 'id' && d === 0 && !/^(public|protected|private|virtual)$/.test(x.v)) name = x.v;
-    }
-    if (name) out.push(name);
-    return out;
-  }
-
-  function skipMacros(k: number) {
-    while (toks[k]?.t === 'id' && (ALLCAPS.test(toks[k].v) || toks[k].v === 'alignas')) {
-      if (toks[k + 1]?.v === '(') {
-        k = close(toks, k + 1) + 1;
-        if (k <= 0) return -1;
-      } else if (toks[k + 1]?.t === 'id') k++;
-      else break;
-    }
-    return k;
-  }
-
-  function removeItem(list: Item[], k: number, endTok: Tok): Change {
-    const it = list[k];
-    if (k < list.length - 1) return { from: it.tok.from, to: list[k + 1].tok.from, insert: '' };
-    if (k > 0) return { from: toks[it.at - 2].to, to: endTok.from, insert: '' };
-    return { from: it.tok.from, to: endTok.from, insert: '' };
-  }
-  function addItem(list: Item[], endTok: Tok, text: string): Change {
-    return { from: endTok.from, to: endTok.from, insert: (list.length ? ', ' : '') + text };
-  }
-  function removeTok(t: Tok): Change {
-    return { from: t.from, to: toks[toks.indexOf(t) + 1]?.from ?? t.to, insert: '' };
-  }
-  function find(list: Item[] | null | undefined, ...names: string[]) {
-    return list?.find((x) => names.includes(x.low) && truthy(x.value));
-  }
-
-  function metaOf(list: Item[] | null | undefined) {
-    const out = new Map<string, { key: Tok; vals: Tok[] }>();
-    const m = list?.find((x) => x.low === 'meta');
-    if (!m || toks[m.at + 1]?.v !== '=' || toks[m.at + 2]?.v !== '(') return { out, open: null as Tok | null };
-    const open = m.at + 2, e = close(toks, open);
-    if (e < 0) return { out, open: null };
-    let k = open + 1;
-    while (k < e) {
-      const key = toks[k];
-      const vals: Tok[] = [];
-      let j = k + 1, d = 0;
-      if (toks[j]?.v === '=') {
-        j++;
-        while (j < e && !(d === 0 && toks[j].v === ',')) {
-          if (toks[j].v === '(') d++;
-          if (toks[j].v === ')') d--;
-          vals.push(toks[j++]);
-        }
-      }
-      if (key.t === 'id') out.set(key.v.toLowerCase(), { key, vals });
-      while (j < e && toks[j].v !== ',') j++;
-      k = j + 1;
-    }
-    return { out, open: toks[open] };
-  }
-  function metaTrue(meta: Map<string, { vals: Tok[] }>, key: string) {
-    const m = meta.get(key);
-    return !!m && truthy(m.vals.length ? m.vals.map((x) => x.v).join('') : null);
-  }
-
   function typeHead(ty: UType) {
     const name = ty.name;
     if (ty.macro === 'USTRUCT' && name && !/^[FT]/.test(name.v)) add(name.from, name.to, 'error', `A USTRUCT's name must start with F: '${name.v}'`, [{ name: `Change to F${name.v}`, changes: [{ from: name.from, to: name.to, insert: 'F' + name.v }] }]);
     const minimal = ty.macro === 'UCLASS' && ty.api ? ty.list?.findIndex((x) => x.low === 'minimalapi') ?? -1 : -1;
     if (minimal >= 0) {
       const it = ty.list![minimal];
-      add(it.tok.from, it.tok.to, 'error', `MinimalAPI can't be used with ${ty.api!.v}: the class is already fully exported`, [{ name: 'Remove MinimalAPI', changes: [removeItem(ty.list!, minimal, ty.end!)] }]);
+      add(it.tok.from, it.tok.to, 'error', `MinimalAPI can't be used with ${ty.api!.v}: the class is already fully exported`, [{ name: 'Remove MinimalAPI', changes: [removeItem(toks, ty.list!, minimal, ty.end!)] }]);
     }
   }
 
@@ -805,10 +996,10 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
       const ro = list.findIndex((x) => x.low === 'blueprintreadonly'), rw = list.findIndex((x) => x.low === 'blueprintreadwrite');
       if (ro >= 0 && rw >= 0) {
         const it = list[Math.max(ro, rw)];
-        add(it.tok.from, it.tok.to, 'error', 'BlueprintReadOnly and BlueprintReadWrite can\'t be used together', [{ name: `Remove ${it.name}`, changes: [removeItem(list, Math.max(ro, rw), endTok)] }]);
+        add(it.tok.from, it.tok.to, 'error', 'BlueprintReadOnly and BlueprintReadWrite can\'t be used together', [{ name: `Remove ${it.name}`, changes: [removeItem(toks, list, Math.max(ro, rw), endTok)] }]);
       }
     }
-    for (const [key, m] of metaOf(list).out) {
+    for (const [key, m] of metaOf(toks, list).out) {
       if (!RANGE.has(key) || m.vals.length !== 1 || m.vals[0].t !== 'str') continue;
       const last = m.vals[0], text = last.v;
       if (!text || /^[+-]?\d*\.?\d*$/.test(text)) continue;
@@ -835,10 +1026,10 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     if (event && scope?.access === 'private') add(event.tok.from, event.tok.to, 'error', `A ${event.name} can't be private`);
     const d = declaration(toks, at);
     const ret0 = d ? d.pre.map((t: Tok) => t.v).join(' ') : '';
-    owner?.fns.push({ macro, end: endTok, name: d?.name || null, event: !!event, callable: has('blueprintcallable') || pure, internal: !!find(list, 'blueprintinternaluseonly') || metaTrue(metaOf(list).out, 'blueprintinternaluseonly'), params: d ? d.params.filter((q) => !(q.length === 1 && q[0].v === 'void')).map((q) => typed(q)?.name || null) : [], ret: !!ret0 && ret0 !== 'void' });
+    owner?.fns.push({ macro, end: endTok, name: d?.name || null, event: !!event, callable: has('blueprintcallable') || pure, internal: !!find(list, 'blueprintinternaluseonly') || metaTrue(metaOf(toks, list).out, 'blueprintinternaluseonly'), params: d ? d.params.filter((q) => !(q.length === 1 && q[0].v === 'void')).map((q) => typed(q)?.name || null) : [], ret: !!ret0 && ret0 !== 'void' });
     if (!d) return;
     if (net && d.pre.static) add(at0, at1, 'error', 'Static functions can\'t be replicated');
-    const unvirtual = d.pre.virtual ? [{ name: 'Remove virtual', changes: [removeTok(d.pre.virtual)] }] : null;
+    const unvirtual = d.pre.virtual ? [{ name: 'Remove virtual', changes: [removeTok(toks, d.pre.virtual)] }] : null;
     if (d.pre.virtual && event) {
       if (iface) add(d.pre.virtual.from, d.pre.virtual.to, 'error', 'A Blueprint event in an interface can\'t be virtual', unvirtual);
       else if (bne) add(d.pre.virtual.from, d.pre.virtual.to, 'error', 'A BlueprintNativeEvent can\'t be virtual: override its _Implementation instead', unvirtual);
@@ -848,7 +1039,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     const explicitPure = find(list, 'blueprintpure');
     if (iface && explicitPure) add(explicitPure.tok.from, explicitPure.tok.to, 'error', 'BlueprintPure isn\'t allowed on interface functions');
     if (iface && d.fin) add(d.fin.from, d.fin.to, 'error', 'Interface functions can\'t be final', [{ name: 'Remove final', changes: [{ from: toks[toks.indexOf(d.fin) - 1].to, to: d.fin.to, insert: '' }] }]);
-    if (owner?.api && d.pre.api) add(d.pre.api.from, d.pre.api.to, 'error', `${d.pre.api.v} isn't needed here: the class already has ${owner.api.v}`, [{ name: `Remove ${d.pre.api.v}`, changes: [removeTok(d.pre.api)] }]);
+    if (owner?.api && d.pre.api) add(d.pre.api.from, d.pre.api.to, 'error', `${d.pre.api.v} isn't needed here: the class already has ${owner.api.v}`, [{ name: `Remove ${d.pre.api.v}`, changes: [removeTok(toks, d.pre.api)] }]);
     const objectPtr = (x: ReturnType<typeof typed>, what: string) => {
       if (x?.type.v !== 'TObjectPtr') return;
       const one = x.inner.length === 1 && x.inner[0].t === 'id' ? x.inner[0].v : null;
@@ -889,7 +1080,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
       decl.push(x);
     }
     const x = typed(decl);
-    const meta = metaOf(list);
+    const meta = metaOf(toks, list);
     const replicated = list.find((it) => it.low === 'replicated' || it.low === 'replicatedusing');
     const struct = ty.macro === 'USTRUCT';
     if (replicated && struct) add(replicated.tok.from, replicated.tok.to, 'error', 'Struct members can\'t be replicated');
@@ -910,7 +1101,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     if (category && !rig && !list.some((it) => EXPOSED.has(it.low))) add(category.tok.from, category.tok.to, 'warning', 'Category does nothing here: the property isn\'t shown in the editor or in Blueprints');
     const callable = list.some((it) => it.low === 'blueprintassignable' || it.low === 'blueprintcallable');
     if (visible && !callable && x?.arr && x.name) add(x.name.from, x.name.to, 'error', 'A static array can\'t be exposed to Blueprints');
-    if (visible && !callable && struct && !ty.base && !ty.bp && !find(ty.list, 'blueprinttype', 'blueprintable', 'blueprintinternaluseonly', 'blueprintinternaluseonlyhierarchical') && !metaTrue(metaOf(ty.list).out, 'blueprinttype')) {
+    if (visible && !callable && struct && !ty.base && !ty.bp && !find(ty.list, 'blueprinttype', 'blueprintable', 'blueprintinternaluseonly', 'blueprintinternaluseonlyhierarchical') && !metaTrue(metaOf(toks, ty.list).out, 'blueprinttype')) {
       const fix = ty.list && ty.end ? [{ name: 'Add BlueprintType to the USTRUCT', changes: [addItem(ty.list, ty.end, 'BlueprintType')] }] : undefined;
       ty.bp = { from: visible.tok.from, to: visible.tok.to, severity: 'error', message: `${visible.name} needs a struct with BlueprintType: '${ty.name?.v || 'this struct'}' isn't one`, source: 'Unreal', ...(fix ? { actions: fix } : {}) };
     }
@@ -921,7 +1112,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
   function uenum(list: Item[], at: number) {
     if (toks[at]?.v !== 'enum') return;
     const isClass = toks[at + 1]?.v === 'class' || toks[at + 1]?.v === 'struct';
-    const k = skipMacros(at + (isClass ? 2 : 1));
+    const k = skipMacros(toks, at + (isClass ? 2 : 1));
     const name = toks[k];
     if (k < 0 || name?.t !== 'id') return;
     const base = toks[k + 1]?.v === ':' && toks[k + 2]?.t === 'id' ? toks[k + 2] : null;
@@ -967,7 +1158,7 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
       }
       if (ty.macro !== 'UINTERFACE') continue;
       const has = (n: string) => ty.list?.some((x) => x.low === n);
-      const meta = metaOf(ty.list).out;
+      const meta = metaOf(toks, ty.list).out;
       const can = !!find(ty.list, 'blueprintable');
       const cannot = (!can && (has('blueprintable') || has('notblueprintable'))) || meta.has('cannotimplementinterfaceinblueprint');
       const blueprintable = ty.list?.findIndex((x) => x.low === 'blueprintable') ?? -1;
@@ -1011,6 +1202,8 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     }
   }
 
+  if (known) knownMarks({ src, toks, types, add, sound }, known);
+
   function lineEnd(p: number) {
     const e = src.indexOf('\n', p);
     return e < 0 ? src.length : src[e - 1] === '\r' ? e - 1 : e;
@@ -1021,193 +1214,6 @@ export function checkUnreal(src: string, fileName = '', tables: Record<string, s
     const line = src.slice(gen.from, lineEnd(gen.to));
     const at = lineEnd(last.to);
     return [{ from: ls, to: le < 0 ? src.length : le + 1, insert: '' }, { from: at, to: at, insert: '\n' + line }];
-  }
-
-  if (known) names(known);
-  if (known && sound) parents(known);
-  if (known && sound) {
-    for (const ty of types) {
-      if (ty.macro !== 'UINTERFACE' || ty.native || !ty.name || !/^U[A-Z]/.test(ty.name.v)) continue;
-      const want = 'I' + ty.name.v.slice(1);
-      if (toks.some((x) => x.v === want)) continue;
-      const r = known.type(want);
-      if (r === undefined) known.ask.types.add(want);
-      else if (!r.ok) add(ty.name.from, ty.name.to, 'error', `UINTERFACE ${ty.name.v} needs a matching class ${want}`);
-    }
-  }
-
-  function engineName(v: string) {
-    if (/^[IAU]/.test(v)) return v.length > 12 && v.slice(1).startsWith('DEPRECATED_') ? v.slice(12) : v.slice(1);
-    return /^[FT]/.test(v) ? v.slice(1) : v;
-  }
-
-  function parents(k: Known) {
-    if (!k.parent) return;
-    const info = (n: string) => {
-      const r = k.parent!(n);
-      if (r === undefined) k.ask.parents?.add(n);
-      return r && r.ok ? r : null;
-    };
-    const lineStart = (p: number) => src.lastIndexOf('\n', p - 1) + 1;
-    const rename = (name: Tok, want: string) => [{ name: `Rename to ${want} in this file`, changes: toks.filter((x) => x.t === 'id' && x.v === name.v).map((x) => ({ from: x.from, to: x.to, insert: want })) }];
-    const dropMacro = (f: Fn): Change[] => {
-      const next = toks[toks.indexOf(f.end) + 1];
-      if (!next) return [];
-      const ls = lineStart(f.macro.from);
-      const alone = !src.slice(ls, f.macro.from).trim() && src.slice(f.end.to, next.from).includes('\n');
-      return [{ from: alone ? ls : f.macro.from, to: alone ? lineStart(next.from) : next.from, insert: '' }];
-    };
-    for (const ty of types) {
-      if (!ty.closed || !ty.name || (ty.macro !== 'UCLASS' && ty.macro !== 'UINTERFACE')) continue;
-      const name = ty.name, bases = ty.bases || [];
-      if (ty.list?.some((x) => x.low.startsWith('verse'))) continue;
-      const deprecated = !!ty.list?.some((x) => x.low === 'deprecated') || name.v.includes('DEPRECATED_');
-      if (ty.macro === 'UINTERFACE') {
-        const want = 'U' + engineName(name.v);
-        if (!deprecated && want !== name.v) add(name.from, name.to, 'error', `Interface '${name.v}' should be '${want}': a UINTERFACE starts with U`, rename(name, want));
-        continue;
-      }
-      const sup = bases[0] ? info(bases[0]) : null;
-      if (!sup) continue;
-      if (sup.complete && sup.chain?.includes('UObject') && !sup.deprecated && !deprecated) {
-        const actor = sup.actor || name.v === 'AActor';
-        const want = (actor ? 'A' : 'U') + engineName(name.v);
-        if (want !== name.v) add(name.from, name.to, 'error', `Class '${name.v}' should be '${want}': ${actor ? 'an Actor class starts with A' : 'a UObject class starts with U'}`, rename(name, want));
-      }
-      const props = new Map<string, string>(), fns = new Map<string, string>();
-      for (const [n, owner, dep] of sup.props || []) if (!dep && !props.has(n.toLowerCase())) props.set(n.toLowerCase(), owner);
-      for (const [n, owner] of sup.fns || []) if (!fns.has(n.toLowerCase())) fns.set(n.toLowerCase(), owner);
-      for (const f of ty.fns) {
-        if (!f.name) continue;
-        const owner = fns.get(f.name.v.toLowerCase());
-        if (owner) add(f.macro.from, f.end.to, 'error', `'${f.name.v}' overrides a UFUNCTION of ${owner}: remove UFUNCTION(), it keeps ${owner}'s`, [{ name: 'Remove UFUNCTION(…)', changes: dropMacro(f) }]);
-      }
-      for (const n of ty.props || []) {
-        if (n.v.includes('_DEPRECATED')) continue;
-        const low = n.v.toLowerCase();
-        if (props.has(low)) add(n.from, n.to, 'error', `'${n.v}' is already a property of ${props.get(low)}`);
-        else if (fns.has(low)) add(n.from, n.to, 'error', `'${n.v}' is already a function of ${fns.get(low)}`);
-      }
-      for (const f of ty.fns) {
-        for (const q of f.params) {
-          if (!q) continue;
-          const low = q.v.toLowerCase();
-          const mine = (ty.props || []).find((x) => x.from < q.from && x.v.toLowerCase() === low && !x.v.includes('_DEPRECATED'));
-          if (props.has(low)) add(q.from, q.to, 'error', `'${q.v}' is already a property of ${props.get(low)}`);
-          else if (mine) add(q.from, q.to, 'error', `'${q.v}' is already a property of ${name.v}`);
-        }
-      }
-      for (const b of bases.slice(1)) {
-        if (!/^I[A-Z]/.test(b)) continue;
-        const bi = info(b);
-        if (!bi?.iface) continue;
-        for (const [fname, params, ret, flags, decl] of bi.iface.fns) {
-          const mine = ty.fns.find((f) => f.name?.v === fname);
-          const callable = !!(flags & 1), event = !!(flags & 2);
-          if (!mine) {
-            if (callable && !event && !bi.iface.cannot) {
-              const at = ty.rbrace ? lineStart(ty.rbrace.from) : -1;
-              const line = `${/^virtual\b/.test(decl) ? '' : 'virtual '}${decl} override;`;
-              add(name.from, name.to, 'error', `'${fname}' from ${b} needs a UFUNCTION() in ${name.v}`, at >= 0 ? [{ name: `Add ${fname}`, changes: [{ from: at, to: at, insert: `public:\n\tUFUNCTION(BlueprintCallable)\n\t${line}\n` }] }] : null);
-            }
-            continue;
-          }
-          const at = mine.name!;
-          if (event && !mine.event) add(at.from, at.to, 'error', `'${fname}' must be a Blueprint event, as in ${b}`);
-          if (mine.params.length !== params) add(at.from, at.to, 'error', `'${fname}' has ${plural(mine.params.length, 'parameter')}; ${b}'s has ${params}`);
-          else if (mine.ret !== !!ret) add(at.from, at.to, 'error', `'${fname}' ${mine.ret ? 'returns a value' : 'returns nothing'}; ${b}'s ${ret ? 'returns one' : "doesn't"}`);
-        }
-      }
-    }
-  }
-
-  function names(k: Known) {
-    const own = declarations(src);
-    const ownTypes = new Set(own.types.map((x) => x[0])), ownMacros = new Set(own.macros.map((x) => x[0]));
-    for (let i = 1; i < toks.length; i++) if ((toks[i].v === 'typename' || toks[i].v === 'class') && (toks[i - 1].v === '<' || toks[i - 1].v === ',') && toks[i + 1]?.t === 'id') ownTypes.add(toks[i + 1].v);
-    const macro = (tok: Tok, message: string, fix: string | null | undefined) => {
-      if (ownMacros.has(tok.v) || MACROS.has(tok.v)) return;
-      const r = k.macro(tok.v);
-      if (r === undefined) k.ask.macros.add(tok.v);
-      else if (!r) add(tok.from, tok.to, 'error', message, fix && fix !== tok.v ? [{ name: `Change to ${fix}`, changes: [{ from: tok.from, to: tok.to, insert: fix }] }] : null);
-    };
-    const type = (tok: Tok) => {
-      if (!TYPE_NAME.test(tok.v) || ALLCAPS.test(tok.v) || ownTypes.has(tok.v)) return;
-      const r = k.type(tok.v);
-      if (r === undefined) k.ask.types.add(tok.v);
-      else if (!r.ok && r.near) add(tok.from, tok.to, 'error', `Unknown type '${tok.v}'`, [{ name: `Change to ${r.near}`, changes: [{ from: tok.from, to: tok.to, insert: r.near }] }]);
-    };
-    const span = (list: Tok[], skipName: boolean, top = false) => {
-      let d = 0, last: Tok | null = null, ids = 0;
-      const seen: Tok[] = [];
-      for (let j = 0; j < list.length; j++) {
-        const x = list[j];
-        if (x.v === '(') {
-          const e = close(list, j);
-          if (e < 0) return;
-          j = e;
-          continue;
-        }
-        if (x.v === '<') d++;
-        else if (x.v === '>') d--;
-        if (x.t !== 'id') continue;
-        const before = list[j - 1]?.v, after = list[j + 1]?.v;
-        if (d === 0) (last = x), ids++;
-        if (before === '.' || (before === ':' && list[j - 2]?.v === ':') || before === '>' && list[j - 2]?.v === '-') continue;
-        if (after === '(' || (top && d !== 0)) continue;
-        seen.push(x);
-      }
-      for (const x of seen) if (!(skipName && x === last && ids > 1)) type(x);
-    };
-    const until = (from: number, stop: (x: Tok, j: number) => boolean) => {
-      const out: Tok[] = [];
-      let p = 0;
-      for (let j = from; j < toks.length && j < from + 300; j++) {
-        const x = toks[j];
-        if (x.v === '(') p++;
-        else if (x.v === ')') p--;
-        if (p === 0 && stop(x, j)) break;
-        if (x.v === ';' || x.v === '{' || x.v === '}') break;
-        out.push(x);
-      }
-      return out;
-    };
-    for (let i = 0; i < toks.length; i++) {
-      const t = toks[i];
-      if (t.t !== 'id') continue;
-      const prev = toks[i - 1];
-      const edge = !prev || prev.v === ';' || prev.v === '}' || prev.v === '{' || (prev.v === ':' && /^(public|protected|private)$/.test(toks[i - 2]?.v || ''));
-      if (edge && ALLCAPS.test(t.v) && toks[i + 1]?.v === '(') {
-        const e = close(toks, i + 1), kw = toks[e + 1];
-        if (e > 0 && kw?.t === 'id' && SLOT[kw.v]) macro(t, `Undefined macro '${t.v}'`, SLOT[kw.v]);
-      }
-      if ((t.v === 'class' || t.v === 'struct') && prev?.v !== '<' && prev?.v !== ',' && prev?.v !== 'enum' && prev?.v !== 'friend') {
-        const w = toks[i + 1], n = toks[i + 2], after = toks[i + 3];
-        let at = i + 2;
-        if (w?.t === 'id' && ALLCAPS.test(w.v) && w.v.length > 1 && n?.t === 'id' && n.v !== 'final' && after && ['{', ':', 'final'].includes(after.v)) {
-          macro(w, `Unknown API macro '${w.v}'`, k.api === undefined ? null : k.api);
-          at = i + 3;
-        } else if (w?.t === 'id' && (n?.v === ':' || n?.v === 'final')) at = i + 2;
-        else continue;
-        if (toks[at]?.v === 'final') at++;
-        if (toks[at]?.v === ':' && toks[at + 1]?.v !== ':') span(until(at + 1, () => false), false, true);
-      }
-      if (t.v === 'UPROPERTY' && toks[i + 1]?.v === '(') {
-        const e = close(toks, i + 1);
-        if (e < 0) continue;
-        span(until(e + 1, (x, j) => x.v === '=' || x.v === '[' || (x.v === ':' && toks[j + 1]?.v !== ':' && toks[j - 1]?.v !== ':')), true);
-      }
-      if (t.v === 'UFUNCTION' && toks[i + 1]?.v === '(') {
-        const e = close(toks, i + 1);
-        const d = e > 0 ? declaration(toks, e + 1) : null;
-        if (!d) continue;
-        span(d.pre, false);
-        for (const p of d.params) {
-          const q = p.findIndex((x, j) => x.v === '=' && p[j - 1]?.v !== '=');
-          span(q < 0 ? p : p.slice(0, q), true);
-        }
-      }
-    }
   }
 
   return out.sort((a, b) => a.from - b.from);

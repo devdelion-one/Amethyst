@@ -1,6 +1,5 @@
-import { toggleIndex } from '../app/header.ts';
+import { sideShown, toggleIndex } from '../app/side.ts';
 import { setMode } from '../app/modes.ts';
-import { sideShown } from '../app/views.ts';
 import { bound, is, show } from '../base/binds.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
@@ -148,7 +147,8 @@ function draw() {
   el.innerHTML = `${x}${at ? n : ''}${body}<div class="tu-f">${foot}</div>`;
   el.dataset.step = String(at);
   place();
-  if (!menuOpen()) el.querySelector<HTMLElement>('[data-tu-next], [data-tu-done]')?.focus({ preventScroll: true });
+  const box = s?.pill ? pill()?.closest('.chat')?.querySelector<HTMLElement>('.ch-ta .cm-content') : null;
+  if (!menuOpen()) (box || el.querySelector<HTMLElement>('[data-tu-next], [data-tu-done]'))?.focus({ preventScroll: true });
 }
 
 function place() {

@@ -1,4 +1,5 @@
-import { fwHead, ICONS, winX } from '../base/controls.ts';
+import { fwHead, winX } from '../base/winframe.ts';
+import { ICONS } from '../base/controls.ts';
 
 export const KINDS = [
   ['slow', 'slow', 'Slow\nSlow frames, slow inputs, hangs and stalls. Click to show or hide these lines.'],

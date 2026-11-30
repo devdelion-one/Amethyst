@@ -1,24 +1,22 @@
 import { is } from '../base/binds.ts';
 import { icon } from '../base/icon.ts';
 import { newHint } from '../base/agentmenu.ts';
-import { ask, bands, buttonMenu, chip, colorTray, ICONS, holdFocus, keyChip, menuHead, placeSubAgain, popMenu, subMenu, topRow } from '../base/controls.ts';
+import { bands, buttonMenu, chip, ICONS, keyChip, menuHead, popMenu, topRow } from '../base/controls.ts';
 import { agentPin, api, atWs, isPinned, levelKey, S, wsColor } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { isOff, termOn, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
+import { termOn, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { agents, endAgent, onAgents, started } from '../base/stream.ts';
-import { freeSet, owner, place } from '../base/place.ts';
 import { record } from '../base/undo.ts';
-import { $, AM, amElse, amKey, inText, quietly, setSave, showErr, store, track, uid } from '../base/util.ts';
+import { AM, inText, setSave, showErr, store, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { gem, modeGem } from '../base/kinds.ts';
-import { notify, tell } from '../base/notify.ts';
+import { gem } from '../base/kinds.ts';
+import { tell } from '../base/notify.ts';
 import { answers } from '../base/answer.ts';
-import { openAway, shareCells } from '../base/windows.ts';
-import { col } from '../base/theme.ts';
+import { openAway } from '../base/windows.ts';
 import { askEnd, codeOf, crystalOf, groupOf, markOf, onCleared, spark, stillAt, titleOf, workVerb } from '../base/agentlook.ts';
 import { onSize } from '../base/measure.ts';
 import { anchorOf, SPOT_IC } from '../app/fold.ts';
-import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, ORCH_TIP, paintHead } from '../app/chathead.ts';
+import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, paintHead } from '../app/chathead.ts';
 import type { HeadCan } from '../app/chathead.ts';
 import { agentRow, headRow, markMenu } from '../base/agentrow.ts';
 import { LIST_W, snapDrag } from '../app/chatlist.ts';
@@ -27,10 +25,10 @@ import { folderHost } from '../base/chatfolders.ts';
 import type { Group } from '../base/chatfolders.ts';
 import { onFolders } from '../base/folders.ts';
 import type { Agent } from '../base/stream.ts';
+import { claim, keyOf, listed, mineOf, shareDeck } from './sets.ts';
+import { moveAway, setsMenu } from './move.ts';
+import type { SetLayout } from './sets.ts';
 
-type SetEntry = { id: string; label?: string; color?: string; mark?: string; [k: string]: unknown };
-type LBox = [number, number, number, number, unknown?, unknown?];
-type SetLayout = { id: string; color?: string; on?: boolean; boxes?: LBox[] };
 type CellView = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop(): void; home?: () => void; bar?: HTMLElement; draft?: () => string; clear?: () => unknown; take?: (e: DragEvent) => unknown; attach?: (rel: string) => unknown; key?: (e: KeyboardEvent) => unknown; find?: () => unknown };
 type MakeTerm<V> = (agent: { id: string | null }) => V;
 type Cell = { id: string | null; view: CellView };
@@ -47,8 +45,6 @@ const orList = (w: string[]) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} or
 const noneLine = () =>
   `<b>+ new</b> starts ${orList([['claude', 'claude'], ['codex', 'codex'], ['antigravity', 'agy'], ['cursor', 'agent'], ['copilot', 'copilot'], ['grok', 'grok'], ['gemini', 'gemini'], ['shell', 'a shell']].filter(([id]) => termOn(id)).map(([, w]) => w))}.`;
 
-
-const gemStyle = (id: string) => (id ? ` style="--gem-c:${crystalOf(id).color}"` : '');
 for (const k of ['rail:hideBtn', 'rail:showBtn']) onPref(k, () => document.querySelectorAll('.deck').forEach((d: any) => d.railBtns?.()));
 const HIDE_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8"/></svg>';
 const SHOW_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg>';
@@ -71,356 +67,6 @@ buttonMenu('.dk-spotb', {
   },
   pick: (b, el) => (b.dataset.bm === 'spot' ? el.click() : el.dispatchEvent(new CustomEvent('spotlay', { detail: b.dataset.bm, bubbles: true }))),
 });
-const keyOf = (kind: string, set: string | null = '') => `deck:${kind}:${levelKey()}${amKey}${set ? ':' + set : ''}`;
-
-const many: (kind?: string) => boolean = () => !atWs();
-const setsKey = (kind: string) => `deck:sets:${kind}:${levelKey()}${amKey}`;
-export function sets(kind: string) {
-  const s = many(kind) ? store.get(setsKey(kind), {}) : {};
-  const list: SetEntry[] = Array.isArray(s.list) && s.list.length ? s.list : [{ id: '' }];
-  return { list, on: list.some((x) => x.id === s.on) ? s.on : list[0].id };
-}
-export const setOn = (kind: string) => sets(kind).on;
-const saveSets = (kind: string, list: SetEntry[], on: string) => store.set(setsKey(kind), { list, on });
-export function showSet(kind: string, id: string) {
-  const s = sets(kind);
-  if (s.list.some((x) => x.id === id)) saveSets(kind, s.list, id);
-}
-export function addSet(kind: string, show = true) {
-  const s = sets(kind), id = uid(), color = slotted() ? nextColor(kind) : '';
-  saveSets(kind, [...s.list, { id, ...(color && { color }) }], show ? id : s.on);
-  return id;
-}
-export function putInSet(kind: string, id: string, set: string) {
-  const s = store.get(keyOf(kind, set), {});
-  let n = Number.isInteger(s.n) && s.n >= 1 ? s.n : 4;
-  const cells = Array.from({ length: n }, (_, i) => (typeof s.cells?.[i] === 'string' ? s.cells[i] : null)), at = cells.indexOf(null);
-  if (at >= 0) cells[at] = id;
-  else cells[n++] = id;
-  store.set(keyOf(kind, set), { ...s, n, cells });
-  claim(kind, id, set);
-  shareDeck();
-}
-export function moveSet(kind: string, id: string, to: number) {
-  const s = sets(kind), i = s.list.findIndex((x) => x.id === id);
-  if (i < 0 || to === i || to < 0 || to >= s.list.length) return;
-  s.list.splice(to, 0, ...s.list.splice(i, 1));
-  saveSets(kind, s.list, s.on);
-}
-function renameSet(kind: string, id: string, name: string) {
-  const s = sets(kind), label = name.trim();
-  saveSets(kind, s.list.map((x) => (x.id === id ? { ...x, label } : x)), s.on);
-  return label;
-}
-export function markSet(kind: string, id: string, patch: Record<string, unknown>) {
-  const s = sets(kind);
-  saveSets(kind, s.list.map((x) => {
-    if (x.id !== id) return x;
-    const y: SetEntry = { ...x };
-    for (const [k, v] of Object.entries(patch)) v ? (y[k] = v) : delete y[k];
-    return y;
-  }), s.on);
-}
-const setOrder = () => ['', ...colorTray().slice(0, 7).map((c) => c.hex)];
-export const setColors = (kind: string) => ({ order: setOrder(), same: false, one: colorTray()[0]?.hex || '', ...store.get('setColors', {})[kind] });
-export const setSetColors = (kind: string, patch: Record<string, unknown>) => store.set('setColors', { ...store.get('setColors', {}), [kind]: { ...store.get('setColors', {})[kind], ...patch } });
-export const resetSetColors = (kind: string) => store.set('setColors', { ...store.get('setColors', {}), [kind]: undefined });
-export const setColorsChanged = (kind: string) => setColors(kind).same || setColors(kind).order.join() !== setOrder().join();
-const slotted = () => !atWs();
-export function orderHex(i: number, kind: string): string {
-  const { order, same, one } = setColors(kind), n = order.length - 1;
-  return same ? one : i && n > 0 ? order[((i - 1) % n) + 1] : order[0];
-}
-export function nextColor(kind: string) {
-  const { order, same, one } = setColors(kind), n = order.length - 1;
-  if (same) return one as string;
-  if (n < 1) return order[0] as string;
-  const turn = store.get('switch:slots:turn', {}), t = Number.isInteger(turn[kind]) ? turn[kind] : 0;
-  store.set('switch:slots:turn', { ...turn, [kind]: t + 1 });
-  return order[(t % n) + 1] as string;
-}
-export const setTurn = (kind: string, t: number) => store.set('switch:slots:turn', { ...store.get('switch:slots:turn', {}), [kind]: t });
-export function setColor(i: number, kind: string, own = '') {
-  if (own) return col(own);
-  if (slotted()) return '';
-  const c = orderHex(i, kind);
-  return c ? col(c) : i ? 'var(--text-dim)' : '';
-}
-const setChip = (icon: string, i: number, word: string, kind: string, own = '') => `<span class="set-ic" style="--ly-c:${setColor(i, kind, own) || 'var(--text-dim)'}">${icon}</span><span class="set-n">${i + 1}</span>${word}`;
-const newChip = (ic: string) => `<span class="set-ic" style="--ly-c:var(--text-dim)">${ic}</span><span class="set-n set-plus">${icon('plus')}</span>new set`;
-function setsOfAm(kind: string, n: number, pid = S.pid): SetEntry[] {
-  const s = store.get(`deck:sets:${kind}:${levelKey(S.wid, pid)}${n > 1 ? '@' + n : ''}`, {});
-  return Array.isArray(s.list) && s.list.length ? s.list : [{ id: '' }];
-}
-export type MoveHow = { go: boolean; am: number; label: string; open: boolean; draft?: boolean };
-type NewChat = { chats: Agent[]; pid: string };
-type AmRow = { n: number; open: boolean };
-type Accts = { accounts?: { id: string; email?: string; signedIn?: boolean }[]; ams?: Record<number, string> };
-let amsSeen: AmRow[] = [], acctsSeen: Accts | null = null;
-const acctOf = (n: number) => acctsSeen?.ams?.[n] || acctsSeen?.ams?.[1] || '';
-const acctName = (n: number) => acctsSeen?.accounts?.find((x) => x.id === acctOf(n))?.email || 'another account';
-const CHEV = '<svg class="ic mv-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-export async function moveAway(a: Agent, n: number, to: any, how: MoveHow, quiet = false) {
-  const where = to?.orch ? { orch: true } : to?.ed != null ? { ed: String(to.ed) } : { set: to == null ? '+' : String(to) };
-  try {
-    await api('PUT', '/api/agent/owner', { id: a.id, to: n, place: where, go: how.go }, a.pid ?? S.pid);
-  } catch (e) {
-    if (!quiet) showErr(e);
-    return false;
-  }
-  a.am = n;
-  place(a.id, null);
-  if (quiet) return true;
-  if (how.go) window.amethyst?.openAmethyst?.(n);
-  else notify(`Moved to Amethyst ${n} · ${esc(how.label)}. ${how.open ? 'You stayed here; it keeps running there.' : `It's there when you open Amethyst ${n}.`}`, { ms: 5000 });
-  return true;
-}
-export function setsMenu(kind: string, btn: Element, here: string | null | undefined, pick: (to: any, how: MoveHow) => unknown, layouts: SetLayout[] | null | false | undefined = null, who: Agent | Agent[] | NewChat | null = null, orch = false, more: { html: string; pick: (b: HTMLElement) => unknown } | null = null, look: { verb: string; eds: string[] } | null = null, beside: HTMLElement | null = null) {
-  const nc = who && !Array.isArray(who) && 'chats' in who ? who : null;
-  const group = Array.isArray(who) ? who : null, a = nc ? null : group ? group[0] || null : (who as Agent | null);
-  const { list } = sets(kind), r = btn.getBoundingClientRect(), ic = gem(kind === 'chat' ? 'ai' : 'term'), pid = a?.pid ?? nc?.pid ?? S.pid, token = uid();
-  const unfold = new Set([AM]);
-  let ctrl = false, shift = false;
-  const away = () => (!!a || !!nc) && kind === 'chat' && !!window.amethyst?.amethysts && amsSeen.some((x) => x.n !== AM);
-  const all = () => away() && pref('deck:setAms');
-  const go = () => pref(nc ? 'scratch:chatGo' : 'deck:moveGo') !== ctrl;
-  const tagOf = (n: number) => (n === AM ? '' : ` data-am="${n}"`);
-  const setRow = (x: SetEntry, j: number, n: number, used: boolean) => `<button class="mi" data-set="${esc(x.id)}"${tagOf(n)} data-lbl="${esc(x.label || `set ${j + 1}`)}"${used ? ' disabled' : ''}>${setChip(ic, j, `<span class="set-name">${esc(x.label || 'set')}</span>`, kind, x.color)}${used ? '<span class="d">in use</span>' : ''}</button>`;
-  const edRow = (x: SetLayout, i: number, n: number, used: boolean) => `<button class="mi" data-ed="${esc(x.id)}"${tagOf(n)} data-lbl="editor set ${i + 1}"${used ? ' disabled' : ''}>${setChip(modeGem('editor'), i, 'set', 'editor', x.color)}${used ? '<span class="d">in use</span>' : ''}</button>`;
-  const newRow = (k: string, n: number, chip: string) => `<button class="mi" data-${k}="${k === 'ed' ? 'new' : '+'}"${tagOf(n)} data-lbl="a new set">${chip}</button>`;
-  const rowsOf = (n: number) => {
-    const own = n === AM, ss = own ? list : setsOfAm(kind, n, pid), eds = own ? layouts || null : layouts ? page.editorsOf(n, pid) : null;
-    let h = kind === 'chat' ? '' : ss.map((x, j) => (group && own && x.id === here ? '' : setRow(x, j, n, own && x.id === here))).join('') + newRow('set', n, newChip(ic));
-    if (kind === 'chat') {
-      if ((orch || nc) && own) h += `<button class="mi" data-orch data-lbl="Orchestration" title="${esc(ORCH_TIP)}"><i class="dk-mark">${gem('orch')}</i>Orchestration${orch ? '<span class="d">out of this tab</span>' : ''}</button>`;
-      else if (!own && (a || nc) && !group) h += `<button class="mi" data-orch${tagOf(n)} data-lbl="orchestration" title="${esc(`Orchestration of Amethyst ${n}\nMoves the chat into that Amethyst's orchestration list. It leaves this Amethyst and keeps running.`)}"><i class="dk-mark">${gem('orch')}</i>orchestration</button>`;
-    }
-    if (eds) h += (h ? '<div class="sep"></div>' : '') + eds.map((x, i) => edRow(x, i, n, look ? own && look.eds.includes(x.id) : !nc && own && !!x.on && here == null)).join('') + newRow('ed', n, newChip(modeGem('editor')));
-    return h;
-  };
-  const amTip = (x: AmRow) => {
-    if (x.n === AM) return `Amethyst ${x.n}\nThe Amethyst you're in. Click to show or hide its sets.`;
-    const other = a?.program === 'claude' && !!acctsSeen && acctOf(x.n) !== acctOf(AM);
-    return `Amethyst ${x.n}\nClick to show or hide its sets in ${a?.project || 'this project'}.${x.open ? '' : " It's closed: with follow on, moving the chat there opens it."}${other ? `\n\nIt signs in as ${acctName(x.n)}: ${group ? 'each chat keeps' : 'the chat keeps'} running and uses that account from its next message.` : ''}`;
-  };
-  const chatRow = (x: Agent) => `<button class="mi" data-chat="${esc(x.id)}" data-lbl="${esc(crystalOf(x.id).code)}"><i class="dk-mark">${gem('ai')}</i>${agentLine(x)}<span class="d">${esc(x.status)}</span></button>`;
-  const chatRows = () => (nc?.chats.length ? `<div class="sep"></div><div class="ml">a chat</div>${nc.chats.map(chatRow).join('')}` : '');
-  const body = () => (nc ? '<div class="ml">a new chat in</div>' : '') + places() + chatRows() + (more?.html || '');
-  const places = () => {
-    if (!all()) return rowsOf(AM);
-    const rows = [{ n: AM, open: true }, ...amsSeen.filter((x) => x.n !== AM).sort((x, y) => x.n - y.n)];
-    return rows.map((x) => `<div class="mv-am${unfold.has(x.n) ? ' open' : ''}${x.open ? '' : ' closed'}"><button class="mi mv-row" data-unfold="${x.n}" aria-expanded="${unfold.has(x.n)}" title="${esc(amTip(x))}">${CHEV}<span class="mv-n">Amethyst ${x.n}</span>${x.n === AM ? '<span class="d">this one</span>' : x.open ? '' : '<span class="d">closed</span>'}</button><div class="mv-fold">${rowsOf(x.n)}</div></div>`).join('');
-  };
-  const tg = (k: string, on: boolean, svg: string, tip: string, keys = '') => `<button type="button" class="mv-tg${on ? ' on' : ''}" data-mv="${k}" aria-pressed="${on}" title="${esc(tip)}"${keys ? ` data-tip-keys="${esc(keys)}"` : ''}>${svg}</button>`;
-  const it = group ? 'them' : 'it', nn = kind === 'chat' ? 'chat' : 'terminal', the = group ? `the ${nn}s` : `the ${nn}`;
-  const goTip = () => (nc ? `Follow: ${go() ? 'on' : 'off'}\n${go() ? 'You go to the chat.' : 'The chat gets it and you stay here.'} Click to turn it ${go() ? 'off' : 'on'}.` : `Follow: ${go() ? 'on' : 'off'}\n${go() ? `You go with ${the} to where you move ${it}.` : `The ${nn}${group ? 's move' : ' moves'} and you stay here.`} Click to turn it ${go() ? 'off' : 'on'}.`);
-  const toggles = () => tg('go', go(), ICONS.follow, goTip(), `=ctrl+click:on a ${nc ? 'row' : 'set'}: ${go() ? 'stay here' : 'follow'}, just once`) + (away() ? tg('ams', all(), ICONS.window, `Other Amethysts: ${all() ? 'shown' : 'hidden'}\nLists every Amethyst, to ${nc ? 'start the chat in' : `move ${group ? 'these chats' : 'this chat'} into`} one of their sets. Click to ${all() ? 'hide' : 'show'} them.`, '') : '');
-  const ncTip = () => (shift ? "Put in a chat's box\nPuts it in the box of the chat you pick, unsent." : 'Send to a chat\nSends it to a new chat in the set you pick, or to one of the chats below.');
-  const head = () => (nc ? `<div class="mh mv-h" title="${esc(ncTip())}" data-tip-keys="=shift+click:put it in the box, unsent;=ctrl+click:${go() ? 'stay here' : 'follow'}, just once"><i class="mh-ic">${gem('ai')}</i><span class="mh-n">${shift ? "put in a chat's box" : 'send to a chat'}</span><span class="h">${shift ? 'unsent' : go() ? 'and go there' : 'you stay here'}</span><span class="mv-tgs">${toggles()}</span></div>` : a ? `<div class="mh mv-h mv-bare"><span class="mv-tgs">${toggles()}</span></div>` : '');
-  const html = `${head()}<div class="set-rows" data-mv-menu="${token}">${body()}</div>`;
-  const onPick = (b: HTMLElement) => {
-    const d = b.dataset;
-    if (more && d.mk != null) return more.pick(b);
-    if (d.set == null && d.ed == null && d.chat == null && d.orch == null) return;
-    const n = d.am ? +d.am : AM, to = d.orch != null ? { orch: true } : d.chat ? { chat: d.chat } : d.ed ? { ed: d.ed } : d.set === '+' ? null : d.set;
-    pick(to, { go: go(), am: n, label: d.lbl || 'a set', open: n === AM || !!amsSeen.find((x) => x.n === n)?.open, draft: shift });
-  };
-  if (beside) subMenu(beside, html, onPick);
-  else popMenu(r.left, r.bottom + 4, html, onPick);
-  const m = $<HTMLElement>('#colormenu');
-  const ours = () => !m.hidden && !!m.querySelector(`.set-rows[data-mv-menu="${token}"]`);
-  const fit = () => {
-    const rows = m.querySelector<HTMLElement>('.set-rows');
-    if (!rows) return;
-    rows.style.maxHeight = '';
-    if (beside) return placeSubAgain();
-    const h = m.getBoundingClientRect().height, room = innerHeight - 16;
-    m.style.top = `${Math.max(8, Math.min(r.bottom + 4, innerHeight - 8 - h))}px`;
-    if (h > room) rows.style.maxHeight = `${Math.max(0, rows.getBoundingClientRect().height - (h - room))}px`;
-  };
-  const repaint = () => {
-    if (!ours()) return;
-    const was = m.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-    const sel = was && [...was.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
-    const hd = m.querySelector('.mv-h');
-    if (nc && hd) hd.outerHTML = head();
-    const tgs = m.querySelector('.mv-tgs'), rows = m.querySelector<HTMLElement>('.set-rows')!, top = rows.scrollTop;
-    if (tgs) tgs.innerHTML = toggles();
-    rows.innerHTML = body();
-    rows.scrollTop = top;
-    fit();
-    if (sel && !m.contains(document.activeElement)) m.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
-  };
-  const off = () => {
-    m.removeEventListener('click', click, true);
-    removeEventListener('keydown', key, true);
-    removeEventListener('keyup', key, true);
-  };
-  function key(e: KeyboardEvent) {
-    if (!ours()) return off();
-    if (e.key === 'Shift' && nc) shift = e.type === 'keydown';
-    else if (e.key === 'Control' || e.key === 'Meta') ctrl = e.type === 'keydown';
-    else return;
-    repaint();
-  }
-  function click(e: MouseEvent) {
-    if (!ours()) return off();
-    const t = e.target as HTMLElement, tgl = t.closest<HTMLElement>('[data-mv]'), fold = t.closest<HTMLElement>('[data-unfold]');
-    ctrl = e.ctrlKey || e.metaKey;
-    shift = !!nc && e.shiftKey;
-    if (!tgl && !fold) return;
-    e.stopPropagation();
-    e.preventDefault();
-    ctrl = shift = false;
-    if (tgl) {
-      const k = tgl.dataset.mv === 'go' ? (nc ? 'scratch:chatGo' : 'deck:moveGo') : 'deck:setAms';
-      setPref(k, !pref(k));
-    } else {
-      const n = +fold!.dataset.unfold!;
-      unfold.has(n) ? unfold.delete(n) : unfold.add(n);
-    }
-    repaint();
-    holdFocus(() => m.querySelector<HTMLElement>(tgl ? `[data-mv="${tgl.dataset.mv}"]` : `[data-unfold="${fold!.dataset.unfold}"]`));
-  }
-  if (a || nc) {
-    m.addEventListener('click', click, true);
-    addEventListener('keydown', key, true);
-    addEventListener('keyup', key, true);
-    m.addEventListener('menuclose', off, { once: true });
-    fit();
-    window.amethyst?.amethysts?.().then((got: AmRow[]) => {
-      amsSeen = (got || []).map((x) => ({ n: x.n, open: !!x.open }));
-      repaint();
-    }).catch(() => {});
-    if (a?.program === 'claude') quietly(api('GET', '/api/agents/usage?age=3600000'), null).then((u: any) => u?.claude && ((acctsSeen = u.claude), repaint()));
-  }
-  const rows = document.querySelector('#colormenu .set-rows') as HTMLElement;
-  let leave: (() => void) | null = null;
-  const offField = (e: MouseEvent) => {
-    if (!leave || (e.target as HTMLElement).closest('input')) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    leave();
-    return true;
-  };
-  rows.addEventListener('click', offField, true);
-  rows.addEventListener('contextmenu', (e) => {
-    if (offField(e)) return;
-    const row = (e.target as HTMLElement).closest('[data-set]') as HTMLElement;
-    if (leave || !row || row.dataset.set === '+' || row.dataset.am || !many(kind)) return;
-    e.preventDefault();
-    const edit = document.createElement('div'), word = row.querySelector('.set-name')!, input = document.createElement('input');
-    edit.className = 'mi set-edit';
-    edit.innerHTML = row.innerHTML;
-    input.value = word.textContent!;
-    input.setAttribute('aria-label', 'name of the set');
-    edit.querySelector('.set-name')!.replaceWith(input);
-    rows.style.width = rows.offsetWidth + 'px';
-    leave = () => {
-      leave = null;
-      rows.style.width = '';
-      edit.replaceWith(row);
-      row.focus();
-    };
-    input.addEventListener('keydown', (k) => {
-      k.stopPropagation();
-      if (k.key === 'Escape') leave!();
-      if (k.key !== 'Enter') return;
-      k.preventDefault();
-      word.textContent = renameSet(kind, row.dataset.set!, input.value) || 'set';
-      leave!();
-    });
-    row.replaceWith(edit);
-    input.select();
-  });
-}
-export function dropSet(kind: string, id: string) {
-  const s = sets(kind), i = s.list.findIndex((x) => x.id === id);
-  if (i < 0) return null;
-  const saved = store.get(keyOf(kind, id), {});
-  const back = { entry: s.list[i], at: i, n: saved.n };
-  for (const a of [...agents.all.values()].filter(mineOf(kind, id))) {
-    if (openAway(a.id)) continue;
-    endAgent(a.id, { kind: 'term' });
-  }
-  store.del(keyOf(kind, id));
-  if (i === 0) return back;
-  const list = s.list.filter((x) => x.id !== id);
-  saveSets(kind, list, s.on === id ? (list[i] || list[i - 1]).id : s.on);
-  freeSet(kind, id);
-  shareDeck();
-  return back;
-}
-export const setAgents = (kind: string, id: string) => [...agents.all.values()].filter((a) => mineOf(kind, id)(a) && !openAway(a.id));
-export const setAway = (kind: string, id: string) => [...agents.all.values()].filter((a) => mineOf(kind, id)(a) && !!openAway(a.id)).map((a) => openAway(a.id));
-export const agentLine = (a: Agent) => `<span class="dk-code"${gemStyle(a.id)}>${crystalOf(a.id).code}</span><span class="m-tt">${esc(titleOf(a))}</span>`;
-function takeOut(kind: string, from: string, ids: string[]) {
-  const mine = mineOf(kind, from), moved = ids.filter((x) => agents.all.has(x) && mine(agents.all.get(x)!));
-  const s = store.get(keyOf(kind, from), {});
-  if (Array.isArray(s.cells)) store.set(keyOf(kind, from), { ...s, cells: s.cells.map((c: string | null) => (c && moved.includes(c) ? null : c)) });
-  return moved;
-}
-export function moveSetChats(kind: string, from: string, to: string, ids: string[]) {
-  const moved = takeOut(kind, from, ids);
-  for (const x of moved) claim(kind, x, to);
-  shareDeck();
-  return moved;
-}
-export function toOrch(ids: string[]) {
-  for (const x of ids) place(x, { in: 'orch' });
-  if (!ids.length || !isOff('modesHidden', 'orch')) return;
-  setOff('modesHidden', 'orch', false);
-  notify(`Orchestration is back in the rail: your ${ids.length === 1 ? 'chat is' : 'chats are'} there.`, { ms: 6000 });
-}
-function setFrom(kind: string, list: SetEntry[], id: string) {
-  if (!many(kind)) return '';
-  const w = owner(id), o = w?.in === kind ? w.set : undefined;
-  return list.some((x) => x.id === o) ? o : list.some((x) => x.id === '') ? '' : list[0].id;
-}
-export function setOf(kind: string, id: string) {
-  return setFrom(kind, sets(kind).list, id);
-}
-function claim(kind: string, id: string, set: string | null) {
-  if (many(kind)) place(id, { in: kind, set });
-}
-type InTab = ((a: Agent) => unknown) | null;
-function infoFrom(kind: string, id: string, here: Agent[], inTab: InTab) {
-  const s = store.get(keyOf(kind, id), {}), n = Number.isInteger(s.n) && s.n >= 1 ? s.n : 4;
-  const ids = new Set(here.map((a) => a.id)), held = new Set(s.cells?.slice(0, n)), all = here.filter((a) => !inTab?.(a) || held.has(a.id));
-  const count = (st: string) => all.filter((a) => a.status === st).length;
-  return { n, filled: Array.from({ length: n }, (_, i) => !!s.cells?.[i] && ids.has(s.cells[i])), chats: all.length, running: all.filter((a) => a.status !== 'ended').length, asks: count('asks'), done: count('done'), working: count('working'), doneIds: all.filter((a) => a.status === 'done').map((a) => a.id) };
-}
-export function setInfo(kind: string, id: string, inTab: InTab = null) {
-  const { list } = sets(kind), mine = mineOf(kind);
-  return infoFrom(kind, id, [...agents.all.values()].filter((a) => mine(a) && setFrom(kind, list, a.id) === id), inTab);
-}
-export function setInfos(kind: string, inTab: InTab = null) {
-  const { list } = sets(kind), mine = mineOf(kind), by = new Map<string, Agent[]>(list.map((x) => [x.id, []]));
-  for (const a of agents.all.values()) if (mine(a)) by.get(setFrom(kind, list, a.id))?.push(a);
-  return new Map(list.map((x) => [x.id, infoFrom(kind, x.id, by.get(x.id)!, inTab)]));
-}
-
-function mineOf(kind: string, set?: string | null) {
-  const pid = atWs() ? '' : S.pid;
-  return (a: Agent) => a.kind === kind && !amElse(a) && !['orch', 'qagent'].includes(owner(a.id)?.in) && (a.pid || '') === pid && (set == null || setOf(kind, a.id) === set);
-}
-export async function takeHere(a: Agent) {
-  const there = amElse(a);
-  if (!there) return true;
-  const yes = await ask({ title: `This chat is open in Amethyst ${there}`, text: `Open “${titleOf(a)}” here? It leaves Amethyst ${there} and keeps running, on this Amethyst's Claude account.`, choices: [{ label: 'open here', value: 'here' }] });
-  if (yes !== 'here') return false;
-  try {
-    await api('PUT', '/api/agent/owner', { id: a.id }, a.pid ?? S.pid);
-  } catch (e) {
-    return showErr(e), false;
-  }
-  a.am = AM;
-  return true;
-}
-const listed = (mine: (a: Agent) => boolean, held: { has(id: string): boolean }, inTab: ((a: Agent) => unknown) | null) => (a: Agent) => mine(a) && (held.has(a.id) || !inTab?.(a));
-export function shareDeck() {
-  shareCells(sets('term').list.flatMap(({ id }) => (store.get(keyOf('term', id), {}).cells || []).filter(Boolean)));
-}
 
 export function createDeck({ kind = 'term', set = '', openTab = null, layouts = null, inTab = null, sendTo = null, pin = null, mark = null, makeTerm }: { kind?: string; set?: string | null; openTab?: ((a: Agent, ed?: string, go?: boolean) => unknown) | null; layouts?: (() => SetLayout[]) | null; inTab?: ((a: Agent) => unknown) | null; sendTo?: ((kind: string, id: string, to: any, go?: boolean) => unknown) | null; pin?: ((p: ReturnType<typeof agentPin>) => unknown) | null; mark?: ((session: string, n: number) => unknown) | null; makeTerm: MakeTerm<CellView> }) {
   const K = KIND[kind], ws = atWs(), key = keyOf(kind, set), lvl = levelKey();

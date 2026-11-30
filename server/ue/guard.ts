@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { readJsonAsync } from '../base/util.ts';
+import { isEnoent, logErr, readJsonAsync } from '../base/util.ts';
 
 interface Entry {
   sig: string;
@@ -37,7 +37,9 @@ async function save(key: string, base: Base) {
     await fs.promises.mkdir(store, { recursive: true });
     await fs.promises.writeFile(fileOf(key) + '.tmp', JSON.stringify({ pid: base.pid, snap: [...base.snap] }));
     await fs.promises.rename(fileOf(key) + '.tmp', fileOf(key));
-  } catch {}
+  } catch (e) {
+    logErr('ue.guard.save', e);
+  }
 }
 async function load(key: string, pid: number): Promise<Base | null> {
   if (!store || !pid) return null;
@@ -184,5 +186,23 @@ function watchDir(key: string, projDir: string, onChange: (r: Risk[]) => void) {
   };
 }
 
-export { init, ensure, rebase, risks, drop, watchDir };
+const GUARD_MAX_AGE = 30 * 24 * 3600e3;
+async function sweepGuard(now = Date.now()) {
+  if (!store) return;
+  const list = await fs.promises.readdir(store).catch((e) => {
+    if (!isEnoent(e)) logErr('ue.guard.sweep.readdir', e);
+    return [] as string[];
+  });
+  for (const f of list) {
+    if (!f.endsWith('.json')) continue;
+    const p = path.join(store, f);
+    const st = await fs.promises.stat(p).catch((e) => {
+      if (!isEnoent(e)) logErr('ue.guard.sweep.stat', e);
+      return null;
+    });
+    if (st?.isFile() && now - st.mtimeMs > GUARD_MAX_AGE) await fs.promises.rm(p, { force: true }).catch((e) => logErr('ue.guard.sweep.rm', e));
+  }
+}
+
+export { init, ensure, rebase, risks, drop, watchDir, sweepGuard };
 export type { Risk };

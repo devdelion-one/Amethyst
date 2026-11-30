@@ -183,6 +183,7 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
     }
   }
   function click(d: DOMStringMap, b: HTMLElement) {
+    if (d.siBack != null) return b.closest('.si-win')!.remove(), true;
     if (d.siUse) return useWay(d.siUse), true;
     if (d.siLogin) return login(d.siLogin), true;
     if (d.siStart != null) return (tab().chat && !ended() ? showSignIn() : restart()), true;
@@ -199,5 +200,5 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
     e.preventDefault();
     f.closest('.si-body')!.querySelector<HTMLElement>('[data-si-save]')?.click();
   }
-  return { infoOf, screen: signInScreen, show: showSignIn, click, enter };
+  return { infoOf, screen: signInScreen, show: showSignIn, sel: '[data-si-use],[data-si-login],[data-si-save],[data-si-start],[data-si-back],[data-si-out]', click, enter };
 }

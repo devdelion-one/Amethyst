@@ -1,7 +1,8 @@
 import { page } from './page.ts';
 import { drawRows } from './agentrow.ts';
 import type { Drawn, Row } from './agentrow.ts';
-import { bands, colorRow, dragGhost, flyFocus, holdFocus, ICONS, keepMenu, menuHead, popMenu, subMenu, trayName } from './controls.ts';
+import { bands, colorRow, flyFocus, holdFocus, ICONS, keepMenu, menuHead, popMenu, subMenu, trayName } from './controls.ts';
+import { dragGhost } from './sortable.ts';
 import { ANCHORS, canFile, dockFolder, dropFolder, fileChat, folderById, folderOf, folders, makeFolder, moveFolder, setFolder } from './folders.ts';
 import type { ChatFolder } from './folders.ts';
 import { icon } from './icon.ts';

@@ -1,4 +1,5 @@
-import { ask, bands, chip, closeSub, ICONS, keepMenu, menuHead, placeSubAgain, popMenu, subMenu } from './controls.ts';
+import { ask } from './dialog.ts';
+import { bands, chip, closeSub, ICONS, keepMenu, menuHead, placeSubAgain, popMenu, subMenu } from './controls.ts';
 import { gem } from './kinds.ts';
 import { api } from './model.ts';
 import { chatOn, pref, setPref } from './prefs.ts';

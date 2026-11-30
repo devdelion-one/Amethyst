@@ -1,4 +1,5 @@
 import { HttpError } from '../base/http.ts';
+import { logErr } from '../base/util.ts';
 import { isUser } from '../base/user.ts';
 import * as runs from '../base/runs.ts';
 import type { Routes } from '../../public/base/types.ts';
@@ -163,8 +164,14 @@ export const ROUTES: Routes = {
     allow(w, 'Changing what the debugger stops on');
     root = w.root;
     const s = need(root);
-    s.config.exceptions = [...(ensure === false ? [] : ['ensure']), ...(cpp === true ? ['cpp'] : [])];
-    await s.dap.req('setExceptionBreakpoints', { filters: s.config.exceptions }).catch(() => {});
-    return { ok: true, filters: s.config.exceptions };
+    const filters = [...(ensure === false ? [] : ['ensure']), ...(cpp === true ? ['cpp'] : [])];
+    try {
+      await s.dap.req('setExceptionBreakpoints', { filters });
+    } catch (e) {
+      logErr('debug.exceptions', e);
+      throw new HttpError(500, `could not set exception breakpoints: ${(e as Error).message}`);
+    }
+    s.config.exceptions = filters;
+    return { ok: true, filters };
   },
 };

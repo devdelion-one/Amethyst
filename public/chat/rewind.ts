@@ -1,4 +1,4 @@
-import { ask as askUser } from '../base/controls.ts';
+import { ask as askUser } from '../base/dialog.ts';
 import { api } from '../base/model.ts';
 import { agents } from '../base/stream.ts';
 import { setSave, showErr, shortAgent } from '../base/util.ts';

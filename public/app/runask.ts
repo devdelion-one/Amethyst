@@ -1,4 +1,4 @@
-import { ask } from '../base/controls.ts';
+import { ask } from '../base/dialog.ts';
 import { api } from '../base/model.ts';
 import { follow } from '../base/stream.ts';
 import { $, showErr } from '../base/util.ts';

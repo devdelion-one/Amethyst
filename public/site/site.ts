@@ -1,5 +1,4 @@
 import { discordAsk } from './discord.ts';
-import { crystal } from './crystal.ts';
 import { DOCS } from './docs-data.ts';
 
 const $ = <T extends Element = HTMLElement>(q: string, el: ParentNode = document): T | null => el.querySelector<T>(q);
@@ -133,6 +132,3 @@ docModal?.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') openDoc(currentDoc - 1);
   else if (e.key === 'ArrowRight') openDoc(currentDoc + 1);
 });
-
-const heroCanvas = $<HTMLCanvasElement>('#hero-crystal');
-if (heroCanvas) crystal(heroCanvas, { palette: 'purple', work: true });

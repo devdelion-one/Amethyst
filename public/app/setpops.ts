@@ -1,7 +1,7 @@
 import { editHead, editMenuHtml, editRowsFor } from '../base/editmenu.ts';
 import { tellInner } from '../base/notify.ts';
 import { keyed } from '../base/prefs.ts';
-import { FAR_TAB } from './groups.ts';
+import { FAR_TAB } from './tabdrop.ts';
 import { launchRows } from './setpages.ts';
 import { addPart, box, markAll, pic, rowHtml, wordsOf } from './setstd.ts';
 import type { At, Row } from './setstd.ts';

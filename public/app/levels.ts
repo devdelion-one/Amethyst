@@ -1,8 +1,12 @@
-import { removeProject, setCtx, setSolo, updateProject } from './actions.ts';
-import { ask, bands, colorRow, fileManager, ICONS, flyFocus, gripRow, gripRuns, keepMenu, menuHead, miRow, moveMenu, popMenu, sortable, topRow, trayName } from '../base/controls.ts';
+import { setCtx, setSolo } from './actions.ts';
+import { ask } from '../base/dialog.ts';
+import { bands, colorRow, fileManager, ICONS, flyFocus, gripRow, gripRuns, keepMenu, menuHead, miRow, moveMenu, popMenu, topRow, trayName } from '../base/controls.ts';
+import { sortable } from '../base/sortable.ts';
 import { closeEditorNow, flushNow } from '../editor/editor.ts';
+import { decks } from '../decks/decks.ts';
 import { web } from '../minds/minds.ts';
-import { api, atLaunch, atWs, HOME, hydrateTree, wsColor, levelKey, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
+import { api, atLaunch, atWs, HOME, wsColor, levelKey, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
+import { hydrateTree } from './load.ts';
 import { pjMark } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
 import { dockProjects, pjHidden, setDockOrder, setPjHidden } from './pjhide.ts';
@@ -13,7 +17,8 @@ import { $, amKey, setSave, showErr, store, baseName, joinPath } from '../base/u
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { refuse } from '../base/notify.ts';
-import { clearSearch, lastWorkspace, ordered, reload } from './views.ts';
+import { clearSearch, reload } from './views.ts';
+import { lastWorkspace, ordered } from './launch.ts';
 import { announce, WIN } from '../base/windows.ts';
 import type { Project, Tab, WorkspaceEntry } from '../base/types.ts';
 import { plural } from '../base/words.ts';
@@ -114,9 +119,9 @@ function twinNote(dir: string) {
   return t ? `“${t.name}” uses this folder too. This makes another project on it: the same files, its own tabs, chats and terminals.` : '';
 }
 
-export async function addProject(body: { name: string; path: string }) {
+export async function addProject(body: { id?: string; name: string; path: string }) {
   try {
-    const p = await api('POST', '/api/project', body, '');
+    const p = body.id ? body : await api('POST', '/api/project', body, '');
     S.ws = null;
     await reload();
     await switchLevel(p.id);
@@ -124,6 +129,54 @@ export async function addProject(body: { name: string; path: string }) {
   } catch (e) {
     showErr(e);
   }
+}
+
+export async function updateProject(id: string, patch: Partial<Project>) {
+  try {
+    await api('PUT', '/api/projects', { projects: S.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, '');
+    Object.assign(projectOf(id) || {}, patch);
+  } catch (e) {
+    showErr(e);
+  }
+  if (atWs()) await page.reload();
+  else page.render();
+}
+
+export async function removeProject(id: string) {
+  const p = projectOf(id);
+  if (!p) return;
+  if (!(await ask({ title: `remove project`, text: `Take “${p.name}” off the workspace “${S.ws?.name}”? Nothing is deleted: its folder stays at ${p.path}.`, confirm: true }))) return;
+  try {
+    await api('PUT', '/api/projects', { projects: S.projects.filter((x) => x.id !== id) }, '');
+    decks.forget(`${S.wid}|${id}`);
+  } catch (e) {
+    showErr(e);
+  }
+  if (S.pid === id) return page.switchLevel('');
+  page.reload();
+}
+
+export async function pinOrder(ids: string[]) {
+  const rank = new Map<any, number>(ids.map((id, i) => [id, i + 1]));
+  const next = S.workspaces.map((x) => ({ ...x, pin: rank.get(x.id) || null }));
+  try {
+    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
+    for (const x of S.workspaces) x.pin = rank.get(x.id) || null;
+  } catch (e) {
+    showErr(e);
+  }
+  page.reload();
+}
+export async function resetOrder() {
+  if (!S.workspaces.some((x) => x.pin)) return;
+  const next = S.workspaces.map((x) => ({ ...x, pin: null }));
+  try {
+    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
+    for (const x of S.workspaces) x.pin = null;
+  } catch (e) {
+    showErr(e);
+  }
+  page.reload();
 }
 
 export async function showWsEditor(on: boolean) {
@@ -172,11 +225,7 @@ export async function moveWsThoughts() {
   const to = await ask({ title: `move ${plural(list.length, 'file')}`, text: 'Into which project? They land at its top, with the unsorted files. The originals go to the workspace archive.', choices: live.map((p) => ({ label: p.name, value: p.id })) });
   if (!to) return;
   try {
-    for (const t of list) {
-      const { content } = await api('GET', '/api/file?path=' + encodeURIComponent(t.path), undefined, '');
-      await api('POST', '/api/file', { dir: '', title: t.title, content, kind: t.board ? 'board' : undefined }, to);
-      await api('POST', '/api/archive', { path: t.path }, '');
-    }
+    await api('POST', '/api/paste', { cut: true, items: list.map((t) => ({ project: '', path: t.path })), project: to, dir: '' }, '');
     setSave(`moved ${plural(list.length, 'file')} into ${projectOf(to)?.name}`);
   } catch (e) {
     showErr(e);
@@ -346,6 +395,23 @@ async function orderProjects(ids: string[]) {
   }
   page.reload();
 }
+$<HTMLElement>('#la-grid').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-wspin]');
+  if (!b) return;
+  e.stopPropagation();
+  const id = b.dataset.wspin;
+  const pinned = S.workspaces.filter((x) => x.pin && x.id !== id).sort((a, c) => a.pin! - c.pin!).map((x) => x.id);
+  pinOrder(S.workspaces.find((x) => x.id === id)?.pin ? pinned : [...pinned, id!]);
+});
+$('#la-reset').addEventListener('click', () => resetOrder());
+sortable($('#la-grid'), {
+  item: '[data-wssel]',
+  skip: '.wt-pin',
+  drop(all, to) {
+    const pinned = S.workspaces.filter((x) => x.pin).length;
+    pinOrder(all.slice(0, Math.max(to + 1, pinned)).map((t) => t.dataset.wssel!));
+  },
+});
 sortable($('#st-grid'), { item: '[data-pjsel]', skip: '.pr-eye', drop: (all) => orderProjects(all.map((t) => t.dataset.pjsel!)) });
 
 const descEl = $<HTMLElement>('#st-desc');

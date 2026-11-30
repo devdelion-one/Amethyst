@@ -1,5 +1,5 @@
-import { ask } from '../base/controls.ts';
-import * as groups from '../app/groups.ts';
+import { ask } from '../base/dialog.ts';
+import * as groups from '../app/frames.ts';
 import { store, track, folderName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { pref } from '../base/prefs.ts';

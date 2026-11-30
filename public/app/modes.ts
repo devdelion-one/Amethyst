@@ -1,49 +1,49 @@
 import { filesChanged, setMark, togglePin } from './actions.ts';
 import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
-import type { TopRowRef } from '../base/controls.ts';
-import { ask, barMenu, flyFocus, ICONS, isBig, keepMenu, keyChip, menuHead, modeOrder, popMenu, railActions, setSwatches, sortable, sorting, topBarMenu, topRow } from '../base/controls.ts';
-import { addSet, agentLine, createDeck, dropSet, markSet, moveAway, moveSet, moveSetChats, nextColor, orderHex, putInSet, setAgents, setAway, setColor, setInfo, setInfos, setOf, setOn, sets, setsMenu, setTurn, shareDeck, showSet, takeHere, toOrch } from '../decks/deck.ts';
+import type { TopRowRef } from './topbar.ts';
+import { ask } from '../base/dialog.ts';
+import { barMenu, flyFocus, ICONS, isBig, keepMenu, keyChip, menuHead, setSwatches, topRow } from '../base/controls.ts';
+import { modeOrder, railActions, topBarMenu } from './topbar.ts';
+import { createDeck } from '../decks/deck.ts';
+import { agentLine, moveAway, setsMenu } from '../decks/move.ts';
+import { addSet, dropSet, markSet, moveSet, moveSetChats, nextColor, orderHex, putInSet, setAgents, setAway, setColor, setInfo, setInfos, setOf, setOn, sets, setTurn, shareDeck, showSet, takeHere, toOrch } from '../decks/sets.ts';
 import { aim, baseOf, bottomBtns, btnShown, clearSpans, dragging, freeAt, freeNear, inDash, isCopy, moveRef, orderAt, paintSlots, pinDropIn, placeAt, placeBoth, railSel, setSpan, slotDrag, topBtns, watchFold, watchSlots, withCopies } from './slots.ts';
 import type { Side, SlotView, Spot } from './slots.ts';
 import { drawDash, showDash } from './topdash.ts';
-import type { MoveHow } from '../decks/deck.ts';
+import type { MoveHow } from '../decks/move.ts';
 import { agentHead, headClick, reportMenu } from './chathead.ts';
 import type { HeadCan } from './chathead.ts';
 import { codeOf, stillAt, titleOf } from '../base/agentlook.ts';
 import { decks, decksMaker } from '../decks/decks.ts';
-import { gem, modeGem, pjMark, workGem, workMark } from '../base/kinds.ts';
-import { icon } from '../base/icon.ts';
-import { dockProjects, onPjHidden, pjHidden } from './pjhide.ts';
-import { createOrch, filesUnder, listSides, orchOrder, orchWidth, placeFiles } from '../orch/orch.ts';
-import { addText, createChat } from '../chat/chat.ts';
+import { gem, modeGem, workGem, workMark } from '../base/kinds.ts';
+import { createOrch } from '../orch/orch.ts';
+import { filesUnder, listSides, orchOrder, orchWidth, placeFiles } from '../orch/layout.ts';
+import { createChat } from '../chat/chat.ts';
 import { isQuickChat, showQuickAgent } from '../chat/qagent.ts';
 import { createTerm } from '../terminal/term.ts';
 import { bound, modeBind } from '../base/binds.ts';
-import { agentPin, api, atLaunch, atWs, keepMode, mode, modeFns, pjColor, projectOf, S, toEditor } from '../base/model.ts';
-import { nextFrame, onSize } from '../base/measure.ts';
+import { agentPin, api, atLaunch, atWs, keepMode, mode, modeFns, S, toEditor } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatsOn, isOff, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
-import { agentCounts, agents, onAgents, watchAgents } from '../base/stream.ts';
-import { place as putIn } from '../base/place.ts';
-import { heldAnywhere, inTab, openAgent } from './groups.ts';
+import { agents, onAgents, watchAgents } from '../base/stream.ts';
+import { heldAnywhere, inTab, openAgent } from './frames.ts';
 import { heldElsewhere, onHeld, WIN } from '../base/windows.ts';
 import { notify, refuse, tell } from '../base/notify.ts';
-import { every } from '../base/life.ts';
-import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, newOfType, openInTab, showEditor, useOrch } from './tabs.ts';
+import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, openInTab, showEditor, useOrch } from './tabs.ts';
+import { newOfType } from './newfile.ts';
 import { col, paleOnFlip } from '../base/theme.ts';
 import { undoer } from '../base/undo.ts';
-import { $, AM, amElse, chatTabOf, quietly, showErr, store } from '../base/util.ts';
+import { $, AM, amElse, chatTabOf, quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
-import type { ChatPlace, ChatSpot, Project } from '../base/types.ts';
 import { andList, upFirst, plural } from '../base/words.ts';
+import { paintProjects } from './dock.ts';
 
 type ModeDef = { label?: string; what?: string; icon?: () => string };
 type Info = { chats?: number; asks?: number; done?: number; working?: number; [k: string]: any };
 type Peek = { b: HTMLElement; style: string; mk: boolean; base: string };
-type NavEl = HTMLElement & { _shape?: string };
 
 export const MODES: Record<string, ModeDef> = {
   editor: {},
@@ -72,11 +72,9 @@ const infosOf = (k: string, tab?: ((a: Agent) => boolean) | null) => {
   return (id: string): Info => all?.get(id) ?? infoOf(k, id, tab);
 };
 const onScreen = (): [any, any] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
-let drawn = '', lastAll: SlotView[] = [], switchDirty = false, projectsDirty = false;
+let drawn = '', lastAll: SlotView[] = [], switchDirty = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
-  if (switchDirty) paintSwitch();
-  if (projectsDirty) paintProjects();
+  if (!document.hidden && switchDirty) paintSwitch();
 });
 export const railViews = () => lastAll;
 let warmed = '';
@@ -393,62 +391,6 @@ export async function showAgent(a: Agent) {
   toSet(a.kind, set);
   decks.open(a.kind, set, a.id);
 }
-const landed = new Set<string>();
-function land() {
-  if (WIN !== 1 || atWs() || S.switching) return;
-  for (const a of agents.all.values()) {
-    const p = a.place;
-    if (!p || a.kind !== 'chat' || (a.am || 1) !== AM || a.status === 'ended' || landed.has(a.id + ':' + p.at)) continue;
-    if (!p.go && (a.pid || '') !== S.pid) continue;
-    landed.add(a.id + ':' + p.at);
-    void landChat(a, p);
-  }
-}
-async function landChat(a: Agent, p: ChatPlace) {
-  try {
-    if (p.go && (a.pid || '') !== S.pid) {
-      if (!a.pid || !projectOf(a.pid)) return;
-      await page.switchLevel(a.pid);
-      if (S.pid !== a.pid) return;
-    }
-    if (p.ed != null) await putChat(a, p, p.go);
-    else {
-      putIn(a.id, { in: 'orch' });
-      if (p.go) {
-        setMode('orch');
-        requestAnimationFrame(() => decks.open('orch', setOn('orch'), a.id));
-      } else if (mode() === 'orch') decks.refresh(...onScreen());
-    }
-    if (p.go && p.from !== AM) notify(`Moved here from Amethyst ${p.from}. It kept running.`, { ms: 4000 });
-  } finally {
-    quietly(api('PUT', '/api/agent/owner', { id: a.id, done: p.at }, a.pid ?? S.pid));
-  }
-}
-onAgents(land);
-const drafted = new Set<string>();
-function takeDrafts() {
-  if (WIN !== 1) return;
-  for (const a of agents.all.values()) {
-    const d = a.draft;
-    if (!d || a.kind !== 'chat' || (a.am || 1) !== AM || drafted.has(a.id + ':' + d.at)) continue;
-    drafted.add(a.id + ':' + d.at);
-    addText(a.id, d.text);
-    quietly(api('POST', '/api/chats/draft', { id: a.id, done: d.at }, a.pid ?? S.pid));
-  }
-}
-onAgents(takeDrafts);
-const reviewed = new Set<string>();
-function takeReviews() {
-  if (WIN !== 1) return;
-  for (const a of agents.all.values()) {
-    const r = a.review;
-    if (!r || a.kind !== 'chat' || (a.am || 1) !== AM || reviewed.has(a.id + ':' + r.at)) continue;
-    reviewed.add(a.id + ':' + r.at);
-    page.review?.(a.id, r.path);
-    quietly(api('POST', '/api/chats/review', { id: a.id, done: r.at }, a.pid ?? S.pid));
-  }
-}
-onAgents(takeReviews);
 
 const pics = (text: string) => imgsIn(text).map((x) => String(x.rel)).filter((r) => r.startsWith('.amethyst/images/'));
 export const goTo = (a: Agent) => (WIN === 1 ? showAgent(a) : window.amethyst?.report?.open(a.id, AM));
@@ -482,15 +424,6 @@ async function handOff(btn: HTMLElement, text: string, to: any, how: MoveHow, pr
   else if (!how.go) notify(`${esc(r.chat)} started in ${esc(where)}${how.draft ? ', with your text in its box, unsent' : ''}. You stayed here.`, { ms: 5000 });
   return `${r.chat} started`;
 }
-async function putChat(a: Agent, p: ChatSpot, go: boolean) {
-  if (p.ed != null) return openAgent(a, p.ed === '+' ? 'new' : p.ed, go);
-  putIn(a.id, { in: 'orch' });
-  if (go) {
-    setMode('orch');
-    requestAnimationFrame(() => decks.open('orch', setOn('orch'), a.id));
-  } else if (mode() === 'orch') decks.refresh(...onScreen());
-}
-every(3000, land);
 const resuming = new Set<string>();
 export function resumeChat({ session, program }: { session: string; program?: string }) {
   if (resuming.has(session) || atWs()) return;
@@ -774,178 +707,10 @@ $('#setwin').addEventListener('click', (e: MouseEvent) => {
   if ((e.target as Element).id === 'setwin' || (e.target as Element).closest('[data-setwin-close],[data-view]')) closeSettings();
 });
 
-function paintProjects() {
-  if (WIN > 1) return;
-  if (document.hidden) return void (projectsDirty = true);
-  projectsDirty = false;
-  const nav = $<NavEl>('#projects');
-  nav.hidden = atLaunch();
-  if (nav.hidden) return void (nav._shape = '');
-  if (sorting(nav)) return;
-  const n = agentCounts();
-  const bits = (p: Project) => {
-    const c = n.get(p.id), st = c?.asks ? 'asks' : c?.done ? 'done' : '', k = st ? c![st] : 0;
-    const ask = st === 'asks';
-    const count = [c?.asks && `${c.asks} need${c.asks === 1 ? 's' : ''} you`, c?.done && `${c.done} finished`, c?.working && `${c.working} working`].filter(Boolean).join(', ');
-    const say = [count && count + '.', pjHidden(p.id) && "It is hidden from this Amethyst's dock, and shows while it is open.", 'Click to open the project.', ask && 'Click the red count to answer here; shift + click it to go into the project.'].filter(Boolean).join(' ');
-    const tip = `${p.name}\n${say}\n\nDrag to reorder. Right-click to rename it, remove it, color it or pick the projects the dock shows.`;
-    const askTip = ask ? `${c!.asks} need${c!.asks === 1 ? 's' : ''} you\nClick to answer ${c!.asks === 1 ? 'it' : 'them'} here, without going into ${p.name}. Shift + click to go into ${p.name}.` : '';
-    return { st, k: k > 9 ? '9+' : String(k || ''), tip, ask, askTip, wk: c?.working ? workGem() : '' };
-  };
-  const list = dockProjects().filter((p) => p.id === S.pid || !pjHidden(p.id));
-  const shape = JSON.stringify(list.map((p) => [p.id, p.name, pjColor(p), p.id === S.pid, pjHidden(p.id)]));
-  if (nav._shape !== shape) {
-    nav._shape = shape;
-    const tab = (p: Project, b = bits(p)) => `<button class="pj-tab ${p.id === S.pid ? 'on' : ''}${pjHidden(p.id) ? ' gone' : ''}" data-pjsel="${esc(p.id)}" title="${esc(b.tip)}" data-tip-keys="=ctrl+click:open it in a window of its own" style="--pc:${esc(pjColor(p))}">${pjMark()}<span class="nm">${esc(p.name)}</span>${pjHidden(p.id) ? icon('eyeOff', 'pj-eo') : ''}<span class="pj-n" data-tip-icon="bell"${b.st ? ` data-st="${b.st}"` : ''}${b.ask ? ` data-pjask role="button" title="${esc(b.askTip)}"` : ''}>${b.k}</span><span class="pj-wk" data-st="working">${b.wk}</span></button>`;
-    nav.innerHTML = list.map((p) => tab(p)).join('') + '<button class="pj-more" hidden></button>';
-    return fitProjects();
-  }
-  const byId = new Map(list.map((p) => [p.id, p]));
-  for (const t of nav.querySelectorAll<HTMLElement>('.pj-tab:not(.pj-ghost)')) {
-    const b = bits(byId.get(t.dataset.pjsel!)!), cn = t.querySelector<HTMLElement>('.pj-n')!, wk = t.querySelector<HTMLElement>('.pj-wk')!;
-    if ((t.getAttribute('title') ?? t.dataset.tip) !== b.tip) t.title = b.tip;
-    if ((cn.dataset.st || '') !== b.st) b.st ? (cn.dataset.st = b.st) : delete cn.dataset.st;
-    if (cn.textContent !== b.k) cn.textContent = b.k;
-    if (cn.hasAttribute('data-pjask') !== b.ask) b.ask ? (cn.dataset.pjask = '', cn.setAttribute('role', 'button')) : (delete cn.dataset.pjask, cn.removeAttribute('role'), cn.removeAttribute('title'), delete cn.dataset.tip);
-    if (b.ask && (cn.getAttribute('title') ?? cn.dataset.tip) !== b.askTip) cn.title = b.askTip;
-    if (!wk.firstChild !== !b.wk) wk.innerHTML = b.wk;
-  }
-  const more = nav.querySelector<HTMLElement>('.pj-more')!;
-  if (!more.hidden) paintMore(more, [...nav.querySelectorAll<HTMLElement>('.pj-tab[hidden]')]) && fitProjects();
-}
-const NM_MAX = 160, NM_MIN = 72;
-type Tab = { t: HTMLElement; fixed: number; nat: number; on: boolean };
-type TabsLook = { nav: NavEl; more: HTMLElement; avail: number; pad: number; gap: number; tabs: Tab[]; moreW: number | undefined } | null;
-const tabSize = new WeakMap<Element, { fixed: number; nat: number }>();
-let moreW: number | undefined;
-function lookTabs(): TabsLook {
-  const nav = $<NavEl>('#projects'), more = nav.querySelector<HTMLElement>('.pj-more');
-  if (!more || nav.hidden || sorting(nav)) return null;
-  const tabs: Tab[] = [];
-  for (const t of nav.querySelectorAll<HTMLElement>('.pj-tab:not(.pj-ghost)')) {
-    if (!t.hidden) {
-      const nm = t.querySelector<HTMLElement>('.nm')!;
-      tabSize.set(t, { fixed: t.getBoundingClientRect().width - nm.getBoundingClientRect().width, nat: nm.scrollWidth });
-    }
-    const z = tabSize.get(t);
-    if (!z) return null;
-    tabs.push({ t, ...z, on: t.classList.contains('on') });
-  }
-  if (!more.hidden) moreW = more.getBoundingClientRect().width;
-  const st = $('#status'), grow = st.querySelector(':scope > .grow'), cs = getComputedStyle(nav);
-  const border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
-  const room = nav.getBoundingClientRect().width + (grow?.getBoundingClientRect().width || 0) - Math.max(0, st.scrollWidth - st.clientWidth);
-  return { nav, more, avail: room - border, pad: (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0), gap: parseFloat(cs.columnGap) || 0, tabs, moreW };
-}
-function putTabs(l: TabsLook) {
-  if (!l || !l.nav.isConnected) return;
-  const { nav, more, avail, pad, gap, tabs } = l;
-  const need = (nm: number, shown: Tab[], withMore: boolean) => pad + shown.reduce((a, x) => a + x.fixed + Math.min(x.nat, nm), 0) + gap * Math.max(0, shown.length + (withMore ? 1 : 0) - 1) + (withMore ? l.moreW! : 0);
-  const fits = (nm: number, shown: Tab[], withMore = false) => need(nm, shown, withMore) <= avail + 1;
-  let nm = NM_MAX, shown = tabs;
-  if (!fits(NM_MAX, tabs)) {
-    if (fits(NM_MIN, tabs)) {
-      let lo = NM_MIN, hi = NM_MAX;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        fits(mid, tabs) ? (lo = mid) : (hi = mid);
-      }
-      nm = lo;
-    } else {
-      if (l.moreW == null) return tryRow(nav);
-      nm = NM_MIN;
-      shown = [...tabs];
-      for (let i = tabs.length - 1; i >= 0 && !fits(nm, shown, true); i--) if (!tabs[i].on) shown.splice(shown.indexOf(tabs[i]), 1);
-      if (!fits(nm, shown, true)) return tryRow(nav);
-    }
-  }
-  const on = new Set(shown), folded = tabs.filter((x) => !on.has(x)).map((x) => x.t);
-  if (nav.style.getPropertyValue('--nm') !== nm + 'px') nav.style.setProperty('--nm', nm + 'px');
-  if (nav.style.minWidth) nav.style.minWidth = '';
-  for (const x of tabs) if (x.t.hidden !== !on.has(x)) x.t.hidden = !on.has(x);
-  if (more.hidden !== !folded.length) more.hidden = !folded.length;
-  if (folded.length) paintMore(more, folded);
-}
-const tabsJob = { name: 'projects.fit', read: lookTabs, write: putTabs };
-const fitProjects = () => nextFrame(tabsJob);
-function tryRow(nav: HTMLElement) {
-  const more = nav.querySelector<HTMLElement>('.pj-more')!;
-  const tabs = [...nav.querySelectorAll<HTMLElement>('.pj-tab:not(.pj-ghost)')];
-  const over = () => nav.scrollWidth > nav.clientWidth + 1;
-  const nm = (w: number) => nav.style.setProperty('--nm', w + 'px');
-  tabs.forEach((t) => (t.hidden = false));
-  more.hidden = true;
-  nav.style.minWidth = '';
-  nm(NM_MAX);
-  if (!over()) return;
-  let lo = NM_MIN, hi = NM_MAX;
-  nm(lo);
-  if (!over()) {
-    while (hi - lo > 2) {
-      const mid = (lo + hi) >> 1;
-      nm(mid);
-      if (over()) hi = mid;
-      else lo = mid;
-    }
-    return nm(lo);
-  }
-  more.hidden = false;
-  const folded: HTMLElement[] = [];
-  for (let i = tabs.length - 1; i >= 0 && over(); i--) {
-    if (tabs[i].classList.contains('on')) continue;
-    tabs[i].hidden = true;
-    folded.unshift(tabs[i]);
-    paintMore(more, folded);
-  }
-  if (over()) nav.style.minWidth = nav.scrollWidth + 'px';
-}
-function paintMore(more: HTMLElement, folded: HTMLElement[]) {
-  const sts = folded.map((t) => t.querySelector<HTMLElement>('.pj-n')!),
-    st = sts.some((x) => x.dataset.st === 'asks') ? 'asks' : sts.some((x) => x.dataset.st === 'done') ? 'done' : '';
-  const k = sts.filter((x) => x.dataset.st === st).reduce((a, x) => a + (parseInt(x.textContent!) || 0), 0);
-  const had = !!more.querySelector('.pj-n');
-  more.innerHTML = `${st ? `<span class="pj-n" data-st="${st}">${k > 9 ? '9+' : k}</span>` : ''}+${folded.length} ▾`;
-  return had !== !!st;
-}
-const seenW = new WeakMap<Element, number>();
-onSize([$('#status'), ...$('#status').children], {
-  name: 'projects.fit',
-  read: (es) => {
-    let refit = false;
-    for (const e of es) {
-      const w = e.borderBoxSize[0].inlineSize;
-      if (seenW.get(e.target) !== w) refit = true;
-      seenW.set(e.target, w);
-    }
-    return refit ? lookTabs() : null;
-  },
-  write: putTabs,
-});
-sortable($('#projects'), {
-  item: '.pj-tab:not([hidden])',
-  drop(shown) {
-    const ids = [...shown, ...$('#projects').querySelectorAll('.pj-tab[hidden]')].map((t: HTMLElement) => t.dataset.pjsel!);
-    const all = dockProjects().map((p) => p.id), out = all.filter((id) => !ids.includes(id));
-    for (const id of out) ids.splice(Math.min(ids.length, all.indexOf(id)), 0, id);
-    store.set('dockOrder', { ...store.get('dockOrder', {}), [S.wid]: ids });
-    paintProjects();
-  },
-});
-onPjHidden(paintProjects);
 onAgents(({ lineOnly }) => {
-  if (lineOnly) return;
-  paintSwitch();
-  paintProjects();
+  if (!lineOnly) paintSwitch();
 });
 onHeld(() => {
   decks.refresh(...onScreen());
   paintSwitch();
-});
-$('#projects').addEventListener('click', (e: MouseEvent) => {
-  const more = (e.target as Element).closest('.pj-more');
-  if (!more) return;
-  const b = more.getBoundingClientRect();
-  const item = (t: HTMLElement) => `<button class="mi pj-mi" data-pj="${esc(t.dataset.pjsel)}" style="${esc(t.getAttribute('style'))}">${t.innerHTML}</button>`;
-  const html = [...$('#projects').querySelectorAll('.pj-tab[hidden]')].map(item).join('');
-  popMenu(b.left, b.top - 6, html, (btn) => page.switchLevel(btn.dataset.pj!), true);
 });

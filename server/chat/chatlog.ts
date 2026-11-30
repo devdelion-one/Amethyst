@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { CALM, exists, readJson, replace, replaceSync } from '../base/util.ts';
+import { CALM, exists, logErr, readJson, replace, replaceSync } from '../base/util.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 
 type Ev = Record<string, any>;
@@ -13,13 +13,13 @@ const chains = new Map<string, Promise<unknown>>();
 
 const fileOf = (id: string) => path.join(dir!, id + '.jsonl');
 const inLine = (id: string, fn: () => Promise<unknown>) => {
-  const run = (chains.get(id) || Promise.resolve()).then(fn).catch(() => {});
+  const run = (chains.get(id) || Promise.resolve()).then(fn).catch((e) => logErr(`chatlog.write(${id})`, e));
   chains.set(id, run);
   run.then(() => chains.get(id) === run && chains.delete(id));
   return run;
 };
 const listText = () => JSON.stringify([...entries.values()]);
-const writeList = () => (listing = replace(listFile!, listText()).catch(() => {}));
+const writeList = () => (listing = replace(listFile!, listText()).catch((e) => logErr('chatlog.list', e)));
 
 function init(dataDir: string) {
   listFile = path.join(dataDir, 'chats.json');
@@ -58,7 +58,9 @@ function flushSync() {
     try {
       fs.mkdirSync(dir!, { recursive: true });
       fs.appendFileSync(fileOf(id), text);
-    } catch {}
+    } catch (e) {
+      logErr(`chatlog.flushSync(${id})`, e);
+    }
   }
   lines.clear();
   if (!due.size) return;
@@ -66,7 +68,9 @@ function flushSync() {
   due.clear();
   try {
     replaceSync(listFile!, listText());
-  } catch {}
+  } catch (e) {
+    logErr('chatlog.flushSyncList', e);
+  }
 }
 const soon = () => (timer ||= setTimeout(push, CALM));
 

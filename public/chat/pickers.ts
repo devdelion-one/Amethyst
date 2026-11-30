@@ -1,0 +1,404 @@
+import { bound, modelSlot, show } from '../base/binds.ts';
+import { icon } from '../base/icon.ts';
+import { land, lift, onOutside } from '../base/lift.ts';
+import { refuse } from '../base/notify.ts';
+import { onPref, pref } from '../base/prefs.ts';
+import { setSave, showErr, store } from '../base/util.ts';
+import { AGENTS, perAgent } from '../base/agents.ts';
+import { esc } from '../base/text.ts';
+import { upFirst } from '../base/words.ts';
+
+type Opt = { value: string; name: string; description?: string };
+export type Picker = { key: string; name: string; category?: string; description?: string; value: any; options: Opt[]; at?: number; kind?: string };
+type PickerOpts = {
+  agent: string;
+  input: { focus(): void };
+  switches: () => Picker[];
+  onSwitch: (key: string, value: any) => Promise<unknown>;
+  live: () => boolean;
+  busy: () => boolean;
+  shrink?: () => boolean | null;
+  onShrink?: (on: boolean) => unknown;
+};
+
+const KEY_DEFAULTS = {
+  claude: [{ model: 'opus', effort: 'medium' }, { model: 'opus', effort: 'high' }, { model: 'sonnet', effort: 'medium' }, { model: 'haiku', effort: '' }, { model: '', effort: '' }],
+  codex: [{ model: 'luna', effort: 'medium' }, { model: 'luna', effort: 'high' }, { model: 'terra', effort: 'medium' }, { model: 'terra', effort: 'high' }, { model: '', effort: '' }],
+  antigravity: [{ model: 'pro', effort: 'high' }, { model: 'pro', effort: 'low' }, { model: 'flash', effort: 'high' }, { model: 'flash', effort: 'low' }, { model: '', effort: '' }],
+  cursor: [{ model: 'auto', effort: '' }, { model: 'sonnet', effort: '' }, { model: 'opus', effort: '' }, { model: 'gpt', effort: '' }, { model: '', effort: '' }],
+  copilot: [{ model: 'auto', effort: '' }, { model: 'sonnet', effort: 'medium' }, { model: 'opus', effort: 'high' }, { model: 'gpt', effort: 'high' }, { model: '', effort: '' }],
+  grok: [{ model: 'grok-4.6', effort: 'high' }, { model: 'grok-4.6', effort: 'xhigh' }, { model: 'grok-4.6', effort: 'medium' }, { model: 'grok-4.5', effort: 'high' }, { model: '', effort: '' }],
+};
+const INLINE_ABOUT = ['mode', 'model', 'thought_level'];
+const firstLine = (s: string) => {
+  const t = s.replace(/\s+/g, ' ').trim(), m = /^.{20,200}?[.!?](?=\s|$)/.exec(t);
+  return m ? m[0] : t.length > 200 ? t.slice(0, 199) + '…' : t;
+};
+export const modelKeys = (agent = 'claude'): { model: string; effort: string }[] => {
+  const mine = store.get(perAgent('modelKeys', agent), []);
+  return (KEY_DEFAULTS[agent as keyof typeof KEY_DEFAULTS] || []).map((d, i) => ({ ...d, ...mine[i] }));
+};
+export function setModelKey(agent: string, i: number, part: string, value: string) {
+  const keys = modelKeys(agent);
+  (keys[i] as Record<string, string>)[part] = value;
+  store.set(perAgent('modelKeys', agent), keys);
+}
+export const seenModels = (agent = 'claude'): { model: Opt[]; effort: Opt[] } => store.get(perAgent('models', agent), { model: [], effort: [] });
+export function keepModels(agent: string, switches: Picker[]) {
+  const seen = seenModels(agent);
+  const opts = (cat: string) => switches.find((p) => p.category === cat)?.options.map(({ value, name }) => ({ value, name })) || [];
+  const model = opts('model'), effort = opts('thought_level').filter((o) => o.value !== 'default');
+  if (model.length) seen.model = model;
+  seen.effort = [...effort, ...seen.effort.filter((x) => !effort.some((o) => o.value === x.value))];
+  store.set(perAgent('models', agent), seen);
+}
+const chipCss = document.head.appendChild(document.createElement('style'));
+const hideChips = () => (chipCss.textContent = (pref('chrow:chips') as string[]).map((k) => `.ch-opts [data-pick="${CSS.escape(k)}"]:not(.hr-keep)`).join(',') + (pref('chrow:chips').length ? ' { display: none !important; }' : ''));
+hideChips();
+onPref('chrow:chips', hideChips);
+onPref('effort:look', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
+onPref('chat:shrinkRow', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
+const LV_SLOTS: Record<string, number> = Object.fromEntries(AGENTS.map((a) => [a.id, a.effortSlots])), LV_WORDS = ['Default', 'Low', 'Medium', 'High', 'Xhigh', 'Max', 'none'];
+const CR_W = 8, CR_H = 14, CR_LOW = 7;
+const crystal = (i: number, n: number) => {
+  if (pref('effort:look') !== 'crystals') {
+    const h = +(6 + (CR_H - 6) * i / Math.max(1, n - 1)).toFixed(2);
+    return `<svg class="cr-bar" width="7" height="${CR_H}" viewBox="0 0 7 ${CR_H}" aria-hidden="true"><rect y="${CR_H - h}" width="7" height="${h}" rx="1"/></svg>`;
+  }
+  const top = +(CR_H - (CR_LOW + (CR_H - CR_LOW) * i / Math.max(1, n - 1))).toFixed(2), eave = top + CR_W / 2;
+  return `<svg width="${CR_W}" height="${CR_H}" viewBox="0 0 ${CR_W} ${CR_H}" aria-hidden="true"><path d="M0 ${CR_H}V${eave}L${CR_W / 2} ${top}L${CR_W} ${eave}V${CR_H}z"/><path class="cr-shine" d="M0 ${CR_H}V${eave}L${CR_W / 2} ${top}V${CR_H}z"/></svg>`;
+};
+const crystals = (gems: string[], slots: number) => `<span class="ch-cr">${Array.from({ length: slots }, (_, i) => gems[i] || '<i class="gone"></i>').join('')}</span>`;
+const lvWord = (word: string, options: Opt[] = []) => `<b class="ch-val"><span>${esc(word)}</span>${[...LV_WORDS, ...options.map(short)].map((w) => `<span aria-hidden="true">${esc(w)}</span>`).join('')}</b>`;
+export const optFor = (options: Opt[], want: string) => want && (options.find((o) => o.value === want) || options.find((o) => `${o.value} ${o.name}`.toLowerCase().includes(want.toLowerCase())));
+
+const TONE: Record<string, string> = { acceptEdits: 'accent', 'accept-edits': 'accent', plan: 'ok', sandbox: 'ok', auto: 'accent', bypassPermissions: 'danger', 'skip-permissions': 'danger', force: 'danger', autopilot: 'danger', 'allow-all': 'danger', 'always-approve': 'danger' };
+const DELIBERATE = new Set(['bypassPermissions', 'skip-permissions', 'sandbox', 'force', 'autopilot', 'allow-all', 'always-approve']);
+const SHORT: Record<string, string> = { acceptEdits: 'Edit auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', sandbox: 'Sandbox', 'allow-all': 'Allow all', 'always-approve': 'Always approve', ...Object.fromEntries(AGENTS.map((a) => [a.id, a.word])) };
+const MODE_TEXT: Record<string, Partial<Opt>> = {
+  default: { description: 'Asks before every change' },
+  acceptEdits: { name: 'Edit automatically', description: 'Edits freely, asks before commands' },
+  plan: { description: 'Reads and plans, changes nothing' },
+  auto: { description: 'Edits and runs; a check stops risks' },
+  bypassPermissions: { description: 'Edits and runs anything, no checks' },
+};
+const modeHint = () => (bound('modeKey') ? `${show(bound('modeKey'))} steps it, shift ${show(bound('modeKey'))} back` : 'pick a key for it in settings');
+const MODE_SAY: Record<string, string> = {
+  'claude:default': 'The agent asks you before every change it makes.',
+  'claude:acceptEdits': 'The agent edits files without asking, and asks before it runs a command.',
+  'claude:plan': 'The agent reads and plans, and changes nothing.',
+  'claude:auto': 'The agent edits files and runs commands, and a check stops anything risky.',
+  'claude:bypassPermissions': 'The agent edits files and runs anything, with no checks.',
+  'antigravity:default': 'The agent asks you before it edits a file or runs a command.',
+  'antigravity:sandbox': 'Terminal commands run inside a restricted sandbox.',
+  'grok:default': 'The agent asks you before editing files or running non-read-only commands.',
+  'grok:auto': 'A classifier approves safe tool calls and asks you before risky ones.',
+  'grok:always-approve': "Grok's --always-approve (--yolo): approves every tool call without asking. Your deny rules and hooks still apply. Use it only where a mistake can be undone.",
+};
+const LV_SAY: Record<string, string> = { low: 'the quickest answers, with the least thinking', medium: 'a balance of speed and thinking', high: 'more thinking, for harder problems', max: 'the most thinking this model can do, and the slowest answers' };
+const sentence = (x: string | undefined) => (x ? upFirst(x.trim()).replace(/([^.!?])$/, '$1.') : '');
+const lvTip = (o: Opt) => `${o.name}\nSets the effort to ${o.name}${LV_SAY[o.value] ? ': ' + LV_SAY[o.value] : ''}.`;
+const modelAdvice = (agent: string) => {
+  const a = show(bound(`model.${agent}.1`)), b = show(bound(`model.${agent}.5`));
+  return a && b ? `${upFirst(a)} to ${b} switch to the models you set for this agent in Settings.` : '';
+};
+export const agentShort = (agent: string) => SHORT[agent] || 'the agent';
+const short = (o: Opt) => SHORT[o.value] || String(o.name).replace(/\s*\(([^)]*)\)/g, (_, x) => (/context/i.test(x) ? ' ' + x.replace(/\s*context\s*/i, '') : ''));
+
+function chipTip(p: Picker, cur: Opt | undefined, agent: string): { text: string; keys: string; set?: string } {
+  const name = cur?.name || p.value || '…';
+  if (p.category === 'model') {
+    const advice = modelAdvice(agent);
+    return { text: `Model: ${name}\nThe model this chat answers with. Click to pick another, or scroll over it to step through the list.${advice ? '\n\n' + advice : ''}`, keys: '=arrowup:previous model;=arrowdown:next model', set: 'keys/models' };
+  }
+  if (p.kind === 'level') return { text: `${p.name}: ${name}\nHow much the model thinks before it answers. Click a mark to set it, or scroll over it to step.\n\nMore effort takes longer and uses more of your limit.`, keys: '=arrowup:less effort;=arrowdown:more effort' };
+  if (p.category === 'mode') {
+    const say = MODE_SAY[`${agent}:${p.value}`] || sentence(cur?.description);
+    return { text: `Mode: ${name}\n${say ? say + ' ' : ''}Click to pick another mode.`, keys: `modeKey:next mode${bound('modeKey') ? `;=shift+${bound('modeKey')}:previous mode` : ''}` };
+  }
+  const say = sentence(cur?.description);
+  return { text: `${p.name}: ${name}\n${say ? say + ' ' : ''}Click to pick another, or scroll over it to step through the list.`, keys: '=arrowup:previous;=arrowdown:next' };
+}
+export function shapePicker(p: Picker, agent: string) {
+  if (p.category === 'mode' && agent === 'claude') p.options = p.options.map((o) => ({ ...o, ...MODE_TEXT[o.value] }));
+  p.at = p.options.findIndex((o) => o.value === p.value);
+  p.kind = p.category === 'thought_level' ? 'level' : p.options.length === 2 && p.options.every((o) => o.value === 'on' || o.value === 'off') ? 'toggle' : 'list';
+  return p;
+}
+export function chipHtml(p: Picker, agent: string, open?: string) {
+  const slots = LV_SLOTS[agent];
+  const cur = p.options[p.at!], name = esc(cur?.name || p.value || '…'), key = esc(p.key);
+  const val = `<b class="ch-val"><span>${esc(cur ? short(cur) : p.value || '…')}</span>${p.options.map((o) => `<span aria-hidden="true">${esc(short(o))}</span>`).join('')}</b>`;
+  if (p.kind === 'toggle') {
+    const on = p.value === 'on';
+    return `<button type="button" class="ch-chip ch-tg ${on ? 'on' : ''}" data-pick="${key}" data-name="${esc(p.name)}" data-key="${key}" aria-pressed="${on}" aria-label="${esc(p.name)}" title="${esc(`${p.name}: ${on ? 'on' : 'off'}\n${sentence(p.description) ? sentence(p.description) + ' ' : ''}Click to turn it ${on ? 'off' : 'on'}.`)}">${icon(p.key)}</button>`;
+  }
+  const t = chipTip(p, cur, agent);
+  const attrs = `type="button" data-pick="${key}" data-name="${esc(p.name)}" aria-haspopup="listbox" aria-expanded="${open === p.key}" title="${esc(t.text)}" data-tip-keys="${esc(t.keys)}"${t.set ? ` data-tip-set="${t.set}"` : ''}`;
+  if (p.kind === 'level') {
+    const levels = p.options.filter((o) => o.value !== 'default');
+    const lit = levels.findIndex((o) => o.value === p.value);
+    const gems = levels.slice(0, slots).map((o, i) => `<i data-lv="${esc(o.value)}" class="${i <= lit ? 'on' : ''}${i === lit ? ' at' : ''}" title="${esc(lvTip(o))}">${crystal(i, slots)}</i>`);
+    return `<button class="ch-chip ch-lv" ${attrs} aria-label="${esc(p.name)}: ${name}">${crystals(gems, slots)}${lvWord(cur ? short(cur) : p.value || '…', p.options)}</button>`;
+  }
+  const tone = p.category === 'mode' && TONE[p.value];
+  const ic = icon(p.category === 'mode' ? p.value : p.category === 'model' ? 'model' : p.key);
+  const minor = p.category !== 'mode' && p.category !== 'model';
+  return `<button class="ch-chip${minor ? ' ch-minor' : ''}${p.category === 'model' ? ' ch-pill' : ''}" ${attrs} ${tone ? `data-tone="${tone}"` : ''}>${ic}${val}</button>`;
+}
+export function shrinkHtml(on: boolean) {
+  const tip = `Improved Handoff: ${on ? 'on' : 'off'}
+Before changing model or continuing with another agent, summarizes a long chat on the current one so the next starts light. Click to turn it ${on ? 'off' : 'on'}.
+
+A short chat, or one quiet for over an hour, skips the summary.`;
+  return `<button type="button" class="ch-chip ch-tg${on ? ' on' : ''}" data-ch="shrink" aria-pressed="${on}" aria-label="Improved Handoff" title="${esc(tip)}">${icon('shrink')}</button>`;
+}
+
+
+export function createPickers(form: HTMLElement, { agent: first, input, switches, onSwitch, live, busy, shrink, onShrink }: PickerOpts) {
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => form.querySelector<T>(s);
+  const popEl = $('.ch-pop')!;
+  let agent = first, slots = LV_SLOTS[agent];
+  const pending = new Map<string, any>(), timers = new Map<string, number>();
+  let pop: { key: string; options: Opt[] } | null = null;
+  let heard = 0;
+
+  function pickers() {
+    const list = switches();
+    for (const p of list) {
+      if (pending.has(p.key)) p.value = pending.get(p.key);
+      shapePicker(p, agent);
+    }
+    return list;
+  }
+  const pickerOf = (key: string) => pickers().find((p) => p.key === key);
+
+  const chip = (p: Picker) => chipHtml(p, agent, pop?.key);
+  function shrinkChip() {
+    const on = shrink?.();
+    return on == null || !pref('chat:shrinkRow') ? '' : shrinkHtml(on);
+  }
+  function renderOpts(roll: { key: string; dir: number } | null = null) {
+    const box = $('.ch-opts')!, modeBox = $('.ch-mode')!;
+    const act = $('.ch-row')!.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const had = act?.dataset.pick, hadShrink = act?.dataset.ch === 'shrink';
+    const list = pickers();
+    const rest = list.filter((p) => p.category !== 'mode');
+    let html = rest.map(chip);
+    const m = rest.findIndex((p) => p.category === 'model');
+    if (m >= 0 && !rest.some((p) => p.kind === 'level') && seenModels(agent).effort.length) html.splice(m + 1, 0, `<span class="ch-chip ch-lv off" title="Effort: None\nThis model has no effort levels.">${crystals([], slots)}${lvWord('none')}</span>`);
+    box.innerHTML = html.join('') + shrinkChip();
+    modeBox.innerHTML = list.filter((p) => p.category === 'mode').map(chip).join('');
+    $('.ch-box')!.toggleAttribute('data-ultra', list.some((p) => p.key === 'ultracode' && p.value === 'on'));
+    const at = (key: string) => $('.ch-row')!.querySelector<HTMLElement>(`[data-pick="${CSS.escape(key)}"]`);
+    if (had) at(had)?.focus();
+    else if (hadShrink) box.querySelector<HTMLElement>('[data-ch="shrink"]')?.focus();
+    if (roll) at(roll.key)?.querySelector('b')?.classList.add(roll.dir > 0 ? 'roll-down' : 'roll-up');
+  }
+
+  function setOpt(key: string, value: any, wait = 0, dir = 0) {
+    if (!live()) return;
+    pending.set(key, value);
+    renderOpts(dir ? { key, dir } : null);
+    clearTimeout(timers.get(key));
+    timers.set(key, setTimeout(() => commit(key), wait));
+  }
+  async function commit(key: string) {
+    timers.delete(key);
+    const value = pending.get(key);
+    if (value === undefined) return;
+    try {
+      if (!(await onSwitch(key, value))) return;
+    } catch (e) {
+      showErr(e);
+      if (pending.get(key) === value) pending.delete(key);
+      return renderOpts();
+    }
+    if (pending.get(key) === value) pending.delete(key);
+    renderOpts();
+  }
+  function stepOpt(key: string, by: number, wrap = false) {
+    const p = pickerOf(key);
+    if (!p || p.kind === 'toggle') return;
+    const ok = p.options.filter((o) => !DELIBERATE.has(o.value) || o.value === p.value);
+    let i = ok.findIndex((o) => o.value === p.value) + by;
+    if (wrap) i = (i + ok.length) % ok.length;
+    else if (i < 0 || i >= ok.length) return;
+    setOpt(key, ok[i].value, 400, by);
+  }
+
+  function takeKey(e: KeyboardEvent) {
+    const n = modelSlot(e, agent);
+    if (n) useKey(n);
+    return n;
+  }
+
+  async function useKey(n: number) {
+    if (!live()) return;
+    const want = modelKeys(agent)[n - 1], said: string[] = [];
+    for (const [cat, part] of [['model', 'model'], ['thought_level', 'effort']] as const) {
+      if (!want[part]) continue;
+      const p = pickers().find((x) => x.category === cat), o = p && optFor(p.options, want[part]);
+      if (!o) {
+        said.push(`no ${want[part]} here`);
+        continue;
+      }
+      said.push(o.name);
+      if (o.value === p!.value) continue;
+      clearTimeout(timers.get(p!.key));
+      pending.set(p!.key, o.value);
+      renderOpts();
+      const h = heard;
+      await commit(p!.key);
+      const told = () => heard > h && switches().some((x) => x.key === p!.key && x.value === o.value);
+      for (let t = 0; t < 60 && cat === 'model' && !told(); t++) await new Promise((r) => setTimeout(r, 50));
+    }
+    const k = show(bound(`model.${agent}.${n}`)) || `key ${n}`;
+    setSave(said.length ? `${k}: ${said.join(' · ')}` : `${k} sets nothing: pick its model in settings`);
+  }
+
+  function openPop(b: HTMLElement) {
+    const key = b.dataset.pick!;
+    if (pop?.key === key) return closePop();
+    const p = pickerOf(key);
+    if (!p) return;
+    pop = { key, options: p.options };
+    popEl.setAttribute('aria-label', p.name);
+    popEl.innerHTML =
+      `<div class="cpp-head"><b>${esc(p.name)}</b><span>${p.category === 'mode' ? esc(modeHint()) : 'or scroll the chip'}</span></div>` +
+      p.options
+        .map((o, i) => {
+          const tone = p.category === 'mode' && TONE[o.value];
+          const inline = INLINE_ABOUT.includes(p.category || '');
+          const tip = !inline && o.description ? ` title="${esc(`${o.name}\n${firstLine(o.description)}`)}"` : '';
+          return `<button type="button" role="option" class="cpo" data-i="${i}" aria-selected="${i === p.at}" ${tone ? `data-tone="${tone}"` : ''}${tip}>${p.category === 'mode' ? icon(o.value) : ''}<span class="cpo-t"><b>${esc(o.name)}</b>${inline && o.description ? `<span>${esc(o.description)}</span>` : ''}</span>${i === p.at ? icon('check', 'tick') : ''}</button>`;
+        })
+        .join('');
+    popEl.hidden = false;
+    const at = () => $(`.ch-row [data-pick="${CSS.escape(key)}"]`) || b;
+    const spot = () => {
+      const c = at(), x = $('.ch-box')!;
+      if (!c.checkVisibility() || !x.checkVisibility() || !c.getClientRects().length || !x.getClientRects().length) return null;
+      const r = c.getBoundingClientRect(), B = x.getBoundingClientRect();
+      return new DOMRect(r.left, B.top, r.width, B.height);
+    };
+    lift(popEl, spot, { side: 'up', keep: () => $('.ch-box'), away: () => closePop(false) });
+    b.setAttribute('aria-expanded', 'true');
+    (popEl.querySelector<HTMLElement>('[aria-selected="true"]') || popEl.querySelector<HTMLElement>('.cpo'))?.focus();
+    offPop();
+    offPop = onOutside([popEl, $('.ch-row')], () => closePop(false));
+  }
+  function closePop(refocus = true) {
+    if (!pop) return;
+    pop = null;
+    land(popEl);
+    popEl.hidden = true;
+    $('.ch-row [aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+    offPop();
+    if (refocus) input.focus();
+  }
+  let offPop = () => {};
+  (form as HTMLElement & { drawOpts?: () => void }).drawOpts = () => renderOpts();
+  let wheelSum = 0, wheelIdle = 0;
+  $('.ch-row')!.addEventListener(
+    'wheel',
+    (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
+      if (!b || b.classList.contains('ch-tg')) return;
+      e.preventDefault();
+      clearTimeout(wheelIdle);
+      wheelIdle = setTimeout(() => (wheelSum = 0), 250);
+      wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      if (Math.abs(wheelSum) < 50) return;
+      const by = Math.sign(wheelSum);
+      wheelSum = 0;
+      if (busy()) return refuse(b, { title: "Can't change it with the wheel while it answers", line: 'Click it instead' });
+      stepOpt(b.dataset.pick!, by);
+    },
+    { passive: false },
+  );
+  $('.ch-row')!.addEventListener('keydown', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
+    const by = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+    if (!b || !by || b.classList.contains('ch-tg')) return;
+    e.preventDefault();
+    stepOpt(b.dataset.pick!, by);
+  });
+  popEl.addEventListener('keydown', (e) => {
+    const items = [...popEl.querySelectorAll<HTMLElement>('.cpo')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => items[(i + items.length) % items.length]?.focus();
+    if (e.key === 'ArrowDown') go(at + 1);
+    else if (e.key === 'ArrowUp') go(at - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(items.length - 1);
+    else if (e.key === 'Escape' || e.key === 'Tab') closePop();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  form.parentElement!.addEventListener('keydown', (e) => {
+    if (!takeKey(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  function click(b: HTMLElement, e: MouseEvent) {
+    const d = b.dataset;
+    if (d.ch === 'shrink') {
+      b.focus();
+      onShrink?.(b.getAttribute('aria-pressed') !== 'true');
+      return renderOpts();
+    }
+    if (d.pick) {
+      const p = pickerOf(d.pick), lv = (e.target as HTMLElement).closest<HTMLElement>('[data-lv]');
+      if (!p) return;
+      if (p.kind === 'toggle') return setOpt(p.key, p.value === 'on' ? 'off' : 'on');
+      if (lv) return setOpt(p.key, lv.dataset.lv);
+      return openPop(b);
+    }
+    if (d.i != null && pop && popEl.contains(b)) {
+      setOpt(pop.key, pop.options[+d.i].value);
+      return closePop();
+    }
+  }
+  function step(cat: string, by: number) {
+    const m = pickers().find((p) => p.category === cat);
+    if (m) stepOpt(m.key, by, true);
+  }
+  return {
+    takeKey,
+    click,
+    step,
+    closePop,
+    agent: () => agent,
+    render() {
+      heard++;
+      renderOpts();
+    },
+    agentIs(next: string) {
+      if (next === agent) return false;
+      agent = next;
+      slots = LV_SLOTS[agent];
+      heard++;
+      renderOpts();
+      return true;
+    },
+    flush() {
+      return Promise.all([...pending.keys()].map((key) => {
+        clearTimeout(timers.get(key));
+        return commit(key);
+      }));
+    },
+    reset() {
+      timers.forEach(clearTimeout);
+      timers.clear();
+      pending.clear();
+      closePop(false);
+      renderOpts();
+    },
+    stop() {
+      closePop(false);
+      timers.forEach(clearTimeout);
+    },
+  };
+}

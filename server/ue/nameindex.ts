@@ -3,7 +3,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { isMainThread, parentPort, Worker, workerData } from 'worker_threads';
 import { declarations } from '../../public/ue/check.ts';
-import { readJsonAsync } from '../base/util.ts';
+import { logErr, readJsonAsync } from '../base/util.ts';
 
 const SKIP = new Set(['thirdparty', 'intermediate', 'binaries', 'saved', 'content', 'deriveddatacache', '.git', '.vs', 'node_modules']);
 const HEADER = /\.(h|hpp|hh|hxx|inl)$/i;
@@ -138,12 +138,14 @@ async function engineOf(dir: string, rebuild = false): Promise<Engine> {
   if (!rebuild) {
     try {
       const saved = await readJsonAsync(file, null);
-      if (saved.format === FORMAT && saved.dir === dir) {
+      if (saved?.format === FORMAT && saved.dir === dir) {
         e.built = saved.built;
         useList(e, saved.list);
         return e;
       }
-    } catch {}
+    } catch (err) {
+      logErr('ue.nameindex.load', err);
+    }
   }
   build(e, file);
   return e;
@@ -166,7 +168,9 @@ function build(e: Engine, file: string) {
         await fs.promises.mkdir(indexDir(), { recursive: true });
         await fs.promises.writeFile(file + '.tmp', JSON.stringify({ format: FORMAT, dir: e.dir, version: e.version, built: e.built, list }));
         await fs.promises.rename(file + '.tmp', file);
-      } catch {}
+      } catch (err) {
+        logErr('ue.nameindex.save', err);
+      }
       res();
     };
     let w: Worker;

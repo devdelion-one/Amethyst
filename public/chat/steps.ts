@@ -1,4 +1,4 @@
-import { tipTo } from '../base/controls.ts';
+import { tipTo } from '../base/tips.ts';
 import { icon } from '../base/icon.ts';
 import { onSize } from '../base/measure.ts';
 import type { Sizes } from '../base/measure.ts';

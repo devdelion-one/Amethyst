@@ -7,7 +7,7 @@ import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './header.ts';
+import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './timer.ts';
 import { dockPic, forgetHtml } from './setdock.ts';
 import { phoneHtml, phoneRows } from './setphone.ts';
 import { addPart, box, mark, pic, rowHtml } from './setstd.ts';

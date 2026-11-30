@@ -1,4 +1,4 @@
-import { copyPicture } from './controls.ts';
+import { copyPicture } from './images.ts';
 import { icon } from './icon.ts';
 import { setSave, baseName, folderName } from './util.ts';
 import { esc } from './text.ts';

@@ -1,9 +1,10 @@
 import { copyIn, moveDir, moveItem, moveMany, newFolder, placeThought, reorderFolder } from './actions.ts';
-import { dragKeys } from '../base/controls.ts';
+import { dragKeys } from './treesel.ts';
 import { web } from '../minds/minds.ts';
 import { levelKey, S, within } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
-import { newFile, newInTab, TYPES } from './tabs.ts';
+import { TYPES } from './tabs.ts';
+import { newFile, newInTab } from './newfile.ts';
 import { $ } from '../base/util.ts';
 
 function createAt(kind: string, to: string | null | undefined, pos?: { x: number; y: number }) {
