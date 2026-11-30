@@ -44,9 +44,8 @@ const rawGit = (cwd: string, args: string[]) => run('git', [...QUOTE, ...args], 
 const notRepo = new Map<string, number>();
 async function guardsAt(cwd: string, env?: Record<string, string>): Promise<Guards> {
   if (env?.GIT_DIR || (notRepo.get(cwd) || 0) > Date.now()) return NONE;
-  let place: Place | null = null;
   try {
-    place = await placeOf(cwd);
+    const place = await placeOf(cwd);
     if (!place) {
       notRepo.set(cwd, Date.now() + 5e3);
       return NONE;
@@ -58,8 +57,7 @@ async function guardsAt(cwd: string, env?: Record<string, string>): Promise<Guar
     });
   } catch (e) {
     logErr('gitcli.guardsAt', e);
-    if (place) throw e;
-    return NONE;
+    throw e;
   }
 }
 async function git(cwd: string, args: string[], o?: RunOpts) {
