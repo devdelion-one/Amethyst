@@ -30,12 +30,12 @@ import { chatsOn, isOff, onPref, pref, PREFS, setOff, setPref } from '../base/pr
 import { agents, onAgents, watchAgents } from '../base/stream.ts';
 import { heldAnywhere, inTab, openAgent } from './frames.ts';
 import { heldElsewhere, onHeld, WIN } from '../base/windows.ts';
-import { notify, refuse, tell } from '../base/notify.ts';
+import { refuse, tell } from '../base/notify.ts';
 import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, openInTab, showEditor, useOrch } from './tabs.ts';
 import { newOfType } from './newfile.ts';
 import { col, paleOnFlip } from '../base/theme.ts';
 import { undoer } from '../base/undo.ts';
-import { $, AM, amElse, chatTabOf, quietly, showErr } from '../base/util.ts';
+import { $, AM, amElse, chatTabOf, quietly, setSave, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
@@ -416,7 +416,7 @@ async function handOff(btn: HTMLElement, text: string, to: any, how: MoveHow, pr
     if (how.draft) await api('POST', '/api/chats/draft', { chat: a.id, text }, a.pid ?? S.pid);
     else await api('POST', '/api/chats/send', { chat: a.id, text, attach: pics(text) }, a.pid ?? S.pid);
     if (how.go) void goTo(a);
-    else notify(how.draft ? `Put in ${code}'s box, unsent. You stayed here.` : `Sent to ${code}. You stayed here; it's working on it.`, { ms: 4000 });
+    else setSave(how.draft ? `Put in ${code}'s box, unsent. You stayed here.` : `Sent to ${code}. You stayed here; it's working on it.`);
     return how.draft ? `put in ${code}'s box` : `sent to ${code}`;
   }
   const on = chatsOn();
@@ -428,9 +428,9 @@ async function handOff(btn: HTMLElement, text: string, to: any, how: MoveHow, pr
   }
   const set = to && typeof to === 'object' && 'ed' in to ? `ed:${to.ed}` : 'orch';
   const r = await api('POST', '/api/chats/new', { agent: program || on[0][0], text, set, follow: how.go, amethyst: how.am, ...(how.draft ? { draft: true } : { attach: pics(text) }) });
-  const where = how.am === AM ? how.label : `Amethyst ${how.am} · ${how.label}`;
+  const where = how.am === AM ? how.label : `Amethyst ${how.am}, ${how.label}`;
   if (how.go && (WIN !== 1 || how.am !== AM)) window.amethyst?.openAmethyst?.(how.am);
-  else if (!how.go) notify(`${esc(r.chat)} started in ${esc(where)}${how.draft ? ', with your text in its box, unsent' : ''}. You stayed here.`, { ms: 5000 });
+  else if (!how.go) setSave(`${r.chat} started in ${where}${how.draft ? ', with your text in its box, unsent' : ''}. You stayed here.`);
   return `${r.chat} started`;
 }
 const resuming = new Set<string>();
@@ -497,10 +497,10 @@ async function moveThere(kind: string, id: string, n: number, list: Agent[], to:
   const tag = to ?? `+${Date.now().toString(36)}`;
   const ok = await Promise.all(list.map((a, i) => moveAway(a, how.am, tag, { ...how, go: how.go && i === 0 }, true)));
   const failed = list.filter((_, i) => !ok[i]);
-  if (failed.length) return void notify(`${many(failed.length)} didn't move to Amethyst ${how.am}, so set ${n} stays open: ${failed.map((a) => esc(titleOf(a))).join(', ')}.`, { ms: 8000 });
+  if (failed.length) return void setSave(`${many(failed.length)} didn't move to Amethyst ${how.am}, so set ${n} stays open: ${failed.map((a) => titleOf(a)).join(', ')}.`, true);
   dropDeckSet(kind, id);
   if (how.go) window.amethyst?.openAmethyst?.(how.am);
-  else notify(`Moved ${many(list.length)} to Amethyst ${how.am} · ${esc(how.label)}. ${how.open ? 'You stayed here; they keep running there.' : `They're there when you open Amethyst ${how.am}.`}`, { ms: 5000 });
+  else setSave(`Moved ${many(list.length)} to Amethyst ${how.am}, ${how.label}. ${how.open ? 'You stayed here; they keep running there.' : `They're there when you open Amethyst ${how.am}.`}`);
 }
 async function closeLayout(id: string, n: number) {
   const main = eds[0].id === id, { tabs, agents: ends } = editorLoad(id);

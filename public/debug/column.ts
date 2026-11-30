@@ -244,6 +244,7 @@ async function loadScopes() {
     scopes = r.scopes || [];
     for (const sc of scopes) if (sc.name === 'Locals' || (!sc.expensive && sc.name !== 'Registers')) await loadKids(sc.ref);
   } catch (e) {
+    D.build = null;
     D.err = (e as Error).message;
   }
   paint();
@@ -363,7 +364,8 @@ export function paint() {
   const tname = tn.replace(/( \(current\))?( \(\d+\))?( \(current\))?$/, '');
   const thread = halted && tn ? `<button class="pick" data-d="thread" title="Thread: ${esc(tname)}&#10;The thread whose call stack this is. Click to pick another.">${esc(tname)}${I.down}</button>` : '';
   const hint = stopped() && x?.kind !== 'game' && !store.get('debug:frozenSeen', false) ? `<div class="dhint">Unreal Editor looks frozen while it's stopped: F5 lets it run<button class="x" data-d="frozenok" aria-label="got it">${I.x}</button></div>` : '';
-  const body = hint + card() + (D.err ? `<div class="derr">${esc(D.err)}<button class="x" data-d="clearerr">${I.x}</button></div>` : '') + sec('stack', 'call stack', frameRows(), thread) + sec('vars', 'variables', scopeRows()) + sec('watch', 'watch', watchRows()) + sec('bps', 'breakpoints', bpRows(), `<span class="cnt">${D.bps.length || ''}</span>`) + sec('out', 'output', outRows(), '', true);
+  const buildBtn = D.build ? `<button class="chip" data-d="build">${esc(`build ${D.build.target || ''} ${D.build.config || ''}`.trim())}</button>` : '';
+  const body = hint + card() + (D.err ? `<div class="derr"><span>${esc(D.err)}</span>${buildBtn}<button class="x" data-d="clearerr">${I.x}</button></div>` : '') + sec('stack', 'call stack', frameRows(), thread) + sec('vars', 'variables', scopeRows()) + sec('watch', 'watch', watchRows()) + sec('bps', 'breakpoints', bpRows(), `<span class="cnt">${D.bps.length || ''}</span>`) + sec('out', 'output', outRows(), '', true);
   const secs = el!.querySelector<HTMLElement>('.secs')!;
   if (body !== drawn) {
     const top = secs.scrollTop;
@@ -398,7 +400,14 @@ async function onClick(e: MouseEvent) {
   if (d === 'install') return H.install();
   if (d === 'start') return H.start(t.dataset.m || 'editor');
   if (d === 'frozenok') return store.set('debug:frozenSeen', true), paint();
-  if (d === 'clearerr') return (D.err = ''), paint();
+  if (d === 'clearerr') return ((D.err = ''), (D.build = null), paint());
+  if (d === 'build') {
+    const b = D.build;
+    D.err = '';
+    D.build = null;
+    paint();
+    return b && call('/api/ue/run', { action: 'build', target: b.target, config: b.config }).catch(showErr);
+  }
   if (d === 'sec') {
     const k = t.dataset.k!;
     store.set(`debug:shut:${k}`, !shut(k, k === 'out'));

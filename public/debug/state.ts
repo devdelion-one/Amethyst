@@ -26,6 +26,7 @@ export const D = {
   thread: 0,
   busy: '',
   err: '',
+  build: null as { target?: string; config?: string } | null,
   last: null as Stop | null,
   cardShut: '',
   libs: [] as string[],
@@ -101,6 +102,7 @@ export async function loadFrames() {
     D.frame = pick >= 0 ? pick : top >= 0 ? top : 0;
     changed('frames');
   } catch (e) {
+    D.build = null;
     D.err = (e as Error).message;
     changed('err');
   }
@@ -111,10 +113,10 @@ export function followProject(pid: string, wid: string) {
   if (key === D.key) return;
   stopFollow?.();
   stopFollow = null;
-  Object.assign(D, { key, pid, wid, session: null, bps: [], output: [], engine: null, frames: [], frame: 0, thread: 0, busy: '', err: '', last: null, cardShut: '', libs: [] });
+  Object.assign(D, { key, pid, wid, session: null, bps: [], output: [], engine: null, frames: [], frame: 0, thread: 0, busy: '', err: '', build: null, last: null, cardShut: '', libs: [] });
   changed('all');
   if (!key) return;
-  stopFollow = follow({ debug: true }, onEvent, { pid, wid, failed: (m) => ((D.err = m), changed('err')) });
+  stopFollow = follow({ debug: true }, onEvent, { pid, wid, failed: (m) => ((D.build = null), (D.err = m), changed('err')) });
 }
 export const isLib = (abs: string) => !!abs && D.libs.some((d) => fold(abs).startsWith(fold(d) + '/'));
 export const bpsIn = (abs: string) => D.bps.filter((b) => fold(b.abs) === fold(abs));

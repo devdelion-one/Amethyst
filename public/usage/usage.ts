@@ -6,7 +6,7 @@ import { page } from '../base/page.ts';
 import { allLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
 import { notify, tell } from '../base/notify.ts';
 import { chatOn, isOff, onPref, pref, PREFS, registerPrefList, setPref } from '../base/prefs.ts';
-import { $, AM, store } from '../base/util.ts';
+import { $, AM, setSave, store } from '../base/util.ts';
 import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
@@ -512,7 +512,7 @@ async function signIn(id: string | null) {
   const r = await api('POST', '/api/agent/account', id ? { id } : {});
   took(r.auth);
   waitTill = Date.now() + 5 * 60e3;
-  notify(r.opened ? 'Finish the Claude sign-in in the window that opened; the account shows here when it is done.' : `Sign in in a terminal: <code>${esc(r.cmd)}</code>`, { ms: 12000 });
+  setSave(r.opened ? 'Finish the Claude sign-in in the window that opened; the account shows here when it is done.' : `Sign in in a terminal: ${r.cmd}`);
   read();
 }
 async function use(id: string) {
@@ -520,7 +520,7 @@ async function use(id: string) {
   took(r);
   const a = r.accounts.find((x: Acct) => x.id === id);
   const later = [r.busy && `${plural(r.busy, 'chat')} still answering finish on the account before`, r.terms && `${plural(r.terms, 'claude terminal')} keep the account before until restarted`].filter(Boolean);
-  notify(`${AM > 1 ? `Amethyst ${AM}` : 'Claude'} now uses ${esc(nameOf(a))}.${later.length ? ' ' + esc(later.join('; ')) + '.' : ''}`);
+  setSave(`${AM > 1 ? `Amethyst ${AM}` : 'Claude'} now uses ${nameOf(a)}.${later.length ? ' ' + later.join('; ') + '.' : ''}`);
   readAt = 0;
   read();
 }
@@ -528,7 +528,7 @@ async function forget(id: string) {
   asking = null;
   const a = (reading.claude.accounts || []).find((x: Acct) => x.id === id), who = a?.signedIn ? userOf(a) : 'the account';
   took(await api('PUT', '/api/agent/account', { forget: id }));
-  if (id === 'default') notify(esc(`${who} is signed out of Claude Code. Sign in… in its pane signs it in again.`));
+  if (id === 'default') setSave(`${who} is signed out of Claude Code. Sign in… in its pane signs it in again.`);
   read();
 }
 function arm(set: (t: string) => unknown, get: () => string | undefined) {
@@ -558,7 +558,7 @@ async function wake(id: string) {
     } else if (menu) looks.set(id, { ...(typeof looks.get(id) === 'object' ? looks.get(id) : {}), limits: r.limits });
     if (r.late) {
       const a = (reading.claude.accounts || []).find((x: Acct) => x.id === id);
-      notify(`The hi reached ${esc(a ? userOf(a) : 'the account')}, but Claude doesn't show its 5-hour window yet. It can take a few minutes; open the menu again later to see the reset time.`, { ms: 12000 });
+      setSave(`The hi reached ${a ? userOf(a) : 'the account'}, but Claude doesn't show its 5-hour window yet. It can take a few minutes; open the menu again later to see the reset time.`);
     }
     say('done');
     setTimeout(() => waking.get(id) === 'done' && say(''), 3e3);
@@ -578,9 +578,9 @@ async function wakeAll() {
   }
   setAll('done');
   setTimeout(() => wakingAll === 'done' && setAll(''), 3e3);
-  if (bad.length) notify(`Couldn't start the 5-hour window for ${esc(bad.join(', '))}.`, { ms: 12000 });
+  if (bad.length) setSave(`Couldn't start the 5-hour window for ${bad.join(', ')}.`, true);
 }
-const fail = (what: string) => (err: Error) => ((notify(what).querySelector('.nt') as HTMLElement).title = `What went wrong\n${err.message}`);
+const fail = (what: string) => (_err: Error) => setSave(what, true);
 const retry = (what: string) => fail(`couldn't ${what}: try again, or sign in from a chat`);
 function act() {
   const a = lookedAt();
@@ -620,7 +620,7 @@ win.addEventListener('click', (e) => {
   if (w) {
     const id = w.dataset.uwWake!, say = setWake(id);
     if (waking.get(id) !== 'sure?') return arm(say, () => waking.get(id));
-    return wake(id).catch((e: any) => (e.status === 429 ? notify(esc(e.message), { ms: 12000 }) : fail("couldn't start the 5-hour window: try again")(e)));
+    return wake(id).catch((e: any) => (e.status === 429 ? setSave(e.message, true) : fail("couldn't start the 5-hour window: try again")(e)));
   }
   if (wa) {
     if (wakingAll !== 'sure?') return arm(setAll, () => wakingAll);

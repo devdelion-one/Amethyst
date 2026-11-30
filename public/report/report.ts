@@ -3,7 +3,7 @@ import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { agents, onAgents, whenAgent } from '../base/stream.ts';
-import { showErr } from '../base/util.ts';
+import { setSave, showErr } from '../base/util.ts';
 import { noticeCard } from './card.ts';
 import type { Got } from './card.ts';
 import type { ReportRing } from '../base/types.ts';
@@ -56,7 +56,7 @@ export function ringCard(r: ReportRing) {
 
 async function go(id: string) {
   const a = await whenAgent(id, 10000);
-  if (!a || a.status === 'ended') return void notify('That chat has ended.');
+  if (!a || a.status === 'ended') return void setSave('That chat has ended.', true);
   await page.switchLevel(a.pid);
   await page.showAgent(a);
 }

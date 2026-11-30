@@ -1,7 +1,8 @@
 import { api } from '../base/model.ts';
-import { notify, tell } from '../base/notify.ts';
+import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
+import { setSave } from '../base/util.ts';
 import { plural, tokens } from '../base/words.ts';
 
 export const CHEVRON = '<svg class="ic uw-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
@@ -78,7 +79,7 @@ export function agySignIns({ win, reading, draw, closeClaude, fail }: AgyHost) {
   function agyTook(r: any, said: string) {
     reading().antigravity = { ...reading().antigravity, ...r };
     draw();
-    notify(esc(`${said}${r.busy ? ` ${plural(r.busy, 'chat')} still answering ${r.busy > 1 ? 'move' : 'moves'} when ${r.busy > 1 ? 'they finish' : 'it finishes'}.` : ''}`));
+    setSave(`${said}${r.busy ? ` ${plural(r.busy, 'chat')} still answering ${r.busy > 1 ? 'move' : 'moves'} when ${r.busy > 1 ? 'they finish' : 'it finishes'}.` : ''}`);
   }
   async function agyAdd() {
     const box = win.querySelector('[data-uw-agy-key]') as HTMLInputElement | null, key = box?.value.trim() || '';
@@ -97,7 +98,7 @@ export function agySignIns({ win, reading, draw, closeClaude, fail }: AgyHost) {
       if (r) reading().antigravity = { ...reading().antigravity, ...r };
       draw();
       const w = await api('POST', '/api/agent/login', { agent: 'antigravity' });
-      notify(esc(w.opened ? 'A terminal window opened. Sign in to Antigravity CLI there and the next message uses it.' : `Sign in to Antigravity CLI in a terminal: ${w.cmd}`));
+      setSave(w.opened ? 'A terminal window opened. Sign in to Antigravity CLI there and the next message uses it.' : `Sign in to Antigravity CLI in a terminal: ${w.cmd}`);
     } catch (e) {
       tell(win, { title: "The sign-in didn't open", line: (e as Error).message, ms: 4000 });
     }

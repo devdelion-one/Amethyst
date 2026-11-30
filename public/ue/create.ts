@@ -1,11 +1,11 @@
 import { ICONS } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { api, S } from '../base/model.ts';
-import { notify, tell } from '../base/notify.ts';
+import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
 import { record } from '../base/undo.ts';
-import { showErr, baseName } from '../base/util.ts';
+import { setSave, showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { setCreate, ueProjectFiles, ueState } from './ue.ts';
 
@@ -123,12 +123,10 @@ async function finish(r: { made: string[]; edits: Edit[]; manual?: string; edito
   await page.reload();
   for (const p of open) await page.openInTab(p);
   if (at && open.length) (await import('../app/tabs.ts')).goLineIn(open[open.length - 1], at.line);
-  if (r.manual) notify(`<b>${esc(label)}</b>: ${esc(r.manual)}`, { ms: 12000 });
-  if (r.editor) notify(`<b>Unreal Editor is open</b> · ${esc(label.replace(/^made /, ''))} shows up there after you close it and build`, { ms: 12000 });
-  if (r.sln) {
-    const n = notify(`<b>${esc(label)}</b> · Visual Studio's project files are out of date <button class="chip" data-nw-sln title="Update them&#10;Runs Generate Project Files, so Visual Studio's project files are up to date.">update them</button>`, { ms: 12000 });
-    n.querySelector('[data-nw-sln]')?.addEventListener('click', () => (ueProjectFiles(), n.close?.()));
-  }
+  if (r.sln) ueProjectFiles();
+  if (r.manual) setSave(`${label}: ${r.manual}`);
+  else if (r.editor) setSave(`Unreal Editor is open: ${label.replace(/^made /, '')} shows up there after you close it and build`);
+  else setSave(label);
 }
 
 const body = (extra: Record<string, unknown>) => ({ ...choice(), comments: pref('ue:comments'), ...extra });

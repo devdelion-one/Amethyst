@@ -1134,15 +1134,12 @@ button.ch-from:hover { color: var(--text-strong); }
 
 #drop-hint { position: fixed; z-index: 60; pointer-events: none; border: 2px solid var(--text-dim); border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 10%, transparent); }
 #drop-hint.slot { border: 0; border-radius: var(--r-mark); background: var(--text-dim); }
-#tell { position: fixed; z-index: 61; max-width: min(340px, calc(100vw - 16px)); pointer-events: none; opacity: 0; visibility: hidden; translate: 0 3px; transition: opacity var(--t-fast), translate var(--t-fast), visibility var(--t-fast); }
+#tell { position: fixed; z-index: 61; max-width: min(320px, calc(100vw - 16px)); pointer-events: none; opacity: 0; visibility: hidden; translate: 0 2px; transition: opacity var(--t-fast), translate var(--t-fast), visibility var(--t-fast); }
 #tell.on { opacity: 1; visibility: visible; translate: 0 0; }
-:is(#tell, .hr-tell) > div { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; box-sizing: border-box; padding: 4px 10px; border-radius: var(--r-panel); background: var(--chrome); box-shadow: var(--float); }
-:is(#tell, .hr-tell) .ic { width: 13px; height: 13px; color: var(--ask); }
-:is(#tell, .hr-tell) .ic .yes, #tell.ok .ic .no { display: none; }
-#tell.ok .ic .yes { display: inline; }
-#tell.ok .ic { color: var(--ok); }
-:is(#tell, .hr-tell) b { color: var(--text-strong); font-size: var(--fs-sm); font-weight: 600; }
-:is(#tell, .hr-tell) span { grid-column: 2; color: var(--text-dim); font-size: var(--fs-xs); }
+:is(#tell, .hr-tell) > div { --c: color-mix(in srgb, var(--danger) 82%, var(--text-strong)); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; box-sizing: border-box; max-width: 100%; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--c) 80%, var(--line)); border-radius: var(--r-sm); background: var(--raised); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent), 0 4px 12px rgb(0 0 0 / .4); overflow: hidden; }
+#tell.ok > div { --c: color-mix(in srgb, var(--ok) 82%, var(--text-strong)); }
+:is(#tell, .hr-tell) b { max-width: 100%; color: var(--text-strong); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#tell, .hr-tell) span { max-width: 100%; color: var(--text-dim); font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(#tell, .hr-tell) span:empty { display: none; }
 
 .gbody > #editor { position: absolute; top: 0; left: 0; z-index: 21; width: 372px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); margin: var(--s3); }
@@ -1224,7 +1221,8 @@ button[data-qk].on { background: color-mix(in srgb, var(--accent) 18%, transpare
 #app.nostatus > #status { display: none; }
 #app.nostatus > #shell { border-bottom: 1px solid var(--line); }
 #notices { position: fixed; z-index: 50; right: 16px; bottom: 56px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
-.notice, #save-state { position: relative; display: flex; align-items: center; gap: 6px; width: 280px; padding: 8px 12px 10px; overflow: hidden; border: 0; border-radius: var(--r-panel); font-size: var(--fs-xs); color: var(--text); pointer-events: auto; cursor: pointer; animation: notice-in var(--t-slide) ease-out; transition: opacity var(--t-med), transform var(--t-med); }
+.notice { position: relative; display: flex; align-items: center; gap: 6px; width: 280px; padding: 8px 12px 10px; overflow: hidden; border: 0; border-radius: var(--r-panel); font-size: var(--fs-xs); color: var(--text); pointer-events: auto; cursor: pointer; animation: notice-in var(--t-slide) ease-out; transition: opacity var(--t-med), transform var(--t-med); }
+#save-state { position: fixed; right: 0; bottom: 0; width: 0; height: 0; padding: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 .notice .nt { flex: 1; min-width: 0; }
 .notice .nbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--p) * 1%), transparent 0); }
 .notice.out { opacity: 0; transform: translateX(12px); }

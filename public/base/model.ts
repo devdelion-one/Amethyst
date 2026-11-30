@@ -1,12 +1,10 @@
 import { fnKeys, setFnKey } from './binds.ts';
 import { BOARD_EXT, sortOf } from './files.ts';
 import { DEFAULT, NAME, gem, gemKind } from './kinds.ts';
-import { notify } from './notify.ts';
 import { pref } from './prefs.ts';
-import { esc } from './text.ts';
 import { col, mix, theme } from './theme.ts';
 import type { FileMeta, Folder, Pin, Project, State, Workspace } from './types.ts';
-import { AM, amKey, fileUrl, store } from './util.ts';
+import { AM, amKey, fileUrl, setSave, store } from './util.ts';
 import { WIN } from './windows.ts';
 
 type PinLike = { kind: string; path?: string; session?: string; id?: string };
@@ -43,7 +41,7 @@ export async function api(method: string, url: string, body?: unknown, pid = S.p
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, detail: j.detail, fix: j.fix, ...(j.bug && { bug: `${method} ${url.split('?')[0]} at ${j.bug}` }) });
-  if (j.left) notify(`Moved, but the old copy could not be removed (another program has it open). It stays at <code>${esc(j.left)}</code>`, { ms: 15000 });
+  if (j.left) setSave(`Moved, but the old copy could not be removed (another program has it open). It stays at ${j.left}`, true);
   return j;
 }
 

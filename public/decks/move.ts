@@ -4,10 +4,9 @@ import { api, levelKey, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { place } from '../base/place.ts';
-import { AM, quietly, showErr, store, uid } from '../base/util.ts';
+import { AM, quietly, setSave, showErr, store, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, modeGem } from '../base/kinds.ts';
-import { notify } from '../base/notify.ts';
 import { crystalOf, titleOf } from '../base/agentlook.ts';
 import { ORCH_TIP } from '../app/chathead.ts';
 import type { Agent } from '../base/stream.ts';
@@ -41,7 +40,7 @@ export async function moveAway(a: Agent, n: number, to: any, how: MoveHow, quiet
   place(a.id, null);
   if (quiet) return true;
   if (how.go) window.amethyst?.openAmethyst?.(n);
-  else notify(`Moved to Amethyst ${n} · ${esc(how.label)}. ${how.open ? 'You stayed here; it keeps running there.' : `It's there when you open Amethyst ${n}.`}`, { ms: 5000 });
+  else setSave(`Moved to Amethyst ${n}, ${how.label}. ${how.open ? 'You stayed here; it keeps running there.' : `It's there when you open Amethyst ${n}.`}`);
   return true;
 }
 export function setsMenu(kind: string, btn: Element, here: string | null | undefined, pick: (to: any, how: MoveHow) => unknown, layouts: SetLayout[] | null | false | undefined = null, who: Agent | Agent[] | NewChat | null = null, orch = false, more: { html: string; pick: (b: HTMLElement) => unknown } | null = null, look: { verb: string; eds: string[] } | null = null, beside: HTMLElement | null = null) {

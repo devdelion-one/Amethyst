@@ -194,32 +194,35 @@ export const bigStore = {
   keys: async () => (await big('readonly', (s) => s.getAllKeys())) || [],
 };
 
-let msg = '', err = '', retrying: ReturnType<typeof setInterval> | 0 = 0, fade: ReturnType<typeof setTimeout> | 0 = 0;
+let msg = '', err = '', retrying: ReturnType<typeof setInterval> | 0 = 0, fade: ReturnType<typeof setTimeout> | 0 = 0, errFade: ReturnType<typeof setTimeout> | 0 = 0;
+let saveTell: ((text: string, isErr: boolean) => void) | null = null;
+export const onSaveTell = (fn: (text: string, isErr: boolean) => void) => (saveTell = fn);
 const unsavedNow = new Map<unknown, { label: string; why: string | null; retry: (() => unknown) | null; soon: boolean; trying?: boolean }>();
 const failed = () => [...unsavedNow.values()].filter((x) => x.why);
 
 function draw() {
   const el = $('#save-state'), bad = failed();
   if (!el) return;
-  el.textContent = bad.length ? `not saved: ${bad.length === 1 ? `${bad[0].label} (${bad[0].why})` : `${bad.length} things`}${bad.some((x) => x.retry) ? ' · retry' : ''}` : err || msg;
-  el.title = bad.length ? 'Not saved\n' + bad.map((x) => `${x.label}: ${x.why}.`).join('\n') + '\nClick to try again now.' : err ? 'Error\n' + err + '\nClick to clear it.' : '';
+  el.textContent = bad.length ? `not saved: ${bad.length === 1 ? `${bad[0].label} (${bad[0].why})` : `${bad.length} things`}` : err || msg;
+  el.title = '';
   el.toggleAttribute('data-tip-wide', !!bad.length);
   el.classList.toggle('err', !!(bad.length || err));
   el.onclick = bad.length ? () => retryAll(true) : err ? clearErr : msg ? clearMsg : null;
   el.hidden = !el.textContent;
-  el.onmouseenter = () => clearTimeout(fade);
-  el.onmouseleave = () => !failed().length && !err && msg && fadeMsg(3000);
   const soon = bad.some((x) => x.soon);
   if (soon && !retrying) retrying = setInterval(retryAll, 5000);
   if (!soon && retrying) retrying = (clearInterval(retrying) ?? 0) as 0;
 }
-const fadeMsg = (ms = 6000) => (clearTimeout(fade), (fade = setTimeout(clearMsg, ms)));
+const fadeMsg = (ms = 2500) => (clearTimeout(fade), (fade = setTimeout(clearMsg, ms)));
+const fadeErr = (ms = 2500) => (clearTimeout(errFade), (errFade = setTimeout(clearErr, ms)));
 function clearErr() {
+  clearTimeout(errFade);
   err = '';
   if (msg) fadeMsg();
   draw();
 }
 function clearMsg() {
+  clearTimeout(fade);
   msg = '';
   draw();
 }
@@ -236,9 +239,10 @@ function retryAll(clicked = false) {
 }
 
 export function setSave(text: string, isErr = false) {
-  if (isErr) err = text;
-  else (msg = text), fadeMsg();
+  if (isErr) (err = text), text ? fadeErr() : clearTimeout(errFade);
+  else (msg = text), text ? fadeMsg() : clearTimeout(fade);
   draw();
+  if (text) saveTell?.(text, isErr);
 }
 export const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const stackAt = (e: any): string => ((e?.stack || '') as string).split('\n').slice(1).map((l) => l.match(/\/([\w.-]+\.m?js)(?:\?[^:)]*)?:(\d+):\d+/)).filter(Boolean as unknown as (m: RegExpMatchArray | null) => m is RegExpMatchArray).slice(0, 3).map((m) => `${m[1]}:${m[2]}`).join(' < ');
@@ -248,7 +252,7 @@ export function logErr(e: any, how = '') {
   console.error(e);
 }
 const BUGS = [TypeError, ReferenceError, RangeError, SyntaxError, EvalError, URIError];
-export const showErr = (e: any) => (e?.bug ? logErr(e, `server (${e.bug})`) : e?.status == null && BUGS.some((B) => e instanceof B) ? logErr(e) : setSave('ERR ' + e.message, true));
+export const showErr = (e: any) => (e?.bug ? logErr(e, `server (${e.bug})`) : e?.status == null && BUGS.some((B) => e instanceof B) ? logErr(e) : setSave(String(e?.message ?? e), true));
 export const quietly = <T, F = undefined>(p: Promise<T>, fallback?: F): Promise<T | F> => p.catch((e: any) => (e?.status !== 0 && logErr(e, 'quiet'), fallback as F));
 
 const saveWaiters = new Set<() => void>();
@@ -278,6 +282,7 @@ export function unsaved(key: unknown, label: string, e: any = null, retry: (() =
   const refused = e?.status >= 400 && e.status < 500;
   unsavedNow.set(key, { label, why: e && e.message, retry, soon: !!(e && retry && !refused) });
   draw();
+  if (e?.message) saveTell?.(`not saved: ${label} (${e.message})`, true);
   checkSaved();
 }
 export function saved(key: unknown) {
@@ -339,8 +344,36 @@ export function onSelEnd(el: HTMLElement, fn: (e: MouseEvent) => void) {
   el.addEventListener('mousedown', () => document.addEventListener('mouseup', fn, { capture: true, once: true }), true);
 }
 
-export const pointerNow: { at: [number, number] | null } = { at: null };
-if (typeof document !== 'undefined') for (const ev of ['pointermove', 'pointerdown', 'dragover']) document.addEventListener(ev as 'pointermove', (e: MouseEvent) => (pointerNow.at = [e.clientX, e.clientY]), { capture: true, passive: true });
+export const pointerNow: { at: [number, number] | null; el: Element | null } = { at: null, el: null };
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointermove', 'pointerdown', 'dragover', 'click'])
+    document.addEventListener(
+      ev as 'pointermove',
+      (e: MouseEvent) => {
+        if (e.clientX || e.clientY) pointerNow.at = [e.clientX, e.clientY];
+        if ((ev === 'pointerdown' || ev === 'click') && e.target instanceof Element) pointerNow.el = e.target;
+      },
+      { capture: true, passive: true },
+    );
+  document.addEventListener(
+    'keydown',
+    () => {
+      pointerNow.el = null;
+      pointerNow.at = null;
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    'focusin',
+    (e: FocusEvent) => {
+      if (pointerNow.el && e.target instanceof Element && !pointerNow.el.contains(e.target)) {
+        pointerNow.el = null;
+        pointerNow.at = null;
+      }
+    },
+    { capture: true, passive: true },
+  );
+}
 
 let eatingClick = false, clickEaterOn = false, eatTimer: ReturnType<typeof setTimeout> | 0 = 0;
 export function eatClick() {

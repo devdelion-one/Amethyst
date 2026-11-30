@@ -1,7 +1,6 @@
 import { api } from '../base/model.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { notify } from '../base/notify.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { agentOf, tabAgent } from '../base/agents.ts';
 import type { Agent, KeyScreen } from '../base/agents.ts';
@@ -164,9 +163,9 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
     if (method === 'claude') {
       try {
         const r = await api('POST', '/api/agent/account', { id: account });
-        notify(r.opened ? 'Finish the Claude sign-in in the window that opened, then check again.' : `Sign in in a terminal, then check again: <code>${esc(r.cmd)}</code>`, { ms: 12000 });
+        setSave(r.opened ? 'Finish the Claude sign-in in the window that opened, then check again.' : `Sign in in a terminal, then check again: ${r.cmd}`);
       } catch (e) {
-        notify(`Couldn't open the Claude sign-in: ${esc((e as Error).message)}`, { ms: 12000 });
+        setSave(`Couldn't open the Claude sign-in: ${(e as Error).message}`, true);
       }
       return;
     }

@@ -4,10 +4,9 @@ import { bound, is, show } from '../base/binds.ts';
 import { menuEl, menuOpen as listOpen } from '../base/controls.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
-import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, setPref, chatOn } from '../base/prefs.ts';
-import { $, CHATS, store, shortAgent } from '../base/util.ts';
+import { $, CHATS, setSave, store, shortAgent } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { upFirst } from '../base/words.ts';
 
@@ -114,7 +113,7 @@ export function openTour() {
     name: 'tutorial open',
     write: () => {
       maybeStart(true);
-      if (!el) notify('Tips appear when you open a project.', { ms: 5000 });
+      if (!el) setSave('Tips appear when you open a project.', true);
     },
   });
 }
@@ -245,7 +244,7 @@ function close() {
 function turnOff() {
   setPref('tips:on', false);
   close();
-  notify('Launch tips turned off. You can turn them back on in Settings.', { ms: 5000 });
+  setSave('Launch tips turned off. You can turn them back on in Settings.');
 }
 
 document.addEventListener('click', (e) => {

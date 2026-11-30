@@ -172,6 +172,5 @@ export function ghNote(e: { n: number; title: string; text: string }) {
       return;
     } catch {}
   }
-  const box = notify(`<b>${esc(head)}</b>: ${esc(e.text)} <button class="sc-b" data-ghnote>open it</button>`, { ms: 10000 });
-  box.querySelector('[data-ghnote]')?.addEventListener('click', () => (openPr(e.n), box.close?.()));
+  notify(`<b>${esc(head)}</b>: ${esc(e.text)}`, { ms: 10000 });
 }

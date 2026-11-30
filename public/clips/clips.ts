@@ -5,8 +5,8 @@ import { copyPicture, viewImage } from '../base/images.ts';
 import { icon } from '../base/icon.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { api } from '../base/model.ts';
-import { notify, tell } from '../base/notify.ts';
-import { $ } from '../base/util.ts';
+import { tell } from '../base/notify.ts';
+import { $, setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { SOLO, WIN } from '../base/windows.ts';
 
@@ -43,7 +43,7 @@ function draw() {
   if (had && !box.contains(document.activeElement)) box.focus();
 }
 
-const fail = (what: string, e: any) => notify(`${what}: ${esc(e.message)}`);
+const fail = (what: string, e: any) => setSave(`${what}: ${e.message}`, true);
 
 async function load() {
   try {

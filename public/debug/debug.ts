@@ -2,10 +2,10 @@ import { bound, is, show } from '../base/binds.ts';
 import { ask } from '../base/dialog.ts';
 import { addBarPart, addCodePart } from '../base/codeparts.ts';
 import { api, atWs, S } from '../base/model.ts';
-import { notify, tell } from '../base/notify.ts';
+import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
-import { placeKey, showErr, store, baseName } from '../base/util.ts';
+import { placeKey, setSave, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { goLineOf } from '../app/tabs.ts';
@@ -62,6 +62,7 @@ async function start(mode: string) {
   showColumn();
   if (live()) return;
   if (D.engine && !D.engine.ready) return paint();
+  D.build = null;
   busy(mode === 'attach' ? 'attaching…' : mode === 'game' ? 'starting the game…' : 'starting Unreal Editor…');
   try {
     const r = await call('/api/ue/debug', { mode, by: 'you', build: !!pref('debug:build'), ensure: !!pref('debug:ensure'), cpp: !!pref('debug:cpp') });
@@ -69,23 +70,18 @@ async function start(mode: string) {
     else if (r.why === 'none' || r.why === 'os') tell(here(), { title: 'The debugger needs an Unreal project for now', line: 'no .uproject in this project', ms: 3000 });
     else if (r.why === 'not-built') notBuilt(r);
     else if (r.why === 'no-editor') tell(here(), { title: "Unreal Editor isn't running this project", line: 'debug the editor starts it', ms: 3000 });
-    else if (r.why && r.why !== 'debugging') D.err = r.detail || `can't start: ${r.why}`;
+    else if (r.why && r.why !== 'debugging') ((D.build = null), (D.err = r.detail || `can't start: ${r.why}`));
   } catch (e) {
+    D.build = null;
     D.err = (e as Error).message;
   }
   done();
 }
 
 function notBuilt(r: { target?: string; config?: string; detail?: string }) {
-  const n = notify(`<b>${esc(r.detail || 'not built yet')}</b>. Build it, then debug.`, { ms: 12000 });
-  const b = document.createElement('button');
-  b.className = 'primary';
-  b.textContent = `build ${r.target || ''} ${r.config || ''}`.trim();
-  b.addEventListener('click', () => {
-    call('/api/ue/run', { action: 'build', target: r.target, config: r.config }).catch(showErr);
-    n.remove();
-  });
-  n.querySelector('.nt')?.append(' ', b);
+  D.err = `${r.detail || 'not built yet'}. Build it, then debug.`;
+  D.build = { target: r.target, config: r.config };
+  tell(here(), { title: r.detail || 'Not built yet', line: 'Build it, then debug', ms: 750 });
 }
 
 let fronted = false;
@@ -145,7 +141,7 @@ async function remove() {
   if (!ok) return;
   try {
     D.engine = await call('/api/debug/uninstall');
-    notify('The debugger was removed.', { ms: 4000 });
+    setSave('The debugger was removed.');
   } catch (e) {
     showErr(e);
   }
@@ -186,6 +182,7 @@ async function install() {
     D.engine = await call('/api/debug/install', { accept: true, ...(from ? { from } : {}) });
   } catch (e) {
     if (D.engine) D.engine.installing = false;
+    D.build = null;
     D.err = (e as Error).message;
   }
   done();
@@ -246,12 +243,7 @@ onDebug((why) => {
     const f = D.frames[D.frame];
     const typing = document.hasFocus() && !!(document.activeElement as HTMLElement | null)?.closest?.('.chat, .ch-box, .cm-chat, [data-chat], .deck, #decks');
     if (typing) {
-      const n = notify(`<b>Stopped</b> ${esc(f?.file ? `at ${baseName(f.file)}:${f.line}` : D.session?.stop?.text || '')}`, { ms: 15000 });
-      const b = document.createElement('button');
-      b.className = 'outline';
-      b.textContent = 'go to it';
-      b.addEventListener('click', () => (openFrame(f), n.remove()));
-      n.querySelector('.nt')?.append(' ', b);
+      setSave(`Stopped ${f?.file ? `at ${baseName(f.file)}:${f.line}` : D.session?.stop?.text || ''}`);
       return;
     }
     if (f?.source) openFrame(f);

@@ -4,8 +4,7 @@ import { api, atWs, levelKey, S } from '../base/model.ts';
 import { isOff, setOff } from '../base/prefs.ts';
 import { agents, endAgent } from '../base/stream.ts';
 import { freeSet, owner, place } from '../base/place.ts';
-import { AM, amElse, amKey, showErr, store, uid } from '../base/util.ts';
-import { notify } from '../base/notify.ts';
+import { AM, amElse, amKey, setSave, showErr, store, uid } from '../base/util.ts';
 import { openAway, shareCells } from '../base/windows.ts';
 import { col } from '../base/theme.ts';
 import { titleOf } from '../base/agentlook.ts';
@@ -124,7 +123,7 @@ export function toOrch(ids: string[]) {
   for (const x of ids) place(x, { in: 'orch' });
   if (!ids.length || !isOff('modesHidden', 'orch')) return;
   setOff('modesHidden', 'orch', false);
-  notify(`Orchestration is back in the rail: your ${ids.length === 1 ? 'chat is' : 'chats are'} there.`, { ms: 6000 });
+  setSave(`Orchestration is back in the rail: your ${ids.length === 1 ? 'chat is' : 'chats are'} there.`);
 }
 function setFrom(kind: string, list: SetEntry[], id: string) {
   if (!many(kind)) return '';

@@ -1,8 +1,9 @@
 import { api } from './model.ts';
 import { lineDiff } from './linediff.ts';
 import { ask } from './dialog.ts';
-import { notify, tell } from './notify.ts';
-import { showErr, baseName } from './util.ts';
+import { tell } from './notify.ts';
+import { record, undoer } from './undo.ts';
+import { setSave, showErr, baseName } from './util.ts';
 import { esc } from './text.ts';
 import { on, send } from './windows.ts';
 import { plural } from './words.ts';
@@ -137,12 +138,20 @@ export function rowLabel(f: EditRow) {
   return `${f.fresh ? '<span class="ed-tag">new</span>' : ''}${f.gone ? '<span class="ed-tag">deleted</span>' : ''}${f.also?.length ? `<span class="ed-tag also" title="${esc(`Changed by another chat too\n${f.also.join(', ')} changed this file too. The marks start from the oldest copy, so they can show those changes as well.`)}">also ${esc(f.also[0])}</span>` : ''}${f.bin ? '<span class="ed-tag">binary</span>' : ''}`;
 }
 
+undoer('reject', {
+  undo: (d: { chat: string; undo: string; done: string[] }) => unreject(d.chat, d.undo, d.done),
+  redo: async (d: { chat: string; undo: string; done: string[] }) => {
+    const r = await rejectFiles(d.chat, d.done);
+    d.undo = r.undo;
+  },
+});
+
 export async function rejectAll(chat: string, files: EditRow[], over: HTMLElement) {
   const can = files.filter((f) => !f.none);
   if (!can.length) return;
   const made = can.filter((f) => f.fresh).map((f) => baseName(f.path));
   const n = plural(can.length, 'file');
-  const ok = await ask({ title: `Reject ${n}?`, text: `Each file goes back to how it was before this chat changed it${made.length ? `, and ${made.join(', ')}, which this chat created, ${made.length > 1 ? 'are' : 'is'} deleted` : ''}. The notice afterwards can undo it.`, confirm: true });
+  const ok = await ask({ title: `Reject ${n}?`, text: `Each file goes back to how it was before this chat changed it${made.length ? `, and ${made.join(', ')}, which this chat created, ${made.length > 1 ? 'are' : 'is'} deleted` : ''}. Ctrl z afterwards can undo it.`, confirm: true });
   if (!ok) return;
   await rejectSome(chat, can.map((f) => f.path), over);
 }
@@ -151,15 +160,9 @@ export async function rejectSome(chat: string, paths: string[], over: HTMLElemen
     const r = await rejectFiles(chat, paths);
     if (r.skipped.length) tell(over, { title: `${plural(r.skipped.length, 'file')} left as ${r.skipped.length > 1 ? 'they are' : 'it is'}`, line: 'a link or a submodule: Amethyst doesn’t write through those', ms: 3000 });
     if (!r.done.length) return;
-    const n = notify(`rejected ${r.done.length > 1 ? plural(r.done.length, 'file') : esc(baseName(r.done[0]))} <button class="nact" data-undo>undo</button>`, { ms: 10000 });
-    n.querySelector('[data-undo]')!.addEventListener('click', async () => {
-      n.close?.();
-      try {
-        await unreject(chat, r.undo, r.done);
-      } catch (e) {
-        showErr(e);
-      }
-    });
+    const what = r.done.length > 1 ? plural(r.done.length, 'file') : baseName(r.done[0]);
+    record('reject', `rejected ${what}`, { chat, undo: r.undo, done: r.done });
+    setSave(`rejected ${what} (ctrl z undoes)`);
   } catch (e: any) {
     if (e.status === 409) tell(over, { title: 'Nothing was rejected', line: e.message, ms: 4000 });
     else showErr(e);

@@ -1,11 +1,11 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, showErr, folderName, shortAgent } from '../base/util.ts';
+import { ago, CHATS, setSave, showErr, folderName, shortAgent } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
-import { notify, tell } from '../base/notify.ts';
+import { tell } from '../base/notify.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, ICONS, menuHead, menuOpen, popMenu } from '../base/controls.ts';
 import { untipIn } from '../base/tips.ts';
@@ -411,7 +411,7 @@ async function leave(start: boolean) {
       drafts = [];
       const used = new Set([...r.made.map((w) => w.id), ...r.added.filter((g) => g.workspace && g.paths.length).map((g) => g.workspace)]);
       const added = r.added.reduce((n, g) => n + g.paths.length, 0);
-      if (r.failed.length) notify(`Not brought in: ${r.failed.map((f) => `<code>${esc(f.path)}</code> (${esc(f.error)})`).join(', ')}`, { ms: 15000 });
+      if (r.failed.length) setSave(`Not brought in: ${r.failed.map((f) => `${f.path} (${f.error})`).join(', ')}`, true);
       if (added || r.made.length) reloadAll();
       const into = atLaunch() && used.size === 1 ? [...used][0] : '';
       if (into) switchWorkspace(into);
