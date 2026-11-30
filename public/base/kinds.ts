@@ -67,8 +67,9 @@ const rr = (x: number, y: number, w: number, h: number, r: number) => `M${x + r}
 const dot = (x: number, y: number, r: number) => `M${+(x - r).toFixed(2)} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const MODE_GEMS: Record<string, { d: string; a: string }> = {
   ai: { d: rr(1.5, 4.6, 10, 9.8, 2) + dot(4.6, 9.4, 1.25) + dot(8.4, 9.4, 1.25), a: 'M5.2 3.4V3.1a1.5 1.5 0 0 1 1.5-1.5H12.9a1.5 1.5 0 0 1 1.5 1.5V9.9a1.5 1.5 0 0 1-1.5 1.5H12.7V6.4a3 3 0 0 0-3-3Z' },
-  orch: { d: rr(1.5, 2, 13, 5, 1.2), a: rr(1.5, 9.5, 3.6, 4.5, 1) + rr(6.2, 9.5, 3.6, 4.5, 1) + rr(10.9, 9.5, 3.6, 4.5, 1) },
-  editor: { d: rr(2.2, 2, 1.9, 12, 0.95), a: rr(6.6, 3, 7.9, 2, 1) + rr(6.6, 7, 5, 2, 1) + rr(6.6, 11, 6.6, 2, 1) },
+  orch: { d: 'M0.8 1.2H15.2V8H0.8Z', a: 'M0.8 9.6H4.7V14.8H0.8ZM6.05 9.6H9.95V14.8H6.05ZM11.3 9.6H15.2V14.8H11.3Z' },
+  editor: { d: 'M0.8 1.2H15.2V4.6H0.8ZM0.8 6.3H11.2V9.7H0.8Z', a: 'M0.8 11.4H15.2V14.8H0.8Z' },
+  term: { d: 'M0.8 1.2H15.2V9.6H0.8ZM3 2.8V4.4L5.2 5.4L3 6.4V8L7.4 5.4ZM8.2 6.6V8H12.4V6.6Z', a: 'M0.8 11.2H7.2V14.8H0.8ZM8.8 11.2H15.2V14.8H8.8Z' },
 };
 export const modeGem = (kind: string): string => {
   const g = MODE_GEMS[kind];

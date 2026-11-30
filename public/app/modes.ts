@@ -49,7 +49,7 @@ type Peek = { b: HTMLElement; style: string; mk: boolean; base: string };
 export const MODES: Record<string, ModeDef> = {
   editor: {},
   orch: { label: 'orchestration', what: 'One chat at a time.', icon: () => modeGem('orch') },
-  term: { label: 'terminals', what: 'Every terminal at once.', icon: () => gem('term') },
+  term: { label: 'terminals', what: 'Every terminal at once.', icon: () => modeGem('term') },
 };
 const NOUN: Record<string, string> = { orch: 'chat', term: 'terminal' };
 function orchInfo(): Info {

@@ -119,8 +119,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 :is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup).on { color: var(--text-strong); }
 :is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup).on::before { content: ""; position: absolute; left: -2px; top: 6px; bottom: 6px; width: 2px; border-radius: var(--r-mark); background: var(--accent); }
 :is(#switch, #dash) .ic { width: 18px; height: 18px; stroke-width: 1.5; }
-:is(#switch, #dash) .sv :is(.md-n, .act-n) { position: absolute; top: auto; bottom: -1px; right: -2px; z-index: 1; min-width: 13px; height: 12px; padding: 0 2.5px; font-size: var(--fs-mark); line-height: 12px; box-shadow: 0 0 0 1.5px var(--chrome); }
-:is(#switch, #dash) .sv :is(.md-n, .act-n):not([data-st="asks"], [data-st="done"]) { border: 1px solid color-mix(in srgb, var(--text-strong) 35%, var(--line)); background: var(--raised); color: var(--text-strong); line-height: 10px; }
+:is(#switch, #dash) .sv :is(.md-n, .act-n) { position: absolute; top: auto; bottom: -1px; right: -2px; z-index: 1; min-width: 11px; height: 10px; padding: 0 2px; font-size: var(--fs-mark); line-height: 10px; box-shadow: 0 0 0 1.5px var(--chrome); }
+:is(#switch, #dash) .sv :is(.md-n, .act-n):not([data-st="asks"], [data-st="done"]) { border: 1px solid color-mix(in srgb, var(--text-strong) 35%, var(--line)); background: var(--raised); color: var(--text-strong); line-height: 8px; }
 :is(#switch, #dash) .sv .ly-wk { right: 0; bottom: 0; width: 11px; height: 11px; box-shadow: none; }
 :is(#switch, #dash) .sv .ly-wk .gem { width: 8px; height: 8px; }
 #app.noagent #switch #btn-newchat { visibility: hidden; }
@@ -1403,7 +1403,7 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .sets { display: flex; align-items: center; gap: 4px; border-radius: var(--r-lg); }
 .ly { justify-content: center; width: 28px; min-height: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--ly-c, var(--text-dim)) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--ly-c, var(--text-dim)) 10%, transparent); color: var(--ly-c, var(--text)); }
 .ly:hover { background: color-mix(in srgb, var(--ly-c, var(--text-dim)) 24%, transparent); border-color: var(--ly-c, var(--text)); color: var(--ly-c, var(--text-strong)); }
-.ly :is(.ic, .gem) { width: 16px; height: 16px; }
+.ly :is(.ic, .gem) { width: 18px; height: 18px; }
 .ly { position: relative; cursor: grab; touch-action: none; user-select: none; }
 :is(#switch, #dash) .sets.sorting { counter-reset: n; outline: 1px solid color-mix(in srgb, var(--text-dim) 65%, transparent); outline-offset: 2px; background: color-mix(in srgb, var(--text) 6%, transparent); transition: background var(--t-fast), outline-color var(--t-fast); }
 :is(#switch, #dash) .sets.sorting, :is(#switch, #dash) .sets.sorting > * { cursor: grabbing; }
@@ -1426,7 +1426,7 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 :root[data-light] :is(.ly, .sets > [data-mode], .set-ic, .sw-ic, .sw-mk)[style*="--ly-c"] .gem:not(.ly-wk .gem) { color: color-mix(in srgb, var(--ly-c) 60%, var(--text-strong)); }
 :root[data-light] :is(.ly, .sets > [data-mode], .set-ic, .sw-ic, .sw-mk)[style*="--ly-c"] .gem:not(.ly-wk .gem) .b { fill: var(--ly-c); }
 .last::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 12px; height: 2px; margin-left: -6px; border-radius: calc(var(--r-mark) / 2); background: var(--ly-c, var(--text-dim)); }
-.sets > button[data-mode] :is(.ic, .gem) { width: 16px; height: 16px; }
+.sets > button[data-mode] :is(.ic, .gem) { width: 18px; height: 18px; }
 .md-n { min-width: 17px; height: 17px; padding: 0 5px; border-radius: var(--r-pill); background: var(--st); color: var(--bg); font: 650 var(--fs-xs)/17px var(--font); text-align: center; }
 .sets > :is(button[data-mode], .pj-ghost) .md-n, .ly .md-n {position: absolute; top: -5px; right: -4px; min-width: 13px; height: 13px; padding: 0 3px; font-size: var(--fs-2xs); line-height: 13px; box-shadow: 0 0 0 2px var(--bar); }
 .ly-wk { --ly-c: var(--wk-c); position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--wk-c) 26%, var(--bg)); box-shadow: 0 0 0 1.5px var(--bar), inset 0 0 0 1px color-mix(in srgb, var(--wk-c) 60%, transparent); color: var(--wk-c); pointer-events: none; }

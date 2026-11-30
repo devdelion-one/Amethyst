@@ -608,7 +608,7 @@ export const ROW_IC: Record<string, () => string> = {
   'drafts:off:scratch': () => gem('scratch'), 'drafts:off:sketch': () => gem('sketch'), 'drafts:off:inbox': () => gem('inbox'),
   'qterm:off:term': () => gem('term'), 'qterm:off:pwsh': () => gem('term') + '<b class="qk-tag">ps</b>', 'qterm:off:agent': () => gem('ai'), 'qterm:off:newchat': () => gem('ai') + '<b class="qk-tag">+</b>',
   'barend:off:more': () => ICONS.newAny, 'barend:off:pins': () => ICONS.pin, 'barend:off:win': () => ICONS.window,
-  'modesHidden:editor': () => modeGem('editor'), 'modesHidden:orch': () => modeGem('orch'), 'modesHidden:term': () => gem('term'),
+  'modesHidden:editor': () => modeGem('editor'), 'modesHidden:orch': () => modeGem('orch'), 'modesHidden:term': () => modeGem('term'),
   'switch:wkOn': () => workGem(), edWork: () => modeGem('editor'),
   'deck:markShow': () => ICONS.mark1, 'deck:noteShow': () => ICONS.note,
   foldAll: () => ICONS.foldAll, winSize: () => ICONS.window, 'win:every': () => ICONS.pin,
