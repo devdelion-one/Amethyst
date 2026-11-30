@@ -266,7 +266,7 @@ addEventListener(
   (e) => {
     if (!el) return;
     if (e.key === 'Escape') {
-      if (popOpen()) return;
+      if (popOpen() || S.settingsOpen) return;
       e.preventDefault();
       e.stopPropagation();
       if (!listOpen()) return close();
