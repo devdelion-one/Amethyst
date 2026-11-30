@@ -5,9 +5,10 @@ import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
+import { WIN } from '../base/paths.ts';
 import { logErr } from '../base/util.ts';
-import type { Routes } from '../../public/base/types.ts';
-import { ENGINE, langOf, modelOf, onRemove } from './voice.ts';
+import type { Routes } from '../base/http.ts';
+import { binDir, langOf, LIVE_EXE, liveDir, liveModelDir, liveOf, modelFile, modelOf, SERVER_EXE, sources, state, threads } from './store.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 type Proc = { p: ChildProcess; port: number; ready: Promise<void>; dead: boolean };
@@ -17,7 +18,7 @@ type Session = { id: string; ws: WebSocket; open: Promise<void>; model: string; 
 const RATE = 16000;
 const IDLE = () => Number(process.env.MIND_VOICE_IDLE_MS) || 120e3;
 const LOST = 30e3;
-const OWN_SPLIT = (lang: string) => ENGINE.liveOf(lang) === 'pl';
+const OWN_SPLIT = (lang: string) => liveOf(lang) === 'pl';
 
 let sherpa: (Proc & { live: string }) | null = null;
 let whisper: (Proc & { model: string }) | null = null;
@@ -85,7 +86,6 @@ async function stopAll() {
   kill(whisper);
   sherpa = whisper = null;
 }
-onRemove(stopAll);
 process.on('exit', () => (kill(sherpa), kill(whisper)));
 
 function touch() {
@@ -105,21 +105,21 @@ const pick = (dir: string, re: RegExp) => {
 };
 
 async function startSherpa(lang: string) {
-  const live = ENGINE.liveOf(lang);
+  const live = liveOf(lang);
   if (sherpa && !sherpa.dead && sherpa.live === live) return sherpa;
   kill(sherpa);
-  const src = ENGINE.sources(), dir = ENGINE.liveModelDir(lang), bin = path.join(ENGINE.liveDir(), 'bin'), port = await freePort();
-  const args = [`--port=${port}`, `--num-threads=${Math.min(4, ENGINE.threads())}`, `--tokens=${path.join(dir, 'tokens.txt')}`, `--encoder=${pick(dir, /^encoder.*\.onnx$/)}`, `--decoder=${pick(dir, /^decoder.*\.onnx$/)}`, `--joiner=${pick(dir, /^joiner.*\.onnx$/)}`, OWN_SPLIT(lang) ? '--enable-endpoint=false' : '--rule2-min-trailing-silence=0.8'];
-  const lib = path.join(ENGINE.liveDir(), 'lib');
-  sherpa = Object.assign(launch(path.join(bin, ENGINE.LIVE_EXE), src.live.exe, args, bin, (log) => /Listening on/.test(log), port, ENGINE.WIN ? undefined : { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') }), { live });
+  const src = sources(), dir = liveModelDir(lang), bin = path.join(liveDir(), 'bin'), port = await freePort();
+  const args = [`--port=${port}`, `--num-threads=${Math.min(4, threads())}`, `--tokens=${path.join(dir, 'tokens.txt')}`, `--encoder=${pick(dir, /^encoder.*\.onnx$/)}`, `--decoder=${pick(dir, /^decoder.*\.onnx$/)}`, `--joiner=${pick(dir, /^joiner.*\.onnx$/)}`, OWN_SPLIT(lang) ? '--enable-endpoint=false' : '--rule2-min-trailing-silence=0.8'];
+  const lib = path.join(liveDir(), 'lib');
+  sherpa = Object.assign(launch(path.join(bin, LIVE_EXE), src.live.exe, args, bin, (log) => /Listening on/.test(log), port, WIN ? undefined : { LD_LIBRARY_PATH: [lib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') }), { live });
   return sherpa;
 }
 
 async function startWhisper(model: string) {
   if (whisper && !whisper.dead && whisper.model === model) return whisper;
   kill(whisper);
-  const src = ENGINE.sources(), port = await freePort();
-  const args = ['-m', ENGINE.modelFile(model), '--host', '127.0.0.1', '--port', String(port), '-t', String(ENGINE.threads()), '-l', 'auto', '-nt', '-bo', '1', '-nf'];
+  const src = sources(), port = await freePort();
+  const args = ['-m', modelFile(model), '--host', '127.0.0.1', '--port', String(port), '-t', String(threads()), '-l', 'auto', '-nt', '-bo', '1', '-nf'];
   const up = async (_: string, p: number) => {
     try {
       await fetch(`http://127.0.0.1:${p}/`, { signal: AbortSignal.timeout(500) });
@@ -128,7 +128,7 @@ async function startWhisper(model: string) {
       return false;
     }
   };
-  whisper = Object.assign(launch(path.join(ENGINE.binDir(), ENGINE.SERVER_EXE), src.live.server, args, ENGINE.binDir(), up, port), { model });
+  whisper = Object.assign(launch(path.join(binDir(), SERVER_EXE), src.live.server, args, binDir(), up, port), { model });
   return whisper;
 }
 
@@ -278,19 +278,19 @@ async function watch(id: unknown, seen: unknown) {
 const view = (s: Session) => ({ sentences: s.sentences.filter((x) => x.text.trim() || !x.tidy).map((x) => ({ text: x.text, tidy: x.tidy })) });
 
 function warm(model: string, lang: string) {
-  const st = ENGINE.state(model, lang);
+  const st = state(model, lang);
   if (!st.ready || !st.live.have) return { warm: false };
   touch();
-  if (![...sessions.values()].some((x) => ENGINE.liveOf(x.lang) !== ENGINE.liveOf(lang))) startSherpa(lang).catch(() => {});
+  if (![...sessions.values()].some((x) => liveOf(x.lang) !== liveOf(lang))) startSherpa(lang).catch(() => {});
   startWhisper(model).catch(() => {});
   return { warm: true };
 }
 
 async function start(model: string, lang: string) {
-  const st = ENGINE.state(model, lang);
+  const st = state(model, lang);
   if (!st.ready || !st.live.have) throw new HttpError(409, "Live speech to text isn't downloaded yet.");
   touch();
-  for (const x of sessions.values()) if (ENGINE.liveOf(x.lang) !== ENGINE.liveOf(lang)) (sessions.delete(x.id), x.finish());
+  for (const x of sessions.values()) if (liveOf(x.lang) !== liveOf(lang)) (sessions.delete(x.id), x.finish());
   const sh = await startSherpa(lang);
   startWhisper(model).catch(() => {});
   try {
@@ -371,4 +371,4 @@ const ROUTES: Routes = {
   'POST /api/voice/live/warm': async (body) => warm(modelOf(body?.model), langOf(body?.lang)),
 };
 
-export { ROUTES };
+export { ROUTES, stopAll };

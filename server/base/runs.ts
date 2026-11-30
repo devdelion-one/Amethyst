@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { HttpError } from './http.ts';
 import { channel } from './stream.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from './http.ts';
 
 type Out = (e: Record<string, unknown>) => void;
 type Body = Record<string, unknown> | null | undefined;

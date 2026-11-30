@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import * as live from '../base/live.ts';
 import { createRequire } from 'module';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { firstLine } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';

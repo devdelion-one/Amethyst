@@ -1,4 +1,4 @@
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { hands, dirOf, touched } from './status.ts';
 import { ROUTES as REPOS } from './repos.ts';
 import { ROUTES as COMMIT } from './commit.ts';

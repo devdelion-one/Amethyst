@@ -1,5 +1,6 @@
 import { ghState } from '../base/ghcli.ts';
-import { target, ghJson, login, hands } from './prs.ts';
+import { hands } from './hands.ts';
+import { target, ghJson, login } from './prs.ts';
 
 const EVERY = 2 * 60e3;
 type Seen = { roll: string; review: string; asked: boolean; state: string; title: string };

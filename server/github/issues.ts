@@ -1,11 +1,12 @@
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { nameFor } from '../base/branchnames.ts';
 import { keepOut } from '../base/agentfiles.ts';
 import { hasRef, NO_WINDOW, said } from '../base/gitrepo.ts';
-import { target, ready, ghRun, ghJson, gh, num, inRepo, login, repoInfo, names, listArg, hands } from './prs.ts';
+import { hands } from './hands.ts';
+import { target, ready, ghRun, ghJson, gh, num, inRepo, login, repoInfo, names, listArg } from './prs.ts';
 import type { Target } from './prs.ts';
 
 const LIST = 'number,title,labels,comments,author,updatedAt,state,assignees';
@@ -14,13 +15,6 @@ const kept = new Map<string, { at: number; list: any[] }>();
 const forget = () => kept.clear();
 
 const rowOf = (i: any) => ({ n: i.number, title: i.title, author: i.author?.login || '', state: String(i.state || '').toLowerCase(), labels: (i.labels || []).map((l: any) => ({ name: l.name, color: l.color || '' })), comments: Array.isArray(i.comments) ? i.comments.length : i.comments?.totalCount || 0, assignees: (i.assignees || []).map((a: any) => a.login), at: Date.parse(i.updatedAt) || 0 });
-
-const starts = {
-  addProject: async (_dir: string, _name: string, _from: Record<string, unknown>): Promise<{ id: string; name: string } | null> => null,
-  newChat: async (_pid: string, _body: Record<string, unknown>, _am: number): Promise<{ chat?: string }> => {
-    throw new HttpError(503, 'The chats are not ready yet.');
-  },
-};
 
 const issuePrompt = (i: { number: number; title: string; url?: string; body?: string; comments?: { author?: { login?: string }; body?: string }[] }) => {
   const talk = (i.comments || []).map((c) => `${c.author?.login || ''}: ${c.body || ''}`);
@@ -150,9 +144,9 @@ const ROUTES: Routes = {
     if (place === 'chat') {
       const w = await branchWorktree(cwd, b.name);
       const name = `#${k} ${i.title}`.slice(0, 60), prompt = issuePrompt({ ...i, number: i.number ?? k });
-      const p = await starts.addProject(w.path, name, { by: body.by, key: body.key, pid: pid || '', cwd: root || '' });
+      const p = await hands.addProject(w.path, name, { by: body.by, key: body.key, pid: pid || '', cwd: root || '' });
       if (!p) throw new HttpError(409, `${b.name} is in its own folder (${w.path}), but no workspace takes it as a project.`);
-      const c = await starts.newChat(p.id, { text: prompt, follow: true, by: body.by, key: body.key }, am);
+      const c = await hands.newChat(p.id, { text: prompt, follow: true, by: body.by, key: body.key }, am);
       return said(`${b.name}: ${how}. It opens in its own folder ${w.path}, as the project ${p.name}, with a chat${c.chat ? ` (${c.chat})` : ''}.`, { branch: b.name, path: w.path, linked: b.linked, title: i.title, project: p, chat: c.chat || '', prompt });
     }
     if (place === 'folder') {
@@ -169,4 +163,4 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, starts, issuePrompt };
+export { ROUTES, issuePrompt };

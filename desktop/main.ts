@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Noti
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
+import { createRequire } from 'module';
 import net from 'net';
 import path from 'path';
 import { execFile, execSync } from 'child_process';
@@ -19,6 +20,7 @@ import trays from './tray.ts';
 import type { BrowserWindowConstructorOptions, Rectangle, UtilityProcess, WebContents } from 'electron';
 
 const SRC = app.isPackaged ? path.join(process.resourcesPath, 'app-src') : path.join(import.meta.dirname, '..');
+const { QT_KINDS } = createRequire(import.meta.url)(path.join(SRC, 'public', 'base', 'qtkinds.ts')) as typeof import('../public/base/qtkinds.ts');
 
 if (app.isPackaged) app.setAppUserModelId('dev.enthr.amethyst');
 
@@ -182,7 +184,7 @@ const onScreen = (b: Rectangle) => screen.getAllDisplays().some(({ workArea: a }
 const wins = new Map<BrowserWindow, string>();
 
 browser({ app, BrowserWindow, session, adopt: (w, from) => owned.add(w, ownKey(SITE, projFrom(from))) });
-shellIcons({ app, nativeImage, icon: ICON });
+const icons = shellIcons({ app, nativeImage, icon: ICON });
 
 let lastMain: BrowserWindow | null = null;
 const spares = new Set<BrowserWindow>();
@@ -606,8 +608,7 @@ const front = () => (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].
 const someMain = (am = 1) => mainOf(am) || front();
 const notes = notices({ BrowserWindow, Notification, ipcMain, screen, base: BASE, icon: ICON, preload: PRELOAD, ours, state, wins, spares, isPop, placeOf, keyOf: (w) => owned.keyOf(w), mainOf, someMain, front, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
 
-const QUICK = ['term', 'pwsh', 'ue', 'debug'];
-const QT_PAGE: Record<string, string> = { ue: '/ue.html', debug: '/debug.html' }, QT_TITLE: Record<string, string> = { term: 'terminal', pwsh: 'PowerShell', ue: 'build', debug: 'debugger' };
+const QUICK = Object.keys(QT_KINDS);
 const qtKept = (k: string): Rectangle | null => {
   const b = state.qt?.[k];
   return b?.width && onScreen(b) ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
@@ -631,7 +632,7 @@ function warmQterm() {
     backgroundColor: ground(),
     show: false,
     icon: ICON,
-    title: 'terminal · Amethyst',
+    title: `${QT_KINDS.term.title} · Amethyst`,
     webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   qtermSpare = w;
@@ -670,14 +671,16 @@ function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | nul
     owned.add(w, ownKey(kind, proj));
     w.webContents.setBackgroundThrottling(true);
     w.setBounds(b);
-    w.setTitle(`${QT_TITLE[kind]} · Amethyst`);
+    w.setTitle(`${QT_KINDS[kind].title} · Amethyst`);
+    void icons.setShellIcon(w, kind);
     const [am, wid, pid] = proj.split('|');
     w.webContents.send('qterm-claim', { kind, wid, pid, am: Number(am) || 1 });
     owned.ready(w, still);
     if (!still) w.focus();
     setTimeout(warmQterm, 400);
   } else {
-    w = newOwned(kind, proj, QT_PAGE[kind] || `/qterm.html?kind=${kind}`, { ...b, minWidth: 320, minHeight: 160, title: `${QT_TITLE[kind]} · Amethyst` }, still);
+    w = newOwned(kind, proj, QT_KINDS[kind].page, { ...b, minWidth: 320, minHeight: 160, title: `${QT_KINDS[kind].title} · Amethyst` }, still);
+    void icons.setShellIcon(w, kind);
   }
   const keep = () => {
     state.qt = { ...state.qt, [kind]: w.getBounds() };

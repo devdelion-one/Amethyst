@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import type { Project, Routes } from '../../public/base/types.ts';
+import type { Project } from '../../public/base/types.ts';
+import type { Routes } from './http.ts';
 import { HttpError } from './http.ts';
 import { DOT, samePath, within } from './paths.ts';
 import { isDir, replace, unBom } from './util.ts';
@@ -62,7 +63,6 @@ async function saveBrowser(browser: unknown) {
   if (b && !(await browserFound(b))) throw new HttpError(400, `Windows can't find a program named ${b}. Type its full path, such as C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe.`);
   if (b) H.meta.browser = b;
   else delete H.meta.browser;
-  setBrowser(() => b || 'msedge');
   await H.saveMeta();
   return { browser: b };
 }

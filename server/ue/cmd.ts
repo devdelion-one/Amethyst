@@ -15,7 +15,7 @@ import * as assets from './assets.ts';
 import * as gate from '../base/runs.ts';
 import { isUser } from '../base/user.ts';
 import { keepOutDir } from '../base/agentfiles.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { askOk, chosenDir, editorTarget, engines, find, findToRun, refuse } from './engines.ts';
 import type { Found } from './engines.ts';
 import { cancel, counts, keyOf, live, pub, runs, start, waitEnd } from './runs.ts';

@@ -47,12 +47,13 @@ import { inFlight, startHitch } from './server/base/hitch.ts';
 import { serveStatic } from './server/base/page.ts';
 import { appDir, initDataDir, localDir, serverFile, sweepUnused } from './server/base/datadir.ts';
 import { HttpError, Raw, readBody, send } from './server/base/http.ts';
+import type { RouteHandler, Routes } from './server/base/http.ts';
 import { archiveAt, archiveDir, initArchive, moveAcross } from './server/base/archive.ts';
 import { initWatch, gitShow, shownRoots } from './server/base/watch.ts';
 import { HOME, homeRoot, homeListed, pidOf, projectAt, projectDir, projectRoot, rootAt, scopeIn, whereIn, widOf, wsById, wsList, wsRoot } from './server/base/workspaces.ts';
 import { toolsNow, worktreesDir } from './server/base/settings.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
-import type { Project, RouteHandler, Routes } from './public/base/types.ts';
+import type { Project } from './public/base/types.ts';
 import { isDir, isEnoent, logErr, readJson, replace } from './server/base/util.ts';
 import { DOT, samePath, WIN } from './server/base/paths.ts';
 import { killPids } from './server/base/proc.ts';
@@ -127,7 +128,7 @@ git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, b
   await moveAcross(abs, to);
   return to;
 }, unbin: (from, to) => moveAcross(from, to), addProject, show: gitShow, chatRoot });
-github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot, addProject, newChat: (pid, body, am) => drive.ROUTES['POST /api/chats/new'](body, new URLSearchParams(), projectDir(pid), pid, rootAt(projectDir(pid)), am) as Promise<{ chat?: string }> });
+github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot, addProject, newChat: (pid, body, am) => drive.createChat(body, projectDir(pid), pid, rootAt(projectDir(pid)), am) });
 setup.init({ archiveAt, moveAcross });
 clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
@@ -194,15 +195,25 @@ welcome.init({
   },
 });
 
-const APP_TABLES = [APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES];
-const PICKS_WS = [project.ROUTES];
-const WS_ROUTES: Routes = { ...workspaces.WS_ROUTES, ...ext.WS_ROUTES, ...project.WS_ROUTES };
-const PART_TABLES = [chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, git.ROUTES, github.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES, forget.ROUTES];
+type RouteScope = 'app' | 'wsId' | 'ws' | 'project' | 'projectOnly';
+type RouteTable = { routes: Routes; scope: RouteScope };
+
+const ROUTE_TABLES: RouteTable[] = [
+  ...[APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES].map((routes): RouteTable => ({ routes, scope: 'app' })),
+  { routes: project.ROUTES, scope: 'wsId' },
+  ...[workspaces.WS_ROUTES, ext.WS_ROUTES, project.WS_ROUTES].map((routes): RouteTable => ({ routes, scope: 'ws' })),
+  ...[chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES, forget.ROUTES].map((routes): RouteTable => ({ routes, scope: 'project' })),
+  ...[git.ROUTES, github.ROUTES].map((routes): RouteTable => ({ routes, scope: 'projectOnly' })),
+];
+const routeMap = new Map<string, { handler: RouteHandler; scope: RouteScope }>();
+for (const { routes, scope } of ROUTE_TABLES) {
+  for (const [k, handler] of Object.entries(routes)) routeMap.set(k, { handler, scope });
+}
 const MOVES = new Set([...git.MOVES, ...github.MOVES]);
-const routeIn = (tables: Routes[], key: string): RouteHandler | undefined => tables.find((t) => t[key])?.[key];
+const ALL_ROUTES = new Set([...routeMap.keys(), ...Object.keys(homeRoot().ROUTES), 'GET /api/stream', 'POST /api/stream']);
+remote.validateAllow(ALL_ROUTES);
 if (args.includes('--routes')) {
-  const routes = [...new Set([...[...APP_TABLES, ...PICKS_WS, WS_ROUTES, ...PART_TABLES, homeRoot().ROUTES as Routes].flatMap((t) => Object.keys(t)), 'GET /api/stream', 'POST /api/stream'])];
-  console.log(JSON.stringify({ routes, open: [...OPEN] }));
+  console.log(JSON.stringify({ routes: [...ALL_ROUTES], open: [...OPEN] }));
   process.exit(0);
 }
 
@@ -218,20 +229,25 @@ const serve = async (req: IncomingMessage, res: ServerResponse, via?: remote.Via
     const user = via ? true : gate.allow(req.headers, OPEN.has(key));
     if (key !== 'GET /api/stream' && key !== 'POST /api/chats/wait') inFlight(key, res);
     if (req.method === 'GET' && url.pathname === '/api/stream') return stream.stream(url.searchParams.get('c'), req, res);
-    let handler = routeIn(APP_TABLES, key), extra: any = null, root = homeRoot(), pid = '';
-    if (key === 'POST /api/stream') handler = (b) => stream.follow(b, { root: () => whereIn(req, url).R.ROOT, scope: () => scopeIn(req, url) });
-    if (!handler && (handler = routeIn(PICKS_WS, key))) {
-      extra = widOf(req, url);
-      pid = pidOf(req, url);
-    }
-    if (!handler) {
-      const W = wsById(widOf(req, url));
-      pid = pidOf(req, url);
-      const R = WS_ROUTES[key] ? W.root : projectRoot(W, pid);
-      root = R;
-      const agentRoute = routeIn(PART_TABLES, key);
-      handler = WS_ROUTES[key] || agentRoute || R.ROUTES[key];
-      extra = WS_ROUTES[key] ? W : (agentRoute as RouteHandler | undefined) && (R !== W.root || !((git.ROUTES[key] || github.ROUTES[key]) as RouteHandler | undefined)) ? R.ROOT : null;
+    let handler: RouteHandler | undefined, extra: any = null, root = homeRoot(), pid = '';
+    if (key === 'POST /api/stream') {
+      handler = (b) => stream.follow(b, { root: () => whereIn(req, url).R.ROOT, scope: () => scopeIn(req, url) });
+    } else {
+      const hit = routeMap.get(key);
+      if (hit?.scope === 'app') {
+        handler = hit.handler;
+      } else if (hit?.scope === 'wsId') {
+        handler = hit.handler;
+        extra = widOf(req, url);
+        pid = pidOf(req, url);
+      } else {
+        const W = wsById(widOf(req, url));
+        pid = pidOf(req, url);
+        const R = hit?.scope === 'ws' ? W.root : projectRoot(W, pid);
+        root = R;
+        handler = hit ? hit.handler : (R.ROUTES as Routes)[key];
+        extra = !hit ? null : hit.scope === 'ws' ? W : hit.scope === 'projectOnly' && R === W.root ? null : R.ROOT;
+      }
     }
     if (!handler) throw new HttpError(404, 'no such endpoint');
     let body: unknown = {};

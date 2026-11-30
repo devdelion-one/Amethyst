@@ -1,7 +1,7 @@
 import fs from 'fs';
 const fsp = fs.promises;
 import path from 'path';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { readJsonAsync, replace, stamp } from '../base/util.ts';
 import { HttpError } from '../base/http.ts';
 import { raw } from '../base/http.ts';

@@ -4,6 +4,7 @@ import { every } from '../base/life.ts';
 import { S } from '../base/model.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
+import { QT_KINDS } from '../base/qtkinds.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { setTheme } from '../base/theme.ts';
 import { amTag, setSave, showErr, store } from '../base/util.ts';
@@ -180,7 +181,7 @@ if (POP) {
   document.body.classList.add('qt-pop');
   setTheme(store.text('theme3')!);
   W!.el.hidden = false;
-  document.title = amTag + 'build · Amethyst';
+  document.title = amTag + `${QT_KINDS.ue.title} · Amethyst`;
   attach(here());
   paint();
   store.watch(/^/, (raw, k) => {

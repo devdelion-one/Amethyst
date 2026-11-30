@@ -8,7 +8,7 @@ import { claudeDirs, codexDir } from '../base/agentdirs.ts';
 import { folders as agyFolders } from '../base/agystore.ts';
 import { folders as copilotFolders } from '../base/copilotstore.ts';
 import { folders as grokFolders } from '../base/grokstore.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { isDir } from '../base/util.ts';
 import { pathKey as key, within } from '../base/paths.ts';
 import { checkWorkspace, makeWorkspace } from '../base/workspaces.ts';

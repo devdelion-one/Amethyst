@@ -91,7 +91,10 @@ function parse(a: Act, words: string[]) {
   });
   if (pos.length > slots.length && !slots.some((x) => x.rest || x.type === 'list')) throw new Failed(`too many words\n${usageOf(a)}`, 2);
   for (const x of a.args) if (x.required && args[x.name] == null) throw new Failed(`${a.name} needs ${x.pos ? x.name : '--' + x.name}\n${usageOf(a)}`, 2);
-  if (Array.isArray(args.attach)) args.attach = (args.attach as string[]).map((p) => path.resolve(p));
+  for (const x of a.args) {
+    if (!x.resolvePath || args[x.name] == null) continue;
+    args[x.name] = Array.isArray(args[x.name]) ? (args[x.name] as string[]).map((p) => path.resolve(p)) : path.resolve(String(args[x.name]));
+  }
   return { args, opts };
 }
 

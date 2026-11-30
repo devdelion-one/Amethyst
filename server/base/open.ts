@@ -4,7 +4,7 @@ import path from 'path';
 import url from 'url';
 import { execFile } from 'child_process';
 import { sortOf, SAFE_OPEN } from '../../public/base/files.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from './http.ts';
 import { HttpError } from './http.ts';
 import { within } from './paths.ts';
 

@@ -1,8 +1,9 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
+import { answerJob, cancelJob, deleteChat } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { logErr } from '../../base/util.ts';
-import { codeOf, route } from '../drive/caller.ts';
+import { codeOf } from '../drive/caller.ts';
 import { answerOf } from '../drive/answer.ts';
 import { sendTo, startChat, waitFor } from '../drive/track.ts';
 import { mirror, stepId, view } from './mirror.ts';
@@ -164,7 +165,7 @@ function forward(w: Worker, ev: any) {
     const form = ev.form ? { ...ev.form, message: `${name}: ${ev.form.message || ''}` } : undefined;
     const { type: _t, ask: _a, at: _at, ...rest } = ev;
     agents.addAsk(parent, ask, { ...rest, toolCall, ...(form ? { form } : {}) }, (optionId, content) => {
-      route('POST /api/agent/answer')({ id: w.id, ask: ev.ask, optionId, content }, new URLSearchParams()).catch((e) => logErr(`workers.answer(${w.id})`, e));
+      answerJob(w.id, ev.ask, optionId, content).catch((e) => logErr(`workers.answer(${w.id})`, e));
     });
     return;
   }
@@ -188,10 +189,10 @@ function seen(c: Chat, ev: any) {
   const w = workers.get(c.id);
   if (w) return forward(w, ev);
   if (ev.type === 'cancel') {
-    for (const x of workers.values()) if (x.parent === c.id && x.v.running) route('POST /api/agent/cancel')({ id: x.id }, new URLSearchParams()).catch((e) => { if (!isGone(e)) logErr(`workers.cancel(${x.id})`, e); });
+    for (const x of workers.values()) if (x.parent === c.id && x.v.running) cancelJob(x.id).catch((e) => { if (!isGone(e)) logErr(`workers.cancel(${x.id})`, e); });
   } else if (ev.type === 'end') {
     calls.delete(c.id);
-    for (const x of [...workers.values()]) if (x.parent === c.id) route('DELETE /api/agent')({}, new URLSearchParams({ id: x.id })).catch((e) => { if (!isGone(e)) logErr(`workers.end(${x.id})`, e); });
+    for (const x of [...workers.values()]) if (x.parent === c.id) deleteChat(x.id).catch((e) => { if (!isGone(e)) logErr(`workers.end(${x.id})`, e); });
   }
 }
 
@@ -235,7 +236,7 @@ export async function run(who: NonNullable<Caller>, o: Run) {
   agents.emitSub(parent, call ? { sessionUpdate: 'tool_call_update', toolCallId: call.id, _meta: { sub } } : { sessionUpdate: 'tool_call', toolCallId: w.v.call, kind: 'other', title: name, status: 'in_progress', _meta: { sub } });
   const s = await sendTo({ who, a: live.get(r.id) as Live, text: prompt, base: who.root, worktree: o.worktree === true, by: who.id, tool: 'agent' }).catch((e) => {
     for (const u of mirror(w.v, { type: 'status', state: 'error', text: e.message })) agents.emitSub(parent, u);
-    route('DELETE /api/agent')({}, new URLSearchParams({ id: r.id })).catch((e) => { if (!isGone(e)) logErr(`workers.cleanup(${r.id})`, e); });
+    deleteChat(r.id).catch((e) => { if (!isGone(e)) logErr(`workers.cleanup(${r.id})`, e); });
     throw e;
   });
   const notes = r.notes.length ? ` (${r.notes.join(' ')})` : '';
@@ -262,7 +263,7 @@ export async function send(who: NonNullable<Caller>, w: Worker, text: string, ba
 }
 
 export async function stop(w: Worker) {
-  await route('POST /api/agent/cancel')({ id: w.id }, new URLSearchParams());
+  await cancelJob(w.id);
   return { agent: codeOf(w.id), text: `stopped ${codeOf(w.id)}.` };
 }
 

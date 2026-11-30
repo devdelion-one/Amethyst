@@ -1,4 +1,5 @@
-import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, Routes, SubSummary } from '../../public/base/types.ts';
+import type { AgentInfo, AskCard, ChatDraft, ChatPlace, ChatReview, SubSummary } from '../../public/base/types.ts';
+import type { Routes } from './http.ts';
 import { CALM } from './util.ts';
 import { samePath } from './paths.ts';
 import { channel } from './stream.ts';
@@ -102,17 +103,21 @@ channel('agents', (_, out, here) => watch(here.scope(), out));
 
 let onSeen: (id?: string) => void = () => {};
 
+function markSeen(ids: unknown[], scope?: { root?: string; pid?: string; all?: boolean }) {
+  const these = scope?.all
+    ? [...list.values()].filter((a) => !a.under && (a.pid ? a.pid === scope.pid : !!scope.root && samePath(a.cwd || '', scope.root)))
+    : ids.map((x) => list.get(String(x || '')));
+  let cleared = 0;
+  for (const a of these) if (a?.status === 'done') (set(a.id, { status: 'idle' }), onSeen(a.id), cleared++);
+  return { ok: true, cleared };
+}
+
 const ROUTES: Routes = {
-  'POST /api/agents/seen': async ({ id, ids, all }, _q, root: string, pid?: string) => {
-    const these = all ? [...list.values()].filter((a) => !a.under && (a.pid ? a.pid === pid : !!root && samePath(a.cwd || '', root))) : (Array.isArray(ids) ? ids : [id]).map((x: unknown) => list.get(String(x || '')));
-    let cleared = 0;
-    for (const a of these) if (a?.status === 'done') (set(a.id, { status: 'idle' }), onSeen(a.id), cleared++);
-    return { ok: true, cleared };
-  },
+  'POST /api/agents/seen': async ({ id, ids, all }, _q, root: string, pid?: string) => markSeen(Array.isArray(ids) ? ids : [id], { root, pid, all: !!all }),
 };
 
 const setSeen = (fn: (id?: string) => void) => {
   onSeen = fn;
 };
 export type { Live, Scope };
-export { set, drop, get, all, ROUTES, lastLine, setSeen };
+export { set, drop, get, all, ROUTES, lastLine, setSeen, markSeen };

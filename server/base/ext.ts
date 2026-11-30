@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from './http.ts';
 import { HttpError, raw } from './http.ts';
 import { DOT, samePath, within } from './paths.ts';
 import { exists } from './util.ts';

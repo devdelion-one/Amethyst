@@ -18,7 +18,8 @@ import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
 import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, closeChat, contextOf, emit, hydrate, installed, mcpFor, nap, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, wake, whyOf } from './agents.ts';
-import type { ChatEvent, ChatPlace, Routes } from '../../public/base/types.ts';
+import type { ChatEvent, ChatPlace } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
 
 const chatOf = (id: unknown) => {
@@ -86,11 +87,11 @@ async function promptJob({ id, prompt: text, images, ctx, worktree, points: keep
   }
   return { ok: true, images: msg.images.map((i) => i.path), qid: msg.qid, queued: c.queue.includes(msg) };
 }
-function cancelJob(id: unknown) {
+async function cancelJob(id: unknown) {
   cancel(chatOf(id));
   return { ok: true };
 }
-function unqueueJob(id: unknown, qid: unknown) {
+async function unqueueJob(id: unknown, qid: unknown) {
   if (qid == null) throw new HttpError(400, 'qid: the queued message to take back');
   unqueue(chatOf(id), String(qid));
   return { ok: true };
@@ -100,7 +101,7 @@ async function nowJob(id: unknown, qid: unknown) {
   await sendNow(wake(chatOf(id)), String(qid));
   return { ok: true };
 }
-function answerJob(id: unknown, ask: unknown, optionId: string | null, content: unknown) {
+async function answerJob(id: unknown, ask: unknown, optionId: string | null, content?: unknown) {
   answer(chatOf(id), ask, optionId, content);
   return { ok: true };
 }
@@ -148,6 +149,30 @@ function sendJob(b: any) {
   if (b.config) return configJob(b.id, b.config);
   return promptJob(b);
 }
+
+async function setOwner({ id, to, place, go, done }: { id: unknown; to?: unknown; place?: any; go?: unknown; done?: unknown }, am = 1) {
+  const c = chats.get(String(id || ''));
+  if (!c || !live.get(c.id)) throw new HttpError(404, 'no such chat');
+  if (done != null) {
+    if (live.get(c.id).place?.at === Number(done)) live.set(c.id, { place: null });
+    return { ok: true, am: auth.amOf(c) };
+  }
+  const n = to == null ? am : Number(to);
+  if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'to: the number of an Amethyst');
+  const where = place ? placeIn(place, go !== false, am) : null;
+  auth.pinAm(n);
+  if (auth.amOf(c) !== n) auth.giveTo(c, n);
+  live.set(c.id, { place: where });
+  return { ok: true, am: n };
+}
+async function deleteChat(id: unknown) {
+  const key = String(id || '');
+  saidCache.delete(key);
+  closeChat(key);
+  return { ok: true };
+}
+const reviewList = (id: unknown) => pointed(() => review.list(chatOf(id)));
+const reviewTurns = (id: unknown) => pointed(() => review.turns(chatOf(id)));
 
 const forUsage = {
   pin: (am: number) => auth.pinAm(am),
@@ -270,21 +295,7 @@ const ROUTES: Routes = {
     await auth.readClaudeCode();
     return { ...auth.authInfo(am), busy, terms: moved ? auth.termsOff(now, am) : 0 };
   },
-  'PUT /api/agent/owner': async ({ id, to, place, go, done }, _q, _r, _p, _R, am = 1) => {
-    const c = chats.get(String(id || ''));
-    if (!c || !live.get(c.id)) throw new HttpError(404, 'no such chat');
-    if (done != null) {
-      if (live.get(c.id).place?.at === Number(done)) live.set(c.id, { place: null });
-      return { ok: true, am: auth.amOf(c) };
-    }
-    const n = to == null ? am : Number(to);
-    if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'to: the number of an Amethyst');
-    const where = place ? placeIn(place, go !== false, am) : null;
-    auth.pinAm(n);
-    if (auth.amOf(c) !== n) auth.giveTo(c, n);
-    live.set(c.id, { place: where });
-    return { ok: true, am: n };
-  },
+  'PUT /api/agent/owner': (b, _q, _r, _p, _R, am = 1) => setOwner(b, am),
   'POST /api/agent/login': async ({ method, agent = 'claude' }) => {
     const a = typeof agent === 'string' ? agentOf(agent) : undefined;
     if (a?.login) {
@@ -433,9 +444,9 @@ const ROUTES: Routes = {
       throw new HttpError(e.status || 500, e.message);
     }
   },
-  'GET /api/agent/edits': (_b, q) => pointed(() => review.list(chatOf(q!.get('id')))),
+  'GET /api/agent/edits': (_b, q) => reviewList(q!.get('id')),
   'GET /api/agent/edits/file': (_b, q) => pointed(() => review.file(chatOf(q!.get('id')), String(q!.get('path') || ''))),
-  'GET /api/agent/edits/turns': (_b, q) => pointed(() => review.turns(chatOf(q!.get('id')))),
+  'GET /api/agent/edits/turns': (_b, q) => reviewTurns(q!.get('id')),
   'GET /api/agent/edits/turn': (_b, q) => pointed(() => review.turnFile(chatOf(q!.get('id')), Number(q!.get('n')), String(q!.get('path') || ''))),
   'POST /api/agent/edits/keep': ({ id, paths, path: one, base }) => {
     const c = chatOf(id);
@@ -522,12 +533,7 @@ const ROUTES: Routes = {
     const opened = hits.filter((h) => h.chat), earlier = hits.filter((h) => !h.chat).sort((x, y) => y.at - x.at);
     return { hits: [...opened.sort((x, y) => y.at - x.at), ...earlier].slice(0, 30).map(({ at, ...h }) => h) };
   },
-  'DELETE /api/agent': async (_b, q) => {
-    const id = String(q!.get('id') || '');
-    saidCache.delete(id);
-    closeChat(id);
-    return { ok: true };
-  },
+  'DELETE /api/agent': (_b, q) => deleteChat(q!.get('id')),
 };
 
-export { ROUTES, forUsage };
+export { ROUTES, forUsage, promptJob, cancelJob, unqueueJob, nowJob, answerJob, modeJob, configJob, setOwner, deleteChat, reviewList, reviewTurns };

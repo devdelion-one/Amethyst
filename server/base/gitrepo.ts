@@ -1,4 +1,4 @@
-import type { RouteHandler, Routes } from '../../public/base/types.ts';
+import type { RouteHandler, Routes } from './http.ts';
 import { git } from './gitcli.ts';
 import { repoDir } from './gitdiff.ts';
 import { hooksOk } from './githooks.ts';

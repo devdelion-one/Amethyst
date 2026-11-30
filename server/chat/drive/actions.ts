@@ -22,7 +22,7 @@ export const ACTIONS: Act[] = [
       { name: 'set', type: 'string', about: 'Where to show it: orch (Orchestration, the default), or an editor layout (ed:<id>, or ed:new for a new one)' },
       { name: 'report', type: 'boolean', about: 'Notify me: the user gets a notification each time it is ready (amethyst chat report turns it off)' },
       { name: 'text', type: 'string', pos: true, rest: true, about: 'Its first message, sent at once' },
-      { name: 'attach', type: 'list', about: 'Files to send with the first message (files in this project): pictures go as pictures, other files as @path' },
+      { name: 'attach', type: 'list', resolvePath: true, about: 'Files to send with the first message (files in this project): pictures go as pictures, other files as @path' },
       { name: 'draft', type: 'boolean', about: 'Put the text in its message box unsent, for the user to send' },
       { name: 'follow', type: 'boolean', about: 'Take the user to it (not from a chat: a chat never moves the user)' },
       { name: 'amethyst', type: 'number', about: 'The Amethyst (window) it opens in, 1 by default; it shows there when that Amethyst opens' },
@@ -37,7 +37,7 @@ export const ACTIONS: Act[] = [
     args: [
       CHAT,
       { name: 'text', type: 'string', pos: true, rest: true, required: true, about: 'The message' },
-      { name: 'attach', type: 'list', about: 'Files to attach (files in this project): pictures go as pictures, other files as @path' },
+      { name: 'attach', type: 'list', resolvePath: true, about: 'Files to attach (files in this project): pictures go as pictures, other files as @path' },
       { name: 'now', type: 'boolean', about: 'If the chat is busy, put the message into its current turn instead of the queue (agents that can take it)' },
       { name: 'worktree', type: 'boolean', about: 'On a fresh chat: work in its own git worktree' },
       { name: 'tell', type: 'boolean', about: 'false: no message to you when it finishes (default true)' },
@@ -78,6 +78,7 @@ export const ACTIONS: Act[] = [
       { name: 'timeout', type: 'number', about: 'Seconds to wait at most; without it, it waits until it is done' },
     ],
     route: 'POST /api/chats/wait',
+    mcpTimeout: 300,
     example: 'amethyst chat wait Q20 V10',
   },
   {

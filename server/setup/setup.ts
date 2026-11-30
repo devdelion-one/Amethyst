@@ -3,7 +3,7 @@ const fsp = fs.promises;
 import os from 'os';
 import path from 'path';
 import { accountInUse, homeOf, items, shareOf, tagOf } from '../base/accounts.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { readJsonAsync, stamp } from '../base/util.ts';
 import { HttpError } from '../base/http.ts';
 

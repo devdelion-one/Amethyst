@@ -12,7 +12,7 @@ import { editorOpen } from './editor.ts';
 import * as asks from './ask.ts';
 import * as assets from './assets.ts';
 import { dataBase } from '../base/datadir.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import * as engineList from './engines.ts';
 import { allowOk, changeOk, chosenDir, engines, find, isEngine, readAdded, refuse, writeAdded } from './engines.ts';
 import * as buildRuns from './runs.ts';

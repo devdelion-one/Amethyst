@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, why, reason, placeOf, doingIn, stopIn } from '../base/gitcli.ts';
 import type { Ran } from '../base/gitcli.ts';

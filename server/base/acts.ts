@@ -7,6 +7,7 @@ export interface Arg {
   required?: boolean;
   pos?: boolean;
   rest?: boolean;
+  resolvePath?: boolean;
 }
 
 export interface Act {
@@ -18,6 +19,7 @@ export interface Act {
   example?: string;
   cli?: boolean;
   need?: string;
+  mcpTimeout?: number;
 }
 
 const NAME = /^[a-z][a-z-]* [a-z][a-z-]*$/, TOOL = /^[a-z][a-z_]{1,63}$/, ROUTE = /^(GET|POST|PUT|DELETE) \/api\/\S+$/;

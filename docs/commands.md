@@ -31,7 +31,7 @@ Exit codes: `0` done, `1` failed (error from Amethyst or app not running), `2` i
 
 **Surface:** CLI and MCP tool `agent_run`
 
-Start a subagent of any kind (claude, codex, antigravity, cursor, copilot or grok) on a task and get its answer. It runs as its own agent in this project's folder; the user sees it as a subagent of this chat, with its steps. Returns its answer under a first line naming it by its code (like "Codex - H57:"), the code amethyst agent send takes; with background, its code at once. A mode that may work without asking is the user's to pick: a chat can't start one in it unless the user allowed chats to answer permission asks. To a chat in a mode that may work without asking, your prompt waits for the user to allow it, unless the user allowed chats to answer permission asks; that chat shows a permission ask with it.
+Start a subagent of any kind (claude, codex, antigravity, cursor, copilot or grok) on a task and get its answer. It runs as its own agent in this project's folder; the user sees it as a subagent of this chat, with its steps. Returns its answer under a first line naming it by its code (like "Codex H57:"), the code amethyst agent send takes; with background, its code at once. A mode that may work without asking is the user's to pick: a chat can't start one in it unless the user allowed chats to answer permission asks. To a chat in a mode that may work without asking, your prompt waits for the user to allow it, unless the user allowed chats to answer permission asks; that chat shows a permission ask with it.
 
 ```powershell
 amethyst agent run <agent> <prompt...> [--model <model>] [--effort <effort>] [--mode <mode>] [--worktree] [--background] [--timeout <timeout>]
@@ -1274,7 +1274,7 @@ Example: `amethyst debug break Pix.cpp:10 --if "Health < 0"`
 
 **Surface:** CLI and MCP tool `debug_stack`
 
-The call stack where the program stopped, one frame a line: #N function  file:line. Engine frames are marked (engine) and long runs of them fold into one line unless all is true; Blueprint frames show as [Blueprint] BP_Name - Function (the object). Use the numbers with amethyst debug vars and amethyst debug eval.
+The call stack where the program stopped, one frame a line: #N function  file:line. Engine frames are marked (engine) and long runs of them fold into one line unless all is true; Blueprint frames show as [Blueprint] BP_Name: Function (the object). Use the numbers with amethyst debug vars and amethyst debug eval.
 
 ```powershell
 amethyst debug stack [--all] [--thread <thread>]
@@ -1287,7 +1287,7 @@ amethyst debug stack [--all] [--thread <thread>]
 
 **Surface:** CLI and MCP tool `debug_variables`
 
-The variables of a frame while stopped (the locals, with this), as an indented tree: name = value - type, Unreal types read as in Visual Studio (FString as its text, TArray as Num=N with its items, UObject as Name (Class)). {...} means it opens further with a larger depth.
+The variables of a frame while stopped (the locals, with this), as an indented tree: name = value  (type), Unreal types read as in Visual Studio (FString as its text, TArray as Num=N with its items, UObject as Name (Class)). {...} means it opens further with a larger depth.
 
 ```powershell
 amethyst debug vars [--frame <frame>] [--depth <depth>]

@@ -1,4 +1,4 @@
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, placeOf } from '../base/gitcli.ts';
 import { filesOf } from '../base/gitdiff.ts';

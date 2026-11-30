@@ -6,6 +6,8 @@ import os from 'os';
 import { readJson, replaceSync } from '../base/util.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
+import { placeOf } from '../base/gitcli.ts';
+import * as live from '../base/live.ts';
 
 interface Meta {
   off: string | null;
@@ -124,15 +126,11 @@ const REVIEW_MODES = new Set<string | null | undefined>(['acceptEdits', 'accept-
 const NO_GIT =['node_modules/', '.venv/', 'venv/', '__pycache__/', 'dist/', 'build/', 'out/', 'target/', '.next/', '.cache/'];
 
 let home = () => path.join(os.tmpdir(), 'amethyst-checkpoints');
-let nameOf: (id: string) => string | null = () => null;
-let placeOf: (cwd: string) => Promise<any> = async () => null;
 type AgentOf = (agent: string) => { rewind: 'none' | 'copy' | 'cut'; word: string };
 let agentOf: AgentOf = () => ({ rewind: 'cut', word: 'Claude' });
-function init(o: { home?: () => string; nameOf?: (id: string) => string | null; placeOf?: (cwd: string) => Promise<any>; agentOf?: AgentOf }) {
+function init(o: { home?: () => string; agentOf?: AgentOf }) {
   if (o.agentOf) agentOf = o.agentOf;
   if (o.home) home = o.home;
-  if (o.nameOf) nameOf = o.nameOf;
-  if (o.placeOf) placeOf = o.placeOf;
 }
 
 const key = (p: string) => (WIN ? p.toLowerCase() : p);
@@ -411,7 +409,7 @@ async function plan(c: PointChat, k: string | null) {
         const p = segs[j];
         const mine = p.edits.includes(f);
         for (const [id, theirs] of Object.entries<any>(p.by || {})) {
-          const t = nameOf(id), who = t ? `“${t.length > 28 ? t.slice(0, 27) + '…' : t}”` : 'another chat';
+          const t = nameOfChat(id), who = t ? `“${t.length > 28 ? t.slice(0, 27) + '…' : t}”` : 'another chat';
           if (theirs.includes(f)) return { why: `${who} changed it too, at the same time` };
           if (theirs.includes('*')) return { why: `${who} ran commands in this folder at the same time` };
           if (!mine) return { why: `${who} worked in this folder at the same time` };
@@ -596,6 +594,6 @@ async function tidyNow(alive: Set<string>) {
   fs.writeFileSync(stamp, '');
 }
 
-const nameOfChat = (id: string) => nameOf(id);
+const nameOfChat = (id: string): string | null => live.get(id)?.title || null;
 export { init, busy, see, begin, end, cut, plan, apply, unapply, carry, tidy, REVIEW_MODES, storeOf, serial, ready, g, must, z, blobs, write, remember, key, nameOfChat };
 export type { Store, Entry, PointChat, Review, RevFile };

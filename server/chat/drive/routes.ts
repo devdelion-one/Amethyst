@@ -1,14 +1,15 @@
 import * as live from '../../base/live.ts';
 import * as agents from '../agents.ts';
+import { cancelJob, deleteChat, reviewList, reviewTurns, setOwner } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { logErr } from '../../base/util.ts';
-import { ago, alias, argsOf, askerOf, byUser, callerOf, knownCaller, cfg, chatById, chatOf, codeOf, dropAliases, find, inScope, listOf, mayAnswer, nameFor, quote, route, scopeOf, setCfg, shellFor } from './caller.ts';
+import { ago, argsOf, askerOf, byUser, callerOf, knownCaller, cfg, chatById, chatOf, codeOf, dropAliases, find, inScope, listOf, mayAnswer, nameFor, quote, scopeOf, setCfg } from './caller.ts';
 import { answerAsk, answerOf, askOut, optionsOf, setOption } from './answer.ts';
 import { heldText } from './modes.ts';
 import { markRead, seeEvent, sendTo, startChat, started, waitFor } from './track.ts';
 import type { Live } from '../../base/live.ts';
 import type { Init } from './caller.ts';
-import type { Routes } from '../../../public/base/types.ts';
+import type { Routes } from '../../base/http.ts';
 
 const MAX_TEXT = 40000;
 
@@ -46,6 +47,32 @@ function addDraft(a: Live, text: string) {
   live.set(a.id, { draft: { text: was ? `${was}\n\n${text}` : text, at: Date.now() } });
 }
 
+async function createChat(body: any, root: string, pid: string, R: unknown, am = 1, q?: URLSearchParams) {
+  const who = callerOf(body), s = scopeOf(who, root, pid), follow = body.follow === true && !who;
+  const n = body.amethyst == null ? who?.am || am : Number(body.amethyst);
+  if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'amethyst: the number of an Amethyst');
+  const text = String(body.text ?? '').trim(), draft = body.draft === true;
+  if (draft && !text) throw new HttpError(400, 'draft: give the text to put in its box');
+  const by = nameFor(who, body.by);
+  if (text && !draft && !mayAnswer(who)) heldText(text);
+  const r = await startChat({ who, agent: String(body.agent || 'claude'), root: s.root, pid: s.pid, R, am: n, q, by: by || null, worktree: body.worktree === true, model: body.model, mode: body.mode });
+  const notes = r.notes;
+  const place = spotOf(body.set) || (follow ? { orch: true } : null);
+  if (place || n !== (who?.am || am)) await setOwner({ id: r.id, to: n, place, go: follow }, who?.am || am).catch((e) => logErr('drive.owner', e));
+  const code = codeOf(r.id);
+  if (body.report === true) markReport(live.get(r.id) as Live, true);
+  const head = `started ${code} (${r.name})${n !== (who?.am || am) ? ` in Amethyst ${n}` : ''}`;
+  if (draft) {
+    addDraft(live.get(r.id) as Live, text);
+    return { chat: code, id: r.id, agent: r.name, am: n, text: `${head}, with your text in its message box, unsent.${notes.map((x) => ' ' + x).join('')}` };
+  }
+  if (text || body.attach) {
+    const sent = await sendTo({ who, a: live.get(r.id) as Live, text, attach: body.attach, base: String(body.cwd || s.root || root), root: s.root || root, worktree: body.worktree === true, by });
+    return { chat: code, id: r.id, agent: r.name, am: n, qid: sent.qid, text: `${head}${sent.held ? `. ${sent.how}` : ' and sent it your message'} (qid ${sent.qid}).${notes.map((x) => ' ' + x).join('')}` };
+  }
+  return { chat: code, id: r.id, agent: r.name, am: n, text: `${head}.${notes.map((x) => ' ' + x).join('')} Give it work with amethyst chat send ${code}.` };
+}
+
 const ROUTES: Routes = {
   'GET /api/chats': async (body, q, root, pid) => {
     const a = argsOf(body, q), who = callerOf(a), s = scopeOf(who, root, pid);
@@ -55,31 +82,7 @@ const ROUTES: Routes = {
     return { chats: rows, text };
   },
 
-  'POST /api/chats/new': async (body, q, root, pid, R, am = 1) => {
-    const who = callerOf(body), s = scopeOf(who, root, pid), follow = body.follow === true && !who;
-    const n = body.amethyst == null ? who?.am || am : Number(body.amethyst);
-    if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'amethyst: the number of an Amethyst');
-    const text = String(body.text ?? '').trim(), draft = body.draft === true;
-    if (draft && !text) throw new HttpError(400, 'draft: give the text to put in its box');
-    const by = nameFor(who, body.by);
-    if (text && !draft && !mayAnswer(who)) heldText(text);
-    const r = await startChat({ who, agent: String(body.agent || 'claude'), root: s.root, pid: s.pid, R, am: n, q, by: by || null, worktree: body.worktree === true, model: body.model, mode: body.mode });
-    const notes = r.notes;
-    const place = spotOf(body.set) || (follow ? { orch: true } : null);
-    if (place || n !== (who?.am || am)) await route('PUT /api/agent/owner')({ id: r.id, to: n, place, go: follow }, q, s.root, s.pid, R, who?.am || am).catch((e) => logErr('drive.owner', e));
-    const code = codeOf(r.id);
-    if (body.report === true) markReport(live.get(r.id) as Live, true);
-    const head = `started ${code} (${r.name})${n !== (who?.am || am) ? ` in Amethyst ${n}` : ''}`;
-    if (draft) {
-      addDraft(live.get(r.id) as Live, text);
-      return { chat: code, id: r.id, agent: r.name, am: n, text: `${head}, with your text in its message box, unsent.${notes.map((x) => ' ' + x).join('')}` };
-    }
-    if (text || body.attach) {
-      const sent = await sendTo({ who, a: live.get(r.id) as Live, text, attach: body.attach, base: String(body.cwd || s.root || root), root: s.root || root, worktree: body.worktree === true, by });
-      return { chat: code, id: r.id, agent: r.name, am: n, qid: sent.qid, text: `${head}${sent.held ? `. ${sent.how}` : ' and sent it your message'} (qid ${sent.qid}).${notes.map((x) => ' ' + x).join('')}` };
-    }
-    return { chat: code, id: r.id, agent: r.name, am: n, text: `${head}.${notes.map((x) => ' ' + x).join('')} Give it work with amethyst chat send ${code}.` };
-  },
+  'POST /api/chats/new': (body, q, root, pid, R, am = 1) => createChat(body, root, pid || '', R, am, q),
 
   'POST /api/chats/draft': async (body, _q, root, pid) => {
     if (body.done != null) {
@@ -107,13 +110,13 @@ const ROUTES: Routes = {
   'POST /api/chats/stop': async (body, _q, root, pid) => {
     const who = callerOf(body), a = find(body.chat, scopeOf(who, root, pid));
     chatOf(a);
-    await route('POST /api/agent/cancel')({ id: a.id }, new URLSearchParams());
+    await cancelJob(a.id);
     return { chat: codeOf(a.id), text: `stopped ${codeOf(a.id)}'s turn.` };
   },
 
   'POST /api/chats/seen': async (body, _q, root, pid) => {
     const who = callerOf(body), a = find(body.chat, scopeOf(who, root, pid));
-    const r = await (live.ROUTES['POST /api/agents/seen'] as (...x: any[]) => Promise<any>)({ id: a.id }, new URLSearchParams(), root, pid);
+    const r = live.markSeen([a.id]);
     return { chat: codeOf(a.id), cleared: r.cleared, text: r.cleared ? `${codeOf(a.id)} is marked read.` : `${codeOf(a.id)} wasn't finished and unread; nothing to mark.` };
   },
 
@@ -162,10 +165,10 @@ const ROUTES: Routes = {
     return { chat: codeOf(a.id), ...(await setOption(c, String(body.option), String(body.value), who)) };
   },
 
-  'POST /api/chats/show': async (body, q, root, pid, R, am = 1) => {
+  'POST /api/chats/show': async (body, _q, root, pid, _R, am = 1) => {
     const who = callerOf(body), s = scopeOf(who, root, pid), a = find(body.chat, s);
     const place = spotOf(body.set) || { orch: true };
-    await route('PUT /api/agent/owner')({ id: a.id, place, go: !who }, q, s.root, s.pid, R, who?.am || a.am || am);
+    await setOwner({ id: a.id, place, go: !who }, who?.am || a.am || am);
     return { chat: codeOf(a.id), text: `showing ${codeOf(a.id)}.` };
   },
 
@@ -179,8 +182,7 @@ const ROUTES: Routes = {
     const want = String(body.file ?? '').trim();
     let file: string | null = null;
     if (want) {
-      const ask = new URLSearchParams({ id: a.id });
-      const [l, turns] = await Promise.all([route('GET /api/agent/edits')({}, ask), route('GET /api/agent/edits/turns')({}, ask)]);
+      const [l, turns] = await Promise.all([reviewList(a.id), reviewTurns(a.id)]);
       const top = String(l?.top || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
       let rel = want.replace(/\\/g, '/').replace(/^\.\//, '');
       if (top && rel.toLowerCase().startsWith(top + '/')) rel = rel.slice(top.length + 1);
@@ -231,13 +233,13 @@ const ROUTES: Routes = {
     return { id: a.id, chat: codeOf(a.id), title: a.title || '', agent: c.agent || 'claude', status: a.status, report: !!a.report, ...(a.cacheOff ? { cacheOff: true } : {}), pid: a.pid || '', wid: cfg.workspaceOf(a.pid || '', a.cwd), am: a.am || 1, text: r.all, asked: r.asked, asks: [...(c.cards?.values() || [])].map((k) => askOut(c, k)) };
   },
 
-  'POST /api/chats/move': async (body, q, root, pid, R, am = 1) => {
+  'POST /api/chats/move': async (body, _q, root, pid, _R, am = 1) => {
     const who = callerOf(body), s = scopeOf(who, root, pid), words = listOf(body.chats ?? body.chat), n = Number(body.amethyst);
     if (!words.length) throw new HttpError(400, 'move which chats? give their codes');
     if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'amethyst: the number of an Amethyst, from 1');
     const list = [...new Map(words.map((w) => find(w, s)).map((a) => [a.id, a])).values()];
     const place = spotOf(body.set) || { orch: true };
-    for (const a of list) await route('PUT /api/agent/owner')({ id: a.id, to: n, place, go: false }, q, s.root, s.pid, R, who?.am || a.am || am);
+    for (const a of list) await setOwner({ id: a.id, to: n, place, go: false }, who?.am || a.am || am);
     const codes = list.map((a) => codeOf(a.id));
     return { chats: codes, amethyst: n, text: `moved ${codes.join(', ')} to Amethyst ${n}; ${codes.length === 1 ? 'it keeps' : 'they keep'} running there.` };
   },
@@ -246,7 +248,7 @@ const ROUTES: Routes = {
     const who = callerOf(body), a = find(body.chat, scopeOf(who, root, pid)), code = codeOf(a.id);
     if (who && a.id === who.id) throw new HttpError(400, "a chat can't end itself");
     if (!byUser(who) && started.get(a.id) !== (who?.id ?? 'cli')) throw new HttpError(403, `${code} wasn't started by ${who ? 'this chat' : 'this caller'}: only the user ends it`);
-    await route('DELETE /api/agent')({}, new URLSearchParams({ id: a.id }));
+    await deleteChat(a.id);
     started.delete(a.id);
     return { chat: code, text: `ended ${code}.` };
   },
@@ -254,8 +256,6 @@ const ROUTES: Routes = {
 
 function init(o: Init) {
   setCfg(o);
-  agents.setShell(shellFor);
-  agents.setAlias(alias);
   agents.onEvent(seeEvent);
   agents.onEvent((c, ev) => {
     if (ev.type === 'end') dropAliases(c.id);
@@ -264,4 +264,4 @@ function init(o: Init) {
 
 const freeToRun = (a: Record<string, any>) => byUser(knownCaller(a)) || cfg.settings().asks;
 
-export { askerOf, callerOf, freeToRun, init, knownCaller, ROUTES };
+export { askerOf, callerOf, createChat, freeToRun, init, knownCaller, ROUTES };

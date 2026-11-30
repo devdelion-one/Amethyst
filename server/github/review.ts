@@ -1,12 +1,13 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { badTag, branchOf, hasRef, said } from '../base/gitrepo.ts';
-import { target, ready, ghRun, ghJson, gh, num, inRepo, listed, names, listArg, hands } from './prs.ts';
+import { hands } from './hands.ts';
+import { target, ready, ghRun, ghJson, gh, num, inRepo, listed, names, listArg } from './prs.ts';
 
 const EVENTS: Record<string, string> = { approve: 'APPROVE', changes: 'REQUEST_CHANGES', comment: 'COMMENT' };
 const WORDS: Record<string, string> = { approve: 'approved', changes: 'asked for changes on', comment: 'reviewed' };

@@ -1,5 +1,5 @@
 import { spawn } from 'child_process';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { must } from '../base/gitcli.ts';

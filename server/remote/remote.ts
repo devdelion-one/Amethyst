@@ -1,12 +1,13 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
 import { HttpError, readBody, send } from '../base/http.ts';
+import type { Routes } from '../base/http.ts';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'http';
 import type { Socket } from 'net';
-import type { Routes } from '../../public/base/types.ts';
 import { readJson } from '../base/util.ts';
 
 type Phone = { id: string; name: string; hash: string; paired: number; seen: number };
@@ -49,8 +50,10 @@ const ALLOW = new Set([
   'POST /api/paths',
   'GET /api/git',
   'GET /api/git/repos',
+  'GET /api/remote/me',
 ]);
 const FOLLOWS = new Set(['c', 'f', 'chat', 'agents', 'tools', 'stop', 'scope']);
+const phoneCtx = new AsyncLocalStorage<Phone>();
 
 let file = '';
 let st: Store = { on: false, port: PORT, alerts: true, phones: [] };
@@ -111,6 +114,11 @@ const nameOf = (ua: string) => {
   return `${device}, ${browser}`;
 };
 export const allows = (key: string) => ALLOW.has(key);
+export function validateAllow(allRoutes: Iterable<string>) {
+  const known = allRoutes instanceof Set ? allRoutes : new Set(allRoutes);
+  const missing = [...ALLOW].filter((k) => !known.has(k));
+  if (missing.length) throw new Error(`remote.ts ALLOW lists unknown route(s): ${missing.join(', ')}`);
+}
 export function followOk(body: any) {
   const bad = Object.keys(body || {}).find((k) => !FOLLOWS.has(k) && body[k] != null && body[k] !== false);
   if (bad) throw new HttpError(403, NOT_HERE);
@@ -153,14 +161,12 @@ async function onRequest(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(302, { location: '/app?phone=1', 'cache-control': 'no-store' });
       return res.end();
     }
-    if (key === 'GET /api/remote/me') return send(res, 200, { name: phone.name, alerts: st.alerts });
-    if (url.pathname.startsWith('/api/') && !ALLOW.has(key)) return send(res, 403, { error: NOT_HERE });
     if (key === 'GET /api/stream') {
       const set = streams.get(phone.id) || new Set<ServerResponse>();
       streams.set(phone.id, set.add(res));
       res.once('close', () => set.delete(res));
     }
-    await serveIt!(req, res, { phone });
+    await phoneCtx.run(phone, () => serveIt!(req, res, { phone }));
   } catch (e) {
     if (!res.headersSent) send(res, (e as HttpError).status || 500, { error: (e as Error).message });
   }
@@ -206,6 +212,11 @@ const state = () => ({
 });
 
 export const ROUTES: Routes = {
+  'GET /api/remote/me': async () => {
+    const phone = phoneCtx.getStore();
+    if (!phone) throw new HttpError(404, 'no such endpoint');
+    return { name: phone.name, alerts: st.alerts };
+  },
   'GET /api/remote/state': async () => state(),
   'POST /api/remote/on': async ({ on }) => {
     if (on) {

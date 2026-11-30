@@ -4,9 +4,10 @@ import * as live from '../../base/live.ts';
 import { within } from '../../base/paths.ts';
 import { network } from '../../base/open.ts';
 import * as agents from '../agents.ts';
+import { nowJob, promptJob, unqueueJob } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { logErr } from '../../base/util.ts';
-import { ago, byUser, chatOf, codeOf, mayAnswer, quote, route } from './caller.ts';
+import { ago, byUser, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
 import { askOut, optionsLine, permissionLike, setOption } from './answer.ts';
 import { asksIn, heldQids, heldText } from './modes.ts';
 import type { Live } from '../../base/live.ts';
@@ -169,7 +170,7 @@ function tellNow(by: string) {
     else s.told = true;
   }
   const told = due.map((s) => ({ s, ask: s.state === 'asks' ? s.askTold! : null }));
-  route('POST /api/agent/prompt')({ id: by, prompt: due.map(lineOf).join('\n'), from: 'amethyst' }, new URLSearchParams())
+  promptJob({ id: by, prompt: due.map(lineOf).join('\n'), from: 'amethyst' })
     .then((r) => {
       if (!r?.queued) return;
       notices.set(r.qid, { by, told });
@@ -200,7 +201,7 @@ function recheck() {
     if (!n.told.some(stale)) continue;
     drop(qid);
     if (!agents.chatFor(n.by, false)?.queue.some((m) => m.qid === qid)) continue;
-    route('POST /api/agent/unqueue')({ id: n.by, qid }, new URLSearchParams()).catch((e) => {
+    unqueueJob(n.by, qid).catch((e) => {
       if (!isGone(e)) logErr(`track.unqueue(${n.by})`, e);
     });
     for (const t of n.told) {
@@ -302,7 +303,7 @@ export async function attachOf(list: unknown, base: string, guard?: AttachGuard)
 type Start = { who: Caller; agent: string; root: string; pid: string; R: unknown; am: number; q?: URLSearchParams; by?: string | null; worktree?: boolean; model?: unknown; mode?: unknown; effort?: unknown; under?: string };
 
 export async function startChat(o: Start) {
-  const r = await route('POST /api/agent')({ agent: o.agent || 'claude', ...(o.under ? { under: o.under } : {}) }, o.q || new URLSearchParams(), o.root, o.pid, o.R, o.am);
+  const r = await agents.openChat({ agent: o.agent || 'claude', ...(o.under ? { under: o.under } : {}) }, o.root, o.pid, o.am);
   if (o.by) started.set(r.id, o.by);
   if (o.worktree === true) wantWt.add(r.id);
   const c = agents.chatFor(r.id);
@@ -359,12 +360,12 @@ type Pics = unknown[];
 
 async function deliver(o: Send, a: Live, prompt: string, images: Pics, worktree: boolean, qid?: string) {
   const code = codeOf(a.id);
-  const r = await route('POST /api/agent/prompt')({ id: a.id, prompt, images, worktree, ...(o.by ? { from: o.by } : {}), ...(qid ? { qid } : {}) }, new URLSearchParams());
+  const r = await promptJob({ id: a.id, prompt, images, worktree, ...(o.by ? { from: o.by } : {}), ...(qid ? { qid } : {}) });
   const st: State = current.get(a.id) === r.qid ? 'working' : 'queued';
   const s = sent.get(r.qid);
   if (s) s.state = s.state === 'queued' ? st : s.state;
   else sent.set(r.qid, { qid: r.qid, by: o.by || 'cli', worker: a.id, at: Date.now(), tell: o.tell !== false, tool: o.tool || 'chat', state: st, seen: false, told: false });
-  if (o.now === true && r.queued) await route('POST /api/agent/now')({ id: a.id, qid: r.qid }, new URLSearchParams()).catch((e) => logErr(`track.now(${a.id})`, e));
+  if (o.now === true && r.queued) await nowJob(a.id, r.qid).catch((e) => logErr(`track.now(${a.id})`, e));
   const how = r.queued && current.get(a.id) !== r.qid ? `queued: ${code} is busy, it takes it when its turn ends` : `${code} works on it now`;
   return { qid: r.qid as string, queued: !!r.queued, held: false, how };
 }

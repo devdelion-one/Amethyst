@@ -2,7 +2,7 @@ import { HttpError } from '../../base/http.ts';
 import { callerOf, listOf } from '../drive/caller.ts';
 import { waitFor } from '../drive/track.ts';
 import { allowed, answer, init, mine, run, secsOf, send, stop } from './workers.ts';
-import type { Routes } from '../../../public/base/types.ts';
+import type { Routes } from '../../base/http.ts';
 
 const ROUTES: Routes = {
   'POST /api/agents/run': async (body, _q, _root, _pid, R, _am, gone) => {

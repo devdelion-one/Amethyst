@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
+import http from 'http';
 import os from 'os';
 import path from 'path';
 import net from 'net';
@@ -24,7 +25,7 @@ export default async (context: AfterPackContext) => {
   const exe = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`);
   const server = path.join(context.appOutDir, 'resources', 'app-src', 'server.ts');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'amethyst-pack-'));
-  const port = await new Promise((res, rej) => {
+  const port = await new Promise<number>((res, rej) => {
     const s = net.createServer().on('error', rej).listen(0, '127.0.0.1', () => {
       const p = (s.address() as AddressInfo).port;
       s.close(() => res(p));
@@ -39,11 +40,25 @@ export default async (context: AfterPackContext) => {
   let out = '';
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));
-  const up = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), WAIT_MS);
-    child.on('exit', () => (clearTimeout(timer), resolve(false)));
-    child.stdout.on('data', () => out.includes('/app') && (clearTimeout(timer), resolve(true)));
+  const probe = () => new Promise<boolean>((done) => {
+    const req = http.get(`http://127.0.0.1:${port}/api/acts`, { timeout: 1000 }, (res) => {
+      res.resume();
+      done(res.statusCode === 200);
+    });
+    req.on('error', () => done(false));
+    req.on('timeout', () => (req.destroy(), done(false)));
   });
+  let exited = false;
+  const onExit = new Promise<void>((r) => child.once('exit', () => (exited = true, r())));
+  const deadline = Date.now() + WAIT_MS;
+  let up = false;
+  while (!exited && Date.now() < deadline) {
+    if (await probe()) {
+      up = true;
+      break;
+    }
+    await Promise.race([onExit, new Promise((r) => setTimeout(r, 150))]);
+  }
   const gone = child.exitCode !== null ? Promise.resolve() : new Promise((r) => child.once('exit', r));
   spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
   await Promise.race([gone, new Promise((r) => setTimeout(r, 5000))]);

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { badBranch, branchOf, githubOf, hasRef, needsRepo, NO_WINDOW, remoteUrls, said } from '../base/gitrepo.ts';
@@ -10,15 +10,7 @@ import { branchWorktree } from '../base/worktrees.ts';
 import { nameFor } from '../base/branchnames.ts';
 import { keepOut } from '../base/agentfiles.ts';
 import { free } from '../base/runs.ts';
-
-type Hands = { ask: (text: string, o: { system?: string; agent?: unknown; model?: unknown; clean?: (said: string) => string }) => Promise<string>; show: (dir: string, ev: Record<string, unknown>) => boolean; napIn: (dir: string) => Promise<unknown> };
-const hands: Hands = {
-  ask: async () => {
-    throw new HttpError(503, 'The chats are not ready yet.');
-  },
-  show: () => false,
-  napIn: async () => {},
-};
+import { hands } from './hands.ts';
 
 const inRepo = needsRepo('Pull requests work inside a project.');
 const num = (n: unknown) => {
@@ -375,5 +367,5 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, hands, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, names, listArg };
+export { ROUTES, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, names, listArg };
 export type { Target };

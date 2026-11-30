@@ -1,27 +1,14 @@
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { pickedRoutes } from '../base/gitrepo.ts';
-import { ROUTES as PRS, hands as prHands } from './prs.ts';
+import { hands } from './hands.ts';
+import { ROUTES as PRS } from './prs.ts';
 import { ROUTES as REVIEW } from './review.ts';
-import { ROUTES as ISSUES, starts } from './issues.ts';
+import { ROUTES as ISSUES } from './issues.ts';
 import { ROUTES as ACCOUNT, WHOLE } from './account.ts';
 import { startWatch, look } from './watch.ts';
 
-const hands = {
-  chatRoot: (_a: { by?: unknown; key?: unknown }): string | null => null,
-  ask: prHands.ask,
-  show: prHands.show,
-  napIn: prHands.napIn,
-  roots: (): string[] => [],
-  addProject: starts.addProject,
-  newChat: starts.newChat,
-};
 function init(o: Partial<typeof hands>) {
   Object.assign(hands, o);
-  starts.addProject = hands.addProject;
-  starts.newChat = hands.newChat;
-  prHands.ask = hands.ask;
-  prHands.show = hands.show;
-  prHands.napIn = hands.napIn;
   if (!process.env.MIND_FAKE_GH) startWatch(() => hands.roots());
 }
 

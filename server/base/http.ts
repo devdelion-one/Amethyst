@@ -1,5 +1,9 @@
 import { isImage, mimeOf, VIEW_IMAGES } from './mime.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
+import type { Root } from './workspaces.ts';
+
+export type RouteHandler = (body: any, query?: URLSearchParams, extra?: any, pid?: string, root?: Root, am?: number, gone?: AbortSignal) => unknown;
+export type Routes = Record<string, RouteHandler>;
 
 export class HttpError extends Error {
   declare status: number;

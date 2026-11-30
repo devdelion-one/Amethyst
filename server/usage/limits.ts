@@ -4,7 +4,7 @@ import { WIN } from '../base/paths.ts';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
 import { claudeTokens } from './routes.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 
 type Limit = { label: string; mins: number; pct: number; resets: number };
 type Claude = { acc: string; file: string; env: () => NodeJS.ProcessEnv };

@@ -18,6 +18,7 @@ export const ACTIONS: Act[] = [
       { name: 'timeout', type: 'number', about: 'Seconds to wait at most; without it, it waits until it is done' },
     ],
     route: 'POST /api/agents/run',
+    mcpTimeout: 600,
   },
   {
     name: 'agent send',
@@ -25,6 +26,7 @@ export const ACTIONS: Act[] = [
     about: 'Send one of your subagents a follow-up; it keeps what it did before. Returns its answer, or with background at once.',
     args: [AGENT, { name: 'text', type: 'string', pos: true, rest: true, required: true, about: 'The follow-up' }, { name: 'background', type: 'boolean', about: 'Return at once; amethyst agent wait gives its answer' }, { name: 'timeout', type: 'number', about: 'Seconds to wait at most; without it, it waits until it is done' }],
     route: 'POST /api/agents/send',
+    mcpTimeout: 600,
   },
   {
     name: 'agent wait',
@@ -32,6 +34,7 @@ export const ACTIONS: Act[] = [
     about: 'Wait until one of these subagents finishes, and get its answer. With a timeout, when it runs out it says which still work.',
     args: [{ name: 'agents', type: 'list', pos: true, required: true, about: 'Their codes' }, { name: 'timeout', type: 'number', about: 'Seconds to wait at most; without it, it waits until it is done' }],
     route: 'POST /api/agents/wait',
+    mcpTimeout: 600,
   },
   {
     name: 'agent stop',

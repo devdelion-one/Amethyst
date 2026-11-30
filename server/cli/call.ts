@@ -1,10 +1,9 @@
 import http from 'http';
 import { serverFile } from '../base/datadir.ts';
 import { readJson } from '../base/util.ts';
+import type { Act, Arg } from '../base/acts.ts';
 
-type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
-export type Arg = { name: string; type: ArgType; about: string; required?: boolean; pos?: boolean; rest?: boolean };
-export type Act = { name: string; tool: string; about: string; args: Arg[]; route: string; example?: string; cli?: boolean };
+export type { Act, Arg };
 export type Where = { workspace: string; project: string; name: string; path: string };
 type Reply = { status: number; body: any };
 

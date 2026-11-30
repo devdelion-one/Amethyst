@@ -2,7 +2,7 @@ import { HttpError } from '../base/http.ts';
 import { logErr } from '../base/util.ts';
 import { isUser } from '../base/user.ts';
 import * as runs from '../base/runs.ts';
-import type { Routes } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { engineState, install, uninstall } from './engine.ts';
 import { absOf, fold, readBps, relOf } from './store.ts';
 import { placeOf, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.ts';

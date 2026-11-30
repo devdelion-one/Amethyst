@@ -34,8 +34,7 @@ const toolOf = (a: Act) => ({
 async function call(name: string, args: Record<string, unknown>) {
   const a = (await tools()).find((x) => x.tool === name);
   if (!a) throw new Failed(`no tool ${name}`);
-  const limit = ({ agent_run: 600, agent_send: 600, agent_wait: 600, chat_wait: 300 } as Record<string, number>)[name];
-  if (limit && args.timeout == null) args.timeout = limit;
+  if (a.mcpTimeout && args.timeout == null) args.timeout = a.mcpTimeout;
   for (const x of a.args) {
     if (x.type === 'list' && typeof args[x.name] === 'string') args[x.name] = String(args[x.name]).split(/[\s,]+/).filter(Boolean);
     if (x.type === 'object' && typeof args[x.name] === 'string') {

@@ -1,7 +1,8 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { Project, Routes } from '../../public/base/types.ts';
+import type { Project } from '../../public/base/types.ts';
+import type { Routes } from '../base/http.ts';
 import { HttpError, newId } from '../base/http.ts';
 import { samePath, within, WIN } from '../base/paths.ts';
 import { isDir } from '../base/util.ts';

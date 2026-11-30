@@ -25,7 +25,7 @@ import { claudeAgent, claudeFix } from './claude.ts';
 import { codexAgent, CLIENT, elicitReply } from './codex.ts';
 import { heldText } from './statusline.ts';
 import './cachewarn.ts';
-import { placeOf } from '../base/gitcli.ts';
+import { alias, shellFor } from './shell.ts';
 import * as accts from '../base/accounts.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
 import { firstLine, logErr, readJson, TAIL } from '../base/util.ts';
@@ -84,9 +84,8 @@ const AGENTS: Record<string, AgentDef> = {
 };
 const AGENT_IDS = Object.keys(AGENTS);
 const agentOf = (id: string): AgentDef | undefined => AGENTS[id];
-points.init({ agentOf: (id) => ({ rewind: AGENTS[id]?.rewind || 'cut', word: AGENTS[id]?.word || 'Claude' }) });
 const sessionMeta = (c: Chat) => AGENTS[c.agent].meta?.(c);
-const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellOf(c)) } } });
+const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellFor(c)) } } });
 const home = (c: Chat) => c.wt?.root || c.cwd;
 if (process.env.MIND_FAKE_AGENT) Object.assign(AGENTS.claude, { cmd: 'node', args: [process.env.MIND_FAKE_AGENT], adapter: null, probe: 'node --version' });
 if (process.env.MIND_FAKE_CODEX) Object.assign(AGENTS.codex, { cmd: process.execPath, args: [process.env.MIND_FAKE_CODEX], probe: 'node --version' });
@@ -101,15 +100,11 @@ type Seen = (c: Chat, ev: Ev) => void;
 type Mark = (c: Chat, u: any) => any;
 const seen: Seen[] = [];
 const marks: Mark[] = [];
-let shellOf: (c: Chat) => { env: Record<string, string>; bin: string; cli?: { command: string; script: string; env: Record<string, string> } } | null = () => null;
-let aliasOf: (from: string, to: string) => void = () => {};
 const onEvent = (fn: Seen) => void seen.push(fn);
 const onUpdate = (fn: Mark) => void marks.push(fn);
 const tellSeen = (c: Chat, ev: Ev) => seen.forEach((fn) => fn(c, ev));
-const setShell = (fn: typeof shellOf) => void (shellOf = fn);
-const setAlias = (fn: typeof aliasOf) => void (aliasOf = fn);
 function withShell(c: Chat, env: NodeJS.ProcessEnv) {
-  const s = c.quiet && !spares.isSpare(c) ? null : shellOf(c);
+  const s = c.quiet && !spares.isSpare(c) ? null : shellFor(c);
   if (!s) return env;
   const out = { ...env, ...s.env };
   if (s.bin) {
@@ -124,7 +119,7 @@ async function mcpFor(c: Chat) {
 }
 async function agyMcp(c: Chat) {
   try {
-    return agysteps.mcpServers(shellOf(c), await c.init);
+    return agysteps.mcpServers(shellFor(c), await c.init);
   } catch {
     return [];
   }
@@ -138,7 +133,7 @@ type Init = Parameters<typeof auth.init>[0] & { checkpoints?: string };
 function init({ checkpoints, ...rest }: Init) {
   auth.init(rest);
   for (const e of chatlog.init(rest.dataDir)) sleeper(e);
-  points.init({ ...(checkpoints ? { home: () => checkpoints } : {}), placeOf, nameOf: (id: string) => live.get(id)?.title || null });
+  points.init({ ...(checkpoints ? { home: () => checkpoints } : {}), agentOf: (id) => ({ rewind: AGENTS[id]?.rewind || 'cut', word: AGENTS[id]?.word || 'Claude' }) });
   setTimeout(() => points.tidy(new Set(chats.keys())), 5000).unref?.();
   live.setSeen((id?: string) => {
     const c = chats.get(id!);
@@ -495,7 +490,7 @@ function wake(c: Chat) {
   if (spare) {
     const wasId = spare.id;
     const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps } = c;
-    aliasOf(wasId, id);
+    alias(wasId, id);
     Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps, kept: true, hydrated: true });
     chats.set(id, spare);
     c = spare;
@@ -560,7 +555,7 @@ async function openChat({ id, agent, resume, from, under, shrink }: any, root: s
   const wantId = typeof id === 'string' && /^[a-z0-9]{6,24}$/i.test(id) && !chats.has(id) ? id : null;
   const c = (parent ? null : spares.take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
   if (wantId && c.id !== wantId) {
-    aliasOf(c.id, wantId);
+    alias(c.id, wantId);
     c.id = wantId;
   }
   c.cwd = root;
@@ -868,4 +863,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, setShell, setAlias, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };

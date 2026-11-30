@@ -13,8 +13,8 @@ const selfExe = (exe: string) => new Promise<string | null>((done) => execFile(e
 
 export default function shellIcons({ app, nativeImage, icon }: IconDeps) {
   const made = new Map<string, Promise<NativeImage | null>>();
-  async function badged(name: string) {
-    const file = await shellFile(name, whereExe, selfExe);
+  async function badged(kind: string) {
+    const file = await shellFile(kind, whereExe, selfExe);
     if (!file) return null;
     const S = 32, B = 16;
     const base = (await app.getFileIcon(file, { size: 'large' })).resize({ width: S, height: S });
@@ -29,15 +29,15 @@ export default function shellIcons({ app, nativeImage, icon }: IconDeps) {
     return nativeImage.createFromBitmap(px, { width: S, height: S });
   }
   const iconed = new WeakSet<BrowserWindow>();
-  async function iconFor(w: BrowserWindow, title: string) {
-    const name = Object.keys(SHELL_EXES).find((n) => new RegExp(`^(#\\d+ )?${n} · `).test(title));
-    if (!name) {
+  async function setShellIcon(w: BrowserWindow, kind: string | null | undefined) {
+    if (process.platform !== 'win32') return;
+    if (!kind || !SHELL_EXES[kind]) {
       if (iconed.delete(w) && !w.isDestroyed()) w.setIcon(icon);
       return;
     }
-    if (!made.has(name)) made.set(name, badged(name).catch(() => null));
-    const img = await made.get(name);
-    if (img && !w.isDestroyed()) w.setIcon(img), iconed.add(w);
+    if (!made.has(kind)) made.set(kind, badged(kind).catch(() => null));
+    const img = await made.get(kind);
+    if (img && !w.isDestroyed()) (w.setIcon(img), iconed.add(w));
   }
-  if (process.platform === 'win32') app.on('browser-window-created', (_e, w) => w.on('page-title-updated', (_ev, title) => void iconFor(w, title)));
+  return { setShellIcon };
 }

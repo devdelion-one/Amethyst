@@ -1,4 +1,5 @@
 import { bound, is } from '../base/binds.ts';
+import { QT_KINDS } from '../base/qtkinds.ts';
 import { dragWindow } from '../base/winframe.ts';
 import { setTheme } from '../base/theme.ts';
 import { addrPlace, amTag, placeKey, store } from '../base/util.ts';
@@ -22,14 +23,14 @@ setHooks({
 });
 
 setTheme(store.text('theme3')!);
-document.title = amTag + 'debugger · Amethyst';
+document.title = amTag + `${QT_KINDS.debug.title} · Amethyst`;
 followProject(at.pid, at.wid);
 paint();
 const head = document.querySelector<HTMLElement>('#dbg .dhd');
 if (head) dragWindow(head);
 
 store.watch('theme3', (raw) => setTheme(raw as string));
-onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}debugger · Amethyst`));
+onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}${QT_KINDS.debug.title} · Amethyst`));
 
 const KEYS: [string, string, unknown?][] = [['debugGo', 'go'], ['debugPause', 'pause'], ['debugStop', 'stop', false], ['debugOver', 'step', 'over'], ['debugInto', 'step', 'into'], ['debugOut', 'step', 'out']];
 addEventListener('keydown', (e) => {

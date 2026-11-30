@@ -297,9 +297,6 @@ export type ChatEvent = At &
     | { type: 'history'; events: ChatEvent[] }
   );
 
-export type RouteHandler = (body: any, query?: URLSearchParams, extra?: any, pid?: string, root?: any, am?: number, gone?: AbortSignal) => unknown;
-export type Routes = Record<string, RouteHandler>;
-
 interface Box {
   x: number;
   y: number;
