@@ -18,7 +18,8 @@ const isBtn = (ref: string) => ref.startsWith('btn:') || ref.startsWith('pin:');
 const isPin = (ref: string) => ref.startsWith('pin:');
 const BTN_AT: Spots = { 'btn:index': 0, 'btn:newchat': 5, 'btn:git': 9, 'btn:github': 10, 'btn:setup': -1, 'btn:qpwsh': -3, 'btn:qterm': -4, 'btn:scratch': -5, 'pin:folder': -6, 'pin:txt': -7, 'pin:md': -8, 'pin:file': -9, 'btn:more': -10 };
 const VIEW_AT: Spots = { editor: 2, orch: 3 };
-const DASH_AT: Spots = { 'btn:newchat': -1 };
+const DASH_AT: Spots = { 'btn:newchat': -1, 'btn:qpwsh': -6 };
+const DASH_VIEW_AT: Spots = { orch: 8, editor: 9 };
 const spots = (): Spots => ({ ...store.get(BTN_KEY, BTN_AT), ...store.get(viewKey(), {}) });
 const dashSpots = (): Spots => ({ ...store.get(DASH_KEY, DASH_AT), ...store.get(dashViewKey(), {}) });
 const part = (at: Spots, b: boolean) => Object.fromEntries(Object.entries(at).filter(([r]) => isBtn(r) === b));
@@ -253,7 +254,19 @@ function landAim(all: SlotView[]) {
 }
 export function placeBoth(all: SlotView[]) {
   landAim(all);
-  const d = dashSpots(), dash = all.filter((v) => Number.isInteger(d[v.ref])), rail = all.filter((v) => !Number.isInteger(d[v.ref]));
+  const d = dashSpots();
+  if (store.get(viewKey(), null) == null && store.get(dashViewKey(), null) == null) {
+    let seeded = false;
+    for (const [k, s] of Object.entries(DASH_VIEW_AT)) {
+      const r = all.find((v) => v.kind === k)?.ref;
+      if (r && !(r in d)) {
+        d[r] = s;
+        seeded = true;
+      }
+    }
+    if (seeded) saveDash(d);
+  }
+  const dash = all.filter((v) => Number.isInteger(d[v.ref])), rail = all.filter((v) => !Number.isInteger(d[v.ref]));
   const r = placeAll(rail);
   const dd = DASH_S.n() > 0 ? placeAll(dash, false, DASH_S) : { at: d, fresh: [] as string[] };
   return { at: r.at, first: r.first, fresh: [...r.fresh, ...dd.fresh], rail, dash, dashAt: dd.at };

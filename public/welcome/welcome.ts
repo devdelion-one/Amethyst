@@ -38,11 +38,11 @@ let view: 'main' | 'ws' | 'pj' = 'main', drafts: Place[] = [], made: Place[] = [
 
 const BASICS: [string, string[], string[]?][] = [
   ['modesHidden', ['term'], []],
-  ['bar:off', ['timer', 'hitch', 'clips']],
-  ['drafts:off', ['scratch', 'sketch', 'inbox']],
-  ['qterm:off', ['term', 'pwsh', 'agent']],
+  ['bar:off', ['timer', 'keys', 'hitch', 'clips']],
+  ['drafts:off', ['sketch', 'inbox']],
+  ['qterm:off', ['agent']],
   ['barend:off', ['pins', 'win']],
-  ['act:off', ['github', 'agent setup', 'site']],
+  ['act:off', ['site']],
 ];
 function startWith(basics: boolean) {
   for (const [k, ids, shown = []] of BASICS) {
@@ -50,10 +50,10 @@ function startWith(basics: boolean) {
     setPref(k, [...new Set([...pref(k), ...(basics ? ids : [])])].filter((x: string) => !out.includes(x)));
   }
   setPref('forget:on', !basics);
-  basicPins(basics);
+  if (!basics) basicPins(false);
 }
 const START: ['basics' | 'all', string, string][] = [
-  ['basics', 'the basics', 'The basics\nThe rail holds the editor, orchestration, usage and settings. Every other button waits in Settings until you turn it on.'],
+  ['basics', 'the basics', 'The basics\nClean layout with the editor, orchestration, quick tools, usage bars and settings. Extra tools wait in Settings until you turn them on.'],
   ['all', 'everything', 'Everything\nShows every mode, button and tool in the bars.\n\nYou can hide any of them later with a right-click on its bar.'],
 ];
 const startRows = () =>
