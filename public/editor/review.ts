@@ -545,8 +545,8 @@ function shell(chat: string) {
 }
 function title(chat: string) {
   const at = shells.get(chat)?.el.querySelector('.rv-of');
-  if (at) at.textContent = ` · ${titleOf(chat)}`;
-  if (SOLO === `review-${chat}`) document.title = amTag + `Review · ${titleOf(chat)}`;
+  if (at) at.textContent = `: ${titleOf(chat)}`;
+  if (SOLO === `review-${chat}`) document.title = amTag + `Review: ${titleOf(chat)}`;
 }
 function close(chat: string) {
   const s = shells.get(chat);

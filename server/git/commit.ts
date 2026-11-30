@@ -131,7 +131,7 @@ const ROUTES: Routes = {
     if (!text.split(/\r?\n/).includes(line)) fs.writeFileSync(file, text + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n');
     forget(cwd);
     const still = (await git(cwd, ['ls-files', '-z', '--', rel])).out.length > 0;
-    return said(`${line} is in .gitignore${still ? ` · ${rel} is tracked already: stop tracking it to leave it out` : ''}`, { line: `${line} is in .gitignore`, tracked: still });
+    return said(`${line} is in .gitignore${still ? `, ${rel} is tracked already: stop tracking it to leave it out` : ''}`, { line: `${line} is in .gitignore`, tracked: still });
   },
   'POST /api/git/untrack': async ({ path: p }, _q, root: string | null) => {
     const cwd = inRepo(root), rel = relArg(cwd, p);
@@ -140,7 +140,7 @@ const ROUTES: Routes = {
     const ignored = !(await git(cwd, ['check-ignore', '-q', '--no-index', '--', rel])).code;
     if (ignored && (await git(cwd, ['status', '--porcelain', '--', ':(top,literal).gitignore'])).out.trim()) must(await git(cwd, ['add', '--', ':(top,literal).gitignore']));
     forget(cwd);
-    return said(`git stops tracking ${rel} (the file stays on disk)${ignored ? ', .gitignore keeps it out' : ''} · commit to make it so`);
+    return said(`git stops tracking ${rel} (the file stays on disk)${ignored ? ', .gitignore keeps it out' : ''}, commit to make it so`);
   },
   'POST /api/git/commit': async ({ message, skip, push: andPush, amend, force }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd);
@@ -171,7 +171,7 @@ const ROUTES: Routes = {
     if (!andPush) return said(line);
     try {
       await push(cwd, await status(cwd));
-      return said(line + ' · pushed');
+      return said(line + ', pushed');
     } catch (e) {
       return { ...but(`${amend ? 'Amended' : 'Committed'}, but the push failed: ${(e as Error).message}`), line, fix: (e as HttpError).fix, detail: (e as HttpError).detail };
     } finally {
@@ -186,7 +186,7 @@ const ROUTES: Routes = {
     const message = (await git(cwd, ['log', '-1', '--format=%B'])).out.trim();
     forget(cwd);
     must(await git(cwd, ['reset', '-q', st.staged ? '--soft' : '--mixed', 'HEAD~1']));
-    return done(cwd, said(`undone: “${st.head.subject}” · its changes are back in the list`, { message }));
+    return done(cwd, said(`undone: “${st.head.subject}”, its changes are back in the list`, { message }));
   },
   'POST /api/git/stage': async ({ paths, on, only, all, path: p, part, sig }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd);
@@ -251,7 +251,7 @@ const ROUTES: Routes = {
       forget(cwd);
       discarded.set(cwd, kept);
     }
-    return said(`discarded ${plural(files.length, 'file')}${binned ? ` · ${binned} new ${binned === 1 ? 'one is' : 'ones are'} in the archive` : ''}`, { binned, undo: true, fix: 'undone' });
+    return said(`discarded ${plural(files.length, 'file')}${binned ? `, ${binned} new ${binned === 1 ? 'one is' : 'ones are'} in the archive` : ''}`, { binned, undo: true, fix: 'undone' });
   },
   'POST /api/git/discard/undo': async (_b, _q, root: string | null) => {
     const cwd = inRepo(root), kept = discarded.get(cwd);

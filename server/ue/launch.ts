@@ -92,7 +92,7 @@ async function startDebug(root: string | null, body: any = {}) {
   if (b.why) return { why: b.why };
   const run = runs.get(keyOf(root));
   if (!run || !live(run)) return go();
-  const name = `${f.name} · ${mode === 'game' ? 'game' : 'Unreal Editor'}`;
+  const name = `${f.name}, ${mode === 'game' ? 'game' : 'Unreal Editor'}`;
   debug.prepare(root, { name, kind: mode, text: `building ${t.name} ${config}`, by, cancel: () => cancel(root) });
   run.ended.push((done) => {
     if (done.state !== 'ok') {

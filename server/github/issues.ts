@@ -57,7 +57,7 @@ const ROUTES: Routes = {
     const args = ['issue', 'list', '-R', t.repo, '--limit', '60', '--json', LIST, '--state', show === 'closed' ? 'closed' : 'open', ...(show === 'mine' ? ['--assignee', '@me'] : []), ...(search ? ['--search', search] : [])];
     const list = ((await ghJson(cwd, args)) || []).map(rowOf);
     kept.set(k, { at: Date.now(), list });
-    const text = list.map((i: any) => `#${i.n} ${i.title}${i.labels.length ? ' [' + i.labels.map((l: any) => l.name).join(', ') + ']' : ''} · ${i.author}${i.comments ? ` · ${i.comments} comments` : ''}`).join('\n') || 'no issues';
+    const text = list.map((i: any) => `#${i.n} ${i.title}${i.labels.length ? ' [' + i.labels.map((l: any) => l.name).join(', ') + ']' : ''}, ${i.author}${i.comments ? `, ${i.comments} comments` : ''}`).join('\n') || 'no issues';
     return { list, repo: t.repo, text };
   },
   'GET /api/gh/issue': async (_b, q, root: string | null) => {
@@ -82,7 +82,7 @@ const ROUTES: Routes = {
       branch: await branchOf(cwd, i.number, i.title),
       repo: t.repo,
     };
-    const text = [`#${out.n} ${out.title} (${out.state}${out.reason ? ', ' + out.reason : ''})`, `${out.author}${out.labels.length ? ' · ' + out.labels.map((l: any) => l.name).join(', ') : ''}${out.assignees.length ? ' · assigned: ' + out.assignees.join(', ') : ''}`, out.prs.length ? `pull requests: ${out.prs.map((p: any) => '#' + p.n).join(', ')}` : '', '', out.body, ...out.talk.map((c: any) => `\n${c.who}: ${c.body}`)].filter((l, k) => l || k === 3).join('\n');
+    const text = [`#${out.n} ${out.title} (${out.state}${out.reason ? ', ' + out.reason : ''})`, `${out.author}${out.labels.length ? ', ' + out.labels.map((l: any) => l.name).join(', ') : ''}${out.assignees.length ? ', assigned: ' + out.assignees.join(', ') : ''}`, out.prs.length ? `pull requests: ${out.prs.map((p: any) => '#' + p.n).join(', ')}` : '', '', out.body, ...out.talk.map((c: any) => `\n${c.who}: ${c.body}`)].filter((l, k) => l || k === 3).join('\n');
     return { ...out, text };
   },
   'POST /api/gh/issue': async ({ title, body, labels, me }, _q, root: string | null) => {
@@ -151,7 +151,7 @@ const ROUTES: Routes = {
     }
     if (place === 'folder') {
       const w = await branchWorktree(cwd, b.name);
-      return said(`${b.name}: ${how} · open in its own folder: ${w.path}`, { branch: b.name, path: w.path, linked: b.linked, title: i.title });
+      return said(`${b.name}: ${how}, open in its own folder: ${w.path}`, { branch: b.name, path: w.path, linked: b.linked, title: i.title });
     }
     must(await gitLong(cwd, ['switch', '--progress', b.name], { what: 'switching' }));
     return said(`on ${b.name}: ${how}`, { branch: b.name, linked: b.linked, title: i.title });

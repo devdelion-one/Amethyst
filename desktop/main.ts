@@ -632,7 +632,7 @@ function warmQterm() {
     backgroundColor: ground(),
     show: false,
     icon: ICON,
-    title: `${QT_KINDS.term.title} · Amethyst`,
+    title: `${QT_KINDS.term.title} - Amethyst`,
     webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   qtermSpare = w;
@@ -671,7 +671,7 @@ function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | nul
     owned.add(w, ownKey(kind, proj));
     w.webContents.setBackgroundThrottling(true);
     w.setBounds(b);
-    w.setTitle(`${QT_KINDS[kind].title} · Amethyst`);
+    w.setTitle(`${QT_KINDS[kind].title} - Amethyst`);
     void icons.setShellIcon(w, kind);
     const [am, wid, pid] = proj.split('|');
     w.webContents.send('qterm-claim', { kind, wid, pid, am: Number(am) || 1 });
@@ -679,7 +679,7 @@ function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | nul
     if (!still) w.focus();
     setTimeout(warmQterm, 400);
   } else {
-    w = newOwned(kind, proj, QT_KINDS[kind].page, { ...b, minWidth: 320, minHeight: 160, title: `${QT_KINDS[kind].title} · Amethyst` }, still);
+    w = newOwned(kind, proj, QT_KINDS[kind].page, { ...b, minWidth: 320, minHeight: 160, title: `${QT_KINDS[kind].title} - Amethyst` }, still);
     void icons.setShellIcon(w, kind);
   }
   const keep = () => {
@@ -708,7 +708,7 @@ function openHitch(from: BrowserWindow | null, proj: string, still = false) {
   const kept = state.hitch;
   const here = kept?.width && onScreen(kept) && (!from || screen.getDisplayMatching(kept).id === screen.getDisplayMatching(from.getBounds()).id);
   const b = here ? { x: kept.x, y: kept.y, width: kept.width, height: kept.height } : from ? fresh(from) : { width: 720, height: 420 };
-  const w = newOwned('hitch', proj, '/hitch.html', { ...b, minWidth: 320, minHeight: 160, skipTaskbar: true, title: 'freeze log · Amethyst' }, still);
+  const w = newOwned('hitch', proj, '/hitch.html', { ...b, minWidth: 320, minHeight: 160, skipTaskbar: true, title: 'freeze log - Amethyst' }, still);
   const keep = () => {
     state.hitch = w.getBounds();
     save();
@@ -734,7 +734,7 @@ function openGuide(proj: string, still = false) {
   const m = someMain(amIn(ownKey('', proj)));
   const width = 340, height = 360, b = m?.getBounds(), a = b && screen.getDisplayMatching(b).workArea;
   const at = b ? { x: Math.max(a!.x, Math.round(b.x + (b.width - width) / 2)), y: Math.max(a!.y, Math.round(b.y + (b.height - height) / 2)) } : {};
-  newOwned('fgguide', proj, '/forget-guide.html', { ...at, width, height, minWidth: 240, minHeight: 160, skipTaskbar: true, title: "don't forget · how to write it" }, still);
+  newOwned('fgguide', proj, '/forget-guide.html', { ...at, width, height, minWidth: 240, minHeight: 160, skipTaskbar: true, title: "don't forget: how to write it" }, still);
 }
 ipcMain.handle('forget-guide', (e, on) => {
   if (!ours(e.senderFrame?.url || '')) return;

@@ -124,14 +124,14 @@ export function subPane(host: HTMLElement, f: Follow, empty: string) {
     }
     if (at !== id) {
       at = id;
-      host.innerHTML = `<div class="sv-head"><b class="sv-name"></b><span class="sa-chips"></span><span class="sv-time"></span></div><div class="act-log"><div class="sv-flow"><div class="sv-from"><span class="k">from the main chat</span><div class="sv-prompt"></div></div><div class="sv-steps"></div><div class="sa-res"></div></div></div>${JUMP}<div class="ch-watch" title="Subagent&#10;A subagent only answers the main chat. Write there to steer it.">watching: a subagent takes no messages · write in the main chat</div>`;
+      host.innerHTML = `<div class="sv-head"><b class="sv-name"></b><span class="sa-chips"></span><span class="sv-time"></span></div><div class="act-log"><div class="sv-flow"><div class="sv-from"><span class="k">from the main chat</span><div class="sv-prompt"></div></div><div class="sv-steps"></div><div class="sa-res"></div></div></div>${JUMP}<div class="ch-watch" title="Subagent&#10;A subagent only answers the main chat. Write there to steer it.">watching: a subagent takes no messages, write in the main chat</div>`;
       host.querySelector('.sv-steps')!.append(f.boxOf(id));
       fl.start(host.querySelector<HTMLElement>('.sv-flow')!);
     }
     host.querySelector('.sv-name')!.textContent = nameOf(s);
     host.querySelector('.sa-chips')!.innerHTML = chipsOf(s).map((c) => `<span class="${c === 'background' ? 'bg' : ''}">${esc(c as string)}</span>`).join('');
     const tm = host.querySelector('.sv-time')!;
-    tm.textContent = s.status === 'running' ? `running · ${subDur(s)}` : subDur(s);
+    tm.textContent = s.status === 'running' ? `running ${subDur(s)}` : subDur(s);
     tm.className = `sv-time s-${s.status}`;
     host.querySelector('.sv-prompt')!.textContent = s.prompt;
     (host.querySelector('.sv-from') as HTMLElement | null)?.toggleAttribute('hidden', !s.prompt);
@@ -167,7 +167,7 @@ export function cmdPane(host: HTMLElement, f: Follow) {
     host.querySelector('.sv-name')!.textContent = runName(r);
     host.querySelector('.sa-chips')!.innerHTML = r.bg ? '<span class="bg">background</span>' : '';
     const tm = host.querySelector('.sv-time')!;
-    tm.textContent = r.status === 'running' ? `running · ${runDur(r)}` : runDur(r);
+    tm.textContent = r.status === 'running' ? `running ${runDur(r)}` : runDur(r);
     tm.className = `sv-time s-${r.status}`;
   }
   draw.stop = fl.stop;

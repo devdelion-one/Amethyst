@@ -57,7 +57,7 @@ export const ACTIONS: Act[] = [
   {
     name: 'debug stack',
     tool: 'debug_stack',
-    about: "The call stack where the program stopped, one frame a line: #N function  file:line. Engine frames are marked (engine) and long runs of them fold into one line unless all is true; Blueprint frames show as [Blueprint] BP_Name · Function (the object). Use the numbers with amethyst debug vars and amethyst debug eval.",
+    about: "The call stack where the program stopped, one frame a line: #N function  file:line. Engine frames are marked (engine) and long runs of them fold into one line unless all is true; Blueprint frames show as [Blueprint] BP_Name: Function (the object). Use the numbers with amethyst debug vars and amethyst debug eval.",
     args: [
       { name: 'all', type: 'boolean', about: 'Every engine frame, not folded' },
       { name: 'thread', type: 'number', about: 'Another thread by its id (default: the one that stopped)' },
@@ -67,7 +67,7 @@ export const ACTIONS: Act[] = [
   {
     name: 'debug vars',
     tool: 'debug_variables',
-    about: "The variables of a frame while stopped (the locals, with this), as an indented tree: name = value · type, Unreal types read as in Visual Studio (FString as its text, TArray as Num=N with its items, UObject as Name (Class)). {…} means it opens further with a larger depth.",
+    about: "The variables of a frame while stopped (the locals, with this), as an indented tree: name = value  (type), Unreal types read as in Visual Studio (FString as its text, TArray as Num=N with its items, UObject as Name (Class)). {…} means it opens further with a larger depth.",
     args: [FRAME, { name: 'depth', type: 'number', about: 'How many levels to open, 1 to 4 (default 2)' }],
     route: 'POST /api/debug/scopes',
     example: 'amethyst debug vars --frame 1 --depth 3',

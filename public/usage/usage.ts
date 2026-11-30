@@ -70,7 +70,7 @@ function row(l: Lim, name = limitName(l)) {
 }
 
 const planOf = (a: Acct) => (a.plan ? upFirst(a.plan) : 'Claude');
-const nameOf = (a: Acct) => `${planOf(a)}${a.email ? ' · ' + a.email.split('@')[0] : ''}`;
+const nameOf = (a: Acct) => `${planOf(a)}${a.email ? ', ' + a.email.split('@')[0] : ''}`;
 export const userOf = (a: Acct) => (!a.signedIn ? 'sign in…' : a.email ? a.email.split('@')[0] : planOf(a));
 const PLUS = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 let menu = false, sel: string | null = null, opening = false;
@@ -480,10 +480,10 @@ function popSteps() {
     told[id] = { step, resets: l.resets };
     changed = true;
     if (step < before || !popOn() || !chatOn(l.agent)) continue;
-    const reset = l.resets ? ' · ' + resetLine(l.resets) : '';
+    const reset = l.resets ? ', ' + resetLine(l.resets) : '';
     const text = `${limitName(l)} ${step >= 100 ? '100% used, limit reached' : pct + '% used'}${reset}`;
-    const ag = agentOf(l.agent), who = ag?.reportsLimits ? ag.name : l.agent, here = () => notify(`<b>${esc(who)}</b> · ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
-    Promise.resolve(window.amethyst?.forgetToast?.({ text: `${who} · ${text}`, from: 'usage' })).then((card) => card === true || here(), here);
+    const ag = agentOf(l.agent), who = ag?.reportsLimits ? ag.name : l.agent, here = () => notify(`<b>${esc(who)}</b>: ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
+    Promise.resolve(window.amethyst?.forgetToast?.({ text: `${who}: ${text}`, from: 'usage' })).then((card) => card === true || here(), here);
   }
   if (changed) store.set('limits.told' + (AM > 1 ? ':' + AM : ''), told);
 }

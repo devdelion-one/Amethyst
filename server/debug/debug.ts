@@ -99,7 +99,7 @@ const isLib = (s: Session, file: string, raw: string) => !!file && ((s.config.li
 function frameOf(s: Session, f: Msg): Frame {
   if (f.source?.origin === 'Blueprint' || f.moduleId === 'Blueprint') {
     const name = String(f.name || '?'), dot = name.indexOf(' · ');
-    return { id: f.id, name, module: 'Blueprint', file: '', line: 0, col: 0, lib: false, source: false, bp: true, blueprint: dot > 0 ? name.slice(0, dot) : name, fn: dot > 0 ? name.slice(dot + 3) : '', object: String(f.source?.name || '') };
+    return { id: f.id, name: name.replace(' · ', ': '), module: 'Blueprint', file: '', line: 0, col: 0, lib: false, source: false, bp: true, blueprint: dot > 0 ? name.slice(0, dot) : name, fn: dot > 0 ? name.slice(dot + 3) : '', object: String(f.source?.name || '') };
   }
   const raw = String(f.source?.path || ''), file = mapPath(s, raw);
   const name = String(f.name || '?'), bang = name.indexOf('!');

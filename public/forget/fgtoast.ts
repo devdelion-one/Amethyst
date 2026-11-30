@@ -4,7 +4,7 @@ import { store } from '../base/util.ts';
 type Row = { id?: string; text: string; time: string };
 
 const q = new URLSearchParams(location.search), card = document.getElementById('ft')!, t = document.getElementById('ft-t')!;
-if (q.get('k') === 'usage') document.title = 'usage · Amethyst';
+if (q.get('k') === 'usage') document.title = 'usage - Amethyst';
 const el = (tag: string, cls: string, text?: string) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
 const act = (what: string) => window.amethyst!.toastAct(what);
 const button = (label: string, tip: string, what: string) => Object.assign(el('button', '', label) as HTMLButtonElement, { title: tip, onclick: () => act(what) });

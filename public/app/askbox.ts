@@ -13,7 +13,7 @@ const box = document.createElement('div');
 box.id = 'askbox';
 box.hidden = true;
 box.tabIndex = -1;
-box.innerHTML = `<div class="ab-h"><b class="ab-pj"></b><span class="ab-n"></span><span class="ab-keys">Tab next · 1-9 answer · Esc</span><button type="button" class="ab-x" data-ab-x title="Close\nThe questions wait in their chats." data-tip-keys="=esc:close" aria-label="close">×</button></div><div class="ab-list"></div>`;
+box.innerHTML = `<div class="ab-h"><b class="ab-pj"></b><span class="ab-n"></span><span class="ab-keys">Tab next, 1-9 answer, Esc</span><button type="button" class="ab-x" data-ab-x title="Close\nThe questions wait in their chats." data-tip-keys="=esc:close" aria-label="close">×</button></div><div class="ab-list"></div>`;
 document.body.append(box);
 const list = box.querySelector<HTMLElement>('.ab-list')!;
 const cards = answers((id) => go(id));

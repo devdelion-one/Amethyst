@@ -11,7 +11,7 @@ import { codeOf, groupOf, markOf, providerOf, spark, stepWord, titleOf } from '.
 import { cacheFlip, cacheOpt, clearTip, doneInner, markBtn, markSign, noteBtn, noteSign, renameAsk, renameItem } from '../base/agentrow.ts';
 import { anchorOf, foldedItems, foldHead, SPOT_IC } from './fold.ts';
 import { agents, setAgentReport } from '../base/stream.ts';
-import { modelTip } from '../base/words.ts';
+import { modelTip, modelWords } from '../base/words.ts';
 import type { Agent } from '../base/stream.ts';
 
 const pillTip = (id: string) => `${PREFS['chpill:off'].each![id].label}\n${PREFS['chpill:off'].tips![id]}`;
@@ -45,7 +45,7 @@ type HeadOpts = { place?: string; all?: boolean; show?: string[]; free?: boolean
 const headOn = (k: string, o: HeadOpts = {}) => !!o.all || !!o.show?.includes(k) || !!pref(k, o.place || 'win');
 function idHead(a: Agent, o: HeadOpts = {}) {
   const bare = a.kind === 'chat' && !headOn('deck:model', o);
-  const who = bare ? '' : a.kind === 'chat' ? `<i class="dk-provider dk-who"${a.model ? ` title="${esc(modelTip(a.model))}" data-tip-icon="model"` : ''}>${esc(a.model || providerOf(a))}</i>` : `<i class="dk-provider">${esc(providerOf(a))}</i>`;
+  const who = bare ? '' : a.kind === 'chat' ? `<i class="dk-provider dk-who"${a.model ? ` title="${esc(modelTip(a.model))}" data-tip-icon="model"` : ''}>${esc(a.model ? modelWords(a.model) : providerOf(a))}</i>` : `<i class="dk-provider">${esc(providerOf(a))}</i>`;
   const word = (busyNow(a) && stepWord(a.step, a.program)) || WORD[a.status as string] || a.status as string, title = headTitle(a);
   return `<span class="dk-id"${a.kind === 'chat' ? ` data-chat="${esc(a.id)}"` : ''}><span class="dk-badge"><i class="dk-mark">${markOf(a)}</i>${headOn('deck:code', o) ? codeOf(a.id) : ''}</span>${title && headOn('deck:title', o) ? `<b class="dk-title" title="${esc(title)}" data-tip-cut>${esc(title)}</b>` : ''}${who}<span class="dk-st" data-st="${a.status}"><span class="dk-sw">${word}</span>${spark(groupOf(a))}</span></span>`;
 }

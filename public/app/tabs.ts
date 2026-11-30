@@ -304,16 +304,16 @@ export function look(t: Tab) {
   if (T.doc && !DRAFT(t.type)) {
     const th = (t.path && S.thoughts.get(t.path)) as Note | undefined;
     const name = th?.title || `new ${T.label}`;
-    return { name, mark: th ? gemOf(th) : gem(T.gem), color: th?.color ? col(th.color) : 'var(--accent)', tip: th ? `${th.title} · ${dirLabel(th.dir)}` : name, badge: styleMark(th) };
+    return { name, mark: th ? gemOf(th) : gem(T.gem), color: th?.color ? col(th.color) : 'var(--accent)', tip: th ? `${th.title}, ${dirLabel(th.dir)}` : name, badge: styleMark(th) };
   }
   if (t.type === 'browser') return { name: t.title || T.label, mark: gem(T.gem), color: 'var(--accent)', tip: t.url ? `${t.url}\nThe page this browser tab shows.` : `${upFirst(T.label)}\n${upFirst(T.what!)}.` };
   if (t.type === 'diff') {
-    const d = diffs.get(t.id)?.data, file = (t.title || T.label).replace(/ · diff$/, '');
+    const d = diffs.get(t.id)?.data, file = (t.title || T.label).replace(/(?: ·)? diff$/, '');
     return { name: t.title || T.label, mark: gem(T.gem), color: 'var(--accent)', st: '', tip: `Diff: ${file}\nWhat changed in ${d ? d.rel || projectRel(d.path) || d.path : file}.` };
   }
   const name = isChatTab(t.type) && t.type !== 'ai' && t.title ? `${T.label}: ${t.title}` : t.title || T.label;
   const id = t.chat || t.term, what = t.title ? `${T.label}: ${t.title}` : T.what || T.label;
-  const tip = id ? `${crystalOf(id).code} · ${what}` : !t.title && T.what ? `${upFirst(name)}\n${upFirst(T.what)}.` : what, now = agents.all.get(id as string)?.status, st = now === 'asks' || now === 'done' ? now : '';
+  const tip = id ? `${crystalOf(id).code}, ${what}` : !t.title && T.what ? `${upFirst(name)}\n${upFirst(T.what)}.` : what, now = agents.all.get(id as string)?.status, st = now === 'asks' || now === 'done' ? now : '';
   const busy = !!id && busyNow({ status: now }), mark = !busy ? gem(T.gem) : T.gem === 'ai' ? workGem() : gem(T.gem) + workCorner();
   if (t.chat && isChatTab(t.type)) {
     const state = now === 'asks' ? ' It is waiting for your answer.' : busy ? ' It is working.' : now === 'done' ? ' It is done.' : '';

@@ -43,7 +43,7 @@ interface Update {
   license: string;
   looking: boolean;
 }
-const whyFailed = (e: any) => (/\b404\b/.test(e?.message) ? 'no release found' : /\b40[13]\b|rate limit/i.test(e?.message) ? 'GitHub said no for now · try again later' : /sha512|checksum/i.test(e?.message) ? 'the file came damaged' : 'couldn’t reach the update server');
+const whyFailed = (e: any) => (/\b404\b/.test(e?.message) ? 'no release found' : /\b40[13]\b|rate limit/i.test(e?.message) ? 'GitHub said no for now, try again later' : /sha512|checksum/i.test(e?.message) ? 'the file came damaged' : 'couldn’t reach the update server');
 
 export default function updates({ app, ipcMain, powerMonitor, ours, state, save, tell, closeAll, src, data }: UpdateDeps) {
   const update: Update = { status: app.isPackaged ? 'idle' : 'dev', version: app.getVersion(), next: null, percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', notes: NOTES, checked: state.update?.checked || 0, look: state.update?.look !== false, auto: !!state.update?.auto, started: state.update?.started && state.update.started !== app.getVersion() ? state.update.started : '', license: '', looking: false };

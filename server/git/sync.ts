@@ -43,7 +43,7 @@ async function submodules(cwd: string) {
   const place = await placeOf(cwd);
   if (!place || !fs.existsSync(path.join(place.top, '.gitmodules'))) return '';
   const r = await gitLong(place.top, ['submodule', 'update', '--init', '--recursive', '--progress'], { what: 'updating the submodules' });
-  return r.code ? ` · the submodules did not update: ${why(r)}` : '';
+  return r.code ? `, the submodules did not update: ${why(r)}` : '';
 }
 
 async function fetchAll(cwd: string) {
@@ -115,7 +115,7 @@ const ROUTES: Routes = {
     try {
       must(await fetchAll(cwd));
       const now = await status(cwd);
-      return said(now.behind || now.ahead ? [now.behind ? `${plural(now.behind, 'commit')} to pull` : '', now.ahead ? `${now.ahead} to push` : ''].filter(Boolean).join(' · ') : 'up to date');
+      return said(now.behind || now.ahead ? [now.behind ? `${plural(now.behind, 'commit')} to pull` : '', now.ahead ? `${now.ahead} to push` : ''].filter(Boolean).join(', ') : 'up to date');
     } finally {
       forget(cwd);
     }
@@ -155,7 +155,7 @@ const ROUTES: Routes = {
       }
       const pushed = st.ahead;
       if (pushed || !st.upstream) await push(cwd, st);
-      return said([pulled ? `pulled ${pulled}` : '', pushed ? `pushed ${pushed}` : '', !pulled && !pushed ? 'up to date' : ''].filter(Boolean).join(' · ') + more, { pulled });
+      return said([pulled ? `pulled ${pulled}` : '', pushed ? `pushed ${pushed}` : '', !pulled && !pushed ? 'up to date' : ''].filter(Boolean).join(', ') + more, { pulled });
     } finally {
       forget(cwd);
     }
@@ -168,7 +168,7 @@ const ROUTES: Routes = {
       if (st.state === 'unstash') {
         const clash = st.files.filter((f: any) => f.x === 'C').map((f: any) => f.path);
         must(await git(cwd, ['checkout', 'HEAD', '--', ...clash], { timeout: 120e3 }));
-        return said(`${plural(clash.length, 'file')} back as ${clash.length === 1 ? 'it' : 'they'} came in · your changes are still in the stash list`);
+        return said(`${plural(clash.length, 'file')} back as ${clash.length === 1 ? 'it' : 'they'} came in, your changes are still in the stash list`);
       }
       must(await git(cwd, [st.state === 'pick' ? 'cherry-pick' : st.state, '--abort'], { timeout: 120e3 }));
       return said(`the ${WORD[st.state]} is undone`);
@@ -186,7 +186,7 @@ const ROUTES: Routes = {
         const clash = st.files.filter((f: any) => f.x === 'C').map((f: any) => f.path);
         must(await git(cwd, ['add', '--', ...clash]));
         must(await git(cwd, ['reset', '-q', '--', ...clash]));
-        return said('your changes are back on top of what came in · the copy in the stash list can go');
+        return said('your changes are back on top of what came in, the copy in the stash list can go');
       }
       must(await git(cwd, ['add', '-A', '--', '.']));
       const cmd = st.state === 'merge' ? ['commit', '-q', '--no-edit'] : [st.state === 'pick' ? 'cherry-pick' : st.state, '--continue'];
@@ -206,7 +206,7 @@ const ROUTES: Routes = {
       const r = await gitLong(cwd, [st.state === 'pick' ? 'cherry-pick' : st.state, '--skip'], { what: 'skipping', idle: 10 * 60e3, env: { GIT_EDITOR: 'true' } });
       const stuck = await stoppedOr(cwd, r);
       if (stuck) return but(stopLine(stuck));
-      return said(`skipped that commit · the ${WORD[st.state]} is done`);
+      return said(`skipped that commit, the ${WORD[st.state]} is done`);
     } finally {
       forget(cwd);
     }

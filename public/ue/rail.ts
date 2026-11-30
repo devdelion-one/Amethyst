@@ -48,7 +48,7 @@ export function paintButton() {
     b.innerHTML = html;
     b.dataset.html = html;
   }
-  b.setAttribute('aria-label', `Unreal build · ${cf}`);
+  b.setAttribute('aria-label', `Unreal build, ${cf}`);
   if (i && !i.why) b.dataset.tipKeys = `${UEKEY}:${live(r) ? 'show the build window' : lcOn() ? 'patch' : 'build'}`;
   else delete b.dataset.tipKeys;
   if (b.matches(':hover')) b.title = buttonTip();

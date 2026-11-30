@@ -16,7 +16,7 @@ const wtChat = (w: Wt) => [...agents.all.values()].find((a) => a.kind === 'chat'
 function wtState(w: Wt) {
   const base = G.wts?.base || 'main';
   if (!w.exists) return { short: 'no folder', cls: 'warn', long: 'Its folder is gone: remove tidies git’s note of it.' };
-  if (w.changes) return { short: `${w.ahead ? `↑${w.ahead} · ` : ''}${w.changes} ch`, cls: 'warn', long: `${plural(w.ahead, 'commit')} not in ${base} yet, and ${plural(w.changes, 'file')} changed but not committed.` };
+  if (w.changes) return { short: `${w.ahead ? `↑${w.ahead}, ` : ''}${w.changes} ch`, cls: 'warn', long: `${plural(w.ahead, 'commit')} not in ${base} yet, and ${plural(w.changes, 'file')} changed but not committed.` };
   if (w.ahead) return { short: `↑${w.ahead}`, cls: '', long: `${plural(w.ahead, 'commit')} not in ${base} yet.` };
   return { short: `✓ ${base}`, cls: 'ok', long: `Everything here is in ${base}, so it is safe to remove.` };
 }
@@ -25,7 +25,7 @@ const wtRow = (w: Wt) => {
   const who = chat ? chat.title || 'a chat' : 'no chat';
   return `<div class="sc-w" title="${esc(`${w.path}\n${st.long}${w.locked ? ' Another tool locked it.' : ''} Click to see what's on it.`)}" data-tip-mono>
     <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5.5" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.6-7 2.2-7 3.8"/></svg>
-    <span class="nm"><b>${esc(w.branch || (folderName(w.path) || w.path))}</b><span class="dir">${esc(who)} · ${esc((folderName(w.path) || w.path))}</span></span>
+    <span class="nm"><b>${esc(w.branch || (folderName(w.path) || w.path))}</b><span class="dir">${esc(who)}, ${esc((folderName(w.path) || w.path))}</span></span>
     <span class="sc-ws ${st.cls}">${esc(st.short)}</span>
     <button type="button" class="sc-wb" data-gwadd="${esc(w.path)}" title="Add to chat&#10;Adds this worktree to the chat you used last. Then say what to do: merge it, open a PR, or fix a conflict." aria-label="add to chat">＋</button>
     <button type="button" class="sc-wb${off ? ' off' : ''}" data-gwrm="${esc(w.path)}" title="${esc(off ? `Remove the worktree\nNot possible now: ${plural(w.changes, 'uncommitted file')} would be lost. Commit them, or ask the agent to.` : `Remove the worktree\nIts folder goes. A branch not in ${G.wts?.base || 'main'} stays.`)}" aria-label="remove the worktree"${off ? ' aria-disabled="true"' : ''}>×</button></div>`;

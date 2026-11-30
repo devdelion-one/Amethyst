@@ -163,7 +163,7 @@ export function openReviewTab(chat: string, path?: string | null) {
     if (path) reviews.get(hit.t.id)?.show(path);
     return r;
   }
-  const t = { ...tab('review'), rev: chat, title: `Review · ${agents.all.get(chat)?.title || 'chat'}` };
+  const t = { ...tab('review'), rev: chat, title: `Review: ${agents.all.get(chat)?.title || 'chat'}` };
   const v = reviewView(chat, { docked: true, dock: () => (closeTab(t.id), openReview(chat)) });
   reviews.set(t.id, v);
   put(findTab((x) => x.type === 'review')?.g || targetGroup(true), t);
@@ -234,7 +234,7 @@ export function openDiff(d: FileDiff, beside = false) {
   const same = (x: FileDiff) => x.path === d.path && x.oldText === d.oldText && x.newText === d.newText;
   const hit = findTab((t) => t.type === 'diff' && diffs.has(t.id) && same(diffs.get(t.id).data));
   if (hit) return activate(hit.g, hit.t);
-  const t = { ...tab('diff'), title: `${baseName(d.path)} · diff` };
+  const t = { ...tab('diff'), title: `${baseName(d.path)} diff` };
   diffs.set(t.id, { data: d, el: createDiff(d, { openFile: (rel) => openInTab(rel, { beside: true }) }) });
   put(findTab((x) => x.type === 'diff')?.g || targetGroup(beside), t);
   return commit();

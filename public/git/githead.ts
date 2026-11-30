@@ -134,7 +134,7 @@ export function drawHead() {
         ? r.web
           ? `<button class="sc-remote" data-gact="remotes" title="${esc(r.url)}&#10;The remote this project pushes to. Click to open it in the browser, or to see the remotes." data-tip-mono>${esc(r.label)}${(i.remotes?.length || 0) > 1 ? ` +${i.remotes.length - 1}` : ''} ▾</button>`
           : `<button class="sc-remote" data-gact="remotes" title="${esc(r.url)}&#10;The remote this project pushes to. Click to see the remotes." data-tip-mono>${esc(r.label)} ▾</button>`
-        : `<button class="sc-remote sc-connect" data-gact="connect">not on GitHub · connect</button>`) +
+        : `<button class="sc-remote sc-connect" data-gact="connect">not on GitHub, connect</button>`) +
       (isOff('scm:off', 'pr') || !r?.github ? '' : `<span class="grow"></span>${prSlot()}`),
   );
   const net = q('.sc-net'), can = !!r && !i.detached && i.commits;

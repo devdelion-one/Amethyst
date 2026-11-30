@@ -105,9 +105,9 @@ export function tabPage(t: Tab) {
 }
 function readOnly(el: HTMLElement, t: Tab, th: Note | undefined) {
   el.className = 'pview';
-  if (t.type === 'scratch') return (el.innerHTML = `<p class="phint">the scratch pad · click to write in it</p>`);
-  if (t.type === 'sketch') return (el.innerHTML = `<p class="phint">the sketch board · paint and images</p>`);
-  if (!t.path) return (el.innerHTML = `<p class="phint">a new ${t.type} · click to write</p>`);
+  if (t.type === 'scratch') return (el.innerHTML = `<p class="phint">the scratch pad, click to write in it</p>`);
+  if (t.type === 'sketch') return (el.innerHTML = `<p class="phint">the sketch board, paint and images</p>`);
+  if (!t.path) return (el.innerHTML = `<p class="phint">a new ${t.type}, click to write</p>`);
   if (!th) return (el.innerHTML = `<p class="phint">This file isn't here any more (moved or archived).</p>`);
   if (th.file) {
     const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, '');

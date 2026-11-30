@@ -42,7 +42,7 @@ export async function cloneRepo(name: string, into: string) {
       clearTimeout(poll);
     }
     await page.addProject({ name: nameOf(name), path: c.path });
-    if (c.lfs === 'missing') setSave("cloned · it uses Git LFS, which isn't installed: its big files are only pointers (git-lfs.com)", true);
+    if (c.lfs === 'missing') setSave("cloned, it uses Git LFS, which isn't installed: its big files are only pointers (git-lfs.com)", true);
   } catch (e) {
     setSave('');
     showErr(e);
@@ -74,7 +74,7 @@ export async function cloneProject() {
   const x = Math.round(innerWidth / 2 - 160), y = 96;
   const html =
     `<div class="ml">project from git</div>` +
-    list.slice(0, SHOWN).map((m) => `<button class="mi" data-gclone="${esc(m.name)}" ${m.desc ? `title="${esc(`${m.name}\n${m.desc}\nClick to copy it to this PC as a new project. It asks where the copy goes first.`)}"` : ''}>${esc(m.name)}<span class="d">${m.private ? 'private · ' : ''}${since(m.at)}</span></button>`).join('') +
+    list.slice(0, SHOWN).map((m) => `<button class="mi" data-gclone="${esc(m.name)}" ${m.desc ? `title="${esc(`${m.name}\n${m.desc}\nClick to copy it to this PC as a new project. It asks where the copy goes first.`)}"` : ''}>${esc(m.name)}<span class="d">${m.private ? 'private, ' : ''}${since(m.at)}</span></button>`).join('') +
     `<div class="sep"></div><button class="mi" data-gclone="">an address…<span class="d">any repository</span></button>`;
   popMenu(x, y, html, (el: HTMLElement) => cloneInto(el.dataset.gclone || ''));
 }

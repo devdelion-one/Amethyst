@@ -44,7 +44,7 @@ export const whenSaved = () => flushTexts();
 export function fileCard(abs: string, { size, pic = '', note = '' }: { size?: number | null; pic?: string; note?: string }) {
   const name = baseName(abs), a = esc(abs);
   const open = SAFE_OPEN.test(abs) ? `<button class="outline" data-card="open" data-abs="${a}">open with default app</button>` : '';
-  return `<div class="tx-view fcard">${pic}<p><b>${esc(name)}</b> <span class="dim">${esc([size != null && sizeOf(size), note].filter(Boolean).join(' · '))}</span></p><p class="dim" data-tip-mono data-tip-cut title="${a}">${a}</p><div class="fc-btns">${open}<button class="outline" data-card="show" data-abs="${a}">show in Explorer</button></div></div>`;
+  return `<div class="tx-view fcard">${pic}<p><b>${esc(name)}</b> <span class="dim">${esc([size != null && sizeOf(size), note].filter(Boolean).join(', '))}</span></p><p class="dim" data-tip-mono data-tip-cut title="${a}">${a}</p><div class="fc-btns">${open}<button class="outline" data-card="show" data-abs="${a}">show in Explorer</button></div></div>`;
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('[data-card]') as HTMLElement;

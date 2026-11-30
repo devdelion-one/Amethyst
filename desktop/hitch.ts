@@ -189,7 +189,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
     const lines = recent.filter((r) => r.t >= from).map((r) => r.line), mine = procs.filter((p) => p.t >= from);
     const name = `snap-${stamp().slice(0, 19).replace(' ', '_').replace(/:/g, '-')}`;
     const out = [
-      `Amethyst freeze snapshot · ${stamp().slice(0, 19)} · the last ${Math.round((end - from) / 1000)} s (${clockOf(from)} → ${clockOf(end)})${prof ? ', the last 10 s profiled' : ''}`,
+      `Amethyst freeze snapshot, ${stamp().slice(0, 19)}, the last ${Math.round((end - from) / 1000)} s (${clockOf(from)} → ${clockOf(end)})${prof ? ', the last 10 s profiled' : ''}`,
       `Amethyst ${version}, Electron ${process.versions.electron}, ${process.platform} ${process.getSystemVersion()}`,
       '',
       '## In short',

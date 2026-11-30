@@ -70,7 +70,7 @@ const ROUTES: Routes = {
     const cwd = inRepo(root);
     const r = await removeWorktree(cwd, dir, (w) => hands.napIn(w.path));
     forget(cwd);
-    const line = `removed ${path.basename(r.path)}${r.kept ? ` · ${r.kept} kept (not merged)` : ''}`;
+    const line = `removed ${path.basename(r.path)}${r.kept ? `, ${r.kept} kept (not merged)` : ''}`;
     return { ...r, line, ...(r.held.length ? { error: `Windows still holds ${r.held.join(', ')} in ${r.path} (a program started there?). Amethyst removes what's left once it's free.` } : {}) };
   },
   'GET /api/git': async (_b, q, root: string | null) => {
@@ -92,7 +92,7 @@ const ROUTES: Routes = {
       st.state ? `${st.state} under way${st.steps ? ` (${st.step} of ${st.steps})` : ''}` : '',
       st.staged ? `${st.staged} staged` : '',
       st.lfs === 'missing' ? 'uses Git LFS, which is not installed' : '',
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(', ');
     const notes = (f: any) =>
       [
         f.staged ? (f.staged === 'part' ? 'partly staged' : 'staged') : '',
@@ -143,7 +143,7 @@ const ROUTES: Routes = {
       must(await git(cwd, ['remote', has ? 'set-url' : 'add', 'origin', u]));
       try {
         await push(cwd, await status(cwd));
-        return said(`connected · pushed to ${remoteOf('origin', u).label}`);
+        return said(`connected, pushed to ${remoteOf('origin', u).label}`);
       } catch (e) {
         return but(`Connected, but the push failed: ${(e as Error).message}`);
       } finally {
@@ -160,7 +160,7 @@ const ROUTES: Routes = {
     forget(cwd);
     must(await gh(cwd, ['repo', 'create', n, priv === false ? '--public' : '--private', '--source', place!.top, '--remote', 'origin', '--push'], { timeout: 5 * 60e3 }), 'gh');
     const now = await status(done(cwd, cwd));
-    return said(`on GitHub · ${now.remote?.label || n}`);
+    return said(`on GitHub, ${now.remote?.label || n}`);
   },
   'POST /api/git/lock': async ({ path: p, do: what }, _q, root: string | null) => {
     const cwd = inRepo(root), rel = relArg(cwd, p), place = await placeOf(cwd);
@@ -222,13 +222,13 @@ const ROUTES: Routes = {
     if (add !== false) {
       try {
         project = await hands.addProject(dir, String(name ?? '').trim() || undefined, { by, key, pid: typeof pid === 'string' ? pid : '', cwd: from });
-        if (!project) none = ' · not added as a project: it was run outside a workspace; open a workspace in Amethyst and add the folder as a project there';
+        if (!project) none = ', not added as a project: it was run outside a workspace; open a workspace in Amethyst and add the folder as a project there';
       } catch (e) {
-        none = ` · not added as a project: ${(e as Error).message}; clone it beside the project, or add the folder as a project yourself`;
+        none = `, not added as a project: ${(e as Error).message}; clone it beside the project, or add the folder as a project yourself`;
       }
     }
-    const note = lfs === 'missing' ? ' · it uses Git LFS, which is not installed: its big files are only pointers until you install it (git-lfs.com) and run git lfs pull' : '';
-    return said(`cloned into ${dir}${project ? ` · the project ${project.name}` : ''}${none}${note}`, { path: dir, project, lfs });
+    const note = lfs === 'missing' ? ', it uses Git LFS, which is not installed: its big files are only pointers until you install it (git-lfs.com) and run git lfs pull' : '';
+    return said(`cloned into ${dir}${project ? `, the project ${project.name}` : ''}${none}${note}`, { path: dir, project, lfs });
   },
   'POST /api/git/remote': async ({ do: what, name, url }, _q, root: string | null) => {
     const cwd = inRepo(root), n = String(name ?? '').trim(), u = String(url ?? '').trim();

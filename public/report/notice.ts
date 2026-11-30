@@ -27,7 +27,7 @@ async function load(): Promise<Got> {
 const g = await load();
 const card = noticeCard(g, why, line, { close: () => act('close'), go: () => act('go', g.am || am) }, until);
 document.body.append(card);
-document.title = `${g.chat} · notice · Amethyst`;
+document.title = `${g.chat} notice - Amethyst`;
 const fit = () => act('size', Math.ceil(card.getBoundingClientRect().height));
 new ResizeObserver(fit).observe(card);
 fit();

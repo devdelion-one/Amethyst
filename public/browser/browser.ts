@@ -439,7 +439,7 @@ export function createBrowser(t: Tab & { chatTo?: string | null }, { changed = (
   function addLabel() {
     const to = target(), c = to === 'new' ? null : to ? chats().find((x) => x.id === to) : last();
     const b = pbar!.querySelector<HTMLElement>('[data-pk="add"]')!, name = b.querySelector('.pk-to')!;
-    const what = c ? (c.code ? `chat ${c.code} · ${c.title}` : c.title) : 'new chat';
+    const what = c ? (c.code ? `chat ${c.code}: ${c.title}` : c.title) : 'new chat';
     name.textContent = what;
     b.title = !c ? 'Add to a new chat\nOpens a new chat with the element in its message.' : `Add to chat\nPuts the element in a message to ${c.code ? `${c.code} ` : ''}${c.title}, ${to ? 'the chat you picked with the arrow' : 'the chat you used last'}.\n\nThe arrow on the bar picks another chat.`;
   }

@@ -13,6 +13,7 @@ export function sentTime(at: number, now = Date.now()): string {
   return `${day.replace(',', '')}, ${hm}`;
 }
 export const timeHtml = (at: number): string => (at ? `<span class="ch-time" data-at="${at}">${sentTime(at)}</span>` : '');
+export const modelWords = (words: string): string => words.replaceAll(' · ', ', ');
 export const modelTip = (words: string): string => {
   const [model, effort] = words.split(' · ');
   return effort ? `Model: ${model}, Effort: ${effort}\nThe model this chat runs on, and how much it thinks before it answers.` : `Model: ${model}\nThe model this chat runs on.`;

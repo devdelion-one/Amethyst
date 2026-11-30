@@ -28,7 +28,7 @@ function when(at: number, now = Date.now()) {
 
 export function sentText(query: string) {
   const q = new URLSearchParams(query);
-  return SENT.filter(([k]) => q.has(k)).map(([k, , said]) => (k === 'v' ? `${said} ${q.get('v')}` : said)).join(' · ');
+  return SENT.filter(([k]) => q.has(k)).map(([k, , said]) => (k === 'v' ? `${said} ${q.get('v')}` : said)).join(', ');
 }
 
 export function countDetails(o: { version: string; to: string; sent: { at: number; query: string } | null; on: boolean | null }, now = Date.now()) {

@@ -71,7 +71,7 @@ export function refreshGithub(fresh = false) {
 addEventListener('focus', () => refreshGithub());
 
 const prRow = (p: Row) =>
-  `<button class="gh-row" data-ghpr="${p.n}"><span class="gh-n">#${p.n}</span><span class="gh-t"><span class="nm">${esc(p.title)}</span><span class="dir">${esc(p.author)} · ${esc(p.head)} → ${esc(p.base)}${p.draft ? ' · draft' : ''}</span></span>${reviewMark(p.review)}${checkMark(p.checks)}<span class="gh-age">${agoShort(p.at)}</span></button>`;
+  `<button class="gh-row" data-ghpr="${p.n}"><span class="gh-n">#${p.n}</span><span class="gh-t"><span class="nm">${esc(p.title)}</span><span class="dir">${esc(p.author)}, ${esc(p.head)} → ${esc(p.base)}${p.draft ? ', draft' : ''}</span></span>${reviewMark(p.review)}${checkMark(p.checks)}<span class="gh-age">${agoShort(p.at)}</span></button>`;
 const issueRow = (i: IssueRow) =>
   `<button class="gh-row" data-ghis="${i.n}"><span class="gh-n">#${i.n}</span><span class="gh-t"><span class="nm">${esc(i.title)}</span><span class="dir">${i.labels.map((l) => `<span class="gh-lab">${esc(l.name)}</span>`).join('')}${esc(i.author)}</span></span><span class="gh-cm">${i.comments || ''}</span><span class="gh-age">${agoShort(i.at)}</span></button>`;
 
@@ -83,7 +83,7 @@ function draw() {
   else if (w.gh === 'none') html = `<p class="gh-msg">Pull requests and issues go through the GitHub CLI.</p><p class="dim gh-msg">Install it from ${link('https://cli.github.com', 'cli.github.com')}, then come back.</p>`;
   else if (w.gh === 'out') html = `<p class="gh-msg">Sign in to GitHub to see the pull requests and issues.</p><button class="primary" data-gha="login">sign in to GitHub</button><p class="dim gh-msg">${esc(P.note || 'It opens in a terminal window.')}</p>`;
   else if (w.gh === 'offline') html = `<p class="gh-msg">Can't reach GitHub right now.</p><button class="outline" data-gha="again">try again</button>`;
-  else if (!w.repo) html = `<p class="gh-msg">${esc(w.why || 'This project is not on GitHub.')}</p><p class="dim gh-msg">Put it there from source control: “not on GitHub · connect”.</p>`;
+  else if (!w.repo) html = `<p class="gh-msg">${esc(w.why || 'This project is not on GitHub.')}</p><p class="dim gh-msg">Put it there from source control: “not on GitHub, connect”.</p>`;
   else {
     const prs = P.kind === 'prs', now = prs ? P.show : P.ishow;
     const tabs = (prs ? TABS : ITABS).map(([k, label]) => `<button class="chip ${now === k ? 'on' : ''}" data-ghshow="${k}">${label}</button>`).join('');
@@ -164,7 +164,7 @@ export function ghNote(e: { n: number; title: string; text: string }) {
   const head = `#${e.n} ${e.title}`;
   if (document.hidden || !document.hasFocus()) {
     try {
-      const n = new Notification(`${head}: ${e.text}`, { body: 'Amethyst · click to open it', tag: `gh-${e.n}` });
+      const n = new Notification(`${head}: ${e.text}`, { body: 'Amethyst, click to open it', tag: `gh-${e.n}` });
       n.onclick = () => {
         window.focus();
         openPr(e.n);

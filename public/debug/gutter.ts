@@ -395,7 +395,7 @@ function lockPart(L: L, abs: () => string | null): Extension {
   dom.className = 'dbg-lock';
   const draw = () => {
     dom.classList.toggle('open', !locked);
-    dom.innerHTML = locked ? `${LOCK}<span>engine source · read-only</span><button class="tx" data-l="open">edit anyway</button>` : `${LOCK}<span>engine source · editing</span><button class="tx" data-l="lock">lock it</button>`;
+    dom.innerHTML = locked ? `${LOCK}<span>engine source, read-only</span><button class="tx" data-l="open">edit anyway</button>` : `${LOCK}<span>engine source, editing</span><button class="tx" data-l="lock">lock it</button>`;
   };
   draw();
   const tellLocked = (v: EditorView) => tell(v.dom, { title: 'This engine file is read-only here', line: '"edit anyway" above the code unlocks it', ms: 2500 });

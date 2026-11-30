@@ -45,7 +45,7 @@ function smake() {
   addEventListener('scroll', () => scur && selPlace(), true);
 }
 type ChatRef = { id: string; title: string; code?: string };
-const named = (c: ChatRef) => (c.code ? `${c.code} · ${c.title}` : c.title);
+const named = (c: ChatRef) => (c.code ? `${c.code}: ${c.title}` : c.title);
 function addTip(src: SelSrc | null) {
   const f = page.chatsFor?.(src?.el);
   if (!f) return 'Add to chat\nAdds the selected text to the chat you used last.';

@@ -21,7 +21,7 @@ export const askerOf = (a: Args) => {
   const who = knownCaller(a), c = who ? (live.get(who.id) as Live | undefined) : undefined;
   return who ? `${codeOf(who.id)}${c?.title ? ` ${c.title}` : ''}` : 'An agent outside Amethyst or a terminal';
 };
-const nameOf = (a: Live) => `${codeOf(a.id)}${a.title ? ` · ${a.title}` : ''}`;
+const nameOf = (a: Live) => `${codeOf(a.id)}${a.title ? `: ${a.title}` : ''}`;
 export const ago = (t: number) => runTime(Math.max(0, Math.round((Date.now() - t) / 1000)));
 export const quote = (s: string, n = 80) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 export const listOf = (v: unknown) => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean);

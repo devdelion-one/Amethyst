@@ -150,7 +150,7 @@ function ended(r: Run) {
   }
   if (winShown()) return;
   const done = ({ clean: 'cleaned', generate: 'project files made', livecoding: r.hint === 'nochanges' ? 'Live Coding found no changes' : 'patched', restart: 'built and reopened' } as Record<string, string>)[r.action] || 'built';
-  const n = notify(r.state === 'ok' ? `<b>${name}</b>: ${done} in ${took(r.ms)}` : `<b>${name}</b>: ${r.action === 'livecoding' ? 'Live Coding' : 'build'} failed · ${plural(e, 'error')}`, { ms: 9000 });
+  const n = notify(r.state === 'ok' ? `<b>${name}</b>: ${done} in ${took(r.ms)}` : `<b>${name}</b>: ${r.action === 'livecoding' ? 'Live Coding' : 'build'} failed, ${plural(e, 'error')}`, { ms: 9000 });
   (n.querySelector('.nt') as HTMLElement).style.cursor = 'pointer';
   n.querySelector('.nt')!.addEventListener('click', () => showWindow(r.state === 'ok' ? 'out' : 'problems'));
 }
@@ -178,7 +178,7 @@ if (host.pop) {
   host.initWindow(makeWin, () => {}, () => {});
   document.body.classList.add('qt-pop');
   W!.el.hidden = false;
-  document.title = amTag + `${QT_KINDS.ue.title} · Amethyst`;
+  document.title = amTag + `${QT_KINDS.ue.title} - Amethyst`;
   attach(here());
   paint();
   ueBus.on((m) => {

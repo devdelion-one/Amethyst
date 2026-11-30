@@ -171,14 +171,14 @@ function authInfo(am = 1) {
   const b = cfg.bedrock || {}, w = cfg.aws || {}, v = cfg.vertex || {}, f = cfg.foundry || {};
   const who: { plan?: string; email?: string } = claudeCode.accounts[accountNow(cfg).id] || {};
   const line = ({
-    claude: `your Claude Code sign-in${who.plan || who.email ? ` (${[who.plan && who.plan[0].toUpperCase() + who.plan.slice(1), who.email].filter(Boolean).join(' · ')})` : ''}`,
+    claude: `your Claude Code sign-in${who.plan || who.email ? ` (${[who.plan && who.plan[0].toUpperCase() + who.plan.slice(1), who.email].filter(Boolean).join(', ')})` : ''}`,
     console: 'your Anthropic Console account',
     key: `API key ${tail(cfg.anthropicApiKey)}`,
     env: `API key ${tail(process.env.ANTHROPIC_API_KEY)} (from the environment)`,
-    bedrock: `Amazon Bedrock · ${b.region || 'your AWS region'}${b.apiKey ? ' · key ' + tail(b.apiKey) : b.profile ? ' · profile ' + b.profile : ''}`,
-    aws: `Claude Platform on AWS · ${w.workspaceId || ''}`,
-    vertex: `Google Cloud · ${v.project || ''} · ${v.region || 'global'}`,
-    foundry: `Microsoft Foundry · ${f.resource || ''}${f.apiKey ? ' · key ' + tail(f.apiKey) : ''}`,
+    bedrock: `Amazon Bedrock, ${b.region || 'your AWS region'}${b.apiKey ? ', key ' + tail(b.apiKey) : b.profile ? ', profile ' + b.profile : ''}`,
+    aws: `Claude Platform on AWS, ${w.workspaceId || ''}`,
+    vertex: `Google Cloud, ${v.project || ''}, ${v.region || 'global'}`,
+    foundry: `Microsoft Foundry, ${f.resource || ''}${f.apiKey ? ', key ' + tail(f.apiKey) : ''}`,
   } as Record<string, string>)[method as string];
   const accounts = accountsOf(cfg).map((x) => ({ id: x.id, signedIn: false, email: '', plan: '', ...claudeCode.accounts[x.id], dir: tilde(x.dir || configDir()), share: accts.shareOf(x), running: runsOn(x.id), repair: repairs.get(x.id) || null }));
   return { method, line: line || null, methods: Object.keys(METHODS), claudeCode: { installed: !!claudeCode.path, signedIn: !!claudeCode.accounts[cfg.account]?.signedIn }, accounts, account: cfg.account };

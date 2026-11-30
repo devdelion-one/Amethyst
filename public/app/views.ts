@@ -337,14 +337,14 @@ function renderHere() {
   const p = projectOf(S.pid), w = S.ws?.name || '…';
   const pj = atWs() ? 'no project open' : p?.name || 'project';
   const label = WIN === 1 ? 'Amethyst' : SOLO === 'qagent' ? 'Quick Agent' : SOLO.startsWith('review-') ? 'Review' : SOLO ? TYPES[SOLO]?.label || 'Agent Activity' : POP ? 'Quick Window' : `Window ${WIN}`;
-  if (WIN === 1) document.title = amTag + (atLaunch() ? 'Amethyst' : `${atWs() ? w : p?.name || 'Project'} · Amethyst`);
-  else document.title = amTag + (POP ? `${label} · ${pj}` : `${pj} · ${label}`);
-  $('#winbar .xw-n').innerHTML = amTag + (everyOn() && everyFrom() ? `${label} · ${esc(everyFrom())}` : label);
+  if (WIN === 1) document.title = amTag + (atLaunch() ? 'Amethyst' : `${atWs() ? w : p?.name || 'Project'} - Amethyst`);
+  else document.title = amTag + (POP ? `${label} - ${pj}` : `${pj} - ${label}`);
+  $('#winbar .xw-n').innerHTML = amTag + (everyOn() && everyFrom() ? `${label}, ${esc(everyFrom())}` : label);
   paintEvery();
 }
 
 function thoughtRow(t: Note) {
-  const pv = t.board ? `<img class="thumb" src="${rawUrl(t.path, t.mtime)}" alt="" loading="lazy" draggable="false">` : `<span class="pv">${esc(`file · ${sizeOf(t.size)}`)}</span>`;
+  const pv = t.board ? `<img class="thumb" src="${rawUrl(t.path, t.mtime)}" alt="" loading="lazy" draggable="false">` : `<span class="pv">${esc(`file, ${sizeOf(t.size)}`)}</span>`;
   return `<div class="th ${S.open?.path === t.path ? 'on' : ''}" style="--tc:${esc(col(t.color))}" draggable="true" data-drag="file:${esc(t.path)}" data-open="${esc(t.path)}" data-th="${esc(t.path)}" title="${esc(t.title)}" data-tip-cut=".tt">
     <span class="gl" style="color:${esc(col(t.color))}">${gemOf(t)}</span>
     <span class="tt">${esc(t.title)}</span>${pv}</div>`;
@@ -380,7 +380,7 @@ export function renderList() {
       const loose = rows(ib.thoughts), inner = ib.kids.map((k) => containerBox(k, 1)).join('');
       if (!S.query || loose || inner) {
         h += `<div class="box inbox ${S.ctx === inboxLoc() ? 'sel' : ''}" data-drop="${esc(ib.loc)}" style="--bc:${esc(inboxTint())}">
-          <span class="bt" data-inbox><i class="g">${gem('inbox')}</i> ${NAME.inbox.toUpperCase()} <i>· ${esc(root.name)}</i></span>
+          <span class="bt" data-inbox><i class="g">${gem('inbox')}</i> ${NAME.inbox.toUpperCase()} <i>${esc(root.name)}</i></span>
           ${loose || (inner ? '' : '<div class="empty">Nothing unsorted.</div>')}
           ${inner ? `<div class="inners">${inner}</div>` : ''}</div>`;
       }

@@ -125,7 +125,7 @@ export const ROUTES: Routes = {
     const frameId = b.frameId || (await frameAt(w.root, b.frame));
     const r = await scopes(w.root, { frameId, depth: b.depth ?? (w.outside ? 2 : 0) }, w.outside);
     const f = sessionAt(w.root!)?.frames.find((x) => x.id === r.frameId);
-    return { ...r, text: sayScopes(r.scopes, f ? `${f.bp ? `Blueprint ${f.blueprint}${f.fn ? ` · ${f.fn}` : ''}` : f.name.replace(/\+0x[0-9a-f]+$/i, '')}${f.file ? ` (${placeOf(w.root || '', f, true)})` : ''}` : `frame ${r.frameId}`) };
+    return { ...r, text: sayScopes(r.scopes, f ? `${f.bp ? `Blueprint ${f.blueprint}${f.fn ? `: ${f.fn}` : ''}` : f.name.replace(/\+0x[0-9a-f]+$/i, '')}${f.file ? ` (${placeOf(w.root || '', f, true)})` : ''}` : `frame ${r.frameId}`) };
   },
   'POST /api/debug/vars': async (body, _, root: string | null) => {
     const w = whoOf(body, root), r = await vars(w.root, body || {});
@@ -143,7 +143,7 @@ export const ROUTES: Routes = {
     const r = await evaluate(w.root, b);
     if (!r.ok && w.outside) throw new HttpError(400, `${e}: ${r.error}`);
     if (!r.ok) return { ...r, text: `${e}: ${r.error}` };
-    const head = `${e} = ${r.value}${r.type ? `  · ${r.type}` : ''}`;
+    const head = `${e} = ${r.value}${r.type ? `  (${r.type})` : ''}`;
     if (!w.outside || !r.ref) return { ...r, text: head };
     const kids = await vars(w.root, { ref: r.ref, depth: Math.min(Number(b.depth) || 0, 3) }).catch(() => ({ vars: [] }));
     return { ...r, text: [head, ...sayVars(kids.vars)].join('\n') };

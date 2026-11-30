@@ -29,7 +29,7 @@ export async function showDiff(f: GitFile, side?: 'mine' | 'theirs') {
     if (d.eol) return say(`${folderName(f.path)}: only its line endings changed (CRLF and LF), so there is nothing to show`);
     const open = groups.openDiff || ((x: any) => x.rel && tabs.openInTab(x.rel));
     const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
-    open({ path: side ? `${at.slice(0, cut)}${side === 'mine' ? 'yours' : 'theirs'} · ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...(d.parts && !isOff('scm:off', 'parts') ? { parts: partsOf(f.path, d) } : {}) });
+    open({ path: side ? `${at.slice(0, cut)}${side === 'mine' ? 'yours' : 'theirs'}: ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...(d.parts && !isOff('scm:off', 'parts') ? { parts: partsOf(f.path, d) } : {}) });
   } catch (e: any) {
     say(e.message, true);
   }
@@ -198,7 +198,7 @@ async function toChat(f: GitFile) {
 }
 function ignore(f: GitFile, kind: string) {
   doing('ignoring…', post('/api/git/ignore', { path: f.path, kind }), (r: any) => {
-    if (r.tracked) G.note = `${r.line} · it is tracked already: “stop tracking” leaves it out`;
+    if (r.tracked) G.note = `${r.line}, it is tracked already: “stop tracking” leaves it out`;
   });
 }
 async function untrack(f: GitFile) {

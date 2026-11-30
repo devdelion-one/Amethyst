@@ -22,13 +22,13 @@ setHooks({
   openFrame: (f: Frame) => send('open', f),
 });
 
-document.title = amTag + `${QT_KINDS.debug.title} · Amethyst`;
+document.title = amTag + `${QT_KINDS.debug.title} - Amethyst`;
 followProject(at.pid, at.wid);
 paint();
 const head = document.querySelector<HTMLElement>('#dbg .dhd');
 if (head) dragWindow(head);
 
-onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}${QT_KINDS.debug.title} · Amethyst`));
+onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}${QT_KINDS.debug.title} - Amethyst`));
 
 const KEYS: [string, string, unknown?][] = [['debugGo', 'go'], ['debugPause', 'pause'], ['debugStop', 'stop', false], ['debugOver', 'step', 'over'], ['debugInto', 'step', 'into'], ['debugOut', 'step', 'out']];
 addEventListener('keydown', (e) => {

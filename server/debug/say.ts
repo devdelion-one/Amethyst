@@ -19,7 +19,7 @@ function codeLine(file: string, n: number) {
 
 export const placeOf = (root: string, f: Msg | null | undefined, short = false) => {
   if (!f) return '';
-  if (f.bp) return `Blueprint ${f.blueprint}${f.fn ? ` · ${f.fn}` : ''}`;
+  if (f.bp) return `Blueprint ${f.blueprint}${f.fn ? `: ${f.fn}` : ''}`;
   if (!f.file) return `${f.module ? f.module + '!' : ''}${fnOf(f)} (no source)`;
   return `${short ? path.basename(f.file) : relOf(root, f.file)}:${f.line}`;
 };
@@ -31,18 +31,18 @@ export function sayState(root: string, s: Msg | null, bps: Msg[] = []) {
   const how = s.mode === 'attach' ? 'attached' : 'launched';
   if (s.state === 'building') return `${s.note || 'building'}, then ${s.name} starts under the debugger. debug wait returns when it stops or ends.`;
   if (s.state === 'starting') return `starting ${s.name} under the debugger…`;
-  if (s.state === 'running') return `running · ${s.name} (${how}${s.pid ? `, pid ${s.pid}` : ''})${by(s.by)}. debug wait returns at the next stop; debug pause stops it now.${nBps}`;
+  if (s.state === 'running') return `running: ${s.name} (${how}${s.pid ? `, pid ${s.pid}` : ''})${by(s.by)}. debug wait returns at the next stop; debug pause stops it now.${nBps}`;
   if (s.state === 'ended') {
     const e = s.ended || {};
     const why = e.why === 'detached' ? 'detached: the program keeps running' : e.why === 'ended' ? 'the program was ended' : e.why === 'exited' ? `the program exited${e.code != null ? ` (exit code ${e.code})` : ''}` : String(e.why || 'ended');
     return `not debugging any more: ${why}.`;
   }
-  if (s.state !== 'stopped' || !s.stop) return `${s.state} · ${s.name}`;
+  if (s.state !== 'stopped' || !s.stop) return `${s.state}: ${s.name}`;
   const st = s.stop, w = st.where;
   let what = st.kind && KIND[st.kind] ? KIND[st.kind] : REASON[st.reason] || (st.reason === 'exception' ? 'stopped on an exception' : st.reason);
-  if (st.kind === 'data' && st.change) what = `changed · ${st.change.name}: ${st.change.old || '?'} → ${st.change.now || '?'}`;
+  if (st.kind === 'data' && st.change) what = `changed: ${st.change.name}: ${st.change.old || '?'} → ${st.change.now || '?'}`;
   if (st.reason === 'goto' && w) what = `moved to line ${w.line}`;
-  const lines = [`stopped ${/^(at|after) /.test(what) ? what : `· ${what}`} · ${placeOf(root, w)}${by(st.by)}`];
+  const lines = [`stopped${/^(at|after) /.test(what) ? ` ${what}` : `: ${what}`}, ${placeOf(root, w)}${by(st.by)}`];
   if (st.exception?.text && st.kind !== 'data') lines.push(`  ${st.exception.text.split('\n')[0].slice(0, 300)}`);
   if (w && !w.bp) {
     const code = w.source ? st.line || codeLine(w.file, w.line) : '';
@@ -56,7 +56,7 @@ export function sayState(root: string, s: Msg | null, bps: Msg[] = []) {
 export function sayStack(root: string, frames: Msg[], all = false) {
   if (!frames.length) return 'no frames on this thread';
   const out: string[] = [];
-  const label = (f: Msg) => (f.bp ? `[Blueprint] ${f.blueprint}${f.fn ? ` · ${f.fn}` : ''}${f.object ? `  (${f.object})` : ''}` : `${fnOf(f)}  ${f.file ? `${placeOf(root, f, true)}${f.lib ? '  (engine)' : ''}` : `${f.module ? f.module + ', ' : ''}no source`}`);
+  const label = (f: Msg) => (f.bp ? `[Blueprint] ${f.blueprint}${f.fn ? `: ${f.fn}` : ''}${f.object ? `  (${f.object})` : ''}` : `${fnOf(f)}  ${f.file ? `${placeOf(root, f, true)}${f.lib ? '  (engine)' : ''}` : `${f.module ? f.module + ', ' : ''}no source`}`);
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
     let j = i;
@@ -71,7 +71,7 @@ export function sayStack(root: string, frames: Msg[], all = false) {
   return out.join('\n');
 }
 
-const varLine = (v: Msg, pad: string) => `${pad}${v.name} = ${v.value}${v.type ? `  · ${v.type}` : ''}${v.ref && !v.children ? '  {…}' : ''}`;
+const varLine = (v: Msg, pad: string) => `${pad}${v.name} = ${v.value}${v.type ? `  (${v.type})` : ''}${v.ref && !v.children ? '  {…}' : ''}`;
 export function sayVars(list: Msg[], pad = '  '): string[] {
   const out: string[] = [];
   for (const v of list) {
@@ -100,7 +100,7 @@ export function sayBps(root: string, bps: Msg[]) {
     else if (l) bits.push(l.verified ? 'bound' : l.pending ? 'waiting for its module to load' : l.why ? `not bound: ${l.why}` : 'not bound');
     if (l?.hits) bits.push(`${l.hits} hit${l.hits === 1 ? '' : 's'}`);
     if (b.by === 'agent') bits.push('set by an agent');
-    return `  ${relOf(root, b.abs || b.file)}:${b.line}${bits.length ? '  ' + bits.join(' · ') : ''}`;
+    return `  ${relOf(root, b.abs || b.file)}:${b.line}${bits.length ? '  ' + bits.join(', ') : ''}`;
   });
   return `${bps.length} breakpoint${bps.length === 1 ? '' : 's'}:\n${rows.join('\n')}`;
 }

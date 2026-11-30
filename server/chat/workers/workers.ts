@@ -45,7 +45,7 @@ const workers = new Map<string, Worker>();
 const calls = new Map<string, Map<string, Call>>();
 
 const kindName = (agent: string) => String(agents.NAMES[agent] || agent).replace(/ Agent$/, '');
-const nameOf = (agent: string, id: string) => `${kindName(agent)} · ${codeOf(id)}`;
+const nameOf = (agent: string, id: string) => `${kindName(agent)} ${codeOf(id)}`;
 const textOf = (u: any) =>
   (Array.isArray(u.content) ? u.content : [])
     .map((c: any) => (c.type === 'content' && c.content?.type === 'text' ? c.content.text : ''))

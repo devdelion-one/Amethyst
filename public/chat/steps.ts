@@ -75,7 +75,7 @@ function shownOut(t: Step, content: Part[] | undefined) {
   return t.exit ? out.replace(new RegExp(`^Exit code ${t.exit}\\n`), '') : out;
 }
 function cmdSlot(t: Step, st: string) {
-  if (t.running) return (t.bg ? 'bg · ' : '') + runTime(Math.max(0, Math.round((Date.now() - t.t0) / 1000)));
+  if (t.running) return (t.bg ? 'bg ' : '') + runTime(Math.max(0, Math.round((Date.now() - t.t0) / 1000)));
   if (t.exit) return 'exit ' + t.exit;
   if (st === 'failed') return 'failed';
   if (t.bg) return t.exit === 0 ? runTime(Math.round(((t.t2 || t.t1)! - t.t0) / 1000)) : 'ended';

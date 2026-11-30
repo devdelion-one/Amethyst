@@ -22,7 +22,7 @@ export async function loadArchive() {
   renderArchive();
 }
 
-const topLabel = () => (atWs() ? 'WORKSPACE' : `${projectOf(S.pid)?.name || 'project'} · top level`);
+const topLabel = () => (atWs() ? 'WORKSPACE' : `${projectOf(S.pid)?.name || 'project'}, top level`);
 
 function renderArchive() {
   if (!shows('archive')) return;
@@ -33,16 +33,16 @@ function renderArchive() {
   let h = archiveTop();
   for (const [type, title, hint] of groups) {
     const list = S.archive.filter((a) => a.type === type);
-    h += `<div class="box arc-grp"><span class="bt">${title} <i>· ${list.length}</i></span>${hint && list.length ? `<div class="arc-hint">${hint}</div>` : ''}`;
+    h += `<div class="box arc-grp"><span class="bt">${title} <i>${list.length}</i></span>${hint && list.length ? `<div class="arc-hint">${hint}</div>` : ''}`;
     h += list.length
       ? list
           .map((a) => {
             const was = a.known ? a.from.split('/').slice(0, -1).join(' › ') || topLabel() : 'unknown (old trash)';
-            const info = [type === 'folder' ? `${plural(a.count, 'file')}` : a.board ? 'board' : 'file', `archived ${ago(a.at)}`].filter(Boolean).join(' · ');
+            const info = [type === 'folder' ? `${plural(a.count, 'file')}` : a.board ? 'board' : 'file', `archived ${ago(a.at)}`].filter(Boolean).join(', ');
             return `<div class="arc-row">
               <i class="gl">${gem(type === 'folder' ? 'folder' : a.board ? 'board' : 'file')}</i>
               <span class="arc-main"><span class="tt">${esc(a.title)}</span><span class="pv">${esc(info)}</span>
-              <span class="arc-was">was in <b>${esc(was)}</b>${a.lost ? ` <em>· that place is gone, so it goes to ${esc(topLabel())}</em>` : ''}</span></span>
+              <span class="arc-was">was in <b>${esc(was)}</b>${a.lost ? `<em>, that place is gone, so it goes to ${esc(topLabel())}</em>` : ''}</span></span>
               <button class="outline" data-arcback="${esc(a.id)}">restore</button>
               <button class="danger" data-arcpurge="${esc(a.id)}">delete</button>
             </div>`;

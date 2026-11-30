@@ -194,7 +194,7 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
   }
   function ringToast(r: Ring, n: number, disp: number) {
     const q = new URLSearchParams({ id: r.id, w: r.why, l: r.line, c: r.code, t: r.title, am: String(n), ...(r.until ? { u: String(r.until) } : {}) });
-    const w = toast(null, r.why === 'asks' || r.why === 'cold' || r.text ? NOTICE.h : 80, 0, q.toString(), `${r.code} ${RING_WORD[r.why]} · Amethyst`, { page: '/notice.html', width: NOTICE.w, focusable: true, sized: true, disp, force: true });
+    const w = toast(null, r.why === 'asks' || r.why === 'cold' || r.text ? NOTICE.h : 80, 0, q.toString(), `${r.code} ${RING_WORD[r.why]} - Amethyst`, { page: '/notice.html', width: NOTICE.w, focusable: true, sized: true, disp, force: true });
     if (!w) return false;
     const set = ringWins.get(r.id) || ringWins.set(r.id, new Set()).get(r.id)!;
     set.add(w);
@@ -244,7 +244,7 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     rings.get(r.id)?.close();
     const n = new Notification({
       id: 'amethyst-' + r.id,
-      title: `${r.code} ${RING_WORD[r.why]}${r.title ? ' · ' + r.title : ''}`,
+      title: `${r.code} ${RING_WORD[r.why]}${r.title ? ': ' + r.title : ''}`,
       body: (r.why === 'asks' ? r.ask?.q || r.line : r.line).replace(/^\s*`{3}.*$/, '') || (r.why === 'error' ? 'something went wrong' : 'finished'),
       icon,
       actions: [{ type: 'button' as const, text: 'go to' }],

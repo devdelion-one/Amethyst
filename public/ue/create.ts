@@ -84,7 +84,7 @@ function shell(kind: Kind, body: string, hint: string, wide = false) {
   veil.id = 'ue-new';
   const i = info(), [title, icon] = TITLE[kind];
   veil.innerHTML = `<div class="box float nw${wide ? ' nw-wide' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
-    <div class="nw-head">${icon}<b>${title}</b><span class="nw-where">${CUBE}${esc(i?.name || 'Unreal')}${i?.engine?.id ? ` · UE ${esc(i.engine.id)}` : ''}</span></div>
+    <div class="nw-head">${icon}<b>${title}</b><span class="nw-where">${CUBE}${esc(i?.name || 'Unreal')}${i?.engine?.id ? `, UE ${esc(i.engine.id)}` : ''}</span></div>
     ${body}
     <div class="nw-foot"><span class="nw-hint">${esc(hint)}</span><button class="outline" data-nw-cancel><kbd>esc</kbd>cancel</button><button class="primary" data-nw-go><kbd>enter</kbd>make</button></div>
   </div>`;

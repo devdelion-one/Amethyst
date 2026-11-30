@@ -114,17 +114,17 @@ function goLook(): { cls: string; html: string; tip: string; keys: string } {
 function stateLine(): { color: string; html: string } {
   const x = s();
   if (D.busy) return { color: 'var(--work)', html: `<span class="t">${esc(D.busy)}</span>` };
-  if (!x) return { color: 'var(--text-faint)', html: `<span class="t">not debugging${keyOf('debugGo') ? ` · ${esc(keyOf('debugGo'))} starts` : ''}</span>` };
+  if (!x) return { color: 'var(--text-faint)', html: `<span class="t">not debugging${keyOf('debugGo') ? `, ${esc(keyOf('debugGo'))} starts` : ''}</span>` };
   const by = x.by === 'agent' ? `<span class="ag">${I.bug}an agent</span>` : '';
   if (x.state === 'building') return { color: 'var(--work)', html: `<span class="t">${esc(x.note || 'building')}… then it starts</span>` };
   if (x.state === 'starting') return { color: 'var(--work)', html: `<span class="t">starting ${esc(x.name)}…</span>` };
-  if (x.state === 'running') return { color: 'var(--work)', html: `<b>running</b><span class="t">${esc(x.name)}${x.mode === 'attach' ? ' · attached' : ''}</span>${by}` };
+  if (x.state === 'running') return { color: 'var(--work)', html: `<b>running</b><span class="t">${esc(x.name)}${x.mode === 'attach' ? ', attached' : ''}</span>${by}` };
   if (x.state === 'stopped') {
     const st = x.stop, w = st?.where, kind = st?.reason === 'exception' ? st.kind || 'crash' : '';
     const crash = kind === 'crash' || kind === 'check';
     const head = kind === 'crash' ? 'crashed' : kind === 'check' ? 'check() failed' : kind === 'ensure' ? 'ensure() failed' : st?.kind === 'data' ? 'changed' : 'stopped';
     const why = kind === 'crash' ? st?.exception?.text || st?.text || '' : kind ? '' : st?.kind === 'data' && st.change ? `${st.change.name}: ${st.change.old || '?'} → ${st.change.now || '?'}` : st?.reason === 'breakpoint' ? 'at a breakpoint' : st?.reason === 'step' ? 'after a step' : st?.reason === 'cursor' ? 'ran to the cursor' : st?.reason === 'goto' && w ? `moved to line ${w.line}` : st?.reason === 'pause' ? 'paused' : st?.text || st?.reason || '';
-    const at = w ? `${why ? ' · ' : ''}${w.file ? baseName(w.file) + (st?.reason === 'goto' ? '' : ':' + w.line) : w.name}` : '';
+    const at = w ? `${why ? ', ' : ''}${w.file ? baseName(w.file) + (st?.reason === 'goto' ? '' : ':' + w.line) : w.name}` : '';
     return { color: crash ? 'var(--danger)' : 'var(--warn)', html: `<b>${head}</b><span class="t">${esc(why + at)}</span>${by}` };
   }
   const e = x.ended;
@@ -139,7 +139,7 @@ function card(): string {
   if (e && !e.os) return `<div class="dcard"><div class="t1">The debugger is Windows only for now</div></div>`;
   if (e && !e.ready) {
     const from = !e.published ? `<p>The adapter isn't published yet: pick the folder with <code>dap-dbgeng.exe</code> when asked.</p>` : '';
-    return `<div class="dcard"><div class="t1">Download the debugger · ${e.mb} MB</div><p>Microsoft's debug engine (dbgeng, from NuGet) and the adapter. It goes in Amethyst's own folder; nothing is installed in Windows.</p><p>Microsoft's licence for it: <a href="${esc(e.licence)}" target="_blank" rel="noreferrer">the Windows SDK licence</a>. Downloading it means you accept it.</p>${from}<div class="row"><button class="primary" data-d="install" ${e.installing ? 'disabled' : ''}>${e.installing ? 'downloading…' : 'accept and download'}</button></div></div>`;
+    return `<div class="dcard"><div class="t1">Download the debugger, ${e.mb} MB</div><p>Microsoft's debug engine (dbgeng, from NuGet) and the adapter. It goes in Amethyst's own folder; nothing is installed in Windows.</p><p>Microsoft's licence for it: <a href="${esc(e.licence)}" target="_blank" rel="noreferrer">the Windows SDK licence</a>. Downloading it means you accept it.</p>${from}<div class="row"><button class="primary" data-d="install" ${e.installing ? 'disabled' : ''}>${e.installing ? 'downloading…' : 'accept and download'}</button></div></div>`;
   }
   if (live()) return '';
   return `<div class="dcard"><div class="t1">Debug ${esc(projectName())}</div><p>Unreal Editor starts under the debugger (DebugGame Editor shows every variable). If it's already open, the debugger attaches to it.</p><div class="row"><button class="primary" data-d="start" data-m="editor">${I.bug}debug the editor${keyOf('debugGo') ? `<kbd>${esc(keyOf('debugGo'))}</kbd>` : ''}</button><button class="outline" data-d="start" data-m="attach">attach</button><button class="outline" data-d="start" data-m="game">the game</button></div></div>`;
@@ -298,7 +298,7 @@ function watchRows(): string {
     const r = watchVals.get(e);
     const v: Var = r?.ok ? { name: e, value: r.value, type: r.type, ref: r.ref, expr: e, kids: 0 } : { name: e, value: stopped() ? r?.error || '…' : '', type: '', ref: 0, expr: e, kids: 0 };
     const err = r && !r.ok;
-    if (err && stopped()) v.value = `${v.value}${near(e) ? ` · did you mean ${near(e)}?` : ''}`;
+    if (err && stopped()) v.value = `${v.value}${near(e) ? `, did you mean ${near(e)}?` : ''}`;
     if (!r?.ok || !v.ref) return `<div class="vr" data-d="watch" data-i="${i}"><span class="vn"><span class="tw"></span><span class="nm2">${esc(e)}</span></span><span class="vv${err ? ' err' : ''}">${esc(v.value)}</span><button class="x wx" data-d="unwatch" data-i="${i}" aria-label="remove">${I.x}</button></div>`;
     return varRows([v], 0, `watch:${i}`).replace('class="vr"', `class="vr" data-wi="${i}"`);
   }).join('');

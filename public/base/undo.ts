@@ -54,7 +54,7 @@ async function run(back: boolean, list?: string) {
   try {
     if (k?.there && !k.there(s.data)) {
       await k.go?.(s.data);
-      return say(`here: ${s.label} · ${back ? 'ctrl z' : 'ctrl shift z'} again to ${word} it`);
+      return say(`here: ${s.label}, ${back ? 'ctrl z' : 'ctrl shift z'} again to ${word} it`);
     }
     from.pop();
     const r = k && (await k[word](s.data)), ok = !!k && r !== false;

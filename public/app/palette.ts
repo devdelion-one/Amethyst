@@ -85,7 +85,7 @@ function treeRows() {
       rest: claude ? `${t.path} project` : t.path,
       touched: t.touched,
       path: t.path,
-      html: () => `${noteIcon(t)}<span class="nm">${nameMarked(t.title)}</span><span class="pa">${esc(claude ? ['project', t.dir].filter(Boolean).join(' · ') : t.dir)}</span>`,
+      html: () => `${noteIcon(t)}<span class="nm">${nameMarked(t.title)}</span><span class="pa">${esc(claude ? ['project', t.dir].filter(Boolean).join(', ') : t.dir)}</span>`,
       run: (side: boolean) => openFile(t.path, side),
     };
   });
@@ -121,7 +121,7 @@ const globals = (): Row[] =>
   });
 const MAKE = {
   project: {
-    where: 'project · .claude',
+    where: 'project, .claude',
     run: async (side: boolean) => {
       const path = await fileNamed('.claude', 'CLAUDE.md');
       if (path) openFile(path, side);

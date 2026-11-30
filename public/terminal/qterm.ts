@@ -122,7 +122,7 @@ if (POP) {
     const w = makeWin(kind);
     w.el.hidden = false;
     const tag = am ? (am > 1 ? `#${am} ` : '') : amTag;
-    document.title = tag + `${NAMES[kind]} · Amethyst`;
+    document.title = tag + `${NAMES[kind]} - Amethyst`;
     attach(w, place);
     w.cur?.view.focus();
     addEventListener('keydown', (e) => is(e, QKEYS[kind]) && (e.preventDefault(), hide(kind)));

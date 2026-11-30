@@ -14,6 +14,7 @@ import { cmdPane, followSubs, paneClick, runDur, subDur, subPane } from './subvi
 import { agentName, amTag, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { claim, forMe, isSpare, on, send, SOLO, toSpare } from '../base/windows.ts';
+import { modelWords } from '../base/words.ts';
 
 const OWN = !!window.amethyst?.desktop;
 const modeOn = () => pref('subagents:on') && (pref('subagents:chat') || pref('subagents:list'));
@@ -48,19 +49,19 @@ function view(chat: string, pick: string | null = null) {
     if (sel == null || !has(sel)) sel = (live(subs) || live(runs) || subs.at(-1) || runs.at(-1))?.id ?? null;
     const a = agents.all.get(chat), shownSubs = subs.filter((s) => !gone.has(s.id)), shownRuns = runs.filter((r) => !gone.has(r.id));
     const x = (s: Sub | Run) => (s.status === 'running' ? '' : `<span class="x" data-act-clear="${esc(s.id)}" title="Clear&#10;Clears it from this list. It stays in the chat.">${ICONS.wx}</span>`);
-    const row = (s: Sub, i: number) => `<button type="button" class="sub-row act-sub s-${s.status}${s.id === sel ? ' sel' : ''}${i === shownSubs.length - 1 ? ' end' : ''}" data-act-sub="${esc(s.id)}"><i class="d"></i><span class="a">${esc(nameOf(s))}</span><span class="b"><span>${esc(chipsOf(s).filter((c) => c !== 'background').join(' · '))}</span><span class="t">${subDur(s)}</span></span><span class="nw">${esc(f.words(s))}</span>${x(s)}</button>`;
+    const row = (s: Sub, i: number) => `<button type="button" class="sub-row act-sub s-${s.status}${s.id === sel ? ' sel' : ''}${i === shownSubs.length - 1 ? ' end' : ''}" data-act-sub="${esc(s.id)}"><i class="d"></i><span class="a">${esc(nameOf(s))}</span><span class="b"><span>${esc(chipsOf(s).filter((c) => c !== 'background').join(', '))}</span><span class="t">${subDur(s)}</span></span><span class="nw">${esc(f.words(s))}</span>${x(s)}</button>`;
     const runLine = (r: Run) => {
       const { dir, cmd } = cdOf(r.input.command);
       return `${dir ? `<i class="dir">${esc(dir)}</i>` : ''}${r.input.description ? esc(cmd || r.title || '') : ''}`;
     };
     const runRow = (r: Run, i: number) => `<button type="button" class="sub-row act-sub act-run s-${r.exit ? 'failed' : r.status}${r.id === sel ? ' sel' : ''}${i === shownRuns.length - 1 ? ' end' : ''}" data-act-run="${esc(r.id)}" title="${esc(r.input.command ? `${r.input.command}
-The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mono><i class="d"></i><span class="a">${esc(runName(r))}</span><span class="b"><span class="c">${runLine(r)}</span><span class="t">${r.bg && r.status === 'running' ? 'bg · ' : ''}${runDur(r)}</span></span><span class="nw">${esc(lastOut(r))}</span>${x(r)}</button>`;
+The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mono><i class="d"></i><span class="a">${esc(runName(r))}</span><span class="b"><span class="c">${runLine(r)}</span><span class="t">${r.bg && r.status === 'running' ? 'bg ' : ''}${runDur(r)}</span></span><span class="nw">${esc(lastOut(r))}</span>${x(r)}</button>`;
     const clr = (xs: (Sub | Run)[], k: string) => {
       const done = xs.filter((s) => s.status !== 'running').length;
       return done > 1 ? `<div class="act-clr"><button type="button" data-act-cleardone="${k}" title="Clear ${done} finished&#10;Clears them from this list. They stay in the chat.">clear ${done} finished</button></div>` : '';
     };
     const cleared = gone.size ? `<div class="act-clr"><span>${gone.size} cleared</span><button type="button" data-act-unclear>show</button></div>` : '';
-    list.innerHTML = `<div class="act-chat"><i class="act-gem s-${a?.status || 'idle'}">${gem('ai')}</i><span class="act-ct"><span class="dim">${esc(a ? agentName(a.program) + (a.model ? ` · ${a.model}` : '') : 'chat')}</span><b>${esc(a?.title || 'a chat')}</b></span></div>` +
+    list.innerHTML = `<div class="act-chat"><i class="act-gem s-${a?.status || 'idle'}">${gem('ai')}</i><span class="act-ct"><span class="dim">${esc(a ? agentName(a.program) + (a.model ? `, ${modelWords(a.model)}` : '') : 'chat')}</span><b>${esc(a?.title || 'a chat')}</b></span></div>` +
       (runsOn && shownSubs.length ? lab('subs', 'subagents', shownSubs.length) : '') +
       (shownSubs.length && !(runsOn && folded.has('subs')) ? `<div class="act-subs">${shownSubs.map(row).join('')}</div>${clr(shownSubs, 'subs')}` : '') +
       (shownRuns.length ? lab('runs', 'commands', shownRuns.length) + (folded.has('runs') ? '' : `<div class="act-subs">${shownRuns.map(runRow).join('')}</div>${clr(shownRuns, 'runs')}`) : '') +
@@ -116,8 +117,8 @@ function shell(chat: string) {
 }
 const title = (chat: string) => {
   const a = agents.all.get(chat), at = shells.get(chat)?.el.querySelector('.act-of');
-  if (at) at.textContent = a?.title ? ` · ${a.title}` : '';
-  if (SOLO && a) document.title = amTag + `${agentName(a.program)} · ${a.title || 'chat'} · Agent Activity`;
+  if (at) at.textContent = a?.title ? `: ${a.title}` : '';
+  if (SOLO && a) document.title = amTag + `${agentName(a.program)}: ${a.title || 'chat'} - Agent Activity`;
 };
 function close(chat: string) {
   const s = shells.get(chat);

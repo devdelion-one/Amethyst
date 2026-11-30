@@ -267,7 +267,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
         const dir = p.endsWith('/'), bare = dir ? p.slice(0, -1) : p, k = bare.lastIndexOf('/'), name = bare.slice(k + 1);
         return { insert: '@' + p + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic">${fileIcon()}</i>` };
       };
-      const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'} · ${c.status}`, color: c.color }));
+      const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'}, ${c.status}`, color: c.color }));
       const found: SugItem[] = [...mine.map(item(false)), ...others.slice(0, 200 - mine.length).map(item(true))];
       sugItems = looksLikeCode(m[2]) ? [...chats, ...found] : [...found.filter((f) => !f.other), ...chats, ...found.filter((f) => f.other)];
     } else return hideSug();

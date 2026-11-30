@@ -174,7 +174,7 @@ export const scmHtml = () => `
       <div class="sc-head"></div>
       <div class="sc-net"></div>
       <div class="sc-body">
-        <div class="sc-box"><textarea id="sc-msg" rows="3" spellcheck="true" placeholder="what changed · ctrl enter commits"></textarea>
+        <div class="sc-box"><textarea id="sc-msg" rows="3" spellcheck="true" placeholder="what changed, ctrl enter commits"></textarea>
           <button class="sc-ai" data-gact="ai" data-tip-set="agents:writer:use" title="${esc(msgTip())}">✦</button><div class="sc-modr"><button class="sc-mod" data-gact="model" data-tip-set="agents:writer:use" aria-haspopup="menu" title="Writing helper&#10;Click to pick another agent or model."><span>${esc(writerModel())}</span><i>▾</i></button></div></div>
         <div class="sc-acts">
           <button class="primary" data-gact="commit" title="Commit&#10;Saves these changes as a commit." data-tip-keys="=ctrl+enter:commit">commit</button>
@@ -300,7 +300,7 @@ function drawPanel() {
   back.classList.toggle('off', !i.canUndo);
   back.setAttribute('aria-disabled', String(!i.canUndo));
   back.title = i.canUndo ? `Undo last commit\nUndoes ${i.head?.subject || 'the last commit'}. Its changes come back to the list, its message to the box.` : `Undo last commit\nNot possible now. ${whyNoUndo(i)}.`;
-  box!.placeholder = amend ? `keeps: ${i.head?.subject || 'the message'}` : 'what changed · ctrl enter commits';
+  box!.placeholder = amend ? `keeps: ${i.head?.subject || 'the message'}` : 'what changed, ctrl enter commits';
   if (G.connect) q('.sc-conn').innerHTML = connectForm(i);
   drawNote();
   drawFiles();

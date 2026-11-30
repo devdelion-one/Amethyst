@@ -13,7 +13,7 @@ const words = (o: { const: unknown; title?: string; description?: string }) => `
 const foot = (send: boolean) => `<div class="dk-afoot"><button type="button" class="dk-ago" data-dk-goto>open chat ↗</button>${send ? '<button type="button" class="dk-asend" data-dk-send disabled>send answer</button>' : '<span></span>'}</div>`;
 
 function allowHtml(k: Ask) {
-  const files = k.files.length ? `<div class="dk-afiles">${k.files.map((f) => `<div class="dk-afile"><span class="p">${esc(f.path)}</span><span class="df">${f.add ? `<b class="a">+${f.add}</b>` : ''}${f.del ? ` <b class="r">−${f.del}</b>` : ''}${f.fresh ? ' · new' : ''}</span></div>`).join('')}</div>` : '';
+  const files = k.files.length ? `<div class="dk-afiles">${k.files.map((f) => `<div class="dk-afile"><span class="p">${esc(f.path)}</span><span class="df">${f.add ? `<b class="a">+${f.add}</b>` : ''}${f.del ? ` <b class="r">−${f.del}</b>` : ''}${f.fresh ? ', new' : ''}</span></div>`).join('')}</div>` : '';
   const opts = k.options.map((o, i) => opt(i + 1, esc(o.name), `data-dk-opt="${esc(o.optionId)}"`, o.kind === 'allow_once' ? ' p' : '')).join('');
   return `<div class="dk-aq">${esc(k.q)}${k.why ? `<span class="why">${esc(k.why)}</span>` : ''}</div><pre class="dk-acmd">${esc(k.what)}${inputHtml(k.input)}</pre>${files}<div class="dk-aopts">${opts}</div>${foot(false)}`;
 }

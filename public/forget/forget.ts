@@ -210,7 +210,7 @@ function whenAt(ms: number) {
 
 function paintForm() {
   const v = input.value, r = readLine(v, here().pid), proj = !!r.pid, clocked = r.at !== null;
-  const where = proj ? 'this project' : 'workspace', urg = r.level > 1 ? ` · ${LEVELS[r.level - 1]}` : '';
+  const where = proj ? 'this project' : 'workspace', urg = r.level > 1 ? `, ${LEVELS[r.level - 1]}` : '';
   const due = clocked ? nextAt(r.at!) : Date.now() + r.min * 60e3, span = clocked ? clock(r.at!) : spanText(r.min);
   const c = r.tok ? `var(--fg-c${r.level})` : 'var(--accent)';
   if (form.style.getPropertyValue('--c') !== c) form.style.setProperty('--c', c);
@@ -223,11 +223,11 @@ function paintForm() {
   put(pv, v.trim() ? (proj ? ICONS.projects : ICONS.workspaces) + `<span>${r.min || clocked ? (r.every ? '↻ ' : '') + span : 'no timer'}</span>` : '');
   put(hint, !v.trim()
     ? ''
-    : !r.text ? `${where}${urg} · now the message`
-    : r.every && clocked ? `${where} · repeats every day at <em>${span}</em>, first ${whenAt(due).startsWith('tomorrow') ? 'tomorrow' : 'today'}${urg}`
-    : r.every ? `${where} · repeats every <em>${span}</em>, first at ${whenAt(due)}${urg}`
-    : r.min || clocked ? `${where} · reminds you at <em>${whenAt(due)}</em>${urg}`
-    : `${where}${urg} · no timer: it stays in the list`);
+    : !r.text ? `${where}${urg}, now the message`
+    : r.every && clocked ? `${where}, repeats every day at <em>${span}</em>, first ${whenAt(due).startsWith('tomorrow') ? 'tomorrow' : 'today'}${urg}`
+    : r.every ? `${where}, repeats every <em>${span}</em>, first at ${whenAt(due)}${urg}`
+    : r.min || clocked ? `${where}, reminds you at <em>${whenAt(due)}</em>${urg}`
+    : `${where}${urg}, no timer: it stays in the list`);
 }
 
 const after = (n: Fg) => n.at != null ? nextAt(n.at) : n.due! +(Math.floor((Date.now() - n.due!) / (n.span || HOUR)) + 1) * (n.span || HOUR);

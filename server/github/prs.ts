@@ -226,7 +226,7 @@ const ROUTES: Routes = {
     const extra = show === 'mine' ? ['--author', '@me'] : show === 'review' ? ['--search', 'review-requested:@me'] : [];
     const list = ((await ghJson(cwd, ['pr', 'list', '-R', t.repo, '--state', 'open', '--limit', '60', '--json', LIST, ...extra])) || []).map(rowOf);
     listed.set(k, { at: Date.now(), list });
-    const text = list.map((p: any) => `#${p.n} ${p.title} · ${p.author} · ${p.head} → ${p.base}${p.draft ? ' · draft' : ''}${p.review ? ' · ' + p.review : ''}${p.checks !== 'none' ? ' · checks ' + p.checks : ''}`).join('\n') || 'no open pull requests';
+    const text = list.map((p: any) => `#${p.n} ${p.title}, ${p.author}, ${p.head} → ${p.base}${p.draft ? ', draft' : ''}${p.review ? ', ' + p.review : ''}${p.checks !== 'none' ? ', checks ' + p.checks : ''}`).join('\n') || 'no open pull requests';
     return { list, repo: t.repo, text };
   },
   'GET /api/gh/pr': async (_b, q, root: string | null) => {
@@ -236,7 +236,7 @@ const ROUTES: Routes = {
     if (!which || which.startsWith('-')) throw new HttpError(400, 'Name a pull request or a branch.');
     const p = await view(cwd, which);
     if (q!.get('branch') && p.state !== 'open') throw new HttpError(404, 'No open pull request for that branch.');
-    const text = [`#${p.n} ${p.title} (${p.state}${p.draft ? ', draft' : ''})`, `${p.author} · ${p.head} → ${p.base} · ${plural(p.nfiles, 'file')} +${p.adds} -${p.dels}`, p.review ? `review: ${p.review}` : '', p.checks.length ? `checks: ${p.roll} (${p.checks.map((c) => `${c.name} ${c.state}`).join(', ')})` : '', p.merge.why.length ? `can't merge: ${p.merge.why.join('; ')}` : p.state === 'open' ? 'can merge' : '', '', p.body].filter((l, i) => l || i === 5).join('\n');
+    const text = [`#${p.n} ${p.title} (${p.state}${p.draft ? ', draft' : ''})`, `${p.author}, ${p.head} → ${p.base}, ${plural(p.nfiles, 'file')} +${p.adds} -${p.dels}`, p.review ? `review: ${p.review}` : '', p.checks.length ? `checks: ${p.roll} (${p.checks.map((c) => `${c.name} ${c.state}`).join(', ')})` : '', p.merge.why.length ? `can't merge: ${p.merge.why.join('; ')}` : p.state === 'open' ? 'can merge' : '', '', p.body].filter((l, i) => l || i === 5).join('\n');
     return { ...p, text };
   },
   'GET /api/gh/pr/files': async (_b, q, root: string | null) => {

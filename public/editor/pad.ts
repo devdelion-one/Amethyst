@@ -42,7 +42,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
 
   host.innerHTML = `
     <div class="pd-world"><svg class="pd-ink" width="1" height="1"></svg></div>
-    <p class="pd-empty">paint · paste or drop an image · drag to move around</p>
+    <p class="pd-empty">paint, paste or drop an image, drag to move around</p>
     ${padBarHtml()}
     <div class="pd-tools pd-paint" hidden>${COLORS.map((c) => `<button class="pd-c" data-pd-color="${c}" style="--c:${c}" aria-label="color"></button>`).join('')}${SIZES.map((s) => `<button class="pd-s" data-pd-size="${s}" aria-label="line width"><i style="--s:${s}px"></i></button>`).join('')}<button data-pd="eraser">eraser</button></div>
     <div class="pd-view" hidden></div>`;

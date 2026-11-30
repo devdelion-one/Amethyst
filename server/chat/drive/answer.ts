@@ -82,7 +82,7 @@ export function answerOf(c: Chat, qid: string | null, full: boolean) {
       gap = true;
       if (full && u.toolCallId && !tools.has(u.toolCallId)) {
         tools.add(u.toolCallId);
-        text += `${text && !text.endsWith('\n') ? '\n' : ''}· ${String(u.title || u.kind || 'a tool').split('\n')[0].slice(0, 200)}\n`;
+        text += `${text && !text.endsWith('\n') ? '\n' : ''}- ${String(u.title || u.kind || 'a tool').split('\n')[0].slice(0, 200)}\n`;
         gap = false;
       }
     }

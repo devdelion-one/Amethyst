@@ -150,7 +150,7 @@ const ROUTES: Routes = {
       must(await git(cwd, ['branch', '-D', head]));
       done.push(`deleted ${head} here`);
     }
-    return said(done.length ? done.join(' · ') : 'nothing to tidy');
+    return said(done.length ? done.join(', ') : 'nothing to tidy');
   },
   'POST /api/gh/fork': async (_b, _q, root: string | null) => {
     const cwd = inRepo(root);
@@ -159,7 +159,7 @@ const ROUTES: Routes = {
     await ghRun(cwd, ['repo', 'fork', '--remote', '--remote-name', 'origin'], 180e3);
     if (branch) must(await gitLong(cwd, ['push', '--progress', '-u', 'origin', `${branch}:refs/heads/${branch}`], { what: 'pushing' }));
     const t = await target(cwd);
-    return said(`your fork is origin now, ${t.repo} is upstream${branch ? ` · ${branch} is pushed to your fork` : ''}`);
+    return said(`your fork is origin now, ${t.repo} is upstream${branch ? `, ${branch} is pushed to your fork` : ''}`);
   },
   'POST /api/gh/sync': async (_b, _q, root: string | null) => {
     const cwd = inRepo(root), t = await target(cwd);
@@ -168,7 +168,7 @@ const ROUTES: Routes = {
     const name = t.repo.split('/')[1];
     await ghRun(cwd, ['repo', 'sync', `${t.own}/${name}`, '--source', t.repo], 120e3);
     await gitLong(cwd, ['fetch', '--quiet', '--all', '--prune'], { what: 'checking the remote' });
-    return said(`your fork has ${t.repo}'s newest commits · pull to bring them here`);
+    return said(`your fork has ${t.repo}'s newest commits, pull to bring them here`);
   },
   'POST /api/gh/release': async ({ tag, title, notes }, _q, root: string | null) => {
     const cwd = inRepo(root), t = await target(cwd), name = String(tag ?? '').trim();

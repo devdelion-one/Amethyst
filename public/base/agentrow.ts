@@ -10,7 +10,7 @@ import { ask } from './dialog.ts';
 import { colorRow, ICONS, MARK_NOS, markName, miRow, popMenu, topRow } from './controls.ts';
 import { tell } from './notify.ts';
 import { api, markNo, S } from './model.ts';
-import { runTime } from './words.ts';
+import { modelWords, runTime } from './words.ts';
 import { icon } from './icon.ts';
 
 export const doneInner = (a: { at?: number | null }, down: string) => `${ICONS.check}<b>Finished</b>${a.at ? `<span class="dk-when" data-at="${a.at}">${sinceShort(a.at)}</span>` : ''}<button type="button" class="dk-down" ${down} aria-label="to the end">${icon('down')}</button>`;
@@ -43,7 +43,7 @@ function subLine(s: Sub, chat: string, last: boolean) {
 }
 function subsTail(a: Agent, subs: Sub[]) {
   const done = subs.filter((s) => s.status !== 'running').length, gone = (a.subs?.length || 0) - subs.length;
-  const b = [done > 1 ? `<button type="button" data-dk-subdone="${esc(a.id)}" title="Clear ${done} finished&#10;Clears them from this list. They stay in the chat.">clear ${done} finished</button>` : '', gone > 0 ? `<button type="button" data-dk-subback="${esc(a.id)}">${gone} cleared · show</button>` : ''].join('');
+  const b = [done > 1 ? `<button type="button" data-dk-subdone="${esc(a.id)}" title="Clear ${done} finished&#10;Clears them from this list. They stay in the chat.">clear ${done} finished</button>` : '', gone > 0 ? `<button type="button" data-dk-subback="${esc(a.id)}">${gone} cleared, show</button>` : ''].join('');
   return b ? `<div class="dk-subx">${b}</div>` : '';
 }
 const subsBlock = (a: Agent, subs: Sub[]) => (!subs.length || subsShut().has(a.id) ? '' : `<div class="dk-strip">${subs.map((s, i) => subLine(s, a.id, i === subs.length - 1)).join('')}${subsTail(a, subs)}</div>`);
@@ -132,7 +132,7 @@ export function markBtn(a: Agent, cls = '', force = false) {
 export function markSign(a: Agent, mark?: number) {
   const n = a.kind === 'chat' && a.session && pref('marks:on') ? mark ?? markNo(a) : 0;
   if (!n) return '';
-  const tip = `${markName(n)} · click to change it`;
+  const tip = `${markName(n)}, click to change it`;
   return `<button class="mk-d mk-sign on m${n}" data-dk-mark="${esc(a.id)}" aria-label="${esc(tip)}">${ICONS['mark' + n]}</button>`;
 }
 function markItems(a: Agent) {
@@ -170,16 +170,16 @@ const modelTip = (m: string) => {
 };
 type RowOpts = { attr: string; show?: string[]; cls?: string; benched?: boolean; fold?: boolean; mark?: boolean; pre?: string; xTip?: string; xKeys?: string };
 export function agentRow(a: Agent, o: RowOpts): Row {
-  const topic = a.title ? esc(a.title) : `<i>${a.kind === 'term' ? `${esc(a.program || 'terminal')} · ready` : 'Ready'}</i>`;
-  const line = a.status === 'ended' ? `ended${a.line ? ' · ' + a.line : ''}` : a.line;
+  const topic = a.title ? esc(a.title) : `<i>${a.kind === 'term' ? `${esc(a.program || 'terminal')}, ready` : 'Ready'}</i>`;
+  const line = a.status === 'ended' ? `ended${a.line ? ': ' + a.line : ''}` : a.line;
   const text = line && line !== 'ready' && !(a.title && line.startsWith(a.title)) ? line : a.title || a.kind === 'term' ? '' : 'waiting for a message';
-  const code = crystalOf(a.id).code, who = a.model || shortAgent(providerOf(a)), on = (k: string) => !!o.show?.includes(k) || !!pref(k), info = on('deck:rowInfo');
+  const code = crystalOf(a.id).code, who = a.model ? modelWords(a.model) : shortAgent(providerOf(a)), on = (k: string) => !!o.show?.includes(k) || !!pref(k), info = on('deck:rowInfo');
   const subs = subsOf(a), shut = subs.length > 0 && subsShut().has(a.id);
   const n = o.mark && a.kind === 'chat' && a.session && pref('marks:on') ? markNo(a) : 0;
   const rc = on('deck:rowCode'), nb = noteBadge(a), two = pref('deck:title2') && !pref('deck:rowInfo');
   const build = (text: string) => `<div class="dk-row dk-one${two ? ' dk-two' : ''}${o.cls ? ' ' + o.cls : ''}${shut ? ' subs-shut' : ''}"${o.benched ? ' data-bench' : ''} data-st="${a.status}" ${o.attr}="${esc(a.id)}"${gemStyle(a.id)}${a.title ? ` title="${esc(a.title)}" data-tip-cut=".dk-topic"` : ''} role="button" tabindex="0">
         <i class="dk-tile">${tileOf(a)}${rc ? `<b class="dk-short">${code}</b>` : ''}${n ? `<i class="dk-bd m${n}">${ICONS['mark' + n]}</i>` : ''}${nb}${a.report ? `<i class="dk-rp">${ICONS.bell}</i>` : ''}${subCount(subs)}</i>
-        <span class="dk-rt"><span class="dk-r1">${rc ? codeOf(a.id) : ''}<b class="dk-topic">${topic}</b></span>${info ? `<span class="dk-r2">${a.model ? `<span class="dk-md" title="${esc(modelTip(a.model))}" data-tip-icon="model">${esc(a.model)}</span>` : `<i class="dk-provider">${esc(who)}</i>`}<span class="dk-line">${esc(text)}</span></span>` : ''}</span>${o.pre || ''}
+        <span class="dk-rt"><span class="dk-r1">${rc ? codeOf(a.id) : ''}<b class="dk-topic">${topic}</b></span>${info ? `<span class="dk-r2">${a.model ? `<span class="dk-md" title="${esc(modelTip(a.model))}" data-tip-icon="model">${esc(modelWords(a.model))}</span>` : `<i class="dk-provider">${esc(who)}</i>`}<span class="dk-line">${esc(text)}</span></span>` : ''}</span>${o.pre || ''}
         <span class="dk-slot">${whenSpan(a)}<span class="dk-acts">${o.mark ? markBtn(a, 'mk-row') : ''}<button class="dk-x" data-dk-end="${esc(a.id)}" title="${esc(o.xTip || (a.kind === 'chat' ? 'Close\nEnds this chat. A busy one asks first.' : 'Close\nStops the terminal and what runs in it.'))}" data-tip-keys="${esc(o.xKeys || '=shift+click:close without asking')}" aria-label="close">×</button></span></span></div>`;
   const strip = subsBlock(a, subs), html = build(text) + strip;
   return { key: 'r:' + a.id, html, cmp: steady(html), shape: steady(build('')) + strip, text, at: a.at, a: null };

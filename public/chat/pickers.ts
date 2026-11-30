@@ -284,7 +284,7 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
       await echo?.p;
     }
     const k = show(bound(`model.${agent}.${n}`)) || `key ${n}`;
-    setSave(said.length ? `${k}: ${said.join(' · ')}` : `${k} sets nothing: pick its model in settings`);
+    setSave(said.length ? `${k}: ${said.join(', ')}` : `${k} sets nothing: pick its model in settings`);
   }
 
   function openPop(b: HTMLElement) {

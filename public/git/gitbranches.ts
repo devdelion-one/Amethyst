@@ -77,7 +77,7 @@ function oneMenu(x: number, y: number, name: string, ref: string, local: boolean
 
 async function inFolder(branch: string) {
   const here = S.projects.find((p) => p.id === S.pid)?.name || 'project';
-  doing(`opening ${branch} in its own folder…`, post('/api/git/worktree', { branch }), (r: any) => r.path && page.addProject({ name: `${here} · ${branch.replace(/^(origin|upstream)\//, '')}`, path: r.path }));
+  doing(`opening ${branch} in its own folder…`, post('/api/git/worktree', { branch }), (r: any) => r.path && page.addProject({ name: `${here} - ${branch.replace(/^(origin|upstream)\//, '')}`, path: r.path }));
 }
 
 async function newTag(push: boolean) {

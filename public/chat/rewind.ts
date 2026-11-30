@@ -116,7 +116,7 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus, from }
         title: 'Go back to this message?',
         text: `${base} The ticked files go back to how they were then. Changes made after ${short}'s turns stay.`,
         ...(warn ? { warn } : { safe: "Safe to go back: only this chat's changes will be undone, and edits made after it stay." }),
-        checks: { label: `files back as they were (${items.length})`, rows: true, open: true, items: items.map((x) => ({ id: x.path, group: x.tick ? `${short}'s changes` : 'check these', name: `${x.path} · ${x.how}`, on: x.tick, busy: x.why ? `Check this file\n${upFirst(x.why)}.` : '' })) },
+        checks: { label: `files back as they were (${items.length})`, rows: true, open: true, items: items.map((x) => ({ id: x.path, group: x.tick ? `${short}'s changes` : 'check these', name: `${x.path}: ${x.how}`, on: x.tick, busy: x.why ? `Check this file\n${upFirst(x.why)}.` : '' })) },
         choices: [{ label: 'go back', value: true }],
       };
     }

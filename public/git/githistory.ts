@@ -36,7 +36,7 @@ const plain = () => !H.ref && !H.path && !H.range && !H.q;
 export const HIST_HTML = `<div class="sc-split sc-hsplit" title="Resize&#10;Drag to give the history or the changes more room."></div>
       <button type="button" class="sc-fh sc-hh" data-gact="hfold"><span class="cv">▸</span><span>history</span><span class="n"></span></button>
       <div class="sc-hist">
-        <div class="sc-hbar"><input class="sc-hq" placeholder="search · author:name · code:text" spellcheck="false" title="Search the history&#10;Words search the commit messages. author:name finds someone's commits, code:text finds when a text came in or went."><button class="sc-hof" data-ghof>this branch ▾</button></div>
+        <div class="sc-hbar"><input class="sc-hq" placeholder="search, author:name, code:text" spellcheck="false" title="Search the history&#10;Words search the commit messages. author:name finds someone's commits, code:text finds when a text came in or went."><button class="sc-hof" data-ghof>this branch ▾</button></div>
         <div class="sc-hscope"></div>
         <div class="sc-hl"></div>
       </div>`;
@@ -85,7 +85,7 @@ export function resetHist() {
 const row = (c: Commit, i: number) => {
   const files = H.files.get(c.hash), open = H.files.has(c.hash), merge = c.parents.length > 1;
   const tip = `${c.subject}\nCommit ${c.short} by ${c.author}, ${when(c.at)}.${c.pushed ? '' : ' Not pushed yet.'}${merge ? ' It is a merge.' : ''}\nClick to list its files.`;
-  return `<div class="sc-hc${H.sel.has(c.hash) ? ' sel' : ''}${open ? ' open' : ''}" data-ghc="${esc(c.hash)}" data-i="${i}" title="${esc(tip)}" data-tip-keys="=double-click:open it;=ctrl+click:pick several"><span class="sc-up">${c.pushed ? '' : '↑'}</span><span class="nm">${esc(c.subject)}</span>${refChips(c.refs.slice(0, 1))}<span class="dir">${esc(c.author.split(' ')[0])} · ${agoShort(c.at, true)}</span></div>${open ? `<div class="sc-hfs" data-ghfs="${esc(c.hash)}">${files ? fileRows(files) || '<p class="dim sc-more">no files changed</p>' : '<p class="dim sc-more">…</p>'}</div>` : ''}`;
+  return `<div class="sc-hc${H.sel.has(c.hash) ? ' sel' : ''}${open ? ' open' : ''}" data-ghc="${esc(c.hash)}" data-i="${i}" title="${esc(tip)}" data-tip-keys="=double-click:open it;=ctrl+click:pick several"><span class="sc-up">${c.pushed ? '' : '↑'}</span><span class="nm">${esc(c.subject)}</span>${refChips(c.refs.slice(0, 1))}<span class="dir">${esc(c.author.split(' ')[0])}, ${agoShort(c.at, true)}</span></div>${open ? `<div class="sc-hfs" data-ghfs="${esc(c.hash)}">${files ? fileRows(files) || '<p class="dim sc-more">no files changed</p>' : '<p class="dim sc-more">…</p>'}</div>` : ''}`;
 };
 
 export function drawHist() {

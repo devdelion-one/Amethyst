@@ -151,8 +151,8 @@ export async function debugConfig(w: Want): Promise<{ why: string; detail?: stri
   };
   const slow = w.mode === 'attach' ? !suffix : w.config === 'Development';
   const note = slow ? 'Development: the game code is optimized, so variables may be missing. DebugGame Editor shows them all.' : '';
-  if (w.mode === 'attach') return { why: '', config: { name: `${w.name} · Unreal Editor`, kind: 'attach', mode: 'attach', pid: w.pid, note, ...base } };
+  if (w.mode === 'attach') return { why: '', config: { name: `${w.name}, Unreal Editor`, kind: 'attach', mode: 'attach', pid: w.pid, note, ...base } };
   const args = [w.uproject, ...(w.mode === 'game' ? ['-game', '-windowed', '-log'] : [])];
-  return { why: '', config: { name: `${w.name} · ${w.mode === 'game' ? 'game' : 'Unreal Editor'}`, kind: w.mode, mode: 'launch', program, args, cwd: path.dirname(program), note, ...base } };
+  return { why: '', config: { name: `${w.name}, ${w.mode === 'game' ? 'game' : 'Unreal Editor'}`, kind: w.mode, mode: 'launch', program, args, cwd: path.dirname(program), note, ...base } };
 }
 

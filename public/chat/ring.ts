@@ -84,7 +84,7 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     const tip = more ? upFirst(more) + (more.endsWith('…') ? '' : '.') : 'When it gets full, the agent compacts the chat into a summary and carries on.';
     u.title = `Context: ${tokens(usage.used)} of ${tokens(usage.size)}\n${say}\n\n${tip}`;
     u.innerHTML = usageInner();
-    const num = u.lastElementChild!, put = (n: number) => (num.textContent = tokens(Math.round(n)) + (cost ? ` · ${cost}` : ''));
+    const num = u.lastElementChild!, put = (n: number) => (num.textContent = tokens(Math.round(n)) + (cost ? `, ${cost}` : ''));
     const from = shownUsed, to = (shownUsed = usage.used);
     if (!u.classList.contains('compacted') || from === to) return void put(to);
     const t0 = performance.now(), ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
@@ -155,7 +155,7 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     const sev = u.severity === 'warning' || u.severity === 'error' ? u.severity : 'info';
     const r = busy()
       ? line(`st ch-notice n-${sev}`, noticeInner(sev, u.title || '', u.description), timeline())
-      : line(`ch-note ch-notice${sev === 'warning' ? ' warn' : sev === 'error' ? ' err' : ''}`, `<b>${esc(u.title || '')}</b>${u.description ? ` · ${esc(u.description)}` : ''}`);
+      : line(`ch-note ch-notice${sev === 'warning' ? ' warn' : sev === 'error' ? ' err' : ''}`, `<b>${esc(u.title || '')}</b>${u.description ? ` ${esc(u.description)}` : ''}`);
     r.hidden = partOff('notice');
   }
   function setUsage(u: any) {

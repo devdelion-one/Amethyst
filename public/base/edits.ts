@@ -118,7 +118,7 @@ export function noteOf(chat: string): { from: string; text: string } | null {
   const m = notes.get(chat);
   if (!m?.size) return null;
   const n = [...m.values()].reduce((s, x) => s + x.n, 0);
-  const from = m.size === 1 ? `↺ rejected ${n} change${n > 1 ? 's' : ''} · ${baseName([...m.keys()][0])}` : `↺ rejected ${n} changes in ${m.size} files`;
+  const from = m.size === 1 ? `↺ rejected ${n} change${n > 1 ? 's' : ''} in ${baseName([...m.keys()][0])}` : `↺ rejected ${n} changes in ${m.size} files`;
   const text = 'Since your last turn I rejected some of your changes; these files are back to how they were:\n' + [...m].map(([p, x]) => `\n${p}:\n${x.parts.join('\n')}`).join('\n');
   return { from, text };
 }

@@ -61,7 +61,7 @@ async function switchTo(cwd: string, st: any, n: string, changes: unknown, body:
   const mine = (await stashes(cwd)).find((s) => s.kept === n);
   const clash = mine ? await popped(cwd, mine.id) : '';
   if (clash) return but(clash);
-  return said(`on ${n}${keep ? ` · your changes wait on ${from}` : ''}${mine ? ' · the changes you left here are back' : ''}${more}`);
+  return said(`on ${n}${keep ? `, your changes wait on ${from}` : ''}${mine ? ', the changes you left here are back' : ''}${more}`);
 }
 
 const tagName = async (cwd: string, name: unknown) => {
@@ -131,7 +131,7 @@ const ROUTES: Routes = {
         if (st.detached || !st.upstream || !st.ahead) throw new HttpError(409, 'There are no commits here that the remote does not have.');
         must(await git(cwd, ['switch', '-c', n], { timeout: 60e3 }));
         must(await git(cwd, ['branch', '-f', st.branch, st.upstream]));
-        return said(`${plural(st.ahead, 'commit')} moved to the new branch ${n} · ${st.branch} is back where the remote has it`);
+        return said(`${plural(st.ahead, 'commit')} moved to the new branch ${n}, ${st.branch} is back where the remote has it`);
       }
       if (act === 'switch') return await switchTo(cwd, st, await branchName(cwd, name), changes, body);
       if (act === 'rename') {

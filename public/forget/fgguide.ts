@@ -20,7 +20,7 @@ const ROWS = [
 ];
 
 export const guideHtml = () =>
-  `<div class="fgg"><div class="fgg-ex"><i style="--c: var(--fg-c1)">!55</i> call mom</div><div class="fgg-cap"><span>when · where</span><span>the note</span></div>` +
+  `<div class="fgg"><div class="fgg-ex"><i style="--c: var(--fg-c1)">!55</i> call mom</div><div class="fgg-cap"><span>when, where</span><span>the note</span></div>` +
   ROWS.map(([chip, lv, ic, what]) => `<div class="fgg-r"><span class="fgg-k"><i${lv ? ` style="--c: var(--fg-c${lv})"` : ' class="plain"'}>${chip}</i></span><span class="fgg-ic">${ic}</span><span class="fgg-t">${what}</span></div>`).join('') +
   `<p class="fgg-foot">a space first keeps ! or # as text</p></div>`;
 
@@ -28,7 +28,7 @@ if (location.pathname === '/forget-guide.html') {
   const desk = window.amethyst!;
   document.body.insertAdjacentHTML(
     'beforeend',
-    `<section class="qtwin fggwin" aria-label="how to write a don't forget"><div class="fw-head"><span class="qt-name"><span class="fgg-nm">don't forget</span> · how to write it</span><button class="x" data-fggx title="Close&#10;Closes this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div><div class="fgg-body">${guideHtml()}</div></section>`,
+    `<section class="qtwin fggwin" aria-label="how to write a don't forget"><div class="fw-head"><span class="qt-name"><span class="fgg-nm">don't forget</span>: how to write it</span><button class="x" data-fggx title="Close&#10;Closes this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div><div class="fgg-body">${guideHtml()}</div></section>`,
   );
   const head = document.querySelector('.fggwin .fw-head')!;
   barMenu('.fggwin .fw-head', '');

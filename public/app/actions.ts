@@ -202,7 +202,7 @@ export async function moveMany(keys: string[], to: string) {
     else if (c && within(to, k)) skip.push(`“${c.name}” into itself`);
     else if ((t ? t.dir : (c as Folder).parent) !== to) go.push(k);
   }
-  const skipped = skip.length ? ` · can't move ${skip.join(', ')}` : '';
+  const skipped = skip.length ? `, can't move ${skip.join(', ')}` : '';
   if (!go.length) return skip.length && setSave(skipped.slice(3), true);
   if (go.some((k) => S.dirs.has(k)) && !(await ask({ title: `Move ${go.length} items?`, text: `Into ${dirLabel(to)}.`, confirm: true }))) return;
   const ops: Op[] = [];
@@ -375,7 +375,7 @@ async function removeMany(keys: string[]) {
   }
   step(`archived ${ops.length} items`, ops);
   mark(null, 'clear');
-  setSave(a.tick ? `deleted ${gone} items for good` : `archived ${ops.length} items · 4 opens the archive`);
+  setSave(a.tick ? `deleted ${gone} items for good` : `archived ${ops.length} items, 4 opens the archive`);
   page.reload();
 }
 
@@ -386,7 +386,7 @@ export async function archiveFile(path: string, forever = false) {
     if (S.open?.path === path) page.closeEditorNow();
     const { id } = await api('POST', '/api/archive', { path, ...(forever ? { forever: true } : {}) });
     if (!forever) step(`archived “${t.title}”`, [{ op: 'archive', path, id }]);
-    setSave(forever ? `deleted “${t.title}” for good` : `archived “${t.title}” · 4 opens the archive`);
+    setSave(forever ? `deleted “${t.title}” for good` : `archived “${t.title}”, 4 opens the archive`);
   });
 }
 
@@ -402,7 +402,7 @@ async function trashDir(path: string, forever = false) {
     if (!forever) step(`archived “${dirLabel(path)}”`, [{ op: 'archive', path, id }]);
     if (S.ctx === path || S.ctx?.startsWith(path + '/')) S.ctx = '';
     if (S.solo === path || S.solo?.startsWith(path + '/')) S.solo = null;
-    setSave(forever ? `deleted “${dirLabel(path)}” for good` : `archived “${dirLabel(path)}” with its ${countOf(d)} file(s) · 4 opens the archive`);
+    setSave(forever ? `deleted “${dirLabel(path)}” for good` : `archived “${dirLabel(path)}” with its ${countOf(d)} file(s), 4 opens the archive`);
   } catch (e) {
     showErr(e);
   }

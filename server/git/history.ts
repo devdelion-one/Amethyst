@@ -157,7 +157,7 @@ const ROUTES: Routes = {
       forget(cwd);
       if (r.code && (await repoStatus(cwd)).state === 'revert') return but('The revert stopped at a conflict: fix the C files, then continue.');
       must(r);
-      return said(`reverted ${short(sha)}${merge ? ': what the merge brought in is undone' : ''} · a new commit says so`);
+      return said(`reverted ${short(sha)}${merge ? ': what the merge brought in is undone' : ''}, a new commit says so`);
     } finally {
       forget(cwd);
     }
@@ -188,8 +188,8 @@ const ROUTES: Routes = {
     forget(cwd);
     must(await git(cwd, ['reset', '-q', `--${how}`, sha], { timeout: 120e3 }));
     forget(cwd);
-    if (how === 'keep') return said(`${st.branch} is at ${short(sha)} now, its files with it${st.files.length ? ' · your uncommitted changes stayed' : ''}`, { was });
-    return said(`${st.branch} is at ${short(sha)} now${gone ? ` · ${plural(gone, 'commit')} after it ${how === 'soft' ? 'are changes again' : 'left the branch (where it has been can bring them back)'}` : ''}`, { was });
+    if (how === 'keep') return said(`${st.branch} is at ${short(sha)} now, its files with it${st.files.length ? ', your uncommitted changes stayed' : ''}`, { was });
+    return said(`${st.branch} is at ${short(sha)} now${gone ? `, ${plural(gone, 'commit')} after it ${how === 'soft' ? 'are changes again' : 'left the branch (where it has been can bring them back)'}` : ''}`, { was });
   },
   'POST /api/git/try': async ({ hash }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd), sha = await commitOf(cwd, hash);
@@ -197,7 +197,7 @@ const ROUTES: Routes = {
     forget(cwd);
     must(await gitLong(cwd, ['switch', '--detach', '--progress', sha], { what: 'switching' }));
     forget(cwd);
-    return said(`looking at ${short(sha)} · your branch ${st.branch} is where it was`);
+    return said(`looking at ${short(sha)}, your branch ${st.branch} is where it was`);
   },
   'POST /api/git/squash': async ({ hashes, message }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd);

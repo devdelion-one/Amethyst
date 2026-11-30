@@ -144,7 +144,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   onShut(() => laneTick?.());
 
   let seeing: { id: string; view: HTMLElement; top: number } | null = null;
-  const watch = Object.assign(document.createElement('div'), { className: 'ch-watch', hidden: true, title: 'Subagent\nA subagent only answers the main chat. Write there to steer it.', textContent: 'watching: a subagent takes no messages · write in the main chat' });
+  const watch = Object.assign(document.createElement('div'), { className: 'ch-watch', hidden: true, title: 'Subagent\nA subagent only answers the main chat. Write there to steer it.', textContent: 'watching: a subagent takes no messages, write in the main chat' });
   form.before(watch);
   watch.addEventListener('click', () => tell(watch, { title: 'A subagent takes no messages', line: 'Write in the main chat: ← or Esc goes back to it', ms: 2500 }));
   function showSub(id: string) {
@@ -183,7 +183,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     const s = subs.get(seeing!.id), v = seeing!.view;
     v.querySelector('.sv-name')!.textContent = subName(s);
     v.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
-    v.querySelector('.sv-time')!.textContent = s.status === 'running' ? `running · ${subTime(s)}` : subTime(s);
+    v.querySelector('.sv-time')!.textContent = s.status === 'running' ? `running ${subTime(s)}` : subTime(s);
     v.querySelector('.sv-time')!.className = `sv-time s-${s.status}`;
     v.querySelector('.sv-prompt')!.textContent = s.prompt;
     (v.querySelector('.sv-from') as HTMLElement).hidden = !s.prompt;

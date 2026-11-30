@@ -19,7 +19,7 @@ import { esc } from '../base/text.ts';
 import type { Agent } from '../base/stream.ts';
 import { addPart, bigPic, box, isOn, mark, pic, rowHtml, subh, tipOf } from './setstd.ts';
 import type { At, Kit, Row } from './setstd.ts';
-import { upFirst } from '../base/words.ts';
+import { modelWords, upFirst } from '../base/words.ts';
 
 export const WIN2_LEAD = 'What shows in the bar of Window 2, Window 3 and so on. Click a switch, or a button in a picture, to hide or show it.';
 export const QUICK_LEAD = 'What shows in the bar of the small windows. Click a switch, or a button in a picture, to hide or show it.';
@@ -83,7 +83,7 @@ export function ocHead(o: Draw = {}) {
 const qaBar = (show: string[] = []) => {
   const t = document.createElement('template');
   t.innerHTML = chatHead(NAME, tools());
-  if (pref('deck:model', 'qagent') || show.includes('deck:model')) t.content.querySelector('.ch-model')!.textContent = sample().model || '';
+  if (pref('deck:model', 'qagent') || show.includes('deck:model')) t.content.querySelector('.ch-model')!.textContent = modelWords(sample().model || '');
   return t.innerHTML;
 };
 const winName = (p: string) => (p === 'win2' ? 'Window 2' : p === 'qagent' ? 'Quick Agent' : p === 'quick' ? 'Quick Window' : p === 'activity' ? 'Agent Activity' : p === 'review' ? 'Review' : TYPES[p]?.label || p);
@@ -122,7 +122,7 @@ const mk = (html: string, p: string, keys: string[], ring = '', all = false) => 
   const t = document.createElement('template');
   t.innerHTML = mark(html, ats, sel, r, all);
   const who = t.content.querySelector<HTMLElement>('.dk-who.hr-keep');
-  if (who && !who.textContent) who.textContent = sample().model || '';
+  if (who && !who.textContent) who.textContent = modelWords(sample().model || '');
   return t.innerHTML;
 };
 const menuPic = (a: At) => pic(mark(chatMenu(swapRow()).replace(' hidden>', '>'), [a], sel, a), a.place, ' hr-ex hr-menu');

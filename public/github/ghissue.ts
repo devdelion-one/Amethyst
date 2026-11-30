@@ -37,7 +37,7 @@ async function startOn(i: any) {
 
 export function openIssue(n: number) {
   const key = `issue:${page.gitRepo()}:${n}`;
-  groups.openPane(key, `#${n} · issue`, () => {
+  groups.openPane(key, `#${n} issue`, () => {
     const el = document.createElement('div');
     el.className = 'gv gh-pr gh-iss';
     el.innerHTML = '<p class="dim gv-wait">asking GitHub…</p>';
@@ -45,9 +45,9 @@ export function openIssue(n: number) {
     const draw = () => {
       const open = i.state === 'open';
       el.innerHTML = `<div class="gv-head"><h2>${esc(i.title)} <span class="dim">#${i.n}</span></h2>
-          <p class="gv-meta"><span class="gh-st ${open ? 'open' : 'closed'}">${open ? 'open' : i.reason || 'closed'}</span> ${esc(i.author)} · ${when(i.at)}${i.labels.length ? ' · ' + i.labels.map(labelHtml).join(' ') : ''}</p>
+          <p class="gv-meta"><span class="gh-st ${open ? 'open' : 'closed'}">${open ? 'open' : i.reason || 'closed'}</span> ${esc(i.author)}, ${when(i.at)}${i.labels.length ? ' ' + i.labels.map(labelHtml).join(' ') : ''}</p>
           <div class="gv-acts">${link(i.url, 'GitHub ↗')}<button data-ghi="chat">→ chat</button>${open ? `<button class="primary" data-ghi="start" title="Start on it&#10;Makes a branch for this issue, linked to it on GitHub. You pick where: here, in a folder of its own, or with a chat.">start on it</button>` : ''}<button data-ghi="again" aria-label="ask GitHub again">⟳</button></div></div>
-        <div class="gh-ppl"><span class="dim">assigned</span> ${i.assignees.length ? esc(i.assignees.join(', ')) : '<span class="dim">nobody</span>'}${open && !i.mine ? ' <button class="sc-b" data-ghi="me">assign me</button>' : ''} <span class="dim">· labels</span> ${i.labels.length ? i.labels.map(labelHtml).join(' ') : '<span class="dim">none</span>'} <button class="sc-b" data-ghi="label">+ label…</button></div>
+        <div class="gh-ppl"><span class="dim">assigned</span> ${i.assignees.length ? esc(i.assignees.join(', ')) : '<span class="dim">nobody</span>'}${open && !i.mine ? ' <button class="sc-b" data-ghi="me">assign me</button>' : ''} <span class="dim">labels</span> ${i.labels.length ? i.labels.map(labelHtml).join(' ') : '<span class="dim">none</span>'} <button class="sc-b" data-ghi="label">+ label…</button></div>
         ${i.prs.length ? `<div class="gh-ppl"><span class="dim">pull requests</span> ${i.prs.map((p: any) => `<button class="sc-b" data-ghipr="${p.n}" title="${esc(p.title)}" data-tip-cut>#${p.n}${p.title ? ' ' + esc(p.title) : ''}</button>`).join(' ')}</div>` : ''}
         <div class="md gh-body">${md(i.body)}</div>
         <div class="gv-sec"><span class="gv-h">conversation</span></div><div class="gh-talks">${i.talk.map((c: any) => `<div class="gh-talk"><p class="gh-who"><b>${esc(c.who)}</b> <span class="dim">${when(c.at)}</span></p><div class="md">${md(c.body)}</div></div>`).join('') || '<p class="dim">nothing said yet</p>'}</div>

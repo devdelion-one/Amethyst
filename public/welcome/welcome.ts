@@ -59,7 +59,7 @@ const START: ['basics' | 'all', string, string][] = [
 const startRows = () =>
   `<div class="wl-sts"><span class="wl-dim">start with</span>${START.map(([k, name, line]) => `<button class="chip wl-st${startAs === k ? ' on' : ''}" data-wl-as="${k}" aria-pressed="${startAs === k}" title="${esc(line)}" data-tip-icon="option">${esc(name)}</button>`).join('')}</div>`;
 function needs(hint: string) {
-  return hint.replace(/^.*?\bneeds\s+/, 'needs ').replace(/:\s+(\S+)\.?$/, ' · $1').replace(/\.$/, '');
+  return hint.replace(/^.*?\bneeds\s+/, 'needs ').replace(/:\s+(\S+)\.?$/, ': $1').replace(/\.$/, '');
 }
 function agentRows() {
   if (!agents) return '<div class="wl-dim">looking…</div>';
@@ -99,14 +99,14 @@ function startSays() {
 
 function projectRows() {
   const n = projects ? projects.length + more : 0, t = tickedPaths().length;
-  const line = !projects ? 'looking for the folders you worked in…' : n ? `${plural(n, 'folder')} where you've worked with an agent · ${t} ticked${drafts.length ? ` · ${plural(drafts.length, 'new workspace')}` : ''}` : `No agent history found${already ? ` · ${already} already here` : ''}. You can add folders by hand.`;
+  const line = !projects ? 'looking for the folders you worked in…' : n ? `${plural(n, 'folder')} where you've worked with an agent, ${t} ticked${drafts.length ? `, ${plural(drafts.length, 'new workspace')}` : ''}` : `No agent history found${already ? `, ${already} already here` : ''}. You can add folders by hand.`;
   const says = startSays();
   return `<div class="wl-pjs"><div class="wl-pjs-l"><span class="wl-pjs-n">${esc(line)}</span><span class="wl-says">${esc(says)}</span></div><button class="wl-setup" data-wl-setup title="Set up workspaces and projects&#10;Make workspaces for the projects that belong together, and choose where each found folder goes." data-tip-icon="workspaces"><span class="tx">set up workspaces and projects</span><span aria-hidden="true">›</span></button></div>`;
 }
 
 function wsCard(w: Place) {
   const n = tickedPaths().filter((p) => placeOf(p) === w.key).length;
-  return `<div class="wl-ws${w.draft ? '' : ' old'}" data-wl-ws="${esc(w.key)}"><b>${esc(w.name)}</b><span class="wl-wsp">${esc(w.path)}</span><span class="wl-wsn">${esc(w.draft ? `${plural(n, 'project')} going in · new` : `already yours${n ? ` · ${plural(n, 'more project')} going in` : ''}`)}</span>${w.draft ? `<button class="wl-x wl-wsm" data-wl-wsmenu="${esc(w.key)}" aria-label="rename or remove">⋯</button>` : ''}</div>`;
+  return `<div class="wl-ws${w.draft ? '' : ' old'}" data-wl-ws="${esc(w.key)}"><b>${esc(w.name)}</b><span class="wl-wsp">${esc(w.path)}</span><span class="wl-wsn">${esc(w.draft ? `${plural(n, 'project')} going in, new` : `already yours${n ? `, ${plural(n, 'more project')} going in` : ''}`)}</span>${w.draft ? `<button class="wl-x wl-wsm" data-wl-wsmenu="${esc(w.key)}" aria-label="rename or remove">⋯</button>` : ''}</div>`;
 }
 function wsStep() {
   const list = allPlaces();
@@ -120,9 +120,9 @@ function projectStep() {
   const ex = `<div class="wl-ex"><p>${projects && !projects.length ? "Amethyst didn't find folders you've worked in with an agent. Add a project folder below, and choose where it goes." : "Amethyst found these folders, where you've worked with an agent. Tick the ones you want, and choose where each goes."}</p><p class="wl-dim">You can add projects later too, from inside a workspace.</p></div>`;
   const add = `<button class="wl-link" data-wl-addfolder>+ add a folder…</button>${newWs}`;
   if (!projects) return ex + '<div class="wl-imp"><div class="wl-dim">looking…</div></div>';
-  if (!projects.length) return ex + `<div class="wl-imp"><div class="wl-dim">No agent history yet${already ? ` · ${already} already here` : ''}.</div>${add}</div>`;
+  if (!projects.length) return ex + `<div class="wl-imp"><div class="wl-dim">No agent history yet${already ? `, ${already} already here` : ''}.</div>${add}</div>`;
   const all = projects.every((p) => ticked.has(p.path));
-  const head = `<div class="wl-ih"><label><input type="checkbox" data-wl-all ${all ? 'checked' : ''}>every folder</label>${newWs}<button class="wl-link wl-allin" data-wl-allin>put all ticked in ▾</button><small>${projects.length + more} found${already ? ` · ${already} already here` : ''}</small></div>`;
+  const head = `<div class="wl-ih"><label><input type="checkbox" data-wl-all ${all ? 'checked' : ''}>every folder</label>${newWs}<button class="wl-link wl-allin" data-wl-allin>put all ticked in ▾</button><small>${projects.length + more} found${already ? `, ${already} already here` : ''}</small></div>`;
   const rows = projects
     .map((p) => {
       const k = placeOf(p.path), on = ticked.has(p.path);
@@ -177,7 +177,7 @@ async function newDraft(over: Element | null, old?: Place): Promise<Place | null
 function placeMenu(over: HTMLElement, paths: string[]) {
   const cur = paths.length === 1 ? placeOf(paths[0]) : null, r = over.getBoundingClientRect();
   const item = (key: string, name: string, d: string) => `<button class="mi${cur === key ? ' on' : ''}" data-wt="${esc(key)}"><span class="mi-n">${esc(name)}</span><span class="d">${esc(d)}</span></button>`;
-  const html = `<div class="mh"><span class="mh-n">where ${paths.length === 1 ? 'it goes' : `${plural(paths.length, 'project')} go`}</span></div>` + drafts.map((w) => item(w.key, w.name, 'new · made at start')).join('') + owned().map((w) => item(w.key, w.name, 'already yours')).join('') + `<div class="sep"></div><button class="mi" data-wt-new><span class="mi-n">+ new workspace…</span></button>`;
+  const html = `<div class="mh"><span class="mh-n">where ${paths.length === 1 ? 'it goes' : `${plural(paths.length, 'project')} go`}</span></div>` + drafts.map((w) => item(w.key, w.name, 'new, made at start')).join('') + owned().map((w) => item(w.key, w.name, 'already yours')).join('') + `<div class="sep"></div><button class="mi" data-wt-new><span class="mi-n">+ new workspace…</span></button>`;
   popMenu(r.left, r.bottom + 2, html, async (b) => {
     let key = b.dataset.wt;
     if ('wtNew' in b.dataset) key = (await newDraft(over))?.key;
@@ -216,7 +216,7 @@ function go(to: 'main' | 'ws' | 'pj') {
 const engName = (e: Engine) => (/^\d/.test(e.id) ? 'UE ' + e.id : 'UE (source)');
 function unrealRows() {
   const list = engines === null ? '<div class="wl-dim">looking…</div>' : engines.length ? engines.map((e) => `<div class="wl-eng"><b>${esc(engName(e))}</b><span>${esc(e.dir)}</span>${e.from === 'added' ? `<button class="wl-x" data-wl-ueremove="${esc(e.dir)}" aria-label="remove">×</button>` : ''}</div>`).join('') : '<div class="wl-dim">no engine found</div>';
-  return `<div class="wl-ue"><button class="wl-sw${ueOn ? ' on' : ''}" data-wl-ue role="switch" aria-checked="${ueOn}" aria-label="Unreal Engine 5 support"></button><span class="tx"><b>Unreal Engine 5 support</b> <span class="wl-dim">· build button, build window, C++ help</span></span></div><div class="wl-engs">${list}<button class="wl-link" data-wl-ueadd title="Add an engine folder&#10;Adds an Unreal Engine you copied by hand and never registered, so the app can build with it." data-tip-icon="folder">+ add an engine folder…</button></div>`;
+  return `<div class="wl-ue"><button class="wl-sw${ueOn ? ' on' : ''}" data-wl-ue role="switch" aria-checked="${ueOn}" aria-label="Unreal Engine 5 support"></button><span class="tx"><b>Unreal Engine 5 support</b> <span class="wl-dim">build button, build window, C++ help</span></span></div><div class="wl-engs">${list}<button class="wl-link" data-wl-ueadd title="Add an engine folder&#10;Adds an Unreal Engine you copied by hand and never registered, so the app can build with it." data-tip-icon="folder">+ add an engine folder…</button></div>`;
 }
 
 const row = (label: string, body: string, extra = '') => `<div class="wl-row"><div class="wl-lbl">${label}${extra}</div><div class="wl-body">${body}</div></div>`;
@@ -248,7 +248,7 @@ function draw() {
     el.innerHTML = `<div class="wl-page" role="dialog" aria-modal="true" aria-label="${esc(COUNT.ask)}">
     <div class="wl-top"><h2>${esc(COUNT.ask)}</h2><div class="wl-sub wl-ct-q"><span class="tx">${esc(COUNT.short)}</span>${countTog('welcome')}</div></div>
     ${more ? `<div class="wl-scroll">${more}</div>` : ''}
-    <div class="wl-foot"><span class="wl-dim">asked once · it stays in settings → updates</span><div class="wl-ct-pick">${countPick(false, 'No thanks')}${countPick(true, 'Yes, count me')}</div></div>
+    <div class="wl-foot"><span class="wl-dim">asked once, it stays in settings → updates</span><div class="wl-ct-pick">${countPick(false, 'No thanks')}${countPick(true, 'Yes, count me')}</div></div>
   </div>`;
     return;
   }

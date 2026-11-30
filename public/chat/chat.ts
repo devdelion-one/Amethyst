@@ -39,7 +39,7 @@ import { every } from '../base/life.ts';
 import { cmdRuns, subagents } from './subagents.ts';
 import type { AgentCan, AgentUpdate, Artifact, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
 import { AGENT_IDS, tabAgent } from '../base/agents.ts';
-import { modelTip, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
+import { modelTip, modelWords, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 import { checkPaths, imgChip, imgInText, imgSrc, linkPath, recheck, shaped } from './shape.ts';
@@ -194,7 +194,7 @@ function warm() {
 onAgents(warm);
 
 function signTip(line: string) {
-  const m = /^(.*?)(?: \((.*)\))?$/.exec(line)!, extra = (m[2] || '').split(' · ').filter(Boolean);
+  const m = /^(.*?)(?: \((.*)\))?$/.exec(line)!, extra = (m[2] || '').split(/, | · /).filter(Boolean);
   const email = extra.find((x) => x.includes('@')), plan = extra.find((x) => x !== email && !/environment/.test(x)), rest = extra.filter((x) => x !== email && x !== plan);
   if (!line) return 'Sign-in\nNot read yet.';
   return `Sign-in${plan ? `: ${plan}` : ''}\nThis chat uses ${m[1]}${[email, ...rest].filter(Boolean).map((x) => `, ${x}`).join('')}.`;
@@ -445,8 +445,8 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     const show = () => {
       const s = Math.round((Date.now() - since) / 1000), n = subs.running();
       what.textContent = asks.size ? 'Waiting for you' : 'Generating…';
-      when.textContent = runTime(s) + (ring.usage() ? ` · ${tokens(ring.usage()!.used)} tokens in the chat` : '');
-      many.textContent = n ? `· ${n} agent${n > 1 ? 's' : ''} running` : '';
+      when.textContent = runTime(s) + (ring.usage() ? `, ${tokens(ring.usage()!.used)} tokens in the chat` : '');
+      many.textContent = n ? `${n} agent${n > 1 ? 's' : ''} running` : '';
     };
     working!.show = show;
     show();
@@ -480,7 +480,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       const name = flat(c?.options || []).find((o) => o.value === c!.currentValue)?.name;
       return name && (cat === 'model' || c!.currentValue !== 'default') ? name.replace(/\s*\([^)]*\)/g, '') : '';
     }).filter(Boolean).join(' · ');
-    const shown = pref('deck:model') ? words : '';
+    const shown = pref('deck:model') ? modelWords(words) : '';
     bar.querySelector('.ch-model')!.textContent = shown;
     bar.querySelector<HTMLElement>('.ch-model')!.title = shown ? modelTip(words) : '';
   }
@@ -571,7 +571,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     b.raw = t;
     b.at = at;
     b.before = lastAi;
-    const lines = ctx?.lines ? ` · ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
+    const lines = ctx?.lines ? `, ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
     b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
@@ -764,7 +764,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     if (ev.type !== 'you' || tab.type !== 'antigravity' || Date.now() - (ev.at || 0) > 5000) return;
     hush = window.setTimeout(() => {
       hush = 0;
-      line('ch-note', `No answer yet from ${esc(name)} · the chat keeps waiting`);
+      line('ch-note', `No answer yet from ${esc(name)}, the chat keeps waiting`);
     }, QUIET);
   }
   function onEvent(ev: ChatEvent) {
@@ -821,7 +821,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       state(ev.line || 'working on its own…');
     } else if (ev.type === 'switch') {
       closeSteps();
-      line('ch-switch', `<span>continued with ${esc(agentName(ev.to))} · ${esc(agentName(ev.from))}'s session is kept</span>`);
+      line('ch-switch', `<span>continued with ${esc(agentName(ev.to))}, ${esc(agentName(ev.from))}'s session is kept</span>`);
       everywhere('.ch-you [data-edit]').forEach((b) => b.remove());
     } else if (ev.type === 'shrinkMode') {
       if (shrinkOn !== ev.on) {
@@ -874,7 +874,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       wtc.turnEnded(ev.at);
       seen.due();
       if (ev.stopReason === 'cancelled') line('ch-note', 'stopped');
-      else if (ev.stopReason === 'interrupted') line('ch-note', 'stopped when Amethyst closed · send a message to go on');
+      else if (ev.stopReason === 'interrupted') line('ch-note', 'stopped when Amethyst closed, send a message to go on');
       else if (ev.stopReason === 'refusal') line('ch-note warn', `${name} declined to go on with this.`);
       else if (ev.stopReason === 'error' && ev.signIn) signIn.show(ev.text);
       else if (ev.stopReason === 'error') line('ch-note err', esc(ev.text || 'something went wrong'));
@@ -945,7 +945,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
   function unheardLine(on: boolean) {
     if (!on) return void (unheard?.remove(), (unheard = null));
     unheard ||= Object.assign(document.createElement('div'), { className: 'ch-note err ch-unheard' });
-    unheard.innerHTML = `Not loaded yet · retrying <button type="button" class="outline" data-ch="refollow" title="ask Amethyst's server for this chat again">try now</button>`;
+    unheard.innerHTML = `Not loaded yet, retrying <button type="button" class="outline" data-ch="refollow" title="ask Amethyst's server for this chat again">try now</button>`;
     flow.append(unheard);
   }
   onShut(() => unfollow?.());

@@ -45,7 +45,7 @@ export function renderEditorMeta() {
   mark.style.setProperty('--tc', c ? col(c) : 'var(--accent)');
   mark.style.setProperty('--mc', c ? col(c) : 'var(--accent)');
   mark.disabled = true;
-  $('#ed-head').textContent = o.scratch ? '' : o.path ? `${kind} · ${dirLabel(o.dir as string)}${o.touched ? ` · touched ${ago(o.touched)}` : ''}` : `new ${kind} · not saved yet`;
+  $('#ed-head').textContent = o.scratch ? '' : o.path ? `${kind}, ${dirLabel(o.dir as string)}${o.touched ? `, touched ${ago(o.touched)}` : ''}` : `new ${kind}, not saved yet`;
 }
 
 const derive = (s: string) => (s.split('\n').map((l) => l.replace(/^[#\-*>\s]+/, '').trim()).find(Boolean) || '').slice(0, 60);
@@ -424,7 +424,7 @@ export async function archiveOpenNote() {
   try {
     await api('POST', '/api/archive', { path: o.path });
     S.open = null;
-    setSave(`archived “${effTitle(o)}” · 4 opens the archive`);
+    setSave(`archived “${effTitle(o)}”, 4 opens the archive`);
   } catch (e) {
     showErr(e);
   }

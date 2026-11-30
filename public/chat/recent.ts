@@ -28,7 +28,7 @@ export function recentRows(log: HTMLElement, flow: HTMLElement, { on, may, pinne
     }
     if (flow.firstElementChild !== more) flow.prepend(more);
     const n = held.length;
-    more.textContent = `show earlier · ${plural(n, 'row')}`;
+    more.textContent = `show earlier, ${plural(n, 'row')}`;
   }
   function startOf(list: HTMLElement[], i: number) {
     while (i > 0 && !isTurn(list[i])) i--;

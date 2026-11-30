@@ -78,7 +78,7 @@ const ROUTES: Routes = {
     const a = argsOf(body, q), who = callerOf(a), s = scopeOf(who, root, pid);
     const rows = sayList((live.all() as Live[]).filter(inScope(s)).sort((x, y) => (x.started || x.at) - (y.started || y.at)));
     const me = who ? codeOf(who.id) : '';
-    const text = rows.length ? rows.map((r) => `${r.code}  ${r.status.padEnd(8)} ${[r.agent, r.model, r.mode].filter(Boolean).join(' · ')}  ${r.title ? `"${quote(r.title, 60)}"` : '(no title yet)'}  since ${ago(r.since)}${r.code === me ? '  (you)' : ''}${r.report ? '  · notifies you' : ''}${r.note ? `  · note: "${quote(r.note.replace(/\s+/g, ' '), 60)}"` : ''}`).join('\n') : 'no chats in this project';
+    const text = rows.length ? rows.map((r) => `${r.code}  ${r.status.padEnd(8)} ${[r.agent, r.model?.replaceAll(' · ', ', '), r.mode].filter(Boolean).join(', ')}  ${r.title ? `"${quote(r.title, 60)}"` : '(no title yet)'}  since ${ago(r.since)}${r.code === me ? '  (you)' : ''}${r.report ? '  notifies you' : ''}${r.note ? `  note: "${quote(r.note.replace(/\s+/g, ' '), 60)}"` : ''}`).join('\n') : 'no chats in this project';
     return { chats: rows, text };
   },
 

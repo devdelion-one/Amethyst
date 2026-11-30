@@ -1,5 +1,5 @@
 import { esc } from '../base/text.ts';
-import { upFirst } from '../base/words.ts';
+import { modelWords, upFirst } from '../base/words.ts';
 
 interface ToolUpdate {
   toolCallId?: string;
@@ -158,4 +158,4 @@ export const modelName = (id: unknown) => {
   const m = typeof id === 'string' && id.match(FAMILY);
   return m ? `${upFirst(m[1])} ${m[2]}${m[3] ? '.' + m[3] : ''}` : id || '';
 };
-export const chipsOf = (s: Sub) => [s.type, [modelName(s.ran) || s.model, s.effort && `${s.effort} effort`].filter(Boolean).join(' · '), s.bg && 'background'].filter(Boolean) as string[];
+export const chipsOf = (s: Sub) => [s.type, [modelName(s.ran) || modelWords(s.model || ''), s.effort && `${s.effort} effort`].filter(Boolean).join(', '), s.bg && 'background'].filter(Boolean) as string[];

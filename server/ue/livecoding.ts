@@ -182,7 +182,7 @@ async function restart(root: string | null, body: any = {}) {
       }
     }
     if (!live(run)) return;
-    setPhase(k, run, 'building', `Building ${t.name} · ${config}`);
+    setPhase(k, run, 'building', `Building ${t.name}, ${config}`);
     let child: ChildProcessWithoutNullStreams;
     try {
       child = spawnUbt(f, argsOf(f, 'build', t, config));

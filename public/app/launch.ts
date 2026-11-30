@@ -49,7 +49,7 @@ export function renderStart() {
   const list = S.projects;
   for (const el of [$('#st-title'), $('#st-ic')]) el.title = S.ws?.dir ? `${S.ws.dir}\nThe workspace's folder.` : '';
   const nh = list.filter((p) => !p.missing && pjHidden(p.id)).length;
-  $('#st-hid').textContent = nh ? `· ${nh} hidden from the dock` : '';
+  $('#st-hid').textContent = nh ? `${nh} hidden from the dock` : '';
   $('#st-hid').hidden = !nh;
   $<HTMLElement>('.st-sec .st-newg').hidden = isOff('wspage:off', 'newpj');
   $('.pjr.head').hidden = isOff('wspage:off', 'head');
@@ -121,7 +121,7 @@ export function wsTile(w: WorkspaceEntry, pin = !isOff('launch:off', 'pin')) {
   const tip = `${w.path}\nThe folder this workspace keeps its projects in.\n\nRight-click to rename it, color it or remove it.`;
   return `<div class="ws-tile${w.missing ? ' missing' : ''}" data-wssel="${esc(w.id)}" tabindex="0" title="${esc(tip)}" data-tip-mono>
     <div class="wt-top">${top || '<span class="wt-none">no projects yet</span>'}</div>
-    <div class="wt-b"><b>${esc(w.name)}</b>${w.home ? '<span class="tag" title="Home&#10;The workspace that earlier versions of the app made by themselves.">home</span>' : ''}<span class="wt-path">${esc(w.path)}</span><span class="wt-n">${[`${plural(n, 'project')}`, wrong].filter(Boolean).join(' · ')}</span></div>${!pin ? '' : `<button class="ib wt-pin${w.pin ? ' on' : ''}" tabindex="-1" data-wspin="${esc(w.id)}" title="${w.pin ? 'Unpin&#10;The workspace goes back among the last opened.' : 'Pin&#10;Keeps this workspace in its place, instead of moving with the last opened.'}">${ICONS.pin}</button>`}</div>`;
+    <div class="wt-b"><b>${esc(w.name)}</b>${w.home ? '<span class="tag" title="Home&#10;The workspace that earlier versions of the app made by themselves.">home</span>' : ''}<span class="wt-path">${esc(w.path)}</span><span class="wt-n">${[`${plural(n, 'project')}`, wrong].filter(Boolean).join(', ')}</span></div>${!pin ? '' : `<button class="ib wt-pin${w.pin ? ' on' : ''}" tabindex="-1" data-wspin="${esc(w.id)}" title="${w.pin ? 'Unpin&#10;The workspace goes back among the last opened.' : 'Pin&#10;Keeps this workspace in its place, instead of moving with the last opened.'}">${ICONS.pin}</button>`}</div>`;
 }
 export function renderLaunch() {
   const opened = store.get('wsOpened', {});
