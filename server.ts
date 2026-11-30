@@ -42,6 +42,7 @@ import { ACTIONS as UE_ACTS } from './server/ue/actions.ts';
 import { ACTIONS as GIT_ACTS } from './server/git/actions.ts';
 import { ACTIONS as GH_ACTS } from './server/github/actions.ts';
 import { checkActs } from './server/base/acts.ts';
+import { fakeNoV6 } from './server/base/host.ts';
 import { installCli, removeCli } from './server/cli/install.ts';
 import { inFlight, startHitch } from './server/base/hitch.ts';
 import { serveStatic } from './server/base/page.ts';
@@ -322,7 +323,7 @@ const both = () => new Promise<void>((done) => {
     server.close();
     inUse(e.code === 'EADDRINUSE' ? e : Object.assign(e, { code: 'EADDRINUSE' }));
   });
-  if (process.env.MIND_FAKE_NO_V6) return server6.emit('error', Object.assign(new Error('no IPv6 loopback (a test)'), { code: 'EADDRNOTAVAIL' }));
+  if (fakeNoV6()) return server6.emit('error', Object.assign(new Error('no IPv6 loopback (a test)'), { code: 'EADDRNOTAVAIL' }));
   server6.listen(PORT, '::1', () => done());
 });
 server.listen(PORT, '127.0.0.1', () => void both().then(() => {

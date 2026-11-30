@@ -7,11 +7,7 @@ import * as link from './link.ts';
 import { WIN } from '../base/paths.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-
-const FAKE_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-  'base64',
-);
+import { fakeWindowScreenshot } from './host.ts';
 
 const clamp = (n: number, lo: number, hi: number, fallback: number) => {
   if (!Number.isFinite(n) || n <= 0) return fallback;
@@ -152,13 +148,8 @@ export async function captureWindow(uprojectPath: string, outFile: string) {
     throw new HttpError(409, 'Unreal Editor is not open on this project');
   }
   await fs.promises.mkdir(path.dirname(outFile), { recursive: true });
-  const fake = process.env.MIND_FAKE_UE_SCREENSHOT;
-  if (fake) {
-    if (fake === 'minimized') throw new HttpError(409, 'Unreal Editor window is minimized; restore it before taking a window screenshot');
-    if (fake === 'nowindow') throw new HttpError(409, 'Unreal Editor has no visible main window yet');
-    await fs.promises.writeFile(outFile, FAKE_PNG);
-    return { path: outFile, width: 1, height: 1, mode: 'window' as const };
-  }
+  const fake = await fakeWindowScreenshot(outFile);
+  if (fake) return fake;
   if (!WIN) throw new HttpError(400, 'window screenshots work on Windows only for now');
   const r = await ps(PRINT_WINDOW_PS, { timeout: 20e3, env: { ...process.env, AMETHYST_SHOT_PID: String(Math.trunc(proc.pid)), AMETHYST_SHOT_OUT: outFile } });
   if (!r.ok) throw new HttpError(500, `window screenshot failed: ${(r.err || r.why).trim()}`);

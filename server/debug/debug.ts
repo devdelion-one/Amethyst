@@ -4,6 +4,7 @@ import { HttpError } from '../base/http.ts';
 import { logErr } from '../base/util.ts';
 import { startDap } from './dap.ts';
 import { adapterCommand, engineState } from './engine.ts';
+import { hasFakeDap } from './host.ts';
 import { absOf, fold, readBps, setFile, writeBps } from './store.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -64,9 +65,16 @@ export function bpsOf(root: string) {
   return bps.listOf(root, alive(s) ? s : undefined);
 }
 
+export const wakeStarting = (s: Session) => {
+  if (s.state === 'starting' || !s.startWaiters?.size) return;
+  for (const w of [...s.startWaiters]) w();
+  s.startWaiters.clear();
+};
+
 const tellState = (s: Session) => {
   send(s.key, { type: 'state', session: pub(s) });
   if (s.state === 'stopped' || s.state === 'ended') for (const w of [...s.waiters]) w();
+  wakeStarting(s);
   fireKey(s.key);
 };
 const tellBps = (s: Session | string, root?: string) => {
@@ -173,7 +181,7 @@ function end(s: Session, code: number | null, why: string) {
 }
 
 function findChild(s: Session) {
-  if (process.platform !== 'win32' || !s.dap.pid() || process.env.MIND_FAKE_DAP) return;
+  if (process.platform !== 'win32' || !s.dap.pid() || hasFakeDap()) return;
   const script = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${s.dap.pid()}" | Where-Object { $_.Name -ne 'conhost.exe' } | Select-Object -First 1).ProcessId`;
   ps(script, { timeout: 15e3 }).then(({ out }) => {
     const pid = Number(out.trim());
@@ -184,8 +192,19 @@ function findChild(s: Session) {
   });
 }
 
-async function settleAttach(s: Session) {
-  for (let i = 0; i < 40 && s.state === 'starting'; i++) await sleep(50);
+export async function settleAttach(s: Session, timeoutMs = 2000) {
+  if (s.state === 'starting') {
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        s.startWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      timer.unref?.();
+      s.startWaiters.add(done);
+    });
+  }
   if (s.state !== 'stopped' || !s.stop || s.stop.reason !== 'pause' || !/attach/i.test(s.stop.text)) return;
   const was = s.stop;
   await s.dap.req('continue', { threadId: was.threadId || s.thread }, 15e3).catch(() => {});
@@ -206,7 +225,7 @@ export async function start(root: string, config: Config, by = 'you') {
   if (!eng.ready) return { why: 'engine', engine: eng };
   const { exe, args } = adapterCommand();
   const dap = startDap(exe, args, path.dirname(exe));
-  const s: Session = { key, root, dap, config, state: 'starting', started: Date.now(), stop: null, pid: config.pid || 0, output: [], ended: null, ids: new Map(), live: new Map(), by, thread: 0, leaving: false, waiters: new Set(), frames: [], framesOf: 0, steps: 0, temp: null, data: [], caps: {} };
+  const s: Session = { key, root, dap, config, state: 'starting', started: Date.now(), stop: null, pid: config.pid || 0, output: [], ended: null, ids: new Map(), live: new Map(), by, thread: 0, leaving: false, waiters: new Set(), startWaiters: new Set(), frames: [], framesOf: 0, steps: 0, temp: null, data: [], caps: {} };
   sessions.set(key, s);
   dap.on((event, body) => {
     if (event === 'stopped') onStopped(s, body);

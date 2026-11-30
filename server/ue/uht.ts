@@ -6,6 +6,7 @@ import type { ChildProcessWithoutNullStreams } from 'child_process';
 import { killTree } from '../base/proc.ts';
 import { isEnoent, logErr, replace } from '../base/util.ts';
 import { checkUnreal } from '../../public/ue/check.ts';
+import { fakeUbt } from './host.ts';
 
 type Msg = { sev: string; file: string; line: number; col: number; code: string; text: string };
 type Last = { at: number; ms: number; state: 'ok' | 'failed' | 'error'; messages: Msg[]; manifest: string };
@@ -45,7 +46,7 @@ function dotnet(engine: string) {
 }
 
 function launch(engine: string, root: string, args: string[]) {
-  const fake = process.env.MIND_FAKE_UBT;
+  const fake = fakeUbt();
   if (fake) return spawn(process.execPath, [fake, ...args], { cwd: root, windowsHide: true });
   const d = dotnet(engine);
   if (!d) return null;

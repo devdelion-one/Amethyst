@@ -2,6 +2,7 @@ type ArgType = 'string' | 'number' | 'boolean' | 'list' | 'object';
 
 export interface Arg {
   name: string;
+  key?: string;
   type: ArgType;
   about: string;
   required?: boolean;

@@ -4,6 +4,7 @@ import path from 'path';
 import { HttpError } from './http.ts';
 import { samePath, WIN } from './paths.ts';
 import { exists } from './util.ts';
+import { fakeExdev, fakeLeft } from './host.ts';
 import { makeFolder, nodeDisk, touch } from './disk.ts';
 import type { ArchiveStore } from './disk.ts';
 import type { RootMeta } from './meta.ts';
@@ -29,7 +30,7 @@ export async function moveAcross(a: string, b: string): Promise<{ left?: string 
   if (await exists(b)) throw new HttpError(409, `there is a “${path.basename(b)}” in ${path.dirname(b)} already`);
   await fsp.mkdir(path.dirname(b), { recursive: true });
   try {
-    if (process.env.MIND_FAKE_EXDEV) throw Object.assign(new Error('another drive (a test)'), { code: 'EXDEV' });
+    if (fakeExdev()) throw Object.assign(new Error('another drive (a test)'), { code: 'EXDEV' });
     await fsp.rename(a, b);
     return {};
   } catch (e) {
@@ -46,7 +47,7 @@ export async function moveAcross(a: string, b: string): Promise<{ left?: string 
     throw e;
   }
   try {
-    if (process.env.MIND_FAKE_LEFT) throw new Error('held (a test)');
+    if (fakeLeft()) throw new Error('held (a test)');
     await fsp.rm(touch(spare), { recursive: true, force: true });
     return {};
   } catch {

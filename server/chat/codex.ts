@@ -11,6 +11,7 @@ import { OUT_MAX } from '../../public/base/text.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { quoteCommand } from '../base/proc.ts';
+import { appVersion } from '../base/util.ts';
 import type { AgentDef, Chat, CodexModel, Kit, Queued, RpcMsg, Shrunk } from './chat.ts';
 
 const CODEX_CMD = (() => {
@@ -22,7 +23,7 @@ const CODEX_CMD = (() => {
 const decisionName: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Always allow this session', decline: 'Decline', cancel: 'Cancel' };
 const persistName: Record<string, string> = { session: 'Always allow this session' };
 const CODEX_MODE_TEXT: Record<string, string> = { plan: 'Reads and plans, changes nothing', default: 'Follows your Codex approvals' };
-const CLIENT = { clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1.3' }, capabilities: { experimentalApi: true } };
+const CLIENT = { clientInfo: { name: 'amethyst', title: 'Amethyst', version: appVersion() }, capabilities: { experimentalApi: true } };
 
 function codexTool(item: any, status: string = item.status) {
   if (!item) return null;

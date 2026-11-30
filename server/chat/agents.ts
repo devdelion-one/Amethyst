@@ -28,7 +28,8 @@ import './cachewarn.ts';
 import { alias, shellFor } from './shell.ts';
 import * as accts from '../base/accounts.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
-import { firstLine, logErr, readJson, TAIL } from '../base/util.ts';
+import { appVersion, firstLine, logErr, readJson, TAIL } from '../base/util.ts';
+import { applyFakeAgents } from './host.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
@@ -87,12 +88,7 @@ const agentOf = (id: string): AgentDef | undefined => AGENTS[id];
 const sessionMeta = (c: Chat) => AGENTS[c.agent].meta?.(c);
 const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellFor(c)) } } });
 const home = (c: Chat) => c.wt?.root || c.cwd;
-if (process.env.MIND_FAKE_AGENT) Object.assign(AGENTS.claude, { cmd: 'node', args: [process.env.MIND_FAKE_AGENT], adapter: null, probe: 'node --version' });
-if (process.env.MIND_FAKE_CODEX) Object.assign(AGENTS.codex, { cmd: process.execPath, args: [process.env.MIND_FAKE_CODEX], probe: 'node --version' });
-if (process.env.MIND_FAKE_CURSOR) Object.defineProperties(AGENTS.cursor, { cmd: { value: process.execPath }, args: { value: [process.env.MIND_FAKE_CURSOR, 'acp'] }, probe: { value: 'node --version' } });
-if (process.env.MIND_FAKE_COPILOT) Object.defineProperties(AGENTS.copilot, { cmd: { value: process.execPath }, args: { value: [process.env.MIND_FAKE_COPILOT, '--acp'] }, probe: { value: 'node --version' } });
-if (process.env.MIND_FAKE_GROK) Object.defineProperties(AGENTS.grok, { cmd: { value: process.execPath }, args: { value: [process.env.MIND_FAKE_GROK, 'agent', '--no-leader', 'stdio'] }, probe: { value: 'node --version' } });
-if (process.env.MIND_FAKE_ANTIGRAVITY) Object.assign(AGENTS.antigravity, { cmd: process.execPath, args: [process.env.MIND_FAKE_ANTIGRAVITY, 'acp'], probe: 'node --version' });
+applyFakeAgents(AGENTS);
 
 const chats = new Map<string, Chat>();
 const KEEP = 2 * 60e3;
@@ -386,7 +382,7 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
     'initialize',
     a.protocol === 'codex'
       ? CLIENT
-      : { protocolVersion: PROTOCOL, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { compaction: {}, notices: {} }, _meta: { terminal_output: true } }, clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1' } },
+      : { protocolVersion: PROTOCOL, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { compaction: {}, notices: {} }, _meta: { terminal_output: true } }, clientInfo: { name: 'amethyst', title: 'Amethyst', version: appVersion() } },
   );
   c.init.then(() => (c.inited = true), () => {});
 }

@@ -6,6 +6,7 @@ import { execFile } from 'child_process';
 import { sortOf, SAFE_OPEN } from '../../public/base/files.ts';
 import type { Routes } from './http.ts';
 import { HttpError } from './http.ts';
+import { recordExplorer } from './host.ts';
 import { within } from './paths.ts';
 
 let browserCmd = () => 'msedge';
@@ -15,7 +16,8 @@ const onDisk = (full: string) => fs.promises.stat(full).catch((e) => Promise.rej
 
 async function show(full: string) {
   const st = await onDisk(full);
-  if (process.env.MIND_FAKE_EXPLORER) return fs.promises.appendFile(process.env.MIND_FAKE_EXPLORER, full + '\n').then(() => ({ ok: true }));
+  const fake = recordExplorer(full + '\n');
+  if (fake) return fake;
   const [cmd, args]: [string, string[]] = process.platform === 'win32' ? ['explorer.exe', st.isDirectory() ? [full] : ['/select,', full]]
     : process.platform === 'darwin' ? ['open', st.isDirectory() ? [full] : ['-R', full]] : ['xdg-open', [st.isDirectory() ? full : path.dirname(full)]];
   execFile(cmd, args, { windowsHide: false }, () => {});
@@ -23,7 +25,8 @@ async function show(full: string) {
 }
 
 function launch(exe: string, args: string[], what: string) {
-  if (process.env.MIND_FAKE_EXPLORER) return fs.promises.appendFile(process.env.MIND_FAKE_EXPLORER, `${what}\n${JSON.stringify({ exe, args })}\n`).then(() => ({ ok: true }));
+  const fake = recordExplorer(`${what}\n${JSON.stringify({ exe, args })}\n`);
+  if (fake) return fake;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve({ ok: true }), 3000);
     execFile(exe, args, { windowsHide: false }, (err, _, stderr) => {
@@ -63,7 +66,8 @@ const browserFound = async (b: string) => process.platform !== 'win32' || (path.
 async function openDefault(full: string) {
   const st = await onDisk(full);
   if (st.isDirectory() || !SAFE_OPEN.test(full)) throw new HttpError(400, 'this file is not opened from Amethyst: it would run. Show it in the file manager instead');
-  if (process.env.MIND_FAKE_EXPLORER) return fs.promises.appendFile(process.env.MIND_FAKE_EXPLORER, `default:${full}\n`).then(() => ({ ok: true }));
+  const fake = recordExplorer(`default:${full}\n`);
+  if (fake) return fake;
   execFile(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [full], { windowsHide: false }, () => {});
   return { ok: true };
 }

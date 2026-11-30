@@ -63,15 +63,26 @@ export async function where(dir: string, project?: string): Promise<Where | null
   return null;
 }
 
+export function normalizeArgs(act: Act, args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...args };
+  for (const x of act.args) {
+    if (!x.key || !(x.name in out)) continue;
+    if (!(x.key in out)) out[x.key] = out[x.name];
+    delete out[x.name];
+  }
+  return out;
+}
+
 export async function run(act: Act, args: Record<string, unknown>, at: Where | null, am?: number): Promise<any> {
   const [method, route] = act.route.split(' ');
+  const body = normalizeArgs(act, args);
   const headers: Record<string, string> = { 'x-mind-workspace': at?.workspace || '', 'x-mind-project': at?.project || '', ...(am ? { 'x-mind-am': String(am) } : {}) };
   let r: Reply;
   if (method === 'GET') {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(args)) if (v != null) q.set(k, Array.isArray(v) ? v.join(',') : typeof v === 'object' ? JSON.stringify(v) : String(v));
+    for (const [k, v] of Object.entries(body)) if (v != null) q.set(k, Array.isArray(v) ? v.join(',') : typeof v === 'object' ? JSON.stringify(v) : String(v));
     r = await request('GET', route + (q.size ? '?' + q : ''), null, headers);
-  } else r = await request(method, route, args, headers);
+  } else r = await request(method, route, body, headers);
   if (r.status !== 200) throw new Failed(r.body?.error || `Amethyst answered ${r.status}`);
   return r.body;
 }

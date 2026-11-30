@@ -4,6 +4,7 @@ import { roamDir } from '../base/datadir.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { fetchVerified, inTemp, MARK, removeTool, sizeOf, swapIn, toolBase, unpack, writeMark } from '../base/tools.ts';
+import { fakeDap, hasFakeDap } from './host.ts';
 
 const ADAPTER = { name: 'dap-dbgeng', version: '0.3.0-unreal.3', url: 'https://github.com/devdelion-one/dap-dbgeng-unreal/releases/download/v0.3.0-unreal.3/dap-dbgeng-0.3.0-unreal.3-win-x64.zip', sha256: '79028a20efd0888d930af813f3a440d7e2a228466cc060f015c9166143278354', exe: 'dap-dbgeng.exe', licence: 'MIT', home: 'https://github.com/devdelion-one/dap-dbgeng-unreal' };
 const DBGENG = { id: 'Microsoft.Debugging.Platform.DbgEng', version: '20260319.1511.0', sha256: '875678516f9ceed4a1c8b9b106d165106fcaa38723ad7c584c47b95b231600de', licence: 'https://aka.ms/WinSDKLicenseURL', mb: 15 };
@@ -30,7 +31,7 @@ interface EngineState {
 let installing: Promise<unknown> | null = null;
 
 export function engineState(): EngineState {
-  const fake = !!process.env.MIND_FAKE_DAP;
+  const fake = hasFakeDap();
   const dir = folder();
   const missing = fake ? [] : [ADAPTER.exe, ...DLLS, MARK].filter((f) => !fs.existsSync(path.join(dir, f)));
   return { ready: fake || (WIN && !missing.length), os: WIN || fake, dir, version: ADAPTER.version, missing, published: !!ADAPTER.url, mb: DBGENG.mb + 2, licence: DBGENG.licence, fake, installing: !!installing, bytes: sizeOf(base()) };
@@ -44,7 +45,7 @@ export async function uninstall() {
 }
 
 export function adapterCommand(): { exe: string; args: string[] } {
-  const fake = process.env.MIND_FAKE_DAP;
+  const fake = fakeDap();
   if (fake) return { exe: process.execPath, args: [fake] };
   const s = engineState();
   if (!s.ready) throw new HttpError(409, 'the debugger is not downloaded yet');

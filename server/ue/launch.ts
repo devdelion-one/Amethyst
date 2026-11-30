@@ -13,6 +13,7 @@ import * as gate from '../base/runs.ts';
 import type { Config } from './debug.ts';
 import { askOk, editorTarget, find, findToRun, refuse, sayWhy } from './engines.ts';
 import { cancel, keyOf, live, runs, start, UBT_LOG } from './runs.ts';
+import { fakePid, recordEditorLaunch } from './host.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const LOG_TAIL = 2 * 1024 * 1024;
@@ -44,9 +45,10 @@ async function openEditor(root: string | null, body: { uproject?: string; engine
   const env = body.plain ? process.env : { ...process.env, AMETHYST_UE_LINK: link.launch().file };
   const k = keyOf(root!);
   const ready = (pid: number) => lcGuard.rebase(k, path.dirname(f.path), pid).then(() => (editor.opened(k, pid), editor.recheck(k))).catch(() => {});
-  if (process.env.MIND_FAKE_EXPLORER) {
-    await fs.promises.appendFile(process.env.MIND_FAKE_EXPLORER, `ue-editor:${f.path}\n${JSON.stringify({ exe, args, link: body.plain ? '' : env.AMETHYST_UE_LINK })}\n`);
-    await ready(editor.fakePid());
+  const recorded = recordEditorLaunch(f.path, exe, args, body.plain ? '' : env.AMETHYST_UE_LINK || '');
+  if (recorded) {
+    await recorded;
+    await ready(fakePid());
     return { ok: true, linked: !body.plain };
   }
   if (!fs.existsSync(exe)) throw new HttpError(404, `no UnrealEditor.exe in ${path.dirname(exe)}`);

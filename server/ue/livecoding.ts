@@ -12,6 +12,7 @@ import { editorTarget, find, findToRun } from './engines.ts';
 import { argsOf, finish, keyOf, live, newRun, onLine, parse, pipe, pub, reopen, runs, setPhase, spawnUbt, UBT_LOG } from './runs.ts';
 import type { Run } from './runs.ts';
 import { openEditor } from './launch.ts';
+import { hasFakeEditor } from './host.ts';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -140,8 +141,17 @@ async function restart(root: string | null, body: any = {}) {
   const again = { uproject: body.uproject, engine: body.engine, plain: body.plain };
   reopen.delete(k);
   const run = newRun(k, 'restart', t.name, config);
+  const pidAlive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'EPERM';
+    }
+  };
   const flow = async () => {
-    if (await editorOpen(f.path)) {
+    const proc = await editor.editorProc(f.path);
+    if (proc.open) {
       let wait = 10 * 60e3;
       if ((await link.state(dir)).linked) {
         setPhase(k, run, 'saving', 'Saving: Unreal shows its save dialog if anything is unsaved.');
@@ -160,10 +170,15 @@ async function restart(root: string | null, body: any = {}) {
         await link.quit(dir).catch(() => {});
         wait = 90e3;
       } else setPhase(k, run, 'waiting', "Close Unreal Editor yourself: Amethyst can't reach it (it wasn't opened from Amethyst). The build starts when it's closed.");
-      for (const end = Date.now() + wait; await editorOpen(f.path); ) {
+      const usePid = proc.pid > 0 && !hasFakeEditor();
+      let delay = 1000;
+      for (const end = Date.now() + wait; ; ) {
+        const stillOpen = usePid ? pidAlive(proc.pid) || (await editorOpen(f.path)) : await editorOpen(f.path);
+        if (!stillOpen) break;
         if (!live(run)) return;
         if (Date.now() > end) return finish(k, run, 'failed', 1, 'Unreal Editor did not close.');
-        await sleep(1000);
+        await sleep(hasFakeEditor() ? 100 : delay);
+        delay = delay < 2000 ? 2000 : 5000;
       }
     }
     if (!live(run)) return;

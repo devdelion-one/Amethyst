@@ -296,7 +296,7 @@ const ROUTES: Routes = {
     return said(`commented on #${k}`);
   },
   'POST /api/gh/pr/merge': async (body, _q, root: string | null) => {
-    const { n, how, auto } = body, deleteBranch = body.deleteBranch ?? body['delete-branch'];
+    const { n, how, auto, deleteBranch } = body;
     const cwd = inRepo(root), k = num(n), t = await target(cwd);
     if (!['squash', 'merge', 'rebase'].includes(String(how))) throw new HttpError(400, 'Squash, merge or rebase.');
     await ready();

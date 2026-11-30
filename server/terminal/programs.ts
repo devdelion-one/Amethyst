@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { WIN } from '../base/paths.ts';
+import { fakeTerminal } from '../base/host.ts';
 
 export interface Program {
   name: string;
@@ -56,8 +57,8 @@ export const PROGRAMS: Record<string, Program> = {
   shell: { name: WIN ? 'PowerShell' : 'shell', cmd: WIN ? 'pwsh' : process.env.SHELL || 'bash', alt: WIN ? 'powershell' : 'sh', args: WIN ? ['-NoLogo', '-NoExit', '-EncodedCommand', MARKS] : [], shell: true },
   ...(WIN ? { cmd: { name: 'Command Prompt', cmd: 'cmd.exe' } } : {}),
 };
-if (process.env.MIND_FAKE_CLAUDE) PROGRAMS.claude.fake = process.env.MIND_FAKE_CLAUDE;
-if (process.env.MIND_FAKE_AGY) PROGRAMS.antigravity.fake = process.env.MIND_FAKE_AGY;
+if (fakeTerminal('claude')) PROGRAMS.claude.fake = fakeTerminal('claude');
+if (fakeTerminal('antigravity')) PROGRAMS.antigravity.fake = fakeTerminal('antigravity');
 
 const found = new Map<string, { at: number; file: string | null }>();
 function where(cmd: string): Promise<string | null> {

@@ -10,6 +10,7 @@ import { editorOpen } from './editor.ts';
 import { stopUht, uht } from './uht.ts';
 import * as assets from './assets.ts';
 import { bat, find, findToRun } from './engines.ts';
+import { fakeUbt } from './host.ts';
 import type { Found, Target } from './engines.ts';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 
@@ -125,7 +126,7 @@ function argsOf(f: Found, action: string, t: Target, config: string) {
 }
 
 function spawnUbt(f: Found, args: string[]) {
-  const fake = process.env.MIND_FAKE_UBT;
+  const fake = fakeUbt();
   const b = bat(f.engine!.dir), bad = [b, ...args].find((a) => CMD_BAD.test(a));
   if (bad) throw new HttpError(400, `a path or name here has a character cmd would read (" % ^ & | < > !): ${bad}`);
   try {
@@ -137,9 +138,36 @@ function spawnUbt(f: Found, args: string[]) {
   }
 }
 
+const startWaiters = new Map<string, Set<(run: Run) => void>>();
+
+function waitStart(k: string, ms = 2000): Promise<Run | undefined> {
+  const cur = runs.get(k);
+  if (live(cur)) return Promise.resolve(cur);
+  return new Promise<Run | undefined>((res) => {
+    let set = startWaiters.get(k);
+    if (!set) startWaiters.set(k, (set = new Set()));
+    const onRun = (run: Run) => {
+      clearTimeout(timer);
+      res(run);
+    };
+    const timer = setTimeout(() => {
+      set!.delete(onRun);
+      if (!set!.size && startWaiters.get(k) === set) startWaiters.delete(k);
+      res(runs.get(k));
+    }, ms);
+    timer.unref?.();
+    set.add(onRun);
+  });
+}
+
 function newRun(k: string, action: string, target: string, config: string) {
   const run: Run = { id: Date.now(), action, target, config, state: 'running', phase: '', started: Date.now(), ms: 0, code: null, hint: '', lines: [], dropped: 0, problems: [], pending: [], timer: null, child: null, cancelled: false, halt: null, ended: [] };
   runs.set(k, run);
+  const set = startWaiters.get(k);
+  if (set) {
+    startWaiters.delete(k);
+    for (const fn of set) fn(run);
+  }
   tell(k, { type: 'all', run: pub(run), lines: [], problems: [] });
   return run;
 }
@@ -260,4 +288,4 @@ function waitEnd(run: Run, timeout: number) {
 }
 
 export type { Problem, Run, Out };
-export { init, onReopen, parse, runs, keyOf, counts, pub, onLine, newRun, finish, setPhase, pipe, live, reopen, UBT_LOG, argsOf, spawnUbt, start, cancel, stopAll, headerTool, follow, waitEnd };
+export { init, onReopen, parse, runs, keyOf, counts, pub, onLine, newRun, finish, setPhase, pipe, live, reopen, UBT_LOG, argsOf, spawnUbt, start, cancel, stopAll, headerTool, follow, waitEnd, waitStart };

@@ -25,6 +25,15 @@ export function readJson<T = any>(file: string, fallback: NoInfer<T>): T {
   }
 }
 
+let cachedVersion: string | null = null;
+export function appVersion(): string {
+  if (cachedVersion === null) {
+    const pkg = readJson<{ version?: string }>(path.join(import.meta.dirname, '..', '..', 'desktop', 'package.json'), {});
+    cachedVersion = String(pkg.version || process.env.AMETHYST_VERSION || '0.0.0');
+  }
+  return cachedVersion;
+}
+
 export async function readJsonAsync<T = any>(file: string, fallback: NoInfer<T>): Promise<T> {
   try {
     return JSON.parse(unBom(await fsp.readFile(file, 'utf8'))) ?? fallback;

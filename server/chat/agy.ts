@@ -9,6 +9,7 @@ import * as agyStore from '../base/agystore.ts';
 import * as agysteps from './agysteps.ts';
 import * as agysubs from './agysubs.ts';
 import { agyQuota, type AgyLimit } from './agyquota.ts';
+import { fakeAgyHub } from './host.ts';
 import { need, tail, text } from './keyed.ts';
 import type { AgentDef, AgyAccount, AgySeen, AgyTokenEntry, Chat, Kit } from './chat.ts';
 
@@ -191,7 +192,7 @@ export function antigravityAgent(k: Kit) {
     if (method && !GOOGLE.has(method)) return Promise.resolve([] as AgyLimit[]);
     const key = keyNow();
     if (!read || read.key !== key || Date.now() - read.at > max) {
-      const fake = process.env.MIND_FAKE_AGY_HUB;
+      const fake = fakeAgyHub();
       const now = { at: Date.now(), key, said: agyQuota(fake ? process.execPath : AGY_CMD, fake ? [fake] : [], env()) };
       read = now;
       now.said.then((list) => list || (now.at = 0));

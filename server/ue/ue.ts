@@ -14,7 +14,7 @@ import * as assets from './assets.ts';
 import { dataBase } from '../base/datadir.ts';
 import type { Routes } from '../base/http.ts';
 import * as engineList from './engines.ts';
-import { allowOk, changeOk, chosenDir, engines, find, isEngine, readAdded, refuse, writeAdded } from './engines.ts';
+import { allowOk, changeOk, chosenDir, clearFindCache, engines, find, isEngine, readAdded, refuse, writeAdded } from './engines.ts';
 import * as buildRuns from './runs.ts';
 import { cancel, follow, headerTool, start, stopAll } from './runs.ts';
 import { liveCoding, restart } from './livecoding.ts';
@@ -65,6 +65,7 @@ const ROUTES: Routes = {
         asks.given(project, engine);
       }
     }
+    if (again) clearFindCache();
     return { engines: await engines(!!again) };
   },
   'POST /api/ue/ask': async ({ id, yes }) => {
@@ -134,6 +135,7 @@ const ROUTES: Routes = {
       throw new HttpError(400, r.why === 'none' || !root ? 'not an Unreal project: no .uproject here' : `the Unreal project isn't ready: ${r.why}`);
     }
     const made = await make.create(r, root, body || {});
+    if (!body?.dry) clearFindCache(root);
     if (body?.dry || body?.kind === 'plugin') return { why: null, ...made };
     return { why: null, ...made, editor: await editorOpen(r.path).catch(() => false), sln: fs.existsSync(path.join(path.dirname(r.path), r.name + '.sln')) };
   },

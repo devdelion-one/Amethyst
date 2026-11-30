@@ -35,15 +35,23 @@ let reading: Promise<AgyLimit[] | null> | null = null, updated = 0, updating = f
 const UPDATE_EVERY = 6 * 3600e3;
 
 export function agyQuota(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<AgyLimit[] | null> {
-  return (reading ||= ask(cmd, pre, env).finally(() => ((reading = null), update(cmd, pre, env))));
+  return (reading ||= ask(cmd, pre, env).finally(() => (reading = null)));
 }
 
-function update(cmd: string, pre: string[], env: NodeJS.ProcessEnv) {
+export function maybeUpdateAgy(cmd: string, pre: string[], env: NodeJS.ProcessEnv) {
   if (updating || Date.now() - updated < UPDATE_EVERY) return;
   updating = true;
   const p = spawn(cmd, [...pre, 'update'], { cwd: os.homedir(), env, windowsHide: true, stdio: 'ignore' });
-  const done = (ok: boolean) => ((updating = false), ok && (updated = Date.now()));
-  setTimeout(() => killTree(p), 120e3).unref();
+  const timer = setTimeout(() => killTree(p), 120e3);
+  timer.unref();
+  let settled = false;
+  const done = (ok: boolean) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    updating = false;
+    if (ok) updated = Date.now();
+  };
   p.once('error', () => done(false));
   p.once('exit', (code) => done(code === 0));
 }

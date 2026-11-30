@@ -75,6 +75,7 @@ export interface Session {
   thread: number;
   leaving: boolean;
   waiters: Set<() => void>;
+  startWaiters: Set<() => void>;
   frames: Frame[];
   framesOf: number;
   steps: number;

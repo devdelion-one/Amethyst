@@ -16,12 +16,11 @@ import * as gate from '../base/runs.ts';
 import { isUser } from '../base/user.ts';
 import { keepOutDir } from '../base/agentfiles.ts';
 import type { Routes } from '../base/http.ts';
-import { askOk, chosenDir, editorTarget, engines, find, findToRun, refuse } from './engines.ts';
+import { askOk, chosenDir, clearFindCache, editorTarget, engines, find, findToRun, refuse } from './engines.ts';
 import type { Found } from './engines.ts';
-import { cancel, counts, keyOf, live, pub, runs, start, waitEnd } from './runs.ts';
+import { cancel, counts, keyOf, live, pub, runs, start, waitEnd, waitStart } from './runs.ts';
 import type { Run } from './runs.ts';
 import { openEditor, readLog } from './launch.ts';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 type ProjectHooks = {
   resolveWorkspace: (a: { workspace?: unknown; by?: unknown; key?: unknown; pid?: string; wid?: string; cwd?: unknown; targetDir?: string }) => { id: string; name: string };
@@ -179,7 +178,7 @@ const CMD_ROUTES: Routes = {
     const f = root ? await find(root, body || {}) : null, a = f?.path ? asks.pendingIn(path.dirname(f.path)) : null;
     if (a) {
       if (!(await asks.whenEnded(a, secs))) return { text: `${f!.name} still waits for the user's OK in Amethyst; amethyst ue wait waits on` };
-      for (let i = 0; i < 20 && !live(runs.get(keyOf(root!))); i++) await sleep(100);
+      await waitStart(keyOf(root!), 2000);
     }
     const run = root ? runs.get(keyOf(root)) : undefined;
     if (!run) return { text: a ? 'the OK ended without a build: the waiting command says why' : 'nothing has been built here since Amethyst started' };
@@ -256,6 +255,7 @@ const CMD_ROUTES: Routes = {
     if (kind === 'module' && !b.plugin && !Array.isArray(b.targets)) b.targets = f.targets.map((t) => t.name);
     if (typeof b.targets === 'string') b.targets = b.targets.split(',').map((s: string) => s.trim()).filter(Boolean);
     const r: any = await make.create(f, root!, { ...b, kind });
+    clearFindCache(root!);
     const name = kind === 'class' ? r.cls : r.name;
     return { ...r, text: [`made the ${kind} ${name}${r.plugin ? ` in the plugin ${r.plugin}` : ''}${kind === 'plugin' && r.enable ? `, enabled in ${r.owner}` : ''}:`, ...sayMade(r), 'Next: amethyst ue generate, then amethyst ue build.'].join('\n') };
   },
@@ -279,6 +279,7 @@ const CMD_ROUTES: Routes = {
     if (pid && root && sameDir(targetDir, path.resolve(root))) {
       const e = await newestEngine(String(body?.engine || '').trim());
       const r = await make.newProject(root, { name: body?.name, engine: e });
+      clearFindCache(root);
       return { ...r, path: path.resolve(root), text: [`made the Unreal project ${r.name} for Unreal Engine ${r.engine}:`, ...r.made.map((m) => `made ${m}`), 'Next: amethyst ue new plugin <Name> adds a plugin; amethyst ue generate, amethyst ue build, then amethyst ue editor.'].join('\n') };
     }
     const shouldAdd = body?.add !== false;
@@ -313,6 +314,7 @@ const CMD_ROUTES: Routes = {
     }
     await fs.promises.mkdir(targetDir, { recursive: true });
     const r = await make.newProject(targetDir, { name: projName, engine: e });
+    clearFindCache(targetDir);
     const proj = ws ? await projects.registerProject(targetDir, { wid: ws.id, name: projName }) : null;
     const lines = [
       `made the Unreal project ${r.name} for Unreal Engine ${r.engine} in ${targetDir}:`,

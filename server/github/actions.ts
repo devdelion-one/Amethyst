@@ -63,7 +63,7 @@ export const ACTIONS: Act[] = [
     name: 'pr merge',
     tool: 'pr_merge',
     about: "Merge a pull request on GitHub, in a way the repository allows. While the user has \"chats answer other chats' permission asks\" off, and the repo has a git hook that would run, it first waits for their OK in Amethyst's window.",
-    args: [N, { name: 'how', type: 'string', required: true, about: 'squash, merge or rebase' }, { name: 'delete-branch', type: 'boolean', about: 'Delete its branch after' }, { name: 'auto', type: 'boolean', about: 'Merge by itself once what blocks it is done' }, REPO],
+    args: [N, { name: 'how', type: 'string', required: true, about: 'squash, merge or rebase' }, { name: 'delete-branch', key: 'deleteBranch', type: 'boolean', about: 'Delete its branch after' }, { name: 'auto', type: 'boolean', about: 'Merge by itself once what blocks it is done' }, REPO],
     route: 'POST /api/gh/pr/merge',
     example: 'amethyst pr merge 12 --how squash',
     cli: true,

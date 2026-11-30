@@ -8,6 +8,7 @@ import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import { network } from '../base/open.ts';
 import * as asks from './ask.ts';
 import * as gate from '../base/runs.ts';
+import { fakeEngines, fakeEnginesRaw, hasFakeUbt } from './host.ts';
 
 interface Engine {
   id: string;
@@ -39,11 +40,20 @@ const isEngine = (dir: string) => fs.existsSync(bat(dir));
 
 const regQuery = (args: string[]) => new Promise<string>((res) => execFile('reg', ['query', ...args], { windowsHide: true }, (err, out) => res(err ? '' : String(out))));
 
+const FIND_TTL = 2000;
+const findCache = new Map<string, { at: number; root: string; value: Found }>();
+function clearFindCache(root?: string) {
+  if (!root) return void findCache.clear();
+  for (const [k, v] of findCache) if (sameDir(v.root, root)) findCache.delete(k);
+}
+const cloneFound = (f: Found): Found => ({ ...f, targets: [...f.targets], engines: [...f.engines] });
+
 let addedFile = '';
 let okFile = '';
 const init = (dataDir: string) => {
   addedFile = path.join(dataDir, 'ue-engines.json');
   okFile = path.join(dataDir, 'ue-ok.json');
+  clearFindCache();
 };
 async function readAdded(): Promise<string[]> {
   const list = await readJsonAsync(addedFile, []);
@@ -53,6 +63,7 @@ async function writeAdded(list: string[]) {
   await fs.promises.mkdir(path.dirname(addedFile), { recursive: true });
   await fs.promises.writeFile(addedFile + '.tmp', JSON.stringify(list, null, 2) + '\n');
   await fs.promises.rename(addedFile + '.tmp', addedFile);
+  clearFindCache();
 }
 type Ok = { project: string; engine: string };
 async function readOk(): Promise<Ok[]> {
@@ -64,6 +75,7 @@ const changeOk = (change: (list: Ok[]) => Ok[]) => {
   const next = okWrite.then(async () => {
     await fs.promises.mkdir(path.dirname(okFile), { recursive: true });
     await replace(okFile, JSON.stringify(change(await readOk()), null, 2) + '\n');
+    clearFindCache();
   });
   okWrite = next.catch(() => {});
   return next;
@@ -76,7 +88,8 @@ async function versionOf(dir: string) {
 
 let known: Engine[] | null = null;
 async function engines(again = false): Promise<Engine[]> {
-  if (process.env.MIND_FAKE_UE_ENGINES) return JSON.parse(process.env.MIND_FAKE_UE_ENGINES);
+  const fake = fakeEngines<Engine[]>();
+  if (fake) return fake;
   if (known && !again) return known;
   const found = new Map<string, Engine>();
   const add = (id: string, dir: string, from: string) => {
@@ -138,37 +151,46 @@ function chosenDir(engine: unknown) {
 }
 
 async function find(root: string | null, { uproject = '', engine = '' }: { uproject?: string; engine?: string } = {}, again = false): Promise<Found> {
+  const cacheKey = root ? `${path.normalize(root).toLowerCase()}|${uproject}|${engine}|${fakeEnginesRaw()}|${hasFakeUbt() ? '1' : '0'}` : '';
+  if (cacheKey && !again) {
+    const hit = findCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < FIND_TTL) return cloneFound(hit.value);
+  }
+  const store = (f: Found) => {
+    if (cacheKey && root) findCache.set(cacheKey, { at: Date.now(), root, value: cloneFound(f) });
+    return f;
+  };
   const all = await engines(again);
   const r: Found = { uproject: '', path: '', name: '', assoc: '', engine: null, targets: [], engines: all, why: null, detail: '', ok: false };
-  if (!WIN && !process.env.MIND_FAKE_UBT) return { ...r, why: 'os' };
+  if (!WIN && !hasFakeUbt()) return store({ ...r, why: 'os' });
   if (!root) return { ...r, why: 'none' };
   const rel = uproject ? guard(String(uproject)) : (await fs.promises.readdir(root).catch(() => [])).find((f) => /\.uproject$/i.test(f));
-  if (!rel || !/\.uproject$/i.test(rel)) return { ...r, why: 'none' };
+  if (!rel || !/\.uproject$/i.test(rel)) return store({ ...r, why: 'none' });
   const full = path.join(root, rel);
   Object.assign(r, { uproject: rel.replace(/\\/g, '/'), path: full, name: path.basename(rel).replace(/\.uproject$/i, '') });
   let json: any;
   try {
     json = JSON.parse(unBom(await fs.promises.readFile(full, 'utf8')));
   } catch (e) {
-    return { ...r, why: (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'bad-json', detail: (e as NodeJS.ErrnoException).code === 'ENOENT' ? '' : (e as Error).message };
+    return store({ ...r, why: (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'bad-json', detail: (e as NodeJS.ErrnoException).code === 'ENOENT' ? '' : (e as Error).message });
   }
   r.assoc = String(json?.EngineAssociation || '');
   if (engine) {
     const dir = chosenDir(engine);
     const same = all.find((e) => sameDir(e.dir, dir));
     r.engine = { ...(same || { id: '', dir }), how: 'chosen' };
-    if (!isEngine(dir)) return { ...r, why: 'not-engine' };
-    if (!same) return { ...r, why: 'unlisted' };
+    if (!isEngine(dir)) return store({ ...r, why: 'not-engine' });
+    if (!same) return store({ ...r, why: 'unlisted' });
   } else {
     const e = all.find((x) => x.id.toLowerCase() === r.assoc.toLowerCase());
-    if (!e) return { ...r, why: 'no-engine' };
+    if (!e) return store({ ...r, why: 'no-engine' });
     r.engine = { ...e, how: 'detected' };
   }
   const at = path.dirname(full), eng = r.engine.dir;
   r.ok = (await readOk()).some((x) => sameDir(x.project, at) && sameDir(x.engine, eng));
   r.targets = await targetsOf(at);
-  if (!r.targets.length) return { ...r, why: 'no-targets' };
-  return r;
+  if (!r.targets.length) return store({ ...r, why: 'no-targets' });
+  return store(r);
 }
 
 async function findToRun(root: string | null, body: { uproject?: string; engine?: string } = {}): Promise<Found> {
@@ -222,4 +244,4 @@ const refuse = (f: Why): never => {
 };
 
 export type { Engine, Target, Found };
-export { init, bat, isEngine, readAdded, writeAdded, changeOk, allowOk, engines, chosenDir, find, findToRun, askOk, editorTarget, sayWhy, refuse };
+export { init, bat, isEngine, readAdded, writeAdded, changeOk, allowOk, engines, chosenDir, find, clearFindCache, findToRun, askOk, editorTarget, sayWhy, refuse };

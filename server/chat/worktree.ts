@@ -66,7 +66,18 @@ async function napIn(dir: string) {
   for (const c of k.chats()) {
     if (c.ended || c.asleep || !inside(c.cwd)) continue;
     const p = c.proc;
-    if (p && p.exitCode == null) waits.push(new Promise((ok) => (p.once('exit', ok), setTimeout(ok, 5000))));
+    if (p && p.exitCode == null) {
+      waits.push(new Promise<void>((ok) => {
+        const done = () => {
+          clearTimeout(timer);
+          p.off('exit', done);
+          ok();
+        };
+        const timer = setTimeout(done, 5000);
+        timer.unref?.();
+        p.once('exit', done);
+      }));
+    }
     c.hydrated = true;
     k.nap(c);
   }

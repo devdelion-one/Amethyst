@@ -105,8 +105,18 @@ export function cursorAgent(k: Kit): AgentDef {
     saveKey: key.saveKey,
     login: { cmd: () => `${quoteCommand(def.cmd)} login` },
     authenticate: async (c) => {
-      const late = new Promise((_, no) => setTimeout(() => no(new Error("Cursor didn't accept the sign-in: run agent login in a terminal, or check the API key.")), 20e3).unref?.());
-      await Promise.race([k.rpc(c, 'authenticate', { methodId: 'cursor_login' }), late]).catch((e) => Promise.reject(Object.assign(e, { code: -32000 })));
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const late = new Promise((_, no) => {
+        timer = setTimeout(() => no(new Error("Cursor didn't accept the sign-in: run agent login in a terminal, or check the API key.")), 20e3);
+        timer.unref?.();
+      });
+      try {
+        await Promise.race([k.rpc(c, 'authenticate', { methodId: 'cursor_login' }), late]);
+      } catch (e) {
+        throw Object.assign(e as Error, { code: -32000 });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     },
     options,
     modes,

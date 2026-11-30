@@ -3,6 +3,7 @@ import os from 'os';
 import { WIN } from '../base/paths.ts';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
+import { appVersion } from '../base/util.ts';
 import { claudeTokens } from './routes.ts';
 import type { Routes } from '../base/http.ts';
 
@@ -60,7 +61,7 @@ function askCodex({ cmd, args }: { cmd: string; args: string[] }) {
         if ('limits' in said && 'usage' in said) return done();
       }
     });
-    ask({ id: 1, method: 'initialize', params: { clientInfo: { name: 'amethyst', title: 'Amethyst', version: '0.1.3' }, capabilities: { experimentalApi: true } } });
+    ask({ id: 1, method: 'initialize', params: { clientInfo: { name: 'amethyst', title: 'Amethyst', version: appVersion() }, capabilities: { experimentalApi: true } } });
   });
 }
 async function readCodex(cmd: { cmd: string; args: string[] }) {

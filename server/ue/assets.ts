@@ -7,6 +7,7 @@ import { logErr } from '../base/util.ts';
 import * as editor from './editor.ts';
 import * as link from './link.ts';
 import { projectPlugins } from './make.ts';
+import { fakeAssets } from './host.ts';
 import { samePath, within } from '../base/paths.ts';
 import { killTree } from '../base/proc.ts';
 import type { ChildProcess } from 'child_process';
@@ -223,7 +224,7 @@ function parseRequest(body: Record<string, unknown>, findProject: FindProject): 
 }
 
 async function runHeadless(uprojectPath: string, engineDir: string, reqPath: string, resPath: string, timeoutMs: number): Promise<void> {
-  const fake = process.env.MIND_FAKE_UE_ASSETS;
+  const fake = fakeAssets();
   const cmdArgs = [
     uprojectPath,
     '-EnablePlugins=PythonScriptPlugin',

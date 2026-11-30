@@ -561,9 +561,8 @@ const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
   'server/github/review.ts': { n: 1, why: 'a temp file gh reads once' },
   'server/setup/setup.ts': { n: 7, why: "the user's own agent files" },
   'server/ue/assets.ts': { n: 1, why: 'a temp file the editor reads once' },
-  'server/ue/editor.ts': { n: 1, why: 'a test fake' },
+  'server/ue/host.ts': { n: 2, why: 'test fakes' },
   'server/ue/make.ts': { n: 2, why: "the user's own project files" },
-  'server/ue/screenshot.ts': { n: 1, why: 'a test fake' },
   'desktop/hitch.ts': { n: 2, why: 'a snapshot written once under a new name' },
 };
 const writers = ['server.ts', ...serverFiles, ...rootCode('desktop')];

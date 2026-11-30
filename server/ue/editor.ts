@@ -7,6 +7,7 @@ import { WIN } from '../base/paths.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { logErr, unBom } from '../base/util.ts';
+import { editorClosePollMs, fakeEditorOpen, fakeEditorProc, fakePid, fakeRequestClose, hasFakeEditor } from './host.ts';
 
 interface Row {
   n: number;
@@ -121,23 +122,12 @@ async function readRows(p: Proj, q: Parameters<typeof filter>[1] = {}) {
   return { path: file, cut: r.cut, rows: filter(parseLines(r.text, null, 0), q) };
 }
 
-function fakeOpen() {
-  const v = process.env.MIND_FAKE_UE_EDITOR || '';
-  if (v === '1' || v === '0') return v === '1';
-  try {
-    const t = fs.readFileSync(v, 'utf8').trim();
-    return t === '1' || t === 'stay';
-  } catch {
-    return false;
-  }
-}
-
 type Proc = { open: boolean; started: number; pid: number };
 type CloseReq = 'sent' | 'nowindow' | 'gone' | 'error';
 type CloseResult = { closed: boolean; open: boolean; pid: number; why?: string };
-const fakePid = () => Number(process.env.MIND_FAKE_UE_PID) || 4242;
 function editorProc(full: string): Promise<Proc> {
-  if (process.env.MIND_FAKE_UE_EDITOR) return Promise.resolve(fakeOpen() ? { open: true, started: 0, pid: fakePid() } : { open: false, started: 0, pid: 0 });
+  const fake = fakeEditorProc();
+  if (fake) return Promise.resolve(fake);
   if (!WIN) return Promise.resolve({ open: false, started: 0, pid: 0 });
   const norm = (s: string) => String(s).replace(/\//g, '\\').toLowerCase();
   const script = "Get-CimInstance Win32_Process -Filter \"Name LIKE 'UnrealEditor%'\" | ForEach-Object { [string]$_.ProcessId + ' ' + [string]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() + ' ' + $_.CommandLine }";
@@ -151,22 +141,8 @@ const editorOpen = async (full: string) => (await editorProc(full)).open;
 
 function requestClose(pid: number): Promise<CloseReq> {
   if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve('gone');
-  const fake = process.env.MIND_FAKE_UE_EDITOR;
-  if (fake) {
-    if (fake === '0') return Promise.resolve('gone');
-    if (fake === '1') return Promise.resolve('sent');
-    try {
-      const t = fs.readFileSync(fake, 'utf8').trim();
-      if (t === '1') {
-        fs.writeFileSync(fake, '0');
-        return Promise.resolve('sent');
-      }
-      if (t === 'stay') return Promise.resolve('sent');
-      return Promise.resolve('gone');
-    } catch {
-      return Promise.resolve('gone');
-    }
-  }
+  const fake = fakeRequestClose();
+  if (fake) return Promise.resolve(fake);
   if (!WIN) return Promise.resolve('gone');
   const id = Math.trunc(pid);
   const script = `$p = Get-Process -Id ${id} -ErrorAction SilentlyContinue; if (-not $p -or $p.ProcessName -notlike 'UnrealEditor*') { 'gone' } elseif ($p.CloseMainWindow()) { 'sent' } else { 'nowindow' }`;
@@ -187,7 +163,7 @@ async function closeEditor(full: string, timeoutSec = 15): Promise<CloseResult> 
     if (!after.open || (after.pid && after.pid !== p.pid)) return { closed: true, open: false, pid: p.pid };
   }
   const waitMs = Math.max(0, Math.min(Number(timeoutSec) || 0, 120)) * 1000;
-  const pollMs = process.env.MIND_FAKE_UE_EDITOR ? 50 : 500;
+  const pollMs = editorClosePollMs();
   const deadline = Date.now() + waitMs;
   for (;;) {
     const cur = await editorProc(full);
@@ -198,7 +174,7 @@ async function closeEditor(full: string, timeoutSec = 15): Promise<CloseResult> 
 }
 
 function anyEditor() {
-  if (process.env.MIND_FAKE_UE_EDITOR) return Promise.resolve(fakeOpen());
+  if (hasFakeEditor()) return Promise.resolve(fakeEditorOpen());
   if (!WIN) return Promise.resolve(false);
   return new Promise<boolean>((res) => execFile('tasklist', ['/FI', 'IMAGENAME eq UnrealEditor.exe', '/NH'], { windowsHide: true, timeout: 10e3 }, (_err, out) => res(/UnrealEditor/i.test(String(out || '')))));
 }

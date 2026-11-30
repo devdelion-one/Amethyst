@@ -6,10 +6,11 @@ import { ROUTES as REVIEW } from './review.ts';
 import { ROUTES as ISSUES } from './issues.ts';
 import { ROUTES as ACCOUNT, WHOLE } from './account.ts';
 import { startWatch, look } from './watch.ts';
+import { hasFakeGh } from './host.ts';
 
 function init(o: Partial<typeof hands>) {
   Object.assign(hands, o);
-  if (!process.env.MIND_FAKE_GH) startWatch(() => hands.roots());
+  if (!hasFakeGh()) startWatch(() => hands.roots());
 }
 
 const MOVES = new Set(['POST /api/gh/pr/checkout', 'POST /api/gh/pr/tidy', 'POST /api/gh/fork', 'POST /api/gh/issue/start']);
@@ -26,7 +27,7 @@ const PARTS: Routes = {
   ...ISSUES,
   ...ACCOUNT,
   'POST /api/gh/watch': async (_b, _q, root: string | null) => {
-    if (!root || !process.env.MIND_FAKE_GH) return { ok: false };
+    if (!root || !hasFakeGh()) return { ok: false };
     await look(root);
     return { ok: true };
   },

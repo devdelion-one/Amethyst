@@ -34,7 +34,7 @@
   DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "Amethyst"
   DeleteRegKey SHELL_CONTEXT "Software\Amethyst"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\${AMETHYST_CLASS}"
-  ; "start with windows" (main.js setLoginItemSettings, name Amethyst); an update keeps it (the app writes it again at each start)
+  ; "start with windows" (main.ts setLoginItemSettings, name Amethyst); an update keeps it (the app writes it again at each start)
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Amethyst"
   ${endIf}

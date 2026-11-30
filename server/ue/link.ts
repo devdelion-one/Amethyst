@@ -33,6 +33,7 @@ const SCRIPT = path.join(import.meta.dirname, 'link.py');
 
 const nodes = new Map<number, Node>();
 const waits = new Map<number, Wait>();
+const waiters = new Map<string, Set<() => void>>();
 let srv: net.Server | null = null;
 let key = Buffer.alloc(0);
 let file = '';
@@ -67,7 +68,10 @@ function onConn(sock: net.Socket) {
       clearTimeout(timer);
       stage = 'ready';
       id = ++ids;
-      nodes.set(id, { id, root: norm(m.project_root), name: String(m.project_name || ''), engine: String(m.engine_version || ''), pid, seen: Date.now(), sock });
+      const root = norm(m.project_root);
+      nodes.set(id, { id, root, name: String(m.project_name || ''), engine: String(m.engine_version || ''), pid, seen: Date.now(), sock });
+      const set = waiters.get(root);
+      if (set) for (const fn of [...set]) fn();
       return;
     }
     if (m?.t !== 'result') return;
@@ -127,6 +131,8 @@ function shut() {
   for (const w of [...waits.values()]) w.rej(new Error('Amethyst closed the link'));
   srv?.close();
   srv = null;
+  for (const set of waiters.values()) for (const fn of [...set]) fn();
+  waiters.clear();
   try {
     if (written && fs.readFileSync(file, 'utf8') === written) fs.rmSync(file, { force: true });
   } catch {}
@@ -135,12 +141,27 @@ function shut() {
 
 const nodeOf = (dir: string, pid?: number) => [...nodes.values()].filter((n) => n.root === norm(dir) && (pid === undefined || n.pid === pid)).sort((a, b) => b.seen - a.seen)[0] || null;
 
-async function find(dir: string, wait = 2500, pid?: number) {
-  for (const end = Date.now() + wait; ; ) {
-    const n = nodeOf(dir, pid);
-    if (n || Date.now() >= end) return n;
-    await sleep(100);
-  }
+function find(dir: string, wait = 2500, pid?: number): Promise<Node | null> {
+  const now = nodeOf(dir, pid);
+  if (now || wait <= 0) return Promise.resolve(now);
+  const k = norm(dir);
+  return new Promise<Node | null>((res) => {
+    let set = waiters.get(k);
+    if (!set) waiters.set(k, (set = new Set()));
+    const done = (n: Node | null) => {
+      clearTimeout(timer);
+      set!.delete(check);
+      if (!set!.size && waiters.get(k) === set) waiters.delete(k);
+      res(n);
+    };
+    const check = () => {
+      const n = nodeOf(dir, pid);
+      if (n || !srv) done(n);
+    };
+    const timer = setTimeout(() => done(nodeOf(dir, pid)), wait);
+    timer.unref?.();
+    set.add(check);
+  });
 }
 
 function exchange(n: Node, command: string, mode: string, ms: number) {
@@ -171,7 +192,7 @@ const evalPy = async (dir: string, expr: string, ms?: number) => (await py(dir, 
 const yes = (s: string) => /^true$/i.test(String(s).trim());
 const LES = 'unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)';
 
-async function state(dir: string, wait = 2500) {
+async function state(dir: string, wait = 0) {
   const n = await find(dir, wait);
   return n ? { linked: true, engine: n.engine, name: n.name } : { linked: false, engine: '', name: '' };
 }

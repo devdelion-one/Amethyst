@@ -12,6 +12,7 @@ import { logErr, readJson, replaceSync } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { need, tail, text } from './keyed.ts';
+import { hasFakeAgent } from './host.ts';
 import type { AuthCfg, Chat, Core, How, Limit } from './chat.ts';
 
 type Limits = { claude: (id: string | null | undefined, max?: number, am?: number) => Promise<Limit[] | null>; forget: (id: string) => void };
@@ -236,7 +237,7 @@ function settingsFor(method: string, body: any): AuthCfg {
 }
 
 function openWindow(title: string, cmd: string, env: Record<string, string | undefined> = {}) {
-  if (process.env.MIND_FAKE_AGENT || process.env.MIND_FAKE_CODEX) return { cmd, opened: false };
+  if (hasFakeAgent()) return { cmd, opened: false };
   const line = Object.entries(env).map(([k, v]) => `${k}='${v}' `).join('') + cmd;
   try {
     if (WIN) spawn('cmd.exe', ['/c', `start "${title}" cmd /k ${cmd}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true, env: { ...process.env, ...env } }).unref();

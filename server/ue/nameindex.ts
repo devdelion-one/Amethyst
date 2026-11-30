@@ -173,13 +173,7 @@ function build(e: Engine, file: string) {
       }
       res();
     };
-    let w: Worker;
-    try {
-      w = new Worker(new URL(import.meta.url), { workerData: { known: { dirs, base: e.dir } } });
-    } catch {
-      readTree(dirs, (d, t) => ((e.done = d), (e.total = t)), e.dir).then((l) => finish(l), (err) => finish(null, String(err?.message || err)));
-      return;
-    }
+    const w = new Worker(new URL(import.meta.url), { workerData: { known: { dirs, base: e.dir } } });
     let over = false;
     w.on('message', (m) => {
       if (m.list) (over = true), finish(m.list);
@@ -262,4 +256,4 @@ async function forget(root: string) {
 }
 
 export type { Engine, Proj };
-export { init, index, settle, forget, engineOf, projectOf, status, bucketsOf };
+export { init, index, settle, forget, engineOf, projectOf, status, bucketsOf, readTree };
