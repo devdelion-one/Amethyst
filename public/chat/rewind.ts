@@ -9,16 +9,16 @@ import type { Line } from './steps.ts';
 import type { AgentCan } from '../base/types.ts';
 import { andList, upFirst } from '../base/words.ts';
 
-type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean; tellTarget?: () => HTMLElement };
+type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean; tellTarget?: () => HTMLElement; cut: (box: Line, key?: string | null) => { rows: HTMLElement[]; prevAi: string | null }; restore: (rows: HTMLElement[], prevAi: string | null) => void };
 type NewRec = { to: string | null | undefined; session: string | null | undefined; draft: string };
-type RewindRec = { to: string | null | undefined; orig: string | null; session: string | null | undefined; fork: string | null; copy?: boolean; key?: string | null; text: string; undo: unknown };
+type RewindRec = { to: string | null | undefined; box: Line; rows: HTMLElement[]; prevAi: string | null; key?: string | null; text: string; undo: unknown; chat: unknown };
 type RewindItem = { path: string; tick: boolean; how: string; why?: string; clash?: boolean };
 type RewindCtx = {
   tab: () => { type: string; chat?: string | null };
   can: () => AgentCan;
   name: () => string;
   busy: () => boolean;
-  rewound: (resume: string | null, box: Line) => Promise<void>;
+  rewound: (box: Line, key?: string | null) => { rows: HTMLElement[]; prevAi: string | null };
   put: (text: string) => void;
   focus: () => void;
   from: (id: string | null) => void;
@@ -43,9 +43,9 @@ undoer('chatnew', {
   },
 });
 const unrewind = async (d: RewindRec, target?: HTMLElement) => {
-  if (!d.undo) return true;
+  if (!d.undo && !d.chat) return true;
   try {
-    await api('POST', '/api/agent/rewind/undo', { undo: d.undo });
+    await api('POST', '/api/agent/rewind/undo', { undo: d.undo, chat: d.chat });
     return true;
   } catch (e) {
     tell(target?.isConnected ? target : document.body, { title: "The files can't be put back", line: (e as Error).message, ms: 4000 });
@@ -56,30 +56,27 @@ undoer('rewind', {
   async undo(d: RewindRec) {
     const m = mounts.get(d.to);
     if (!m || !(await unrewind(d, m.tellTarget?.()))) return false;
-    m.from(d.orig);
-    await m.restart(d.session);
+    m.restore(d.rows, d.prevAi);
     m.put('');
-    d.to = m.id();
   },
   async redo(d: RewindRec) {
     const m = mounts.get(d.to);
     if (!m || !(await unrewind(d, m.tellTarget?.()))) return false;
-    if (d.copy && !(await api('POST', '/api/agent/fork', { id: d.orig, messageId: d.key }).then(() => true, () => false))) return false;
-    if (d.fork || d.copy) m.from(d.orig);
-    await m.restart(d.fork);
+    const cut = m.cut(d.box, d.key);
+    d.rows = cut.rows;
+    d.prevAi = cut.prevAi;
     m.put(d.text);
-    d.to = m.id();
   },
 });
 
-export function createRewind({ tab, can, name, busy, rewound, put, focus, from }: RewindCtx) {
+export function createRewind({ tab, can, name, busy, rewound, put, focus }: RewindCtx) {
   async function rewind(box: Line, over: Element = box) {
     if (!can().rewind) return refuse(over, { title: `${name()} chats can't go back` });
     if (busy()) return refuse(over, { title: `${name()} is working`, line: 'Stop it first, then go back' });
     const id = tab().chat;
     const plan = pref('rewind:files') ? await api('POST', '/api/agent/rewind', { id, messageId: box.before || null }).catch((e) => ({ none: e.message })) : { none: 'Bring files back when you go back in a chat is off, in Settings, Agents and chat, Providers and tools.' };
     const copied = !can().fork && !!box.before, short = shortAgent(name());
-    const base = `The chat goes on from before it, with the message in the text box to change and send.${copied ? ` ${name()} can't cut its own chat, so it goes on as a new ${name()} chat that is given the messages before this one.` : ''}`;
+    const base = `The chat goes on from before it, with the message in the text box to change and send.${copied ? ` ${name()} can't cut its own chat, so it starts a fresh ${name()} session here that is given the messages before this one.` : ''}`;
     const items: RewindItem[] = plan.items || [];
     const unsure = items.filter((x) => !x.tick).length;
     const hasClash = items.some((x) => x.clash);
@@ -125,18 +122,17 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus, from }
     const picks = ok.ticked || [];
     try {
       const session = agents.all.get(id!)?.session;
-      const fork = box.before ? await api('POST', '/api/agent/fork', { id, messageId: box.before }) : null;
       const files = picks.length ? await api('POST', '/api/agent/rewind/files', { id, token: plan.token, picks }) : null;
-      from(fork?.sessionId || fork?.copy ? id! : null);
-      await rewound(fork?.sessionId || null, box);
+      const fork = await api('POST', '/api/agent/fork', { id, messageId: box.before || null, inPlace: true });
+      const cut = rewound(box, box.before || null);
       put(box.raw || '');
       focus();
       const done = files?.done.length || 0, skipped = files?.skipped || [];
-      if (done || session) record('rewind', done ? `went back to a message: ${done} file${done > 1 ? 's' : ''} back` : 'went back to a message', { to: tab().chat, orig: id, session, fork: fork?.sessionId || null, copy: !!fork?.copy, key: box.before || null, text: box.raw || '', undo: files?.undo || null });
+      if (done || session || fork?.undo) record('rewind', done ? `went back to a message: ${done} file${done > 1 ? 's' : ''} back` : 'went back to a message', { to: tab().chat, box, rows: cut.rows, prevAi: cut.prevAi, key: box.before || null, text: box.raw || '', undo: files?.undo || null, chat: fork?.undo || null });
       const kept = items.length - picks.length;
       if (skipped.length) setSave(`${skipped.length} file${skipped.length > 1 ? 's' : ''} stayed as ${skipped.length > 1 ? 'they are' : 'it is'}: a link is on the way, or another repository (${skipped.slice(0, 3).join(', ')})`, true);
       else if (done) setSave(`${done} file${done > 1 ? 's' : ''} back${kept ? `, ${kept} kept as ${kept > 1 ? 'they are' : 'it is'}` : ''} (ctrl z undoes)`);
-      else if (session) setSave('went back to a message (ctrl z undoes)');
+      else if (session || fork?.undo) setSave('went back to a message (ctrl z undoes)');
     } catch (e) {
       showErr(e);
     }

@@ -17,7 +17,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
+import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatEvent, ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -402,7 +402,8 @@ const ROUTES: Routes = {
     const saved = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.replace(/\\/g, '/') : h.parts.saved;
     return { text: h.text, turns: h.turns, from: h.from, to, parts: { ...h.parts, saved } };
   },
-  'POST /api/agent/fork': async ({ id, messageId }) => {
+  'POST /api/agent/fork': async ({ id, messageId, inPlace }) => {
+    if (inPlace) return rewindInPlace(chatOf(id), messageId);
     const c = wake(chatOf(id));
     await c.woken;
     const a = AGENTS[c.agent];
@@ -444,9 +445,11 @@ const ROUTES: Routes = {
       throw new HttpError(e.status || 500, e.message);
     }
   },
-  'POST /api/agent/rewind/undo': async ({ undo }) => {
+  'POST /api/agent/rewind/undo': async ({ undo, chat }) => {
     try {
-      return await points.unapply(String(undo || ''));
+      const files = undo ? await points.unapply(String(undo)) : { done: [], skipped: [] };
+      if (chat) await rewindSwap(String(chat));
+      return files;
     } catch (e: any) {
       throw new HttpError(e.status || 500, e.message);
     }

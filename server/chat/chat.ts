@@ -83,6 +83,7 @@ export interface Chat {
   auto?: string;
   images: Set<string>;
   points: any[];
+  plan?: any;
   saved(): void;
   mode(): string | null;
   words?: string | null;
@@ -108,6 +109,7 @@ export interface Chat {
   rousing?: boolean;
   woken?: Promise<void> | null;
   replaying?: boolean;
+  rewinding?: boolean;
   canList?: boolean;
   canSteer?: boolean;
   key?: string;

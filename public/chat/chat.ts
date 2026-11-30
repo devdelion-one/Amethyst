@@ -898,7 +898,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     }
   }
 
-  const mount = { restart, put: (d: string) => composer.put(d), id: () => tab.chat, from: (id: string | null) => (fromChat = id), used: () => !!everywhere('.ch-you').length || !!composer.value(), tellTarget: () => el };
+  const mount = { restart, put: (d: string) => composer.put(d), id: () => tab.chat, from: (id: string | null) => (fromChat = id), used: () => !!everywhere('.ch-you').length || !!composer.value(), tellTarget: () => el, cut: (box: Line, key?: string | null) => rewound(box, key), restore: (rows: HTMLElement[], prevAi: string | null) => putBack(rows, prevAi) };
   let mountedAt: string | null = null;
   let feed: Feed | null = null, drawn = { type: '', at: 0 };
   function drawEvents(evs: ChatEvent[]) {
@@ -1040,32 +1040,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
 
   const signIn = createSignIn({ el, tab: () => tab, name: () => name, line, state, ended: () => ended, end: () => ((ended = true), setBusy(false)), close: () => close(), reset: () => reset(), restart: () => restart() });
 
-  let held: HTMLElement | null = null, heldT = 0;
-  function unhold() {
-    clearTimeout(heldT);
-    if (!held) return;
-    held.remove();
-    held = null;
-    flow.hidden = false;
-    toEnd();
-  }
-  function hold(box: Line) {
-    unhold();
-    const keep = [...flow.children].slice(0, [...flow.children].indexOf(box));
-    if (!keep.length) return;
-    const top = log.scrollTop;
-    held = document.createElement('div');
-    held.className = 'ch-flow ch-held';
-    held.append(...keep);
-    flow.before(held);
-    flow.hidden = true;
-    log.scrollTop = top;
-    heldT = window.setTimeout(unhold, 8000);
-  }
-  onShut(() => clearTimeout(heldT));
   const markReady = () => {
     ready = true;
-    unhold();
     settle();
   };
   let starts = 0, starting: Promise<unknown> | null = null, dead = false, posted = false;
@@ -1178,7 +1154,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     return done;
   }
 
-  const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, rewound: (r: string | null, box: Line) => rewound(r, box), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
+  const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, rewound: (box: Line, key?: string | null) => rewound(box, key), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
   const stopTurn = () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;
@@ -1197,16 +1173,36 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     titled(null);
     await begin(resume);
   }
-  async function rewound(resume: string | null, box: Line) {
-    if (!resume) return restart(resume);
-    hold(box);
+  function rewound(box: Line, key: string | null = box.before || null) {
+    closeSteps();
+    cancelAnimationFrame(text?.raf!);
+    text = thought = you = null;
+    const prevAi = lastAi;
+    const target = flow.contains(box) ? box : [...flow.querySelectorAll<Line>('.ch-you')].find((b) => (b.before || null) === key);
+    const kids = [...flow.children] as HTMLElement[];
+    const at = target ? kids.indexOf(target) : -1;
+    const rows = at >= 0 ? kids.slice(at).filter((e) => !e.classList.contains('ch-working') && !e.classList.contains('ch-earlier')) : [];
+    for (const e of rows) e.remove();
+    lastAi = key;
     quote.clear();
-    close();
-    try {
-      await begin(resume);
-    } finally {
-      if (ended) unhold();
-    }
+    wtc.setSpoke(!!everywhere('.ch-you').length);
+    marks();
+    st.settle();
+    editStrip?.soon();
+    return { rows, prevAi };
+  }
+  function putBack(rows: HTMLElement[], prevAi: string | null) {
+    closeSteps();
+    cancelAnimationFrame(text?.raf!);
+    text = thought = you = null;
+    if (working?.parentElement === flow) working.before(...rows);
+    else flow.append(...rows);
+    lastAi = prevAi;
+    quote.clear();
+    wtc.setSpoke(!!everywhere('.ch-you').length);
+    marks();
+    st.settle();
+    editStrip?.soon();
   }
 
   async function newChat() {

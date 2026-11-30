@@ -282,7 +282,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   };
   function newAgent(x: number, y: number, program?: string, place = 'top'): unknown {
     if (program) return startHere(program);
-    return launchAgent(place, x, y, startHere, '');
+    return launchAgent(place, x, y, startHere);
   }
 
   function pick(id: string, focus = true) {

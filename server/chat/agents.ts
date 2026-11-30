@@ -268,6 +268,11 @@ const recheck = () => {
 const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
 function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
   const ev: Ev = sent;
+  if (ev.type === 'update' && ev.update?.sessionUpdate === 'agent_message_chunk' && !ev.update.messageId) {
+    const prev = c.events.at(-1);
+    const id = prev?.type === 'update' && prev.update?.sessionUpdate === 'agent_message_chunk' && prev.update.messageId ? prev.update.messageId : `m-${++c.nextId}`;
+    ev.update = { ...ev.update, messageId: id };
+  }
   if (ev.type === 'update' && marks.length) ev.update = marks.reduce((u, fn) => fn(c, u), ev.update);
   if (pass) {
     ev.at = Date.now();
@@ -473,7 +478,7 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
 }
 
 async function start(c: Chat, a: AgentDef, how: How | null, resume: string | null | undefined) {
-  emit(c, { type: 'status', state: 'starting', text: resume ? 'opening the chat…' : `starting ${a.name}…` });
+  if (!c.rewinding) emit(c, { type: 'status', state: 'starting', text: resume ? 'opening the chat…' : `starting ${a.name}…` });
   try {
     await (c.booting ||= boot(c, a, how));
     const init = await c.init;
@@ -538,7 +543,16 @@ function hydrate(c: Chat) {
       c.state.set(kind, ev);
     }
   }
-  for (const ev of events) if (ev.type === 'update' && ev.update) ev.update = claudeFix(c, ev.update);
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.type === 'update' && ev.update) {
+      ev.update = claudeFix(c, ev.update);
+      if (ev.update.sessionUpdate === 'agent_message_chunk' && !ev.update.messageId) {
+        const prev = events[i - 1]?.type === 'update' ? events[i - 1].update : null;
+        ev.update = { ...ev.update, messageId: prev?.sessionUpdate === 'agent_message_chunk' && prev.messageId ? prev.messageId : `m-${i}` };
+      }
+    }
+  }
   const left = [...workflows.leftover(events), ...subend.leftover(c, events)];
   events.push(...left);
   c.events = events.slice(-HISTORY);
@@ -570,9 +584,9 @@ function wake(c: Chat) {
   const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
-    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps } = c;
+    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode } = c;
     alias(wasId, id);
-    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, lastAi, copilotModel, copilotEffort, grokMode, agySteps, kept: true, hydrated: true });
+    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, kept: true, hydrated: true });
     chats.set(id, spare);
     c = spare;
   }
@@ -696,6 +710,109 @@ function eventsBefore(events: Ev[], key: string | null) {
   const next = events.findIndex((e, i) => i > last && e.type === 'you');
   const kept = (e: Ev) => e.type === 'you' || e.type === 'turn' || e.type === 'switch' || (e.type === 'update' && !stateOf(e) && e.update?.sessionUpdate !== 'usage_update');
   return events.slice(0, next < 0 ? events.length : next).filter(kept).map((e) => ({ ...e }));
+}
+type RewindSnap = { sessionId: string | null | undefined; spoke: boolean; events: Ev[]; points: any[]; lastAi: string | null | undefined; review: any; carry: Chat['carry']; said: string };
+const chatRewinds = new Map<string, { id: string; state: RewindSnap }>();
+const snapChat = (c: Chat): RewindSnap => ({ sessionId: c.sessionId, spoke: !!c.spoke, events: [...c.events], points: [...(c.points || [])], lastAi: c.lastAi || null, review: c.review ? structuredClone(c.review) : null, carry: c.carry ? { ...c.carry } : null, said: c.said });
+function saidOf(events: Ev[]) {
+  const from = events.findLastIndex((e) => e.type === 'you');
+  return events.slice(from + 1).map((e) => (e.type === 'update' && e.update?.sessionUpdate === 'agent_message_chunk' && e.update.content?.type === 'text' ? e.update.content.text : '')).join('').slice(-TAIL);
+}
+function writeLog(c: Chat) {
+  if (!c.kept) return;
+  const kept = new Set(c.events);
+  chatlog.write(c.id, [...[...c.state.values()].filter((ev) => !kept.has(ev)), ...c.events]);
+  c.saved();
+}
+async function rewindInPlace(c0: Chat, messageId: unknown) {
+  if (c0.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
+  let c = wake(c0);
+  await c.woken;
+  const a = AGENTS[c.agent];
+  if (a.rewind === 'none') throw new HttpError(400, `${a.name} cannot rewind a chat here.`);
+  const key = typeof messageId === 'string' && messageId ? messageId : null;
+  const cut = c.events.findLastIndex((e) => e.type === 'switch');
+  if (cut >= 0 && (!key || c.events.findIndex((e) => e.update?.messageId === key) < cut)) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
+  if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
+  if (key && !c.events.some((e) => e.update?.messageId === key)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
+  const before = snapChat(c);
+  const events = eventsBefore(c.events, key);
+  if (a.rewind === 'cut' && key) {
+    const r = await rpc(c, 'session/fork', { sessionId: c.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), _meta: { jetbrains: { air: { fork: { version: 1, messageId: key } } } } });
+    if (!r?.sessionId) throw new HttpError(502, 'the agent could not go back');
+    c.sessionId = r.sessionId;
+    c.spoke = true;
+    c.replaying = true;
+    await rpc(c, 'session/load', { sessionId: r.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), _meta: sessionMeta(c) }).finally(() => (c.replaying = false));
+  } else {
+    c.spoke = false;
+    c.sessionId = null;
+    c.rewinding = true;
+    nap(c);
+    c = wake(c);
+    try {
+      await c.woken;
+    } finally {
+      c.rewinding = false;
+    }
+  }
+  c.events = events;
+  c.carry = a.rewind === 'copy' && events.some((e) => e.type === 'you') ? { from: c.agent, since: 0 } : null;
+  const i = (c.points || []).findIndex((p) => p.key === (key || 'start'));
+  c.points = i < 0 ? [] : c.points.slice(0, i);
+  c.lastAi = key;
+  c.review = null;
+  c.said = saidOf(events);
+  live.set(c.id, { session: c.sessionId, status: 'idle', line: live.lastLine(c.said) || 'ready' });
+  writeLog(c);
+  const undo = crypto.randomBytes(6).toString('hex');
+  chatRewinds.set(undo, { id: c.id, state: before });
+  if (chatRewinds.size > 20) chatRewinds.delete(chatRewinds.keys().next().value!);
+  return { sessionId: c.sessionId, copy: a.rewind === 'copy', undo };
+}
+async function rewindSwap(token: string) {
+  const u = chatRewinds.get(token);
+  if (!u) return;
+  const c0 = chats.get(u.id);
+  if (!c0) return;
+  let c: Chat = c0;
+  if (c.asleep) hydrate(c);
+  const now = snapChat(c);
+  const to = u.state;
+  const a = AGENTS[c.agent];
+  if (a.rewind === 'cut' && to.spoke && to.sessionId) {
+    c = wake(c);
+    await c.woken;
+    if (c.sessionId !== to.sessionId) {
+      c.sessionId = to.sessionId;
+      c.spoke = true;
+      c.replaying = true;
+      await rpc(c, 'session/load', { sessionId: to.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), _meta: sessionMeta(c) }).finally(() => (c.replaying = false));
+    }
+  } else if (!to.spoke) {
+    c.spoke = false;
+    c.sessionId = null;
+    c.rewinding = true;
+    nap(c);
+    c = wake(c);
+    try {
+      await c.woken;
+    } finally {
+      c.rewinding = false;
+    }
+  } else {
+    c.sessionId = to.sessionId;
+    c.spoke = to.spoke;
+  }
+  c.events = [...to.events];
+  c.points = [...to.points];
+  c.lastAi = to.lastAi || null;
+  c.review = to.review ? structuredClone(to.review) : null;
+  c.carry = to.carry ? { ...to.carry } : a.rewind === 'copy' && to.spoke && c.events.some((e) => e.type === 'you') ? { from: c.agent, since: 0 } : null;
+  c.said = to.said;
+  live.set(c.id, { session: c.sessionId, status: 'idle', line: live.lastLine(c.said) || 'ready' });
+  writeLog(c);
+  u.state = now;
 }
 function blocksOf(c: Chat, { text, images, ctx }: Queued, carried?: string | null) {
   const link = (rel: string, at = c.cwd) => ({ type: 'resource_link', uri: pathToFileURL(path.join(at, rel)).href, name: rel });
@@ -944,4 +1061,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap };
