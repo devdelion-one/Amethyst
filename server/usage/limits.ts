@@ -133,6 +133,10 @@ export async function claudeLimits(id: string | null | undefined, max = 60e3, am
   }
   return claudeReads.get(who.acc)!.said;
 }
+export async function codexLimits() {
+  const said = await codexUsage(0);
+  return said?.signedIn ? said.limits : null;
+}
 export const forget = (id: string) => void claudeReads.delete(id);
 
 export const ROUTES: Routes = {

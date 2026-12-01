@@ -365,8 +365,9 @@ async function deliver(o: Send, a: Live, prompt: string, images: Pics, worktree:
   const s = sent.get(r.qid);
   if (s) s.state = s.state === 'queued' ? st : s.state;
   else sent.set(r.qid, { qid: r.qid, by: o.by || 'cli', worker: a.id, at: Date.now(), tell: o.tell !== false, tool: o.tool || 'chat', state: st, seen: false, told: false });
-  if (o.now === true && r.queued) await nowJob(a.id, r.qid).catch((e) => logErr(`track.now(${a.id})`, e));
-  const how = r.queued && current.get(a.id) !== r.qid ? `queued: ${code} is busy, it takes it when its turn ends` : `${code} works on it now`;
+  const free = r.queued && !agents.chatFor(a.id, false)?.busy;
+  if (o.now === true && r.queued && !free) await nowJob(a.id, r.qid).catch((e) => logErr(`track.now(${a.id})`, e));
+  const how = free ? `queued: ${code} is out of quota, it takes it when its quota is back` : r.queued && current.get(a.id) !== r.qid ? `queued: ${code} is busy, it takes it when its turn ends` : `${code} works on it now`;
   return { qid: r.qid as string, queued: !!r.queued, held: false, how };
 }
 

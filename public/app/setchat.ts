@@ -1,4 +1,5 @@
 import { composerHtml, HINT_LONG, wtStripLive } from '../chat/composer.ts';
+import { quotaHtml, quotaTime } from '../chat/quotastrip.ts';
 import { chipHtml, shapePicker, shrinkHtml } from '../chat/pickers.ts';
 import type { Picker } from '../chat/pickers.ts';
 import { chatRowHtml } from './palette.ts';
@@ -35,6 +36,7 @@ const boxRows = (): Row[] => [
   item('chat:off', 'color', 'box'),
   one('chat:worktree', 'box'),
   one('chat:wtStrip', 'box'),
+  one('chat:quota', 'box'),
   item('chrow:off', 'mode', 'box'),
   one('chat:mic', 'box'),
 ];
@@ -48,7 +50,7 @@ const effortRows = (): Row[] => {
   return [{ id: 'effort:look', key: 'effort:look', plain: true, at: [{ key: 'effort:look', place: 'box' }], own: { label: e.label, desc: e.desc, find: 'Effort shows as' }, pick: { get: () => pref('effort:look'), set: (v) => setPref('effort:look', v), def: e.def, choices: () => e.choices as Choice[], reset: 'p:effort:look' } }];
 };
 const SEL: Record<string, string> = {
-  'effort:look': '[data-pick="effort"]', 'chat:hint': '.ch-ta .hr-ph', 'chrow:off:attach': '.ch-attach', 'chrow:off:usage': '.ch-usage', 'chrow:off:mode': '.ch-mode', 'chat:shrinkRow': '[data-ch="shrink"]', 'chat:off:color': '.ch-usage', 'chat:worktree': '.ch-wt', 'chat:mic': '.ch-mic', 'chat:wtStrip': '.ch-wtstrip',
+  'effort:look': '[data-pick="effort"]', 'chat:hint': '.ch-ta .hr-ph', 'chrow:off:attach': '.ch-attach', 'chrow:off:usage': '.ch-usage', 'chrow:off:mode': '.ch-mode', 'chat:shrinkRow': '[data-ch="shrink"]', 'chat:off:color': '.ch-usage', 'chat:worktree': '.ch-wt', 'chat:mic': '.ch-mic', 'chat:wtStrip': '.ch-wtstrip', 'chat:quota': '.ch-quota',
   'chat:artifacts': '.ch-artifacts', 'quote:on': '.quote-bar', liveCmds: '.ch-io:has(pre.term)', 'chat:off:compact': '.st.compact', 'chat:off:notice': '.st.ch-notice', 'chat:off:brief': '.sa-brief', 'chat:off:time': '.ch-time', chatMarks: '.ch-marks', 'chat:off:up': '.ch-up', 'chat:holdStart': '.hr-hold', 'edits:strip': '.ch-edits',
   'marks:on': '[data-dk-mark]:not(.mk-sign)', 'palette:chats': '.hr-pal ul',
 };
@@ -77,6 +79,9 @@ function chatBox(color = false) {
   const s = f.querySelector<HTMLElement>('.ch-wtstrip')!;
   s.hidden = false;
   s.innerHTML = wtStripLive('chat/k3f9q', 'main', '2 commits ahead');
+  const q = f.querySelector<HTMLElement>('.ch-quota')!;
+  q.hidden = false;
+  q.innerHTML = quotaHtml(quotaTime(new Date().setHours(18, 40)));
   for (const x of f.querySelectorAll('.ch-file-in, .ch-jump, .ch-queue, .ch-sug, .ch-pop, .ch-refs, [data-ch="stop"]')) x.remove();
   return `<div class="hr-cbox">${t.innerHTML}</div>`;
 }

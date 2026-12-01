@@ -1,4 +1,5 @@
 import * as live from '../base/live.ts';
+import * as quota from './quota.ts';
 import * as agysubs from './agysubs.ts';
 import type { Chat, Core } from './chat.ts';
 
@@ -14,6 +15,7 @@ function agyQuotaHeld(c: Chat, u: any) {
   const m = t.match(AGY_QUOTA);
   if (!m) return false;
   const h = m[1].match(/Resets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/), ms = h ? ((+h[1] || 0) * 3600 + (+h[2] || 0) * 60 + (+h[3] || 0)) * 1000 : 0;
+  c.quotaAt = ms ? Date.now() + ms : 0;
   const when = ms ? new Date(Date.now() + ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   c.agyQuota = `${when ? `Out of quota until ${when}.` : 'Out of quota.'} Antigravity said: ${m[1].replace(/\s*Resets in [\dhms]+\.?$/, '').trim()}`;
   if (!c.busy && !c.ended && !c.replaying) {
@@ -41,6 +43,7 @@ function heldTurn(c: Chat, ev: any) {
   const text = c.agyQuota || c.limitHit;
   if (!text) return ev;
   c.agyQuota = c.limitHit = '';
+  quota.hit(c);
   return { ...ev, stopReason: 'error', text };
 }
 function ownSeen(c: Chat, u: any) {

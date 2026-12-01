@@ -16,6 +16,7 @@ import * as workflows from './workflows.ts';
 import * as auth from './auth.ts';
 import * as spares from './spares.ts';
 import * as holds from './holds.ts';
+import * as quota from './quota.ts';
 import * as images from './images.ts';
 import { imageFile } from './images.ts';
 import * as shrink from './shrink.ts';
@@ -73,7 +74,7 @@ const kit: Core = {
   optionsOf: (c, list) => optionsOf(c, list),
   compactCodex: (c) => codex.compact(c),
 };
-for (const m of [auth, spares, holds, images, shrink, context, worktree, reports]) m.wire(kit);
+for (const m of [auth, spares, holds, quota, images, shrink, context, worktree, reports]) m.wire(kit);
 const agyAuth = antigravityAgent(kit);
 const codex = codexAgent(kit);
 const AGENTS: Record<string, AgentDef> = {
@@ -332,6 +333,7 @@ function updateOut(c: Chat, u: any) {
   }
   const rl = u?.sessionUpdate === 'usage_update' && u._meta?.['_claude/rateLimit'];
   if (rl && c.acct) rl.account = c.acct;
+  if (rl?.status === 'rejected' && rl.resetsAt) c.quotaAt = rl.resetsAt < 1e12 ? rl.resetsAt * 1000 : rl.resetsAt;
   const ends = holds.ownSeen(c, u);
   const a = AGENTS[c.agent];
   emit(c, { type: 'update', update: a.options && u?.configOptions ? { ...u, configOptions: a.options(c, u.configOptions) } : a.modeUpdate && u?.sessionUpdate === 'current_mode_update' ? a.modeUpdate(c, u) : u });
@@ -523,7 +525,7 @@ function modeNow(c: Chat) {
 
 function entryNow(c: Chat) {
   const a = live.get(c.id) || {};
-  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}) };
+  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}), ...quota.kept(c) };
 }
 function sleeper(e: any) {
   if (!AGENTS[e.agent]) return;
@@ -531,6 +533,7 @@ function sleeper(e: any) {
   chats.set(e.id, newChat({ id: e.id, agent: e.agent, cwd: e.cwd, sessionId: e.session, named: !!e.named, mine: typeof e.mine === 'string' && e.mine ? e.mine : undefined, auto: typeof e.auto === 'string' ? e.auto : e.mine ? undefined : e.title || undefined, spoke: !!e.spoke, images: new Set(e.images || []), asleep: true, kept: true, codexModel: model, codexEffort: effort, codexMode: mode, agySkip: !!e.agySkip, agySandbox: !!e.agySandbox, cursorForce: !!e.cursorForce, copilotModel: e.copilot?.model || undefined, copilotEffort: e.copilot?.effort || undefined, grokMode: typeof e.grokMode === 'string' && GROK_MODES.has(e.grokMode) ? e.grokMode : undefined, sessions: e.sessions && typeof e.sessions === 'object' ? e.sessions : undefined, carry: e.carry?.from ? e.carry : null, wt: e.wt?.root ? e.wt : null, points: Array.isArray(e.points) ? e.points : [], lastAi: e.lastAi || null, review: e.review?.files ? e.review : null }));
   live.set(e.id, { kind: 'chat', program: e.program, cwd: e.wt?.root || e.cwd, pid: e.pid, ...(e.wt?.path && !e.wt.gone ? { wt: e.wt.path, ...(e.wt.branch ? { wtBranch: e.wt.branch } : {}) } : {}), title: e.title || '', model: e.model || '', line: e.line || '', session: e.session, status: e.status === 'done' ? 'done' : 'idle', started: e.started || e.at, am: e.am, ...(e.report ? { report: true } : {}), ...(e.cacheOff ? { cacheOff: true } : {}), ...(e.note ? { note: String(e.note) } : {}) });
   live.get(e.id).at = e.at || Date.now();
+  quota.restore(chats.get(e.id)!, e);
 }
 function hydrate(c: Chat) {
   if (c.hydrated) return;
@@ -554,6 +557,7 @@ function hydrate(c: Chat) {
     }
   }
   const left = [...workflows.leftover(events), ...subend.leftover(c, events)];
+  left.push(...quota.queuedEvents(c));
   events.push(...left);
   c.events = events.slice(-HISTORY);
   if (changed || left.length || c.events.length < events.length) chatlog.write(c.id, [...[...c.state.values()].filter((ev) => !c.events.includes(ev)), ...c.events]);
@@ -584,9 +588,9 @@ function wake(c: Chat) {
   const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
-    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode } = c;
+    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, queue, held, quota: limit, quotaSent } = c;
     alias(wasId, id);
-    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, kept: true, hydrated: true });
+    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
     chats.set(id, spare);
     c = spare;
   }
@@ -825,6 +829,7 @@ function blocksOf(c: Chat, { text, images, ctx }: Queued, carried?: string | nul
 
 async function prompt(c: Chat, msg: Queued) {
   c.busy = true;
+  quota.began(c);
   holds.ownQuiet(c);
   const spoke = c.spoke;
   c.spoke = true;
@@ -885,6 +890,7 @@ async function prompt(c: Chat, msg: Queued) {
     if (signIn && carry && !c.carry) c.carry = carry;
     heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
     emit(c, { type: 'turn', stopReason: 'error', text: signIn ? 'Signed out: sign in again to go on.' : c.limitHit || whyOf(e), signIn });
+    if (c.limitHit) quota.hit(c);
     c.limitHit = '';
   } finally {
     c.busy = false;
@@ -893,9 +899,9 @@ async function prompt(c: Chat, msg: Queued) {
     points.busy(c, false);
     points.end(c);
   }
-  if (failed) unqueue(c, null, true);
+  if (failed && !c.held) unqueue(c, null, true);
   if (!c.ended && !c.queue.length) holds.afterTurn(c);
-  const next = !c.ended && c.queue.shift();
+  const next = !c.ended && !c.held && c.queue.shift();
   if (next) prompt(c, next).catch(() => {});
   else if (c.napAfter && !c.ended) {
     c.napAfter = false;
@@ -906,6 +912,10 @@ async function prompt(c: Chat, msg: Queued) {
 async function sendNow(c: Chat, qid: string) {
   const msg = c.queue.find((m) => m.qid === qid);
   if (!msg) return;
+  if (!c.busy) {
+    c.queue = c.queue.filter((m) => m !== msg);
+    return void prompt(c, msg).catch(() => {});
+  }
   if (!c.canSteer) throw new HttpError(400, 'This agent cannot take a message while it answers.');
   c.queue = c.queue.filter((m) => m !== msg);
   try {
@@ -1021,6 +1031,7 @@ function follow(id: string, all: (ev: Ev) => unknown, { tools = false } = {}) {
   const kept = new Set(c.events);
   const events = [...[...c.state.values()].filter((ev) => !kept.has(ev)), ...c.events].filter((ev) => !tools || toolEv(ev));
   all({ type: 'history', events });
+  if (!tools && (c.quota || c.quotaSent)) all(quota.stateNow(c));
   if (c.ended) return;
   c.clients.add(out);
   return () => c.clients.delete(out);

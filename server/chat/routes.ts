@@ -3,6 +3,7 @@ import path from 'path';
 import * as chatlog from './chatlog.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
+import * as quota from './quota.ts';
 import * as review from './review.ts';
 import * as accts from '../base/accounts.ts';
 import * as auth from './auth.ts';
@@ -80,12 +81,19 @@ async function promptJob({ id, prompt: text, images, ctx, worktree, points: keep
   c.pointsOff = keep === false;
   if ((worktree === true || (worktree && typeof worktree === 'object')) && !c.spoke && !c.wt && !c.busy && !c.homing) c.wantWt = worktree === true ? {} : { from: typeof worktree.from === 'string' ? worktree.from : undefined, carry: worktree.carry === true };
   const msg = { qid: typeof asQid === 'string' && /^[a-z0-9]{1,12}$/.test(asQid) ? asQid : Math.random().toString(36).slice(2, 10), text: String(text || '').trim().slice(0, 100000), images: saveImages(c, images), ctx: contextOf(c, ctx), ...(typeof from === 'string' && /^[\w-]{1,40}$/.test(from) ? { from } : {}) };
-  if (!c.busy) prompt(c, msg).catch(() => {});
+  const waits = !c.busy && !!c.quota?.on && !c.quota.sending && !!msg.from, first = !c.busy && !waits && !!c.held && c.queue.length > 0;
+  if (!c.busy && !waits && !first) prompt(c, msg).catch(() => {});
   else {
     c.queue.push(msg);
     emit(c, { type: 'queued', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })), ...(msg.from ? { from: msg.from } : {}) });
+    if (first) prompt(c, c.queue.shift()!).catch(() => {});
   }
   return { ok: true, images: msg.images.map((i) => i.path), qid: msg.qid, queued: c.queue.includes(msg) };
+}
+async function postAfterQuota(id: string, message: { text: string; images: { path: string }[] } | null) {
+  if (message) return promptJob({ id, prompt: message.text, images: message.images, points: !chatOf(id).pointsOff });
+  const c = wake(chatOf(id)), next = c.queue.shift();
+  if (next) prompt(c, next).catch(() => {});
 }
 async function cancelJob(id: unknown) {
   cancel(chatOf(id));
@@ -324,6 +332,7 @@ const ROUTES: Routes = {
   'POST /api/agent': (b, _q, root, pid, _R, am = 1) => openChat(b, root, pid, am),
   'POST /api/agent/send': (b) => sendJob(b),
   'POST /api/agent/prompt': (b) => promptJob(b),
+  'POST /api/agent/quota': (b, _q, _r, _p, _R, am = 1) => (b.all === true ? (quota.allOff(am), { on: false }) : quota.set(chatOf(b.id), b)),
   'POST /api/agent/cancel': ({ id }) => cancelJob(id),
   'POST /api/agent/mode': ({ id, mode }) => modeJob(id, mode),
   'POST /api/agent/config': ({ id, config }) => configJob(id, config),
@@ -356,7 +365,7 @@ const ROUTES: Routes = {
     const c0 = chatOf(id), from = c0.agent;
     if (typeof to !== 'string' || !AGENTS[to]) throw new HttpError(400, 'no such agent');
     if (to === from) throw new HttpError(400, `This chat already runs on ${AGENTS[from].name}.`);
-    if (c0.busy || c0.queue.length || c0.asks.size || c0.homing || c0.rousing) throw new HttpError(409, 'Wait for this turn to end, or stop it, then continue with another agent.');
+    if (c0.busy || (c0.queue.length && !c0.held) || c0.asks.size || c0.homing || c0.rousing) throw new HttpError(409, 'Wait for this turn to end, or stop it, then continue with another agent.');
     const { a } = await canStart(to, auth.amOf(c0));
     if (c0.asleep) hydrate(c0);
     const said = c0.events.some((e) => e.type === 'you' || e.update?.sessionUpdate === 'user_message_chunk');
@@ -386,6 +395,7 @@ const ROUTES: Routes = {
       if (ready) emit(c, { ...ready } as ChatEvent);
       throw e instanceof HttpError ? e : new HttpError(502, `${a.name} couldn't start: ${whyOf(e)}`);
     }
+    quota.clear(c);
     if (said) emit(c, { type: 'switch', from, to });
     live.set(c.id, { program: a.program });
     c.saved();
@@ -546,4 +556,4 @@ const ROUTES: Routes = {
   'DELETE /api/agent': (_b, q) => deleteChat(q!.get('id')),
 };
 
-export { ROUTES, forUsage, promptJob, cancelJob, unqueueJob, nowJob, answerJob, modeJob, configJob, setOwner, deleteChat, reviewList, reviewTurns };
+export { ROUTES, forUsage, promptJob, postAfterQuota, cancelJob, unqueueJob, nowJob, answerJob, modeJob, configJob, setOwner, deleteChat, reviewList, reviewTurns };

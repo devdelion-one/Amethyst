@@ -4,6 +4,7 @@ import { barMenu, holdFocus, ICONS, menuEl, menuQuery, offClasses, onMenuClose, 
 import { viewImage } from '../base/images.ts';
 import { chatHere, shownEl } from '../base/chatat.ts';
 import { composerHtml, createComposer } from './composer.ts';
+import { quotaDraft, quotaStrip } from './quotastrip.ts';
 import { keepModels } from './pickers.ts';
 import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
@@ -140,6 +141,7 @@ export function addText(id: string, text: string) {
   if (b) return b.composer.append(text);
   const d = draftOf(id).trimEnd();
   putDraft(id, d ? `${d}\n\n${text}` : text);
+  quotaDraft(id);
   send('redraft', { id });
 }
 on('redraft', (m) => redraft(String(m.id), null));
@@ -150,9 +152,13 @@ export async function toChat(key: string, { image, pick, quote }: { image?: File
   if (b) return b.composer.addImages([image]);
   if (quote) {
     const d = draftOf(key).trimEnd();
-    return putDraft(key, (d ? d + ' ' : '') + quoteToken(quote.text, quote.from) + ' ');
+    putDraft(key, (d ? d + ' ' : '') + quoteToken(quote.text, quote.from) + ' ');
+    return quotaDraft(key);
   }
-  if (pick) return putDraft(key, pick.text + '\n\n' + draftOf(key));
+  if (pick) {
+    putDraft(key, pick.text + '\n\n' + draftOf(key));
+    return quotaDraft(key);
+  }
   const all = store.get('chatImages', {}), list = all[key] || [];
   const a = { id: uid(), name: '', mimeType: image!.type, size: image!.size };
   store.set('chatImages', { ...all, [key]: [...list, a] });
@@ -240,6 +246,17 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       }
     }
   };
+  const limit = quotaStrip({
+    el: $('.ch-quota'),
+    chat: () => tab.chat,
+    value: () => composer.value(),
+    clear: () => {
+      composer.reset();
+      composer.put('');
+      send('redraft', { id: tab.chat });
+    },
+  });
+  onShut(limit.stop);
   const bar = $('.ch-tools'), head = $('.ch-head');
   const log = $('.ch-log');
   const refs = createRefs({ el, log, pid: () => pid(), where: (p: string) => where(p), openFile: (p: string) => openFile(p) });
@@ -823,6 +840,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       closeSteps();
       line('ch-switch', `<span>continued with ${esc(agentName(ev.to))}, ${esc(agentName(ev.from))}'s session is kept</span>`);
       everywhere('.ch-you [data-edit]').forEach((b) => b.remove());
+    } else if (ev.type === 'quota') {
+      limit.event(ev);
     } else if (ev.type === 'shrinkMode') {
       if (shrinkOn !== ev.on) {
         shrinkOn = ev.on;
@@ -996,6 +1015,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     fresh.clear();
     flow.innerHTML = '';
     st.reset();
+    limit.reset();
     tools.clear();
     roots.reset();
     runs = cmdRuns();
@@ -1321,7 +1341,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     if (swapping || partOff('switch')) return;
     const refuse = (line: string) => tell(at, { title: `Can't continue with ${agentName(to)} yet`, line, ms: 3500 });
     if (!tab.chat || ended || starter) return refuse('This chat has not started.');
-    if (busy || queued.size || asks.size) return refuse('Wait for this turn to end, or stop it, then continue with another agent.');
+    if (busy || asks.size) return refuse('Wait for this turn to end, or stop it, then continue with another agent.');
     let shrink: boolean | undefined;
     if (!shrinkOn && pref('chat:handoffAsk') && canShrink()) {
       const elig = await quietly(api('GET', `/api/agent/shrink/can?id=${encodeURIComponent(tab.chat)}`), null);
@@ -1433,7 +1453,10 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       lastUsed = tab;
       lastNew = null;
     });
-  const keepDraft = () => putDraft(tab.chat || tab.id, composer.value(), tab.id);
+  const keepDraft = () => {
+    putDraft(tab.chat || tab.id, composer.value(), tab.id);
+    quotaDraft(tab.chat);
+  };
   const draft = tab.draft || draftOf(tab.chat) || draftOf(tab.id);
   if (draft) composer.put(draft);
   if (tab.draft) keepDraft();

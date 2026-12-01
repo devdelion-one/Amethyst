@@ -122,7 +122,7 @@ export function antigravityAgent(k: Kit) {
     let busy = 0;
     for (const c of k.chats()) {
       if (c.agent !== 'antigravity' || c.quiet || !c.kept || c.asleep || c.ended) continue;
-      if (c.busy || c.queue.length || c.own) busy += +(c.napAfter = true);
+      if (c.busy || (c.queue.length && !c.held) || c.own) busy += +(c.napAfter = true);
       else if (c.inited && c.sessionId && !c.rousing) {
         c.hydrated = true;
         k.nap(c);

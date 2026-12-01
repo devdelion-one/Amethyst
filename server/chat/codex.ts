@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
+import * as quota from './quota.ts';
 import * as tails from './tails.ts';
 import * as subs from './subs.ts';
 import { imageFile } from './images.ts';
@@ -267,6 +268,7 @@ export function codexAgent(k: Kit) {
     const ended = await done;
     c.turnDone = null;
     c.turnId = null;
+    if (ended?.error?.codexErrorInfo === 'usageLimitExceeded') quota.hit(c);
     const stopReason = ended?.status === 'interrupted' ? 'cancelled' : ended?.status === 'failed' ? 'error' : 'end_turn';
     k.emit(c, { type: 'turn', stopReason, ...(ended?.error?.message ? { text: ended.error.message } : {}) });
   }

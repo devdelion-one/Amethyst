@@ -3,6 +3,7 @@ import type { Review } from './checkpoints.ts';
 import type { CodexSubs } from './subs.ts';
 import type { Turn } from './statusline.ts';
 import type { Use } from './shrink.ts';
+import type { Quota } from './quota.ts';
 import type { subagents } from '../../public/chat/subagents.ts';
 import type { StartFrom } from '../base/worktrees.ts';
 import type { Account } from '../base/accounts.ts';
@@ -68,6 +69,10 @@ export interface Chat {
   own?: { at: number; timer: ReturnType<typeof setTimeout> | null } | null;
   agyQuota?: string;
   limitHit?: string;
+  quota?: Quota | null;
+  quotaAt?: number;
+  quotaSent?: string;
+  held?: boolean;
   nextId: number;
   waiting: Map<any, Waiter>;
   asks: Map<any, any>;

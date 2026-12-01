@@ -5,6 +5,7 @@ import path from 'path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as agents from './server/chat/agents.ts';
 import * as chatAuth from './server/chat/auth.ts';
+import * as quota from './server/chat/quota.ts';
 import * as chatRoutes from './server/chat/routes.ts';
 import * as helpers from './server/chat/helpers.ts';
 import * as chatWt from './server/chat/worktree.ts';
@@ -99,6 +100,14 @@ agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => ter
 worktrees.setHome(worktreesDir);
 usage.init({ dataDir: path.join(WS_DIR, DOT), projectsOf: workspaces.projectsOf, worktreesDir, claudeDirs: chatAuth.accountDirs });
 limits.init(chatRoutes.forUsage);
+quota.init({
+  read: {
+    claude: (c, acct) => limits.claudeLimits(acct, 0, chatAuth.amOf(c)),
+    codex: () => limits.codexLimits(),
+    antigravity: () => agents.agyAuth.limits(0),
+  },
+  post: chatRoutes.postAfterQuota,
+});
 branchnames.setStore({
   get: (dir) => {
     const p = projectAt(dir);

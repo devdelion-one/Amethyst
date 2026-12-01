@@ -284,7 +284,7 @@ const forgetSignIn = (key?: string) => {
 };
 
 const awake = (c: Chat) => c.agent === 'claude' && !c.quiet && c.kept && !c.asleep && !c.ended;
-const answering = (c: Chat) => awake(c) && (c.busy || c.queue.length);
+const answering = (c: Chat) => awake(c) && (c.busy || (c.queue.length && !c.held));
 function switched(am = 1) {
   if (am === 1) {
     spares.clearSpares();

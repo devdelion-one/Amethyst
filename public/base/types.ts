@@ -282,6 +282,7 @@ export type ChatEvent = At &
     | { type: 'unsent'; qid: string; text: string; images?: ChatImage[] }
     | { type: 'switch'; from: string; to: string }
     | { type: 'shrinkMode'; on: boolean }
+    | { type: 'quota'; resets: number; on: boolean; sent: string }
     | { type: 'shrink'; state: 'start' | 'done' | 'failed' | 'stopped'; from?: string; to: string; before?: number; after?: number; file?: string; text?: string }
     | { type: 'worktree'; wt: ChatWorktree | null }
     | { type: 'wtstep'; step: 'making' | 'starting' }

@@ -602,7 +602,7 @@ const ownOf = (from: Element | null | undefined) => {
 };
 export const ROW_IC: Record<string, () => string> = {
   'bar:off:usage': () => ICONS.usage, 'bar:off:timer': () => gem('timer'), 'bar:off:windows': () => ICONS.window, 'bar:off:update': () => ICONS.update, 'bar:off:hitch': () => ICONS.bug, 'bar:off:clips': () => ICONS.clip, 'forget:on': () => ICONS.bang,
-  'chrow:off:attach': () => icon('image'), 'chrow:off:usage': () => ICONS.usageRing, 'chat:worktree': () => icon('branch'), 'chat:wtStrip': () => icon('branch'), 'chrow:off:mode': () => icon('default'), 'chat:mic': () => icon('mic'), 'chat:hint': () => ICONS.at, 'chat:shrinkRow': () => icon('shrink'),
+  'chrow:off:attach': () => icon('image'), 'chrow:off:usage': () => ICONS.usageRing, 'chat:worktree': () => icon('branch'), 'chat:wtStrip': () => icon('branch'), 'chat:quota': () => icon('clock'), 'chrow:off:mode': () => icon('default'), 'chat:mic': () => icon('mic'), 'chat:hint': () => ICONS.at, 'chat:shrinkRow': () => icon('shrink'),
   'tbar:off:split': () => ICONS.splitRow, 'tbar:off:gclose': () => ICONS.x,
   'act:off:explorer': () => ICONS.explorer, 'act:off:git': () => ICONS.git, 'act:off:github': () => ICONS.pr, 'act:off:agent setup': () => ICONS.setup, 'act:off:site': () => ICONS.site,
   'drafts:off:scratch': () => gem('scratch'), 'drafts:off:sketch': () => gem('sketch'),
@@ -619,7 +619,7 @@ export const ROW_IC: Record<string, () => string> = {
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);
 const MENU_IC: Record<string, () => string> = {
-  bar: () => ICONS.dock, chrow: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
+  bar: () => ICONS.dock, chrow: () => ICONS.toChat, quota: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
   explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, clips: () => ICONS.clip, settings: () => ICONS.settings, hgbar: () => ICONS.bug, forget: () => ICONS.bang, wsx: () => ICONS.explorer,
   orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'), web: () => gem('core'),
 };

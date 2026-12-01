@@ -22,6 +22,7 @@ const ICON: Record<string, string> = {
   copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
   send: '<path d="M8 13V3.5M3.8 7.7L8 3.5l4.2 4.2"/>',
   stop: '<rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="currentColor"/>',
+  clock: '<circle cx="8" cy="8" r="5.7"/><path d="M8 4.8V8l2.2 1.4"/>',
   history: '<path d="M2.8 8a5.2 5.2 0 1 0 1.5-3.7M2.8 2.5v2.3h2.3M8 5.2V8l2 1.3"/>',
   branch: '<circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5.5" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.6-7 2.2-7 3.8"/>',
   search: '<circle cx="7" cy="7" r="4.3"/><path d="M10.2 10.2l3.6 3.6"/>',

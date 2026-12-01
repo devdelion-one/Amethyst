@@ -73,7 +73,7 @@ export const wtStripOn = (label: string, note = '') => `${icon('branch')}<span c
 export const wtStripLive = (branch: string, base: string, note = '') => `${icon('branch')}<span class="wts-k">Worktree</span><span class="wts-v wts-b">${esc(branch)}</span><span class="wts-t">from</span><span class="wts-v">${esc(base)}</span><span class="grow"></span><span class="wts-n">${esc(note)}</span>`;
 export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<form class="ch-input">
       ${chat ? `<button type="button" class="ch-jump" data-ch="jump" hidden>${icon('down')}<span>new</span></button>
-      <div class="ch-queue" hidden></div><div class="ch-wtstrip" hidden></div>` : ''}
+      <div class="ch-queue" hidden></div><div class="ch-wtstrip" hidden></div><button type="button" class="ch-quota" role="switch" aria-checked="false" hidden></button>` : ''}
       <div class="ch-box">
       <div class="ch-sug" hidden></div><div class="ch-pop" role="listbox" hidden></div>
       <div class="ch-refs" hidden></div>
