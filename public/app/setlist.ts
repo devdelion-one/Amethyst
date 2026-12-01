@@ -46,15 +46,15 @@ function listPic(parts = ALL_PARTS) {
     return a.ask ? html.replace(/<div class="dk-askslot"[^>]*><\/div>/, askHtml(a.ask)) : html;
   };
   let top = true;
-  const head = (k: string, label: string, n: number) => {
-    const add = top && !!pref(listKey('orch', 'newBtn')), h = ocHead(k, label, n, add).html;
+  const head = (k: string, label: string) => {
+    const add = top && !!pref(listKey('orch', 'newBtn')), h = ocHead(k, label, add).html;
     const out = top && !add ? h.replace('</h4>', newBtnHtml() + '</h4>') : h;
     top = false;
     return out;
   };
   let h = '';
-  if (has('live')) h += head('working', 'Live', live.length) + live.map((a) => row(a, true)).join('');
-  if (has('all')) h += head('done', 'All', rest.length) + rest.map((a) => row(a, false)).join('');
+  if (has('live')) h += head('working', 'Live') + live.map((a) => row(a, true)).join('');
+  if (has('all')) h += head('done', 'All') + rest.map((a) => row(a, false)).join('');
   if (has('folder')) {
     const kids = L.filter((a) => a.folder);
     h += boxHtml('orch', { id: 'hr-1079-f', name: 'Release', at: '', shut: false, icon: 'folder', ic: '', bg: '' }, kids.map((a) => ({ a }))).replace('<div class="cf-in"></div>', `<div class="cf-in">${kids.map((a) => row(a, false)).join('')}</div>`);

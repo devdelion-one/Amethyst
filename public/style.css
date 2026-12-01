@@ -1517,7 +1517,6 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 #colormenu .mh-ic .gem .b { fill: currentColor; }
 .oc-list > .dk-gh.oc-gh { height: 24px; margin: 8px 0 2px; padding: 0 8px; color: var(--text-faint); font: 400 var(--fs-xs)/1 var(--font); letter-spacing: 0; text-transform: none; }
 .oc-list > .dk-gh.oc-gh:first-child { margin-top: 0; }
-.oc-gh > span { flex: none; font: 500 var(--fs-2xs)/1 var(--mono); }
 .oc-list > .dk-gh.oc-gh:has(> .oc-new) { padding-right: 0; }
 .oc-gh > .oc-new { flex: none; display: grid; place-items: center; width: 22px; min-height: 0; height: 22px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); cursor: pointer; }
 .oc-gh > .oc-new:hover { background: var(--hover); }

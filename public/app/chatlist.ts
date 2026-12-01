@@ -141,8 +141,8 @@ export function newBtnHtml() {
   const aria = one ? `a new ${agentName(one)} chat` : 'a new agent chat';
   return `<button class="oc-new${big ? ' big' : ''}" data-oc-new aria-label="${esc(aria)}" title="New chat&#10;Starts a new chat with an agent.&#10;&#10;Right-click to pick another agent, pin one, or change its size and color.">${gem('ai')}${big ? `<span class="oc-new-l">${esc(text)}</span>` : ''}</button>`;
 }
-export const ocHead = (k: string, label: string, n: number, add = false): Row => {
-  const h = `<h4 class="dk-gh oc-gh" data-st="${k}"><b>${label}</b>${add ? newBtnHtml() : `<span>${n}</span>`}</h4>`;
+export const ocHead = (k: string, label: string, add = false): Row => {
+  const h = `<h4 class="dk-gh oc-gh" data-st="${k}"><b>${label}</b>${add ? newBtnHtml() : ''}</h4>`;
   return { key: 'h:' + k, html: h, cmp: h, shape: '', text: '', at: 0, a: null };
 };
 
@@ -275,8 +275,8 @@ export function createChatList(o: ListOpts) {
     const calm = pref(k('look')) === 'calm', tight = [...agents.all.values()].filter((a) => o.mine(a) && isLive(a) && !(a.status !== 'asks' && o.benched?.(a))).length > 3;
     el.dataset.look = calm ? 'calm' : 'detailed';
     let top = !!pref(k('newBtn'));
-    const head = ({ k: g, label, list: xs }: Group) => {
-      const r = ocHead(g, label, xs.length, top);
+    const head = ({ k: g, label }: Group) => {
+      const r = ocHead(g, label, top);
       top = false;
       return r;
     };
