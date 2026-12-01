@@ -199,8 +199,8 @@ function warm() {
 }
 onAgents(warm);
 
-function signTip(line: string) {
-  const m = /^(.*?)(?: \((.*)\))?$/.exec(line)!, extra = (m[2] || '').split(/, | · /).filter(Boolean);
+function signTip(stored: string) {
+  const line = stored.replaceAll(' · ', ', '), m = /^(.*?)(?: \((.*)\))?$/.exec(line)!, extra = (m[2] || '').split(', ').filter(Boolean);
   const email = extra.find((x) => x.includes('@')), plan = extra.find((x) => x !== email && !/environment/.test(x)), rest = extra.filter((x) => x !== email && x !== plan);
   if (!line) return 'Sign-in\nNot read yet.';
   return `Sign-in${plan ? `: ${plan}` : ''}\nThis chat uses ${m[1]}${[email, ...rest].filter(Boolean).map((x) => `, ${x}`).join('')}.`;
@@ -568,7 +568,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   });
 
   const quoteChip = (n: string, raw: string) => {
-    const { from, text: q } = quoteSplit(raw), said = q.length > 200 ? q.slice(0, 200) + '…' : q, title = from != null ? `${from}\n“${said}”` : `Quote ${n}\n“${said}”`;
+    const { from, text: q } = quoteSplit(raw), said = q.length > 200 ? q.slice(0, 200) + '…' : q, title = from != null ? `${from.replace(/^terminal · /, 'terminal: ')}\n“${said}”` : `Quote ${n}\n“${said}”`;
     return `<span class="quote-chip" title="${esc(title)}"><span class="in"><span class="qn">${n}</span><span class="qt">${esc(from != null ? refLabel(from) : q)}</span></span></span>`;
   };
   function youText(t: string) {

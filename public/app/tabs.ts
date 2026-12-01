@@ -307,7 +307,7 @@ export function look(t: Tab) {
   }
   if (t.type === 'browser') return { name: t.title || T.label, mark: gem(T.gem), color: 'var(--accent)', tip: t.url ? `${t.url}\nThe page this browser tab shows.` : `${upFirst(T.label)}\n${upFirst(T.what!)}.` };
   if (t.type === 'diff') {
-    const d = diffs.get(t.id)?.data, file = (t.title || T.label).replace(/(?: ·)? diff$/, '');
+    const d = diffs.get(t.id)?.data, file = (t.title || T.label).replace(/ diff$/, '');
     return { name: t.title || T.label, mark: gem(T.gem), color: 'var(--accent)', st: '', tip: `Diff: ${file}\nWhat changed in ${d ? d.rel || projectRel(d.path) || d.path : file}.` };
   }
   const name = isChatTab(t.type) && t.type !== 'ai' && t.title ? `${T.label}: ${t.title}` : t.title || T.label;
