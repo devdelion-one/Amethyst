@@ -6,6 +6,7 @@ import { HttpError } from '../base/http.ts';
 import { git, gitLong, must, placeOf } from '../base/gitcli.ts';
 import { said } from '../base/gitrepo.ts';
 import { hands, inRepo, but, relArg, leaveOut, status, repoStatus, forget, done, mineIsTheirs, untrackedIn, fileRow, MAX_FILES } from './status.ts';
+import type { GitFile, RepoStatus } from './status.ts';
 import { push, markers, plural } from './sync.ts';
 import { diffAt } from './history.ts';
 import { partsOf, stagePart, dropPart } from './parts.ts';
@@ -13,19 +14,19 @@ import { partsOf, stagePart, dropPart } from './parts.ts';
 const MAX_DIFF = 30000;
 const HOOKS = { what: 'committing', idle: 10 * 60e3 };
 
-const secretsOf = (st: any): string[] => st.files.flatMap((f: any) => (f.secret ? [f.path] : f.secrets || []));
+const secretsOf = (st: RepoStatus): string[] => st.files.flatMap((f) => (f.secret ? [f.path] : f.secrets || []));
 const lit = (p: string) => ':(literal)' + p.replace(/\/+$/, '');
 const stateWord = (state: string) => (state === 'pick' ? 'cherry-pick' : state === 'unstash' ? 'clash with your changes' : state);
 
-async function changesFor(cwd: string, st: any, skip: unknown) {
+async function changesFor(cwd: string, st: RepoStatus, skip: unknown) {
   const left = new Set([...((Array.isArray(skip) ? skip : []) as unknown[]).map(String), ...secretsOf(st)]);
   const out = leaveOut(cwd, [...left]);
-  const files = st.staged ? st.files.filter((f: any) => f.staged) : st.files.filter((f: any) => !left.has(f.path));
+  const files = st.staged ? st.files.filter((f) => f.staged) : st.files.filter((f) => !left.has(f.path));
   if (!files.length) throw new HttpError(409, 'Nothing to commit: every change is left out.');
-  let text = files.map((f: any) => `${f.x} ${f.from ? f.from + ' → ' : ''}${f.path}`).join('\n') + '\n\n';
+  let text = files.map((f) => `${f.x} ${f.from ? f.from + ' → ' : ''}${f.path}`).join('\n') + '\n\n';
   if (st.staged) text += (await git(cwd, ['diff', '--cached', '--no-color', '--no-ext-diff', '--', '.'], { timeout: 30e3 })).out;
   else if (st.commits) text += (await git(cwd, ['diff', 'HEAD', '--no-color', '--no-ext-diff', '--', '.', ...out], { timeout: 30e3 })).out;
-  for (const f of files.filter((x: any) => x.x === 'A' && !st.staged)) {
+  for (const f of files.filter((x) => x.x === 'A' && !st.staged)) {
     if (text.length > MAX_DIFF) break;
     try {
       const abs = path.join(cwd, f.path), size = fs.statSync(abs).size;
@@ -64,7 +65,7 @@ async function keepRef(cwd: string, sha: string) {
   for (const ref of old) await git(cwd, ['update-ref', '-d', ref]);
 }
 
-async function discardOne(cwd: string, f: any, label: string, kept: Kept) {
+async function discardOne(cwd: string, f: GitFile, label: string, kept: Kept) {
   const abs = path.join(cwd, f.path);
   if (f.sub) throw new HttpError(409, `${f.path} is a repository of its own: open it and discard there.`);
   if (f.fresh) {
@@ -152,7 +153,7 @@ const ROUTES: Routes = {
     if (amend && st.pushed && !force) throw new HttpError(409, 'The last commit is on the remote already: amending it means pushing over it.', { fix: 'force' });
     if (!msg && !merging && !amend) throw new HttpError(400, 'Write a message first.');
     const left = new Set([...(Array.isArray(skip) ? skip.map(String) : []), ...secretsOf(st)]);
-    const n = st.staged || amend ? st.staged : st.files.filter((f: any) => !left.has(f.path)).reduce((k: number, f: any) => k + (f.n ? f.n - (f.secrets || []).filter((x: string) => left.has(x)).length : 1), 0);
+    const n = st.staged || amend ? st.staged : st.files.filter((f) => !left.has(f.path)).reduce((k, f) => k + (f.n ? f.n - (f.secrets || []).filter((x) => left.has(x)).length : 1), 0);
     if (!n && !merging && !amend) throw new HttpError(409, st.files.length ? 'Nothing to commit: only files that look like secrets changed. Check one to commit it.' : 'Nothing to commit.');
     if (amend && !n && !msg) throw new HttpError(409, 'Nothing to amend: nothing is staged and the message is the same.');
     markers(cwd, st);
@@ -202,13 +203,16 @@ const ROUTES: Routes = {
       }
       const want = (Array.isArray(paths) ? paths : []).slice(0, MAX_FILES).map((x) => relArg(cwd, x));
       if (!want.length && !only) throw new HttpError(400, 'Name the files to stage.');
-      const rows = new Map<string, any>(st.files.map((f: any) => [f.path, f]));
+      const rows = new Map(st.files.map((f) => [f.path, f]));
       if (only) await unstage(['.']);
       if (on === false && !only) {
-        await unstage(want.flatMap((w) => [lit(w), ...(rows.get(w)?.from ? [lit(rows.get(w).from)] : [])]));
+        await unstage(want.flatMap((w) => {
+          const from = rows.get(w)?.from;
+          return [lit(w), ...(from ? [lit(from)] : [])];
+        }));
         return said(`${plural(want.length, 'file')} out of the stage`);
       }
-      const inside = want.flatMap((w) => (rows.get(w)?.dir ? rows.get(w).secrets || [] : []));
+      const inside = want.flatMap((w) => (rows.get(w)?.dir ? rows.get(w)?.secrets || [] : []));
       if (want.length) must(await git(cwd, ['add', '-A', '--', ...want.map(lit), ...leaveOut(cwd, inside)]));
       return said(only ? `staged: ${plural(want.length, 'file')}, nothing else` : `staged ${plural(want.length, 'file')}`);
     } finally {
@@ -232,11 +236,11 @@ const ROUTES: Routes = {
       }
     }
     const want = new Set((Array.isArray(paths) ? paths : []).map((p) => relArg(cwd, p)));
-    const files = st.files.filter((f: any) => want.has(f.path));
+    const files = st.files.filter((f) => want.has(f.path));
     if (!files.length) throw new HttpError(409, 'Nothing to discard.');
     const label = `${stamp()} ${st.name}`;
     const kept: Kept = { sha: '', tracked: [], binned: [] };
-    if (files.some((f: any) => !f.fresh)) {
+    if (files.some((f) => !f.fresh)) {
       kept.sha = (await git(cwd, ['stash', 'create'])).out.trim();
       if (kept.sha) await keepRef(cwd, kept.sha);
     }

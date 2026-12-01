@@ -8,6 +8,7 @@ import { hasGit, repoDir } from '../base/gitdiff.ts';
 import { gh, ghState } from '../base/ghcli.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { remoteOf, remotes, said } from '../base/gitrepo.ts';
+import type { GitFile, RepoStatus } from './status.ts';
 import { hands, inRepo, but, relArg, leaveOut, status, repoStatus, forget, forgetLocks, done, lfsOf } from './status.ts';
 import { push } from './sync.ts';
 import { keepOut } from '../base/agentfiles.ts';
@@ -42,13 +43,15 @@ async function reposOf(root: string): Promise<Repo[]> {
   return list;
 }
 
-async function withWho(cwd: string, st: any) {
+type Row = GitFile & { by?: string[] };
+type WithWho = Omit<RepoStatus, 'files'> & { files: Row[]; chats?: { id: string; title: string; working: boolean }[] };
+async function withWho(cwd: string, st: RepoStatus): Promise<WithWho> {
   const who = await hands.touchedIn(cwd).catch(() => []);
   if (!who.length) return st;
   const by = new Map<string, string[]>();
   for (const c of who) for (const p of c.files) by.set(p, [...(by.get(p) || []), c.id]);
-  const under = (f: any) => (f.dir ? who.filter((c) => c.files.some((p) => p.startsWith(f.path))).map((c) => c.id) : by.get(f.path));
-  return { ...st, chats: who.map(({ id, title, working }) => ({ id, title, working })), files: st.files.map((f: any) => (under(f)?.length ? { ...f, by: under(f) } : f)) };
+  const under = (f: GitFile) => (f.dir ? who.filter((c) => c.files.some((p) => p.startsWith(f.path))).map((c) => c.id) : by.get(f.path));
+  return { ...st, chats: who.map(({ id, title, working }) => ({ id, title, working })), files: st.files.map((f) => (under(f)?.length ? { ...f, by: under(f) } : f)) };
 }
 
 const ROUTES: Routes = {
@@ -85,7 +88,7 @@ const ROUTES: Routes = {
   },
   'GET /api/git/status': async (_b, _q, root: string | null) => {
     const cwd = inRepo(root), st = await withWho(cwd, await repoStatus(cwd));
-    const name = new Map<string, string>((st.chats || []).map((c: any) => [c.id, c.title || 'a chat']));
+    const name = new Map<string, string>((st.chats || []).map((c) => [c.id, c.title || 'a chat']));
     const head = [
       `${st.branch}${st.detached ? ' (no branch)' : ''}${st.upstream ? ` → ${st.upstream}` : st.remote ? ' (not on the remote yet)' : ' (no remote)'}`,
       st.ahead || st.behind ? `↑${st.ahead} ↓${st.behind}` : '',
@@ -93,17 +96,17 @@ const ROUTES: Routes = {
       st.staged ? `${st.staged} staged` : '',
       st.lfs === 'missing' ? 'uses Git LFS, which is not installed' : '',
     ].filter(Boolean).join(', ');
-    const notes = (f: any) =>
+    const notes = (f: Row) =>
       [
         f.staged ? (f.staged === 'part' ? 'partly staged' : 'staged') : '',
         f.dir ? `a new folder of ${f.n} files` : '',
         f.sub ? 'a repository of its own' : '',
         f.eol ? 'line endings only' : '',
         f.lock ? `locked by ${f.lock}` : '',
-        f.by?.length ? `changed by ${f.by.map((id: string) => name.get(id)).join(', ')}` : '',
+        f.by?.length ? `changed by ${f.by.map((id) => name.get(id)).join(', ')}` : '',
       ].filter(Boolean);
-    const rows = st.files.map((f: any) => `${f.x} ${f.from ? f.from + ' → ' : ''}${f.path}${notes(f).length ? ` (${notes(f).join(', ')})` : ''}`);
-    const working = (st.chats || []).filter((c: any) => c.working).map((c: any) => c.title || 'a chat');
+    const rows = st.files.map((f) => `${f.x} ${f.from ? f.from + ' → ' : ''}${f.path}${notes(f).length ? ` (${notes(f).join(', ')})` : ''}`);
+    const working = (st.chats || []).filter((c) => c.working).map((c) => c.title || 'a chat');
     return { ...st, text: [head, working.length ? `at work here: ${working.join(', ')}` : '', rows.length ? `${st.total} changed:` : 'no changes', ...rows, st.more ? `… and ${st.more} more` : ''].filter(Boolean).join('\n') };
   },
   'POST /api/git/init': async (body, _q, root: string | null) => {
@@ -125,7 +128,8 @@ const ROUTES: Routes = {
     const ignore = path.join(cwd, '.gitignore');
     if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '# what git leaves out (made by Amethyst)\n.env\n.env.*\n!.env.example\n.amethyst/\nnode_modules/\n.DS_Store\nThumbs.db\ndesktop.ini\n');
     const st = await status(cwd);
-    const skip = st.files.filter((f: any) => f.secret).map((f: any) => f.path);
+    if (!st.repo) throw new HttpError(409, 'This project is not in git yet.');
+    const skip = st.files.filter((f) => f.secret).map((f) => f.path);
     forget(cwd);
     must(await git(cwd, ['add', '-A', '--', '.', ...leaveOut(cwd, skip)]));
     must(await gitLong(cwd, ['commit', '-q', '-m', 'First commit', '--', '.', ...leaveOut(cwd, skip)], { what: 'committing', idle: 10 * 60e3 }));
@@ -160,7 +164,7 @@ const ROUTES: Routes = {
     forget(cwd);
     must(await gh(cwd, ['repo', 'create', n, priv === false ? '--public' : '--private', '--source', place!.top, '--remote', 'origin', '--push'], { timeout: 5 * 60e3 }), 'gh');
     const now = await status(done(cwd, cwd));
-    return said(`on GitHub, ${now.remote?.label || n}`);
+    return said(`on GitHub, ${(now.repo && now.remote?.label) || n}`);
   },
   'POST /api/git/lock': async ({ path: p, do: what }, _q, root: string | null) => {
     const cwd = inRepo(root), rel = relArg(cwd, p), place = await placeOf(cwd);

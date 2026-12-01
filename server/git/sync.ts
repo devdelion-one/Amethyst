@@ -6,18 +6,19 @@ import { git, gitLong, must, why, reason, placeOf, doingIn, stopIn } from '../ba
 import type { Ran } from '../base/gitcli.ts';
 import { keepOut } from '../base/agentfiles.ts';
 import { said } from '../base/gitrepo.ts';
+import type { RepoStatus, Status } from './status.ts';
 import { inRepo, but, status, repoStatus, forget, fetchSaid, relArg, mineIsTheirs } from './status.ts';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sha = async (cwd: string, ref: string) => (await git(cwd, ['rev-parse', '--verify', '-q', ref])).out.trim();
 const count = async (cwd: string, range: string) => parseInt((await git(cwd, ['rev-list', '--count', range])).out, 10) || 0;
-const splitUpstream = (st: any) => {
-  const at = String(st.upstream).indexOf('/');
-  return { remote: st.upstream.slice(0, at), branch: st.upstream.slice(at + 1) };
+const splitUpstream = (upstream: string) => {
+  const at = upstream.indexOf('/');
+  return { remote: upstream.slice(0, at), branch: upstream.slice(at + 1) };
 };
 
-async function rewrote(cwd: string, st: any) {
-  if (!st.upstream || st.detached) return '';
+async function rewrote(cwd: string, st: RepoStatus) {
+  if (!st.upstream || st.detached || !st.branch) return '';
   const tip = await sha(cwd, `refs/remotes/${st.upstream}`);
   if (!tip) return '';
   if (!(await git(cwd, ['merge-base', '--is-ancestor', tip, 'HEAD'])).code) return '';
@@ -25,13 +26,13 @@ async function rewrote(cwd: string, st: any) {
   return was.includes(tip) ? tip : '';
 }
 
-async function push(cwd: string, st: any, { lease = false } = {}) {
-  if (!st.remote) throw new HttpError(409, 'This project has no remote yet: put it on GitHub first.');
+async function push(cwd: string, st: Status, { lease = false } = {}) {
+  if (!st.repo || !st.remote) throw new HttpError(409, 'This project has no remote yet: put it on GitHub first.');
   if (st.detached) throw new HttpError(409, 'Not on a branch: switch to one first.');
   if (lease) {
     const tip = await rewrote(cwd, st);
-    if (!tip) throw new HttpError(409, 'The remote has commits that were never on this PC: pull first.', { fix: 'pull' });
-    const { remote, branch } = splitUpstream(st);
+    if (!tip || !st.upstream) throw new HttpError(409, 'The remote has commits that were never on this PC: pull first.', { fix: 'pull' });
+    const { remote, branch } = splitUpstream(st.upstream);
     return void must(await gitLong(cwd, ['push', '--progress', `--force-with-lease=${branch}:${tip}`, remote, `HEAD:refs/heads/${branch}`], { what: 'pushing' }));
   }
   const r = await gitLong(cwd, st.upstream ? ['push', '--progress'] : ['push', '--progress', '-u', st.remote.name, 'HEAD'], { what: 'pushing' });
@@ -54,7 +55,7 @@ async function fetchAll(cwd: string) {
 }
 
 const WORD: Record<string, string> = { rebase: 'rebase', merge: 'merge', pick: 'cherry-pick', revert: 'revert' };
-function stopLine(st: any) {
+function stopLine(st: Pick<RepoStatus, 'state' | 'step' | 'steps'>) {
   if (st.state === 'unstash') return 'Your uncommitted changes clash with what came in: fix the files marked C, then continue. They are also kept in the stash list.';
   const how = st.state === 'merge' ? 'commit' : 'continue';
   return `The ${WORD[st.state]} stopped at a conflict${st.state === 'rebase' && st.steps ? ` (step ${st.step} of ${st.steps})` : ''}: fix the files marked C, then ${how}.`;
@@ -62,7 +63,7 @@ function stopLine(st: any) {
 async function stoppedOr(cwd: string, r: Ran) {
   forget(cwd);
   const now = await status(cwd);
-  if (now.state) return now;
+  if (now.repo && now.state) return now;
   if (r.code) must(r);
   return null;
 }
@@ -92,8 +93,8 @@ async function pull(cwd: string, how: unknown, body: Record<string, unknown>) {
   return { pulled: behind, stopped: '', more: await submodules(cwd), from: was, to };
 }
 
-const markers = (cwd: string, st: any) => {
-  for (const f of st.files.filter((x: any) => x.x === 'C')) {
+const markers = (cwd: string, st: RepoStatus) => {
+  for (const f of st.files.filter((x) => x.x === 'C')) {
     let body = '';
     try {
       body = fs.readFileSync(path.join(cwd, f.path), 'utf8');
@@ -115,7 +116,7 @@ const ROUTES: Routes = {
     try {
       must(await fetchAll(cwd));
       const now = await status(cwd);
-      return said(now.behind || now.ahead ? [now.behind ? `${plural(now.behind, 'commit')} to pull` : '', now.ahead ? `${now.ahead} to push` : ''].filter(Boolean).join(', ') : 'up to date');
+      return said(now.repo && (now.behind || now.ahead) ? [now.behind ? `${plural(now.behind, 'commit')} to pull` : '', now.ahead ? `${now.ahead} to push` : ''].filter(Boolean).join(', ') : 'up to date');
     } finally {
       forget(cwd);
     }
@@ -142,7 +143,7 @@ const ROUTES: Routes = {
   },
   'POST /api/git/sync': async (body, _q, root: string | null) => {
     const cwd = inRepo(root);
-    let st = await repoStatus(cwd);
+    let st: Status = await repoStatus(cwd);
     if (!st.remote) throw new HttpError(409, 'This project has no remote yet: put it on GitHub first.');
     let pulled = 0, more = '';
     try {
@@ -153,8 +154,8 @@ const ROUTES: Routes = {
         forget(cwd);
         st = await status(cwd);
       }
-      const pushed = st.ahead;
-      if (pushed || !st.upstream) await push(cwd, st);
+      const pushed = st.repo ? st.ahead : 0;
+      if (pushed || !st.repo || !st.upstream) await push(cwd, st);
       return said([pulled ? `pulled ${pulled}` : '', pushed ? `pushed ${pushed}` : '', !pulled && !pushed ? 'up to date' : ''].filter(Boolean).join(', ') + more, { pulled });
     } finally {
       forget(cwd);
@@ -166,7 +167,7 @@ const ROUTES: Routes = {
     forget(cwd);
     try {
       if (st.state === 'unstash') {
-        const clash = st.files.filter((f: any) => f.x === 'C').map((f: any) => f.path);
+        const clash = st.files.filter((f) => f.x === 'C').map((f) => f.path);
         must(await git(cwd, ['checkout', 'HEAD', '--', ...clash], { timeout: 120e3 }));
         return said(`${plural(clash.length, 'file')} back as ${clash.length === 1 ? 'it' : 'they'} came in, your changes are still in the stash list`);
       }
@@ -183,7 +184,7 @@ const ROUTES: Routes = {
     forget(cwd);
     try {
       if (st.state === 'unstash') {
-        const clash = st.files.filter((f: any) => f.x === 'C').map((f: any) => f.path);
+        const clash = st.files.filter((f) => f.x === 'C').map((f) => f.path);
         must(await git(cwd, ['add', '--', ...clash]));
         must(await git(cwd, ['reset', '-q', '--', ...clash]));
         return said('your changes are back on top of what came in, the copy in the stash list can go');
@@ -214,7 +215,7 @@ const ROUTES: Routes = {
   'POST /api/git/take': async ({ path: p, side }, _q, root: string | null) => {
     const cwd = inRepo(root), st = await repoStatus(cwd), rel = relArg(cwd, p);
     if (side !== 'mine' && side !== 'theirs') throw new HttpError(400, 'Take mine or theirs.');
-    if (!st.files.some((f: any) => f.path === rel && f.x === 'C')) throw new HttpError(409, `${rel} is not in conflict.`);
+    if (!st.files.some((f) => f.path === rel && f.x === 'C')) throw new HttpError(409, `${rel} is not in conflict.`);
     const ours = (side === 'mine') !== mineIsTheirs(st.state);
     forget(cwd);
     try {

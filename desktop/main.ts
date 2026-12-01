@@ -18,6 +18,10 @@ import updates from './update.ts';
 import { quitter } from './update-state.ts';
 import pings from './ping.ts';
 import trays from './tray.ts';
+import type { TrayState } from './tray.ts';
+import type { PingState } from './ping.ts';
+import type { UpdateState } from './update.ts';
+import type { FromServer, ServerPort } from '../server/base/port.ts';
 import type { BrowserWindowConstructorOptions, Rectangle, UtilityProcess, WebContents } from 'electron';
 
 const SRC = app.isPackaged ? path.join(process.resourcesPath, 'app-src') : path.join(import.meta.dirname, '..');
@@ -99,7 +103,8 @@ Close that program (often a dev server started with npm run dev) or move it to a
   const { MIND_USER_SECRET: _, ...env } = process.env;
   const proc = utilityProcess.fork(path.join(SRC, 'server.ts'), serverArgs, { cwd: SRC, env: { ...env, PORT: String(PORT), AMETHYST_PACKAGED: app.isPackaged ? '1' : '', AMETHYST_VERSION: app.getVersion() }, stdio: 'pipe', serviceName: 'Amethyst server' });
   server = proc;
-  const key = user.start((m) => proc.postMessage(m));
+  const port: ServerPort = proc;
+  const key = user.start((m) => port.postMessage(m));
   proc.once('spawn', key.again);
   proc.once('exit', key.end);
   const keep = (d: Buffer) => {
@@ -111,7 +116,7 @@ Close that program (often a dev server started with npm run dev) or move it to a
   await new Promise<void>((done, fail) => {
     const failed = () => fail(new Error(log.trim() || 'The server did not start.'));
     const timer = setTimeout(failed, 15000);
-    proc.on('message', (m) => {
+    proc.on('message', (m: FromServer) => {
       if (m?.report) return void notes.ringReport(m.report);
       if (m?.unring) return void notes.unring(String(m.unring));
       if (m?.up !== true) return hitchLog.fromServer(m);
@@ -143,7 +148,19 @@ async function revive() {
   }
 }
 
-let state: { open: string[]; places: Record<string, any>; [k: string]: any } = { open: [], places: {} };
+type Windows = {
+  open: string[];
+  places: Record<string, (Rectangle & { max?: boolean }) | undefined>;
+  parked?: Record<string, string[]>;
+  ams?: Record<string, { addr: string; extras: string[] }>;
+  amNext?: number;
+  qt?: Record<string, Rectangle>;
+  forget?: Rectangle;
+  hitch?: Rectangle;
+  ground?: string;
+  cacheVer?: string;
+};
+let state: Windows & TrayState & PingState & UpdateState = { open: [], places: {} };
 try {
   state = { ...state, ...JSON.parse(fs.readFileSync(STATE, 'utf8')) };
 } catch {}
@@ -473,7 +490,7 @@ ipcMain.handle('at-project', (e, wid, pid) => {
   if (back.length) {
     state.parked = { ...state.parked };
     delete state.parked[here];
-    back.forEach((addr: string) => openWindow(addr));
+    back.forEach((addr) => openWindow(addr));
   }
   remember();
 });
@@ -561,7 +578,7 @@ ipcMain.handle('open-amethyst', (e, n) => {
   if (w) return void (w.isMinimized() && w.restore(), w.show(), w.focus());
   if (n > 1 && !kept) return;
   const wc = openWindow(kept?.addr || '/app').webContents;
-  wc.once('did-stop-loading', () => (kept?.extras || []).forEach((a: string) => openWindow(a)));
+  wc.once('did-stop-loading', () => (kept?.extras || []).forEach((a) => openWindow(a)));
 });
 ipcMain.handle('forget-amethyst', (e, n) => {
   if (!ours(e.senderFrame?.url || '') || !(n > 1) || mainOf(n)) return false;
@@ -877,7 +894,7 @@ const updater = updates({ app, ipcMain, powerMonitor, ours, state, save, tell: t
 const leave = quitter<UtilityProcess>({
   server: () => server,
   flush: () => session.defaultSession.flushStorageData(),
-  ask: (s) => s.postMessage('quit'),
+  ask: (s: ServerPort) => s.postMessage('quit'),
   kill(s) {
     if (process.platform !== 'win32') return void s.kill();
     try {

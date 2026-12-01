@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import type { App, BrowserWindow, Clipboard, IpcMain, PowerMonitor, ProcessMetric, Rectangle, Screen, Shell, UtilityProcess, WebContents } from 'electron';
+import type { Profiler } from 'inspector';
+import type { FromServer, HitchAnswer, HitchAsk, Probe, ServerPort } from '../server/base/port.ts';
+import type { App, BrowserWindow, Clipboard, IpcMain, PowerMonitor, ProcessMetric, Rectangle, Screen, Shell, WebContents } from 'electron';
 
 interface HitchDeps {
   app: App;
@@ -15,14 +17,13 @@ interface HitchDeps {
   nameOf: (w: BrowserWindow) => string;
   version: string;
   viewers: () => BrowserWindow[];
-  server: () => UtilityProcess | null;
+  server: () => ServerPort | null;
   target: () => BrowserWindow | null | undefined;
 }
 type Second = { t: number; blocked: number; worst: number; changes: number; heap: number; kb: number; inputs: number };
 type Page = { who: string; hung: boolean; timeline: Second[]; state: string };
 type Proc = { t: number; rows: { name: string; cpu: number; mem: number }[] };
-type Probe = { t: number; why: string; cpu: number | null; disk: number | null; rows: { pid: number; name: string; cpu: number; mb: number; io: number }[]; error?: string };
-type Prof = { pageWhy: string; serverWhy: string; page?: any; server?: any };
+type Prof = { pageWhy: string; serverWhy: string; page?: Profiler.Profile; server?: Profiler.Profile };
 
 const MAX = 4 * 1024 * 1024;
 const MB = (kb: number) => Math.round(kb / 1024);
@@ -127,21 +128,22 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
   });
   ipcMain.handle('hitch-folder', (e) => ours(e.senderFrame?.url || '') && fs.existsSync(file) && shell.showItemInFolder(file));
 
-  const asked = new Map<number, (m: any) => void>();
+  const asked = new Map<number, (m: HitchAnswer) => void>();
   let askN = 0;
-  log.fromServer = (m: any) => {
+  log.fromServer = (m: FromServer) => {
     if (m?.hitch === 'line') return log('server', String(m.text).slice(0, 2000));
-    const w = asked.get(m?.id);
+    if (m?.id === undefined) return;
+    const w = asked.get(m.id);
     if (w) (asked.delete(m.id), w(m));
   };
-  const askServer = (what: string, ms: number, extra = {}) =>
-    new Promise<any>((done) => {
+  const askServer = (ask: HitchAsk, ms: number) =>
+    new Promise<HitchAnswer | null>((done) => {
       const p = server();
       if (!p) return done(null);
       const id = ++askN, t = setTimeout(() => (asked.delete(id), done(null)), ms);
       asked.set(id, (m) => (clearTimeout(t), done(m)));
       try {
-        p.postMessage({ hitch: what, id, ...extra });
+        p.postMessage({ ...ask, id });
       } catch {
         clearTimeout(t);
         asked.delete(id);
@@ -185,7 +187,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
 
   async function snapshot(prof: Prof | null = null) {
     const end = Date.now(), from = end - SPAN - (prof ? RECORD : 0);
-    const [pages, srv] = await Promise.all([askPages(), askServer('state', 1000, { span: end - from })]);
+    const [pages, srv] = await Promise.all([askPages(), askServer({ hitch: 'state', span: end - from }, 1000)]);
     const lines = recent.filter((r) => r.t >= from).map((r) => r.line), mine = procs.filter((p) => p.t >= from);
     const name = `snap-${stamp().slice(0, 19).replace(' ', '_').replace(/:/g, '-')}`;
     const out = [
@@ -210,7 +212,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
     }
     if (srv?.probes?.length) {
       out.push('### the busiest programs on the PC (sampled during a stall or a hang; CPU as % of the whole PC; I/O: disk, network and devices)');
-      for (const p of srv.probes as Probe[]) {
+      for (const p of srv.probes) {
         out.push(`${clockOf(p.t)}  ${p.why}: PC CPU ${p.cpu ?? '?'}%${p.disk == null ? '' : `, disk ${p.disk}% busy`}${p.error ? ` (${p.error})` : ''}`);
         if (p.rows.length) out.push('  ' + p.rows.map((r) => `${r.name} #${r.pid} ${r.cpu}% ${r.mb} MB${r.io ? ` I/O ${r.io} MB/s` : ''}`).join(' | '));
       }
@@ -228,7 +230,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
     fs.mkdirSync(snapDir, { recursive: true });
     if (prof) {
       out.push('', '## Profile, the last 10 s (self time: spent in the function itself, not in what it called)');
-      for (const [who, p, why] of [['Window 1 page', prof.page, prof.pageWhy], ['server', prof.server, prof.serverWhy]]) {
+      for (const [who, p, why] of [['Window 1 page', prof.page, prof.pageWhy], ['server', prof.server, prof.serverWhy]] as const) {
         out.push(`### ${who}`);
         if (!p) {
           out.push(why);
@@ -267,7 +269,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
           prof.pageWhy = /attach/i.test((e as Error).message) ? 'not recorded: DevTools (or another debugger) is open on Window 1, and only one can attach' : `not recorded: ${(e as Error).message}`;
         }
       }
-      const srv = askServer('profile', RECORD + 5000, { ms: RECORD });
+      const srv = askServer({ hitch: 'profile', ms: RECORD }, RECORD + 5000);
       await new Promise((r) => setTimeout(r, RECORD));
       if (dbg) {
         try {
@@ -376,12 +378,12 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
 const pad = (v: unknown, n: number) => String(v ?? '').padStart(n);
 const clockOf = (t: number) => new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(11, 19);
 
-function digest(p: any, n = 15) {
-  const nodes = new Map<any, any>(p.nodes.map((x: any) => [x.id, x])), self = new Map(), deltas = p.timeDeltas || [];
-  for (let i = 0; i < (p.samples || []).length; i++) {
-    const x = nodes.get(p.samples[i]);
+function digest(p: Pick<Profiler.Profile, 'nodes' | 'samples' | 'timeDeltas'>, n = 15) {
+  const nodes = new Map(p.nodes.map((x) => [x.id, x])), self = new Map<string, number>(), deltas = p.timeDeltas || [], samples = p.samples || [];
+  for (let i = 0; i < samples.length; i++) {
+    const x = nodes.get(samples[i]);
     if (!x) continue;
-    const c = x.callFrame, file = (c.url || '').split(/[\\/]/).pop().split('?')[0];
+    const c = x.callFrame, file = (c.url || '').split(/[\\/]/).pop()!.split('?')[0];
     const key = `${c.functionName || '(anonymous)'}${file ? `  ${file}:${c.lineNumber + 1}` : ''}`;
     self.set(key, (self.get(key) || 0) + (deltas[i + 1] ?? 0) / 1000);
   }

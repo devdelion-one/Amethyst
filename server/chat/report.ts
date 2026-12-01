@@ -1,4 +1,5 @@
 import * as live from '../base/live.ts';
+import { parentPort } from '../base/port.ts';
 import { firstLine, TAIL } from '../base/util.ts';
 import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
 import { askCard } from '../../public/base/asks.ts';
@@ -50,7 +51,7 @@ export function report(c: Chat, ev: Ev) {
   if (t === 'ask') {
     (c.cards ||= new Map()).set(ev.ask, askCard(ev, toolOf(c, ev.toolCall?.toolCallId)));
     live.set(c.id, { status: 'asks', line: firstLine(ev.toolCall?.title) || 'asks to go on', ask: firstCard(c) });
-    return ring(c, 'asks', live.get(c.id).line);
+    return ring(c, 'asks', live.get(c.id)!.line);
   }
   if (t === 'answered') {
     c.cards?.delete(ev.ask);
@@ -69,7 +70,7 @@ export function report(c: Chat, ev: Ev) {
     if (r === 'cancelled') return live.set(c.id, { status: 'idle', line: 'stopped' });
     if (c.asks.size) {
       live.set(c.id, { status: 'asks', line: firstLine(c.asks.values().next().value?.toolCall?.title) || 'asks to go on', ask: firstCard(c) });
-      return ring(c, 'asks', live.get(c.id).line);
+      return ring(c, 'asks', live.get(c.id)!.line);
     }
     const line = r === 'end_turn' ? lastLine(c.said) || 'finished' : r === 'error' ? firstLine(ev.text) || 'something went wrong' : r === 'refusal' ? 'declined to go on' : r.replace(/_/g, ' ');
     live.set(c.id, { status: 'done', line });
@@ -84,7 +85,6 @@ export function report(c: Chat, ev: Ev) {
   }
 }
 const firstCard = (c: Chat) => c.cards?.values().next().value || null;
-const parentPort = () => (process as unknown as { parentPort?: { postMessage(m: unknown): void } }).parentPort;
 function ring(c: Chat, why: 'done' | 'error' | 'asks', line: string) {
   const a = live.get(c.id);
   if (!a?.report) return;

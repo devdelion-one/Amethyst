@@ -4,9 +4,50 @@ import { within } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { git, must, why, placeOf, forgetPlace, guardsAt } from '../base/gitcli.ts';
 import type { Place } from '../base/gitcli.ts';
+import type { remoteOf } from '../base/gitrepo.ts';
 import { ghSeen, ghState } from '../base/ghcli.ts';
 import { forgetWorktrees } from '../base/worktrees.ts';
 import { needsRepo, remotes } from '../base/gitrepo.ts';
+
+export type GitFile = { path: string; x: string; from?: string; secret?: boolean; staged?: true | 'part'; fresh?: boolean; sub?: boolean; dir?: boolean; n?: number; secrets?: string[]; eol?: boolean; lock?: string; mine?: boolean };
+type Remote = ReturnType<typeof remoteOf>;
+type NoRepo = { available: true; git: true; repo: false };
+interface Found {
+  available: true;
+  git: true;
+  repo: true;
+  name: string;
+  inner: boolean;
+  branch: string | null;
+  detached: boolean;
+  commits: boolean;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+  more: number;
+  staged: number;
+  total: number;
+  lfs?: string;
+  locks?: boolean;
+  head?: { hash: string; parents: number; subject: string };
+  back?: string;
+}
+export interface RepoStatus extends Found {
+  remote: Remote | null;
+  remotes: Remote[];
+  state: string;
+  step?: number;
+  steps?: number;
+  pushed: boolean;
+  canUndo: boolean;
+  pullMode?: 'merge' | 'rebase' | null;
+  stashes: number;
+  fetchedAt: number | null;
+  fetchError: string;
+  gh: string | null;
+}
+export type Status = NoRepo | RepoStatus;
 
 type Who = { id: string; title: string; working: boolean; files: string[] };
 type Hands = {
@@ -46,7 +87,7 @@ async function untrackedIn(cwd: string, dirs: string[]) {
   const r = await git(cwd, ['ls-files', '-o', '--exclude-standard', '-z', '--', ...dirs.map((d) => ':(literal)' + d)], { timeout: 30e3 });
   return r.code ? [] : z(r.out);
 }
-const fileRow = (rel: string) => ({ path: rel, x: 'A', fresh: true, ...(secret(rel) ? { secret: true } : {}) });
+const fileRow = (rel: string): GitFile => ({ path: rel, x: 'A', fresh: true, ...(secret(rel) ? { secret: true } : {}) });
 
 let lfsHere: boolean | null = null;
 const lfsInstalled = async () => (lfsHere ??= !(await git(process.cwd(), ['lfs', 'version'], { timeout: 15e3 })).code);
@@ -118,8 +159,8 @@ const fetchedAt = (place: Place) => {
 };
 
 const KEEP = 60e3, TOUCH_EVERY = 2000;
-const running = new Map<string, Promise<any>>();
-const known = new Map<string, { st: any; at: number }>(), gens = new Map<string, number>(), asked = new Set<string>();
+const running = new Map<string, Promise<Status>>();
+const known = new Map<string, { st: RepoStatus; at: number }>(), gens = new Map<string, number>(), asked = new Set<string>();
 const genOf = (cwd: string) => gens.get(cwd) || 0;
 const drop = (cwd: string) => {
   known.delete(cwd);
@@ -209,7 +250,7 @@ function stateOf(place: Place) {
   return { state: '' };
 }
 
-async function readStatus(cwd: string, fetch: boolean): Promise<any> {
+async function readStatus(cwd: string, fetch: boolean): Promise<Status> {
   const place = await placeOf(cwd);
   if (!place) return { available: true, git: true, repo: false };
   const r = await git(cwd, ['status', '--porcelain=v2', '--branch', '-z', '-unormal', '--', '.'], { timeout: 30e3, env: { GIT_OPTIONAL_LOCKS: '0' } });
@@ -218,7 +259,7 @@ async function readStatus(cwd: string, fetch: boolean): Promise<any> {
     return { available: true, git: true, repo: false };
   }
   must(r);
-  const st: any = { available: true, git: true, repo: true, name: path.basename(place.top), inner: !!place.prefix, branch: null, detached: false, commits: true, upstream: null, ahead: 0, behind: 0, files: [], more: 0, staged: 0 };
+  const st: Found = { available: true, git: true, repo: true, name: path.basename(place.top), inner: !!place.prefix, branch: null, detached: false, commits: true, upstream: null, ahead: 0, behind: 0, files: [], more: 0, staged: 0, total: 0 };
   const own = (p: string) => (p.startsWith(place.prefix) ? p.slice(place.prefix.length) : p);
   const parts = r.out.split('\0'), folded: string[] = [], modes = new Set<string>();
   for (let i = 0; i < parts.length; i++) {
@@ -256,7 +297,7 @@ async function readStatus(cwd: string, fetch: boolean): Promise<any> {
       x: letter,
       ...(from ? { from: own(from) } : {}),
       ...(secret(rel) ? { secret: true } : {}),
-      ...(inIndex ? { staged: f[1][1] === '.' ? true : 'part' } : {}),
+      ...(inIndex ? { staged: f[1][1] === '.' ? (true as const) : ('part' as const) } : {}),
       ...(l[0] === '?' || (tracked && /^0+$/.test(f[3])) ? { fresh: true } : {}),
       ...(l[0] !== '?' && f[2][0] === 'S' ? { sub: true } : {}),
     });
@@ -273,8 +314,8 @@ async function readStatus(cwd: string, fetch: boolean): Promise<any> {
     if (st.files.length < MAX_FILES) st.files.push({ path: d, x: 'A', fresh: true, dir: true, n: kids.length, ...(secrets.length ? { secrets: secrets.slice(0, 50) } : {}) });
     else st.more += kids.length;
   }
-  st.total = st.files.reduce((n: number, f: any) => n + (f.n || 1), 0) + st.more;
-  const changed = st.files.filter((f: any) => f.x === 'M' && !f.sub && !modes.has(f.path));
+  st.total = st.files.reduce((n, f) => n + (f.n || 1), 0) + st.more;
+  const changed = st.files.filter((f) => f.x === 'M' && !f.sub && !modes.has(f.path));
   if (st.commits && changed.length && changed.length <= MAX_EOL) {
     const d = await git(cwd, ['diff', 'HEAD', '--numstat', '-z', '--relative', '--ignore-cr-at-eol', '--', '.'], { timeout: 30e3 });
     const real = new Set<string>(z(d.out).map((row) => row.split('\t')[2]).filter(Boolean));
@@ -301,25 +342,21 @@ async function readStatus(cwd: string, fetch: boolean): Promise<any> {
     if (back && back !== 'HEAD' && !/^[0-9a-f]{7,40}$/.test(back)) st.back = back;
   }
   const all = await remotes(cwd);
-  st.remote = all.find((x) => x.name === (st.upstream || '').split('/')[0]) || all.find((x) => x.name === 'origin') || all[0] || null;
-  st.remotes = all;
-  if (st.remote && !st.upstream && st.commits) st.ahead = parseInt((await git(cwd, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])).out, 10) || 0;
-  Object.assign(st, stateOf(place));
-  if (!st.state && st.files.some((f: any) => f.x === 'C')) st.state = 'unstash';
-  if (st.state) st.staged = 0;
-  st.pushed = !!st.remote && st.commits && !st.ahead;
-  st.canUndo = !st.state && !st.detached && !st.pushed && (st.head?.parents || 0) > 0;
+  const remote = all.find((x) => x.name === (st.upstream || '').split('/')[0]) || all.find((x) => x.name === 'origin') || all[0] || null;
+  if (remote && !st.upstream && st.commits) st.ahead = parseInt((await git(cwd, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])).out, 10) || 0;
+  const under = stateOf(place), state = under.state || (st.files.some((f) => f.x === 'C') ? 'unstash' : '');
+  if (state) st.staged = 0;
+  const pushed = !!remote && st.commits && !st.ahead;
+  const canUndo = !state && !st.detached && !pushed && (st.head?.parents || 0) > 0;
+  let pull: Pick<RepoStatus, 'pullMode'> = {};
   if (st.upstream && st.ahead && st.behind) {
     const mode = (await git(cwd, ['config', '--get', 'pull.rebase'])).out.trim().toLowerCase();
-    st.pullMode = !mode ? null : mode === 'false' ? 'merge' : 'rebase';
+    pull = { pullMode: !mode ? null : mode === 'false' ? 'merge' : 'rebase' };
   }
-  st.stashes = stashCount(place);
-  st.fetchedAt = fetchedAt(place);
-  st.fetchError = fetchErrors.get(place.top) || '';
-  st.gh = ghSeen();
+  const out = Object.assign(st, { remote, remotes: all, ...under, state, pushed, canUndo, ...pull, stashes: stashCount(place), fetchedAt: fetchedAt(place), fetchError: fetchErrors.get(place.top) || '', gh: ghSeen() });
   ghState();
-  if (fetch && st.remote && st.upstream) fetchNow(place, cwd);
-  return st;
+  if (fetch && remote && st.upstream) fetchNow(place, cwd);
+  return out;
 }
 
 const mineIsTheirs = (state: string) => state === 'rebase' || state === 'unstash';

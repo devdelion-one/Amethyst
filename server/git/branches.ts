@@ -5,6 +5,7 @@ import { filesOf } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { shown, setNames } from '../base/branchnames.ts';
 import { inRepo, but, repoStatus, forget, stateOf } from './status.ts';
+import type { RepoStatus } from './status.ts';
 import { badBranch, badTag, hasRef, said } from '../base/gitrepo.ts';
 import { submodules, plural } from './sync.ts';
 import { keepOut } from '../base/agentfiles.ts';
@@ -48,7 +49,7 @@ async function popped(cwd: string, id: string) {
   return '';
 }
 
-async function switchTo(cwd: string, st: any, n: string, changes: unknown, body: Record<string, unknown>) {
+async function switchTo(cwd: string, st: RepoStatus, n: string, changes: unknown, body: Record<string, unknown>) {
   await keepOut(body, cwd, 'HEAD', await switchTarget(cwd, n));
   const from = st.branch, keep = changes === 'stash' && st.files.length > 0 && !st.detached;
   if (keep) must(await git(cwd, ['stash', 'push', '-u', '-q', '-m', KEPT + from], { timeout: 120e3 }));
@@ -86,7 +87,7 @@ const ROUTES: Routes = {
     if (what === 'delete') {
       must(await git(cwd, ['tag', '-d', n]));
       if (push && remote) must(await gitLong(cwd, ['push', '--progress', remote, `:refs/tags/${n}`], { what: 'pushing' }));
-      return said(`deleted the tag ${n}${push && remote ? ` here and on ${st.remote.label}` : ''}`);
+      return said(`deleted the tag ${n}${push && remote ? ` here and on ${st.remote!.label}` : ''}`);
     }
     if (what !== 'push') {
       const ref = at ? String(at).trim() : 'HEAD';
@@ -97,7 +98,7 @@ const ROUTES: Routes = {
     if (!push && what !== 'push') return said(`tagged ${n}`);
     if (!remote) throw new HttpError(409, `Tagged ${n} here; there is no remote to push it to.`);
     must(await gitLong(cwd, ['push', '--progress', remote, `refs/tags/${n}`], { what: 'pushing' }));
-    return said(`${what === 'push' ? 'pushed' : 'tagged and pushed'} ${n} to ${st.remote.label}`);
+    return said(`${what === 'push' ? 'pushed' : 'tagged and pushed'} ${n} to ${st.remote!.label}`);
   },
   'GET /api/git/branches': async (_b, _q, root: string | null) => {
     if (!root || !(await placeOf(root))) throw new HttpError(409, 'not in git yet');
@@ -128,7 +129,7 @@ const ROUTES: Routes = {
       }
       if (act === 'move') {
         const n = await branchName(cwd, name);
-        if (st.detached || !st.upstream || !st.ahead) throw new HttpError(409, 'There are no commits here that the remote does not have.');
+        if (st.detached || !st.branch || !st.upstream || !st.ahead) throw new HttpError(409, 'There are no commits here that the remote does not have.');
         must(await git(cwd, ['switch', '-c', n], { timeout: 60e3 }));
         must(await git(cwd, ['branch', '-f', st.branch, st.upstream]));
         return said(`${plural(st.ahead, 'commit')} moved to the new branch ${n}, ${st.branch} is back where the remote has it`);

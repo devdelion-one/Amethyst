@@ -2,7 +2,9 @@ import { execFile } from 'child_process';
 import { amIn, amOf, kindIn } from './addr.ts';
 import { noticePlan } from './notice-state.ts';
 import type { NoticeAm } from './notice-state.ts';
-import type { BrowserWindow, IpcMain, Notification, Screen, WebContents } from 'electron';
+import type { FromServer } from '../server/base/port.ts';
+import type { ReportRing as Ring } from '../public/base/types.ts';
+import type { BrowserWindow, IpcMain, Notification, Rectangle, Screen, WebContents } from 'electron';
 
 interface NoticeDeps {
   BrowserWindow: typeof BrowserWindow;
@@ -13,7 +15,7 @@ interface NoticeDeps {
   icon: string;
   preload: string;
   ours: (url: string) => boolean;
-  state: Record<string, any>;
+  state: { places: Record<string, Rectangle | undefined>; ams?: Record<string, { addr: string } | undefined> };
   wins: Map<BrowserWindow, string>;
   spares: Set<BrowserWindow>;
   isPop: (addr: string) => boolean;
@@ -30,14 +32,13 @@ interface NoticeDeps {
 const TOAST = { w: 300, h: 76, gap: 8, max: 4, ms: 10000 };
 type Card = { h: number; w: number; asker: WebContents | null; timer?: NodeJS.Timeout; disp?: number };
 type ToastOpts = { page?: string; width?: number; focusable?: boolean; sized?: boolean; disp?: number; force?: boolean };
-type Ring = { id: string; code: string; title: string; line: string; text: string; why: 'done' | 'error' | 'asks' | 'cold'; am: number; ask: { q: string; options: string[] } | null; until?: number };
 const RING_ID = /^[a-z0-9]{1,24}$/;
 const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-function ringOf(r: any): Ring | null {
+function ringOf(r: FromServer['report']): Ring | null {
   if (!r || !RING_ID.test(String(r.id))) return null;
   const why = r.why === 'asks' || r.why === 'error' || r.why === 'cold' ? r.why : 'done';
   const ask = r.ask && typeof r.ask === 'object' ? { q: cut(r.ask.q, 300), options: (Array.isArray(r.ask.options) ? r.ask.options : []).slice(0, 8).map((o: unknown) => cut(o, 40)).filter(Boolean) } : null;
-  return { id: String(r.id), code: cut(r.code, 12), title: cut(r.title, 80), line: cut(r.line, 300), text: String(r.text ?? '').slice(0, 1200), why, am: Math.max(1, Math.floor(+r.am) || 1), ask, ...(r.why === 'cold' && Number.isFinite(+r.until) && +r.until > 0 ? { until: +r.until } : {}) };
+  return { id: String(r.id), code: cut(r.code, 12), title: cut(r.title, 80), line: cut(r.line, 300), text: String(r.text ?? '').slice(0, 1200), why, am: Math.max(1, Math.floor(+r.am) || 1), ask, ...(r.why === 'cold' && Number.isFinite(Number(r.until)) && Number(r.until) > 0 ? { until: Number(r.until) } : {}) };
 }
 const RING_WORD = { done: 'is ready', error: 'failed', asks: 'asks you', cold: 'runs out of cache' };
 const NOTICE = { w: 380, h: 120 };
@@ -177,7 +178,7 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     const box = w ? w.getNormalBounds() : kept && Number.isFinite(kept.x) ? { x: kept.x, y: kept.y, width: kept.width, height: kept.height } : null;
     return { n, shown: !!shown, open: !!main, disp: box ? screen.getDisplayMatching(box).id : null, w };
   }
-  function ringReport(raw: unknown) {
+  function ringReport(raw: FromServer['report']) {
     const r = ringOf(raw);
     if (!r || (r.why === 'cold' && !cacheNotice)) return;
     unring(r.id, false);

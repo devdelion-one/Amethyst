@@ -10,31 +10,16 @@ import { WIN } from '../base/windows.ts';
 import { licenseNow, openLicense } from './license.ts';
 import { shows } from '../app/tabs.ts';
 import { plural } from '../base/words.ts';
+import type { UpdateNow } from '../base/types.ts';
 
-interface UpState {
-  status: string;
-  version: string;
-  look: boolean;
-  auto: boolean;
-  checked: number;
-  next?: string;
-  notes?: string;
-  total?: number;
-  done?: number;
-  speed?: number;
-  percent?: number;
-  error?: string;
-  stage?: string;
-  license?: string;
-  looking?: boolean;
-}
+type UpState = Pick<UpdateNow, 'status' | 'version' | 'look' | 'auto' | 'checked'> & Partial<UpdateNow>;
 type Say = (s: UpState) => string;
 
 const UPDATE = window.amethyst?.desktop ? window.amethyst.update : null;
 let up: UpState | null = null;
 const MB = 1024 * 1024;
-const A = (v: string | undefined) => `Amethyst ${esc(v || '')}`;
-const news = (s: UpState, v: string | undefined, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(s.notes! + v!)}" target="_blank">What’s new</a>`;
+const A = (v: UpState['next']) => `Amethyst ${esc(v || '')}`;
+const news = (s: UpState, v: UpState['next'], cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(s.notes! + v!)}" target="_blank">What’s new</a>`;
 const starting = (s: UpState) => s.status === 'downloading' && !s.total;
 const pct = (s: UpState) => Math.round(s.percent || 0);
 

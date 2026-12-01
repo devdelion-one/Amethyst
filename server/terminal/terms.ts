@@ -11,6 +11,7 @@ import * as hooks from './hooks.ts';
 import { mark, retitle, send, watchOut } from './osc.ts';
 import type { ClaudeAccount } from './hooks.ts';
 import type { Out, Watched } from './osc.ts';
+import type { IPty } from 'node-pty';
 const require = createRequire(import.meta.url);
 
 interface Term extends Watched {
@@ -22,11 +23,11 @@ interface Term extends Watched {
   pending: string;
   flush: ReturnType<typeof setTimeout> | null;
   qkey: string;
-  p?: any;
+  p: IPty;
   code?: number;
 }
 
-let pty: any = null;
+let pty: typeof import('node-pty') | null = null;
 try {
   pty = require('node-pty');
 } catch {}
@@ -104,9 +105,9 @@ const ROUTES: Routes = {
     const acc = program === 'claude' && claudeAccount ? claudeAccount(am) : null;
     const args = [...(P.fake ? [P.fake] : []), ...(P.args || []), ...(P.hooks ? hooks.hookArgs(acc, root) : [])];
     const [f, a] = commandOf(file, args);
-    const t: Term = { id, key, program, account: acc?.id, am, P, cwd: root, out: '', pending: '', flush: null, clients: new Set(), status: 'starting', lastIn: 0, quiet: null, marks: false, tui: false, stopped: false, ended: false, closed: false, osc: '', osc7501: '', prompt: '', quick: !!qkey, qkey };
+    let p: IPty;
     try {
-      t.p = pty.spawn(f, a, {
+      p = pty.spawn(f, a, {
         name: 'xterm-256color',
         cols: size(cols, 100),
         rows: size(rows, 30),
@@ -116,10 +117,11 @@ const ROUTES: Routes = {
     } catch (e) {
       throw new HttpError(500, `${P.name} could not start: ${(e as Error).message}`);
     }
+    const t: Term = { id, key, program, account: acc?.id, am, P, cwd: root, out: '', pending: '', flush: null, clients: new Set(), status: 'starting', lastIn: 0, quiet: null, marks: false, tui: false, stopped: false, ended: false, closed: false, osc: '', osc7501: '', prompt: '', quick: !!qkey, qkey, p };
     terms.set(id, t);
     if (qkey) quick.set(qkey, id);
     else live.set(id, { kind: 'term', program, cwd: root, pid, status: 'starting' });
-    t.p.onData((d: string) => {
+    t.p.onData((d) => {
       t.out += d;
       if (t.out.length > KEEP * 1.25) {
         const s = t.out.slice(-KEEP), nl = s.indexOf('\n');
@@ -129,7 +131,7 @@ const ROUTES: Routes = {
       t.flush ||= setTimeout(() => flush(t), 8);
       watchOut(t, d);
     });
-    t.p.onExit(({ exitCode }: { exitCode: number }) => ended(t, exitCode));
+    t.p.onExit(({ exitCode }) => ended(t, exitCode));
     return { id, name: P.name };
   },
   'POST /api/term/send': async ({ id, data, cols, rows, redraw }) => {

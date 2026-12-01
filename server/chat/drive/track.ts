@@ -161,7 +161,8 @@ function lineOf(s: Sent) {
 
 function tellNow(by: string) {
   tells.delete(by);
-  if (!live.get(by) || live.get(by).status === 'ended') return;
+  const to = live.get(by);
+  if (!to || to.status === 'ended') return;
   const due = [...sent.values()].filter((s) => s.by === by && s.tell && !s.seen && !waitingFor(by, s.worker) && (s.state === 'asks' ? s.askTold !== askNow(s.worker) : (s.state === 'done' || s.state === 'ended') && !s.told));
   if (!due.length) return;
   const prev = due.map((s) => ({ s, told: s.told, askTold: s.askTold }));

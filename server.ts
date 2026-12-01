@@ -58,6 +58,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import type { Project } from './public/base/types.ts';
 import { isDir, isEnoent, logErr, readJson, replace } from './server/base/util.ts';
 import { DOT, samePath, WIN } from './server/base/paths.ts';
+import { parentPort } from './server/base/port.ts';
 import { killPids } from './server/base/proc.ts';
 import { asUser, gate } from './server/base/user.ts';
 import * as runs from './server/base/runs.ts';
@@ -306,7 +307,7 @@ process.on('exit', () => {
     if (!isEnoent(e)) logErr('server.exit.rmServerFile', e);
   }
   ue.stopAll();
-  killPids([...agents.stopAll(), ...terms.stopAll()]);
+  killPids([...agents.stopAll(), ...terms.stopAll()].filter((pid) => pid !== undefined));
 });
 process.on('uncaughtException', (e) => console.error(e));
 process.on('unhandledRejection', (e) => console.error(e));
@@ -318,8 +319,8 @@ const quit = () => {
 };
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, quit);
 let listening = false;
-const tellUp = () => listening && gate.ready() && process.parentPort?.postMessage({ up: true });
-process.parentPort?.on('message', (e) => {
+const tellUp = () => listening && gate.ready() && parentPort()?.postMessage({ up: true });
+parentPort()?.on('message', (e) => {
   if (e.data === 'quit') quit();
   else if (gate.arm(e.data?.user)) tellUp();
 });

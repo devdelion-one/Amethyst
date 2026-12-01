@@ -1,4 +1,5 @@
 import * as live from '../base/live.ts';
+import { parentPort } from '../base/port.ts';
 import { crystalOf } from '../../public/base/codes.ts';
 import type { Live } from '../base/live.ts';
 
@@ -22,7 +23,6 @@ export function dueNow(list: Live[], now = Date.now(), since = boot) {
   return out;
 }
 
-const parentPort = () => (process as unknown as { parentPort?: { postMessage(m: unknown): void } }).parentPort;
 function tick() {
   for (const a of dueNow(live.all())) {
     const left = Math.max(1, Math.round((a.at + GONE - Date.now()) / 60e3));

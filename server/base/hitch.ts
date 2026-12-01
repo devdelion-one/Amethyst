@@ -2,30 +2,26 @@ import os from 'os';
 import inspector from 'inspector';
 import { monitorEventLoopDelay } from 'perf_hooks';
 import type { ServerResponse } from 'http';
+import { parentPort } from './port.ts';
+import type { Busy, Cpu, FromServer, Loop, Probe } from './port.ts';
 import { ps } from './ps.ts';
 import { unBom } from './util.ts';
 
 type Read = { p: number; n: string; c: number; m: number; io: number; ts: number };
-type Row = { pid: number; name: string; cpu: number; mb: number; io: number };
-type Probe = { t: number; why: string; cpu: number | null; disk: number | null; rows: Row[]; error?: string };
-type Cpu = { t: number; cpu: number; free: number };
-type Port = { postMessage(m: unknown): void; on(ev: 'message', fn: (e: { data: any }) => void): void };
-
-const parent = () => (process as unknown as { parentPort?: Port }).parentPort;
 
 const KEEP = 60000, SILENT = 3000, AGAIN = 10000;
 const flight = new Set<{ key: string; at: number }>();
 
 export function inFlight(key: string, res: ServerResponse) {
-  if (!parent()) return;
+  if (!parentPort()) return;
   const f = { key, at: Date.now() };
   flight.add(f);
   res.once('close', () => flight.delete(f));
 }
 
-export function busiest(a: Read[], b: Read[], cores: number, n = 5): Row[] {
+export function busiest(a: Read[], b: Read[], cores: number, n = 5): Busy[] {
   const bare = (n: unknown) => String(n || '?').replace(/#\d+$/, ''), key = (r: Read) => `${r.p}|${bare(r.n)}`, before = new Map(a.map((r) => [key(r), r]));
-  const rows: Row[] = [];
+  const rows: Busy[] = [];
   for (const r of b) {
     const r0 = before.get(key(r)), dt = r0 ? r.ts - r0.ts : 0;
     if (!r.p || !r0 || dt <= 0 || r.n === '_Total') continue;
@@ -40,9 +36,9 @@ export function busiest(a: Read[], b: Read[], cores: number, n = 5): Row[] {
   return rows.sort((x, y) => y.cpu - x.cpu || y.io - x.io || y.mb - x.mb).slice(0, n);
 }
 
-const sayRow = (r: Row) => `${r.name} #${r.pid} ${r.cpu}% ${r.mb} MB${r.io ? `, I/O ${r.io} MB/s` : ''}`;
+const sayRow = (r: Busy) => `${r.name} #${r.pid} ${r.cpu}% ${r.mb} MB${r.io ? `, I/O ${r.io} MB/s` : ''}`;
 
-export function sayProbe(p: { cpu: number | null; disk: number | null; rows: Row[]; error?: string }, max?: number) {
+export function sayProbe(p: { cpu: number | null; disk: number | null; rows: Busy[]; error?: string }, max?: number) {
   if (p.error && !p.rows.length) return `the PC couldn't be sampled: ${p.error}`;
   const pct = max == null ? `${p.cpu ?? '?'}%` : `avg ${p.cpu ?? '?'}%, max ${max}%`, disk = p.disk == null ? '' : `, disk ${p.disk}% busy`;
   if (quiet(p)) return `the PC was quiet (CPU ${pct}${disk}): the load wasn't other programs`;
@@ -57,9 +53,9 @@ $d = try { (Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filte
 const ENCODED = Buffer.from(SCRIPT, 'utf16le').toString('base64');
 
 export function startHitch() {
-  const port = parent();
+  const port = parentPort();
   if (!port) return;
-  const tell = (m: unknown) => port.postMessage(m);
+  const tell = (m: FromServer) => port.postMessage(m);
   const trim = (list: { t: number }[]) => {
     while (list[0] && Date.now() - list[0].t > KEEP) list.shift();
   };
@@ -70,7 +66,7 @@ export function startHitch() {
     last = now;
     if (late > 300) tell({ hitch: 'line', text: `stalled ${late} ms; ${flight.size ? 'in flight: ' + waiting().join(', ') : 'no request in flight'}` });
   }, 100).unref();
-  const delay = monitorEventLoopDelay({ resolution: 20 }), loop: { t: number; max: number; p99: number }[] = [];
+  const delay = monitorEventLoopDelay({ resolution: 20 }), loop: Loop[] = [];
   delay.enable();
   setInterval(() => {
     loop.push({ t: Date.now(), max: Math.round(delay.max / 1e6), p99: Math.round(delay.percentile(99) / 1e6) });
@@ -128,7 +124,7 @@ export function startHitch() {
     const from = silentSince;
     silentSince = 0;
     const mine = probes.filter((p) => p.t >= from);
-    const c = over(from, now), top = new Map<number, Row>();
+    const c = over(from, now), top = new Map<number, Busy>();
     for (const p of mine) for (const r of p.rows) if (!top.has(r.pid) || top.get(r.pid)!.cpu < r.cpu) top.set(r.pid, r);
     const disks = mine.map((p) => p.disk).filter((d) => d != null);
     const sum = { cpu: c?.avg ?? null, disk: disks.length ? Math.max(...disks) : null, rows: [...top.values()].sort((a, b) => b.cpu - a.cpu).slice(0, 5), error: mine.find((p) => p.error)?.error };
@@ -150,6 +146,7 @@ export function startHitch() {
   }, 500).unref();
 
   port.on('message', ({ data: m }) => {
+    if (m === 'quit') return;
     if (m?.hitch === 'beat') {
       const now = Date.now();
       if (silentSince && !pending) {

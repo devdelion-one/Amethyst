@@ -83,7 +83,7 @@ function drop(id: string) {
   for (const s of subs) s.out({ type: 'gone', id });
 }
 
-const get = (id: string): any => list.get(id);
+const get = (id: string) => list.get(id);
 const all = () => [...list.values()];
 
 function watch(scope: Scope, out: Out) {

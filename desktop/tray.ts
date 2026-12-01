@@ -1,5 +1,6 @@
 import type { App, BrowserWindow, IpcMain, Menu, nativeImage, Tray } from 'electron';
 
+export type TrayState = { tray?: { on?: boolean; login?: boolean; told?: boolean } };
 interface TrayDeps {
   app: App;
   BrowserWindow: typeof BrowserWindow;
@@ -10,7 +11,7 @@ interface TrayDeps {
   icon: string;
   quiet: boolean;
   ours: (url: string) => boolean;
-  state: Record<string, any>;
+  state: TrayState;
   save: () => void;
   isToast: (w: BrowserWindow) => boolean;
   comesBack: (w: BrowserWindow) => boolean;

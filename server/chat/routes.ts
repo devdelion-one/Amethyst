@@ -162,7 +162,7 @@ async function setOwner({ id, to, place, go, done }: { id: unknown; to?: unknown
   const c = chats.get(String(id || ''));
   if (!c || !live.get(c.id)) throw new HttpError(404, 'no such chat');
   if (done != null) {
-    if (live.get(c.id).place?.at === Number(done)) live.set(c.id, { place: null });
+    if (live.get(c.id)?.place?.at === Number(done)) live.set(c.id, { place: null });
     return { ok: true, am: auth.amOf(c) };
   }
   const n = to == null ? am : Number(to);

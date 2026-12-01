@@ -4,16 +4,18 @@ import { createRequire } from 'module';
 import { settle } from './update-state.ts';
 import { accept, accepted, blocks, last, readRecord, versionOf } from './license-state.ts';
 import type { LicenseRecord, LicenseText } from './license-state.ts';
+import type { LicenseNow, UpdateNow } from '../public/base/types.ts';
 import type { App, IpcMain, PowerMonitor } from 'electron';
 import type { AppUpdater, CancellationToken } from 'electron-updater';
 const require = createRequire(import.meta.url);
 
+export type UpdateState = { update?: Partial<Pick<UpdateNow, 'look' | 'auto' | 'checked' | 'started'>> };
 interface UpdateDeps {
   app: App;
   ipcMain: IpcMain;
   powerMonitor: PowerMonitor;
   ours: (url: string) => boolean;
-  state: Record<string, any>;
+  state: UpdateState;
   save: () => void;
   tell: (channel: string, value: unknown) => void;
   closeAll: () => void;
@@ -25,31 +27,13 @@ const FEED = { provider: 'github' as const, owner: 'devdelion-one', repo: 'Ameth
 const NOTES = `https://github.com/${FEED.owner}/${FEED.repo}/releases/tag/v`;
 const OFTEN = 10 * 60 * 1000, MINUTE = 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
-interface Update {
-  status: string;
-  version: string;
-  next: string | null;
-  percent: number;
-  done: number;
-  total: number;
-  speed: number;
-  stage: string;
-  error: string;
-  notes: string;
-  checked: number;
-  look: boolean;
-  auto: boolean;
-  started: string;
-  license: string;
-  looking: boolean;
-}
 const whyFailed = (e: any) => (/\b404\b/.test(e?.message) ? 'no release found' : /\b40[13]\b|rate limit/i.test(e?.message) ? 'GitHub said no for now, try again later' : /sha512|checksum/i.test(e?.message) ? 'the file came damaged' : 'couldn’t reach the update server');
 
 export default function updates({ app, ipcMain, powerMonitor, ours, state, save, tell, closeAll, src, data }: UpdateDeps) {
-  const update: Update = { status: app.isPackaged ? 'idle' : 'dev', version: app.getVersion(), next: null, percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', notes: NOTES, checked: state.update?.checked || 0, look: state.update?.look !== false, auto: !!state.update?.auto, started: state.update?.started && state.update.started !== app.getVersion() ? state.update.started : '', license: '', looking: false };
+  const update: UpdateNow = { status: app.isPackaged ? 'idle' : 'dev', version: app.getVersion(), next: null, percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', notes: NOTES, checked: state.update?.checked || 0, look: state.update?.look !== false, auto: !!state.update?.auto, started: state.update?.started && state.update.started !== app.getVersion() ? state.update.started : '', license: '', looking: false };
   let updater: AppUpdater | null = null, looking = false, looked = 0, wanted = false, stopDownload: CancellationToken | null = null, installing = false, sent = 0, noonTimer: NodeJS.Timeout | null = null;
 
-  function tellUpdate(change: Partial<Update>, tick = false) {
+  function tellUpdate(change: Partial<UpdateNow>, tick = false) {
     Object.assign(update, change);
     if (tick && Date.now() - sent < 200) return;
     sent = Date.now();
@@ -191,9 +175,9 @@ export default function updates({ app, ipcMain, powerMonitor, ours, state, save,
     } catch {}
   }
   const newLicense = () => (update.next ? blocks(licenses.get(update.next), record) : null);
-  const licenseNow = () => {
+  const licenseNow = (): LicenseNow => {
     const lic = newLicense();
-    return { version: ownLicense.version, text: ownLicense.text, accepted: accepted(record, ownLicense.version), last: last(record, ownLicense.version) || last(record), update: lic ? { next: update.next, version: lic.version, text: lic.text } : null, site: 'https://amethyst.run/license' };
+    return { version: ownLicense.version, text: ownLicense.text, accepted: accepted(record, ownLicense.version), last: last(record, ownLicense.version) || last(record), update: lic && update.next ? { next: update.next, version: lic.version, text: lic.text } : null, site: 'https://amethyst.run/license' };
   };
   const tellLicense = () => tell('license', licenseNow());
   const licenseAsks = {

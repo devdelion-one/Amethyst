@@ -330,9 +330,28 @@ export interface FileDiff {
   rel?: string | null;
 }
 
+export interface UpdateNow {
+  status: string;
+  version: string;
+  next: string | null;
+  percent: number;
+  done: number;
+  total: number;
+  speed: number;
+  stage: string;
+  error: string;
+  notes: string;
+  checked: number;
+  look: boolean;
+  auto: boolean;
+  started: string;
+  license: string;
+  looking: boolean;
+}
+
 interface UpdateBridge {
-  state(): Promise<any>;
-  onState(fn: (s: any) => void): void;
+  state(): Promise<UpdateNow>;
+  onState(fn: (s: UpdateNow) => void): void;
   seen(): Promise<any>;
   check(): Promise<any>;
   download(): Promise<any>;
@@ -356,7 +375,7 @@ interface UsageBridge {
   set(o: { on?: boolean | null; asked?: boolean }): Promise<UsageNow>;
 }
 
-export type ReportRing = { id: string; code: string; title: string; line: string; text?: string; why: 'done' | 'error' | 'asks' | 'cold'; am: number; ask: { q: string; options: string[] } | null; until?: number };
+export type ReportRing = { id: string; code: string; title: string; line: string; text: string; why: 'done' | 'error' | 'asks' | 'cold'; am: number; ask: { q: string; options: string[] } | null; until?: number };
 interface ReportBridge {
   onRing(fn: (r: ReportRing) => void): void;
   onGo(fn: (id: string) => void): void;

@@ -2,12 +2,13 @@ import { due } from './usage-state.ts';
 import type { Usage } from './usage-state.ts';
 import type { App, IpcMain, PowerMonitor } from 'electron';
 
+export type PingState = { usage?: Usage };
 interface PingDeps {
   app: App;
   ipcMain: IpcMain;
   powerMonitor: PowerMonitor;
   ours: (url: string) => boolean;
-  state: Record<string, any>;
+  state: PingState;
   save: () => void;
   tell: (channel: string, value: unknown) => void;
 }
