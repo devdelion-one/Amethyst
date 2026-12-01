@@ -156,22 +156,29 @@ export default function updates({ app, ipcMain, powerMonitor, ours, state, save,
   const licenses = new Map<string, LicenseText | null>();
   let licensing = false;
   let ownLicense: LicenseText = { version: '', text: '' };
-  let record: LicenseRecord = { accepted: [] };
+  let record: LicenseRecord = { accepted: [] }, unread = false;
   function readLicense() {
     const text = fs.readFileSync(LICENSE_AT, 'utf8').replace(/^﻿/, '');
     ownLicense = { version: versionOf(text), text };
     if (!ownLicense.version) throw new Error(`${LICENSE_AT} has no version on its second line`);
     try {
       record = readRecord(JSON.parse(fs.readFileSync(RECORD, 'utf8')));
-    } catch {}
+    } catch (e) {
+      unread = (e as NodeJS.ErrnoException).code !== 'ENOENT';
+      if (unread) console.error(`${RECORD} can't be read, so it is not saved over: ${(e as Error).message}`);
+    }
     if (app.isPackaged && !record.accepted.length) keepRecord(accept(record, ownLicense.version, new Date(), 'installer'));
   }
   function keepRecord(r: LicenseRecord) {
     record = r;
+    if (unread) return;
     try {
       fs.mkdirSync(path.dirname(RECORD), { recursive: true });
-      fs.writeFileSync(RECORD, JSON.stringify(record, null, 2));
-    } catch {}
+      fs.writeFileSync(RECORD + '.tmp', JSON.stringify(record, null, 2));
+      fs.renameSync(RECORD + '.tmp', RECORD);
+    } catch (e) {
+      console.error(`${RECORD} could not be saved: ${(e as Error).message}`);
+    }
   }
   async function licenseFor(version: string) {
     if (licenses.has(version)) return;

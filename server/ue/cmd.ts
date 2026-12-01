@@ -304,12 +304,12 @@ const CMD_ROUTES: Routes = {
       }),
       secs,
     );
-    await projects.validateProjectDir(targetDir, ws ? ws.id : null, { nonUser: !isUser() });
+    const realAfter = await projects.validateProjectDir(targetDir, ws ? ws.id : null, { nonUser: !isUser() });
     const stAfter = await fs.promises.stat(targetDir).catch(() => null);
     if (stAfter) {
       if (!stAfter.isDirectory()) throw new HttpError(400, 'that is a file, not a folder');
-      await keepOutDir(body, real);
-      const entries = await fs.promises.readdir(real);
+      await keepOutDir(body, realAfter);
+      const entries = await fs.promises.readdir(realAfter);
       if (entries.some((x) => x.toLowerCase() !== '.git')) throw new HttpError(409, `${targetDir} is not empty: ue project in a new folder requires an empty folder (or add the folder as an Amethyst project first with amethyst project add)`);
     }
     await fs.promises.mkdir(targetDir, { recursive: true });

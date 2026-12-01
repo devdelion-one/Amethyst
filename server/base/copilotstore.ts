@@ -1,6 +1,6 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+import { copilotDir } from './agentdirs.ts';
 import { pathKey } from './paths.ts';
 
 type Summary = { id: string; cwd: string; at: number; dir: string };
@@ -10,7 +10,7 @@ const MAX_READ = 8e6;
 const MAX_FILES = 300;
 const ID = /^[\w-]{8,80}$/;
 
-const home = () => process.env.MIND_COPILOT_HOME || process.env.COPILOT_HOME || path.join(os.homedir(), '.copilot');
+const home = copilotDir;
 const texts = new Map<string, { at: number; text: string }>();
 
 function valueOf(yaml: string, name: string) {

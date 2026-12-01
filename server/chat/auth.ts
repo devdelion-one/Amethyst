@@ -8,7 +8,7 @@ import * as live from '../base/live.ts';
 import * as accts from '../base/accounts.ts';
 import * as spares from './spares.ts';
 import type { Account, Share } from '../base/accounts.ts';
-import { logErr, readJson, replaceSync } from '../base/util.ts';
+import { logErr, readOwn, replaceSync } from '../base/util.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { need, tail, text } from './keyed.ts';
@@ -44,9 +44,18 @@ const METHODS: Record<string, { label: string; login?: string }> = {
   vertex: { label: 'Google Cloud' },
   foundry: { label: 'Microsoft Foundry' },
 };
-const readAuth = (): AuthCfg => readJson(authFile!, {});
+let lastRead: AuthCfg | null = null, missed = '';
+function readAuth(): AuthCfg {
+  const { got, bad } = readOwn<AuthCfg>(authFile!);
+  if (!bad) return structuredClone((lastRead = got || {}));
+  if (!lastRead) missed = bad;
+  return structuredClone(lastRead || {});
+}
 const onSaveAuth = (fn: () => void) => void onSave.push(fn);
 function saveAuth(obj: AuthCfg) {
+  const bad = readOwn(authFile!).bad || missed;
+  missed = '';
+  if (bad) throw new HttpError(409, bad);
   onSave.forEach((fn) => fn());
   replaceSync(authFile!, JSON.stringify(obj), { mode: 0o600 });
 }
@@ -58,7 +67,12 @@ const accountsOf = (a = readAuth()): Account[] => [{ id: 'default' }, ...(a.acco
 const accountNow = (a = readAuth(), am = 1) => accountsOf(a).find((x) => x.id === ((am > 1 && a.ams?.[am]) || a.account)) || accountsOf(a)[0];
 function pinAm(am: number) {
   const a = readAuth();
-  if (am > 1 && !a.ams?.[am]) writeAuth({ ams: { ...a.ams, [am]: accountNow(a).id } });
+  if (am <= 1 || a.ams?.[am]) return;
+  try {
+    writeAuth({ ams: { ...a.ams, [am]: accountNow(a).id } });
+  } catch (e) {
+    logErr('auth.pinAm', e);
+  }
 }
 const amOf = (c: Chat): number => live.get(c.id)?.am || 1;
 const accountDirs = () => accountsOf().flatMap((a) => (a.dir ? [a.dir] : []));

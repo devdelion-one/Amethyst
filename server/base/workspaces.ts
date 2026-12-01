@@ -7,7 +7,7 @@ import type { Routes } from './http.ts';
 import type { Live } from './live.ts';
 import { HttpError, HEX, ID, newId } from './http.ts';
 import { DOT, pathKey, samePath, within } from './paths.ts';
-import { exists, isDir, logErr } from './util.ts';
+import { exists, isDir, isEnoent, logErr } from './util.ts';
 import { dataDir } from './datadir.ts';
 import { openRoot } from './routes.ts';
 import { cleanName } from './meta.ts';
@@ -44,12 +44,14 @@ export function rootAt(dir: string): Root {
   const key = pathKey(dir);
   if (!roots.has(key)) {
     const data = dataDir(dir);
-    let saved: string | null = null;
+    let saved: string | null = null, unread = '';
     try {
       saved = fs.readFileSync(path.join(data, 'meta.json'), 'utf8');
-    } catch {}
-    const R = Object.assign(openRoot(nodeDisk(dir), saved, archiveStore(dir), nodeDisk(data)), { ROOT: dir });
-    if (R.broken) console.error(`${path.join(data, 'meta.json')} doesn't parse (${R.broken}): it is not saved until it is fixed`);
+    } catch (e) {
+      if (!isEnoent(e)) unread = (e as Error).message;
+    }
+    const R = Object.assign(openRoot(nodeDisk(dir), saved, archiveStore(dir), nodeDisk(data), unread), { ROOT: dir });
+    if (R.broken) console.error(`${path.join(data, 'meta.json')} ${unread ? "can't be read" : "doesn't parse"} (${R.broken}): it is not saved until it is fixed`);
     setTimeout(() => R.pruneGone().catch((e) => logErr('workspaces.pruneGone', e)), 5000).unref();
     roots.set(key, R);
   }

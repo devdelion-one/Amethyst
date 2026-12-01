@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import crypto from 'crypto';
-import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
@@ -8,7 +7,7 @@ import { HttpError, readBody, send } from '../base/http.ts';
 import type { Routes } from '../base/http.ts';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'http';
 import type { Socket } from 'net';
-import { readJson } from '../base/util.ts';
+import { readOwn, replaceSync } from '../base/util.ts';
 
 type Phone = { id: string; name: string; hash: string; paired: number; seen: number };
 type Store = { on: boolean; port: number; alerts: boolean; phones: Phone[] };
@@ -66,10 +65,19 @@ const streams = new Map<string, Set<ServerResponse>>();
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const save = () => {
-  if (!file) return;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(st, null, 1) + '\n');
+  if (file) replaceSync(file, JSON.stringify(st, null, 1) + '\n');
 };
+let unread = '';
+function load() {
+  const { got, bad } = readOwn<Partial<Store>>(file);
+  unread = bad;
+  if (got) st = { on: !!got.on, port: Number(got.port) || PORT, alerts: got.alerts !== false, phones: Array.isArray(got.phones) ? got.phones : [] };
+  if (process.env.MIND_REMOTE_PORT) st.port = Number(process.env.MIND_REMOTE_PORT);
+}
+function ready() {
+  if (unread) load();
+  if (unread) throw new HttpError(409, unread);
+}
 
 function addresses(): string[] {
   const all: { ip: string; rank: number }[] = [];
@@ -219,6 +227,7 @@ export const ROUTES: Routes = {
   },
   'GET /api/remote/state': async () => state(),
   'POST /api/remote/on': async ({ on }) => {
+    ready();
     if (on) {
       await start();
       st.on = true;
@@ -235,11 +244,13 @@ export const ROUTES: Routes = {
     return state();
   },
   'POST /api/remote/alerts': async ({ on }) => {
+    ready();
     st.alerts = !!on;
     save();
     return state();
   },
   'POST /api/remote/forget': async ({ id }) => {
+    ready();
     st.phones = id ? st.phones.filter((p) => p.id !== id) : [];
     cut(id || undefined);
     save();
@@ -250,8 +261,7 @@ export const ROUTES: Routes = {
 export function init(dir: string, serve: Serve) {
   file = path.join(dir, 'remote.json');
   serveIt = serve;
-  const got = readJson(file, null);
-  if (got) st = { on: !!got.on, port: Number(got.port) || PORT, alerts: got.alerts !== false, phones: Array.isArray(got.phones) ? got.phones : [] };
-  if (process.env.MIND_REMOTE_PORT) st.port = Number(process.env.MIND_REMOTE_PORT);
+  load();
+  if (unread) console.error(`Phone remote control: ${unread}`);
   if (st.on) start().catch((e) => console.error(`Phone remote control: ${e.message}`));
 }

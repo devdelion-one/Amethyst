@@ -147,7 +147,7 @@ export function drawHead() {
     (isOff('scm:off', 'check')
       ? '<span class="sc-when"></span>'
       : `<button class="sc-chk" data-gact="fetch" title="Check now&#10;Asks the remote for new commits now." aria-label="check the remote now"${busy ? ' disabled' : ''}>⟳</button>` +
-        `<span class="sc-when${i.fetchError ? ' warn' : ''}" title="${esc(i.fetchError ? `No answer\n${r.label} did not answer when asked for new commits.\n${i.fetchError}` : `${when === 'not checked' ? 'Not checked yet' : when === 'now' ? 'Checked just now' : `Checked ${when} ago`}\nWhen ${r.label} was last asked for new commits.\n\nIt is asked every few minutes while this panel shows.`)}">${esc(when)}</span>`) +
+        `<span class="sc-when${i.fetchError ? ' warn' : ''}" title="${esc(i.fetchError ? `No answer\n${r.label} did not answer when asked for new commits.\n${i.fetchError}` : `${when === 'not checked' ? 'Not checked yet' : `Checked ${when}`}\nWhen ${r.label} was last asked for new commits.\n\nIt is asked every few minutes while this panel shows.`)}">${esc(when)}</span>`) +
       (isOff('scm:off', 'pull')
         ? ''
         : slot(up && i.behind > 0, `<button class="outline sc-io" data-gact="down" title="${esc(`Pull\nGets ${plural(i.behind, 'commit')} from ${r.label}.`)}"${busy ? ' disabled' : ''}>↓${i.behind}</button>`) +

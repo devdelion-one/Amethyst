@@ -34,6 +34,14 @@ export function appVersion(): string {
   return cachedVersion;
 }
 
+export function readOwn<T>(file: string): { got: T | null; bad: string } {
+  try {
+    return { got: JSON.parse(unBom(fs.readFileSync(file, 'utf8'))), bad: '' };
+  } catch (e) {
+    return { got: null, bad: isEnoent(e) ? '' : `${file} can't be read (${(e as Error).message}), so nothing was saved over it: fix that file or delete it, then try again` };
+  }
+}
+
 export async function readJsonAsync<T = any>(file: string, fallback: NoInfer<T>): Promise<T> {
   try {
     return JSON.parse(unBom(await fsp.readFile(file, 'utf8'))) ?? fallback;

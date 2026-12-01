@@ -56,7 +56,7 @@ export async function moveAcross(a: string, b: string): Promise<{ left?: string 
 }
 
 export const archiveDir = () => {
-  const a = home().meta.archive;
+  const { archive, archiveFolder: a = archive } = home().meta;
   return typeof a === 'string' && path.isAbsolute(a) ? path.resolve(a) : fallback;
 };
 export const archiveTo = () => {
@@ -114,8 +114,9 @@ export async function moveArchive(from: string, to: string) {
         if (r.left) left.push(r.left);
       }
     }
-    if (samePath(to, fallback)) delete H.meta.archive;
-    else H.meta.archive = to as unknown as any[];
+    if (typeof H.meta.archive === 'string') delete H.meta.archive;
+    if (samePath(to, fallback)) delete H.meta.archiveFolder;
+    else H.meta.archiveFolder = to;
     delete H.meta.archiveTo;
     await H.saveMeta();
   } finally {

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { dataDir } from '../base/datadir.ts';
 import { WIN } from '../base/paths.ts';
-import { readJson } from '../base/util.ts';
+import { readJson, replace } from '../base/util.ts';
 
 export interface Bp {
   file: string;
@@ -53,10 +53,7 @@ export async function writeBps(root: string, list: Bp[]) {
   cache.set(fold(root), out);
   const dir = dataDir(root);
   if (!out.length && !fs.existsSync(path.join(dir, FILE))) return out;
-  await fs.promises.mkdir(dir, { recursive: true });
-  const tmp = path.join(dir, `${FILE}.${process.pid}.tmp`);
-  await fs.promises.writeFile(tmp, JSON.stringify({ v: 1, list: out }, null, 1));
-  await fs.promises.rename(tmp, path.join(dir, FILE));
+  await replace(path.join(dir, FILE), JSON.stringify({ v: 1, list: out }, null, 1));
   return out;
 }
 

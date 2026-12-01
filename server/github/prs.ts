@@ -367,5 +367,5 @@ const ROUTES: Routes = {
   },
 };
 
-export { ROUTES, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, names, listArg };
+export { ROUTES, checkOf, rollup, target, ready, ghRun, ghJson, gh, num, said, inRepo, login, listed, repoInfo, names, listArg };
 export type { Target };

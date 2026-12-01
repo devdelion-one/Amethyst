@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
+import { logErr } from '../base/util.ts';
 import * as agyStore from '../base/agystore.ts';
 import { agyLogout } from './agylogout.ts';
 import * as agysteps from './agysteps.ts';
@@ -79,6 +80,13 @@ export function antigravityAgent(k: Core) {
     return acc ? { id: acc.id, method: acc.method, apiKey: acc.apiKey, fresh: acc.fresh } : { method: process.env.GEMINI_API_KEY ? AGY_KEY : null };
   }
   function note(id: string | null | undefined, fn: (x: AgySeen) => AgySeen) {
+    try {
+      keep(id, fn);
+    } catch (e) {
+      logErr('agy.note', e);
+    }
+  }
+  function keep(id: string | null | undefined, fn: (x: AgySeen) => AgySeen) {
     if (id) {
       const { accounts: list, use } = accounts(), acc = list.find((x) => x.id === id);
       if (acc) save(list.map((x) => (x === acc ? { ...x, ...fn(x) } : x)), use);

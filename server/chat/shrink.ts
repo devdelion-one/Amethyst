@@ -88,6 +88,12 @@ export async function summarize(c: Chat, from: string, to: string, target: any) 
   const end = (name: string): ChatEvent => ({ type: 'shrink', state: got.state, from, to: name, ...(before != null ? { before } : {}), ...(smaller ? { after } : {}), ...(saved ? { file: saved.file } : {}), ...(got.text ? { text: got.text } : {}) });
   return { ...got, next: left ? left.to : target, end };
 }
+export function napMarked(c: Chat, nap: (c: Chat) => void) {
+  if (!c.napAfter || c.ended) return;
+  c.napAfter = false;
+  c.hydrated = true;
+  nap(c);
+}
 export async function shrinkThen(c: Chat, config: any) {
   const r = await summarize(c, modelName(c, config, modelNow(c, config)), modelName(c, config, config.value), config);
   const toName = modelName(c, r.next, r.next.value);
@@ -99,11 +105,7 @@ export async function shrinkThen(c: Chat, config: any) {
     if (!c.ended) k.emit(c, r.end(toName));
     const next = !c.ended && c.queue.shift();
     if (next) k.prompt(c, next).catch(() => {});
-    else if (c.napAfter && !c.ended) {
-      c.napAfter = false;
-      c.hydrated = true;
-      k.nap(c);
-    }
+    else napMarked(c, k.nap);
   }
   return { shrink: r.state, ...(r.text ? { why: r.text } : {}) };
 }

@@ -41,7 +41,7 @@ function fileName(s: unknown) {
   return n;
 }
 
-export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk) {
+export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk, unread = '') {
   const same = (a: string, b: string) => (disk.caseless ? a.toLowerCase() === b.toLowerCase() : a === b);
   const isDir = async (rel: string) => !!(await disk.stat(rel))?.dir;
   const tree = treeCache(disk.caseless), raw = disk;
@@ -72,6 +72,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     }
   }
   load(saved);
+  if (unread) broken = unread;
   const unsaved = () => new HttpError(409, `${META} doesn't parse (${broken}): fix it and try again`);
 
   let metaWrite: Promise<unknown> = Promise.resolve(), writing = 0, known: number | null | undefined, checking: Promise<void> | null = null;
@@ -305,6 +306,10 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   }
   const search = searchIndex(disk, { same, skips, walkFiles });
   const fileEntry = (a: ArchiveEntry) => typeof a.name === 'string' && !/[\\/]/.test(a.name) && !a.name.startsWith('.');
+  const setArchive = (list: ArchiveEntry[]) => {
+    if (typeof meta.archive === 'string') meta.archiveFolder ??= meta.archive;
+    meta.archive = list;
+  };
   const archiveList = (): ArchiveEntry[] => (Array.isArray(meta.archive) ? meta.archive.filter((a) => a && ID.test(a.id) && a.type !== 'sticky' && fileEntry(a)) : []);
   const archivedPath = (a: ArchiveEntry) => `${a.type === 'folder' ? 'folders' : 'thoughts'}/${a.name}`;
 
@@ -494,13 +499,13 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const kept = metaUnder(src);
       const order = meta.order.indexOf(src);
       remap(src, null);
-      meta.archive = archiveList();
+      setArchive(archiveList());
       const id = newId(), a: ArchiveEntry = { id, type: st.dir ? 'folder' : 'thought', title: titleOf(name), name: baseName(dest), from: src, at: Date.now(), meta: kept, order: order >= 0 ? order : undefined };
-      meta.archive.unshift(a);
+      meta.archive!.unshift(a);
       await saveMeta();
       if (!forever) return { ok: true, id, left };
       await store.remove(archivedPath(a));
-      meta.archive = archiveList().filter((x) => x !== a);
+      setArchive(archiveList().filter((x) => x !== a));
       await saveMeta();
       return { ok: true, left };
     },
@@ -510,7 +515,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       if (!a) throw new HttpError(404, 'not in the archive');
       const src = archivedPath(a);
       if (!(await store.stat(src))) {
-        meta.archive = archiveList().filter((x) => x !== a);
+        setArchive(archiveList().filter((x) => x !== a));
         await saveMeta();
         throw new HttpError(404, 'its file is gone from the archive');
       }
@@ -528,7 +533,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
         delete bag[to]?.pin;
       }
       if ((a.order != null || !to.includes('/')) && a.type === 'folder' && !meta.order.includes(to)) meta.order.splice(Math.min(a.order ?? Infinity, meta.order.length), 0, to);
-      meta.archive = archiveList().filter((x) => x !== a);
+      setArchive(archiveList().filter((x) => x !== a));
       await saveMeta();
       return { path: to, back, left };
     },
@@ -537,7 +542,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const a = archiveList().find((x) => x.id === id);
       if (!a) throw new HttpError(404, 'not in the archive');
       await store.remove(archivedPath(a));
-      meta.archive = archiveList().filter((x) => x !== a);
+      setArchive(archiveList().filter((x) => x !== a));
       await saveMeta();
       return { ok: true };
     },

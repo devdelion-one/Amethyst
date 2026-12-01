@@ -1,6 +1,6 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+import { grokDir } from './agentdirs.ts';
 import { pathKey } from './paths.ts';
 
 type Summary = { id: string; cwd: string; at: number; dir: string; title: string };
@@ -10,7 +10,7 @@ const MAX_READ = 8e6;
 const MAX_FILES = 300;
 const ID = /^[\w-]{8,80}$/;
 
-const home = () => process.env.MIND_GROK_HOME || process.env.GROK_HOME || path.join(os.homedir(), '.grok');
+const home = grokDir;
 const texts = new Map<string, { at: number; text: string }>();
 
 async function summaries(): Promise<Summary[]> {

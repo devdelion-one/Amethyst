@@ -928,11 +928,7 @@ async function prompt(c: Chat, msg: Queued) {
   if (!c.ended && !c.queue.length) holds.afterTurn(c);
   const next = !c.ended && !c.held && c.queue.shift();
   if (next) prompt(c, next).catch(() => {});
-  else if (c.napAfter && !c.ended) {
-    c.napAfter = false;
-    c.hydrated = true;
-    nap(c);
-  }
+  else shrink.napMarked(c, nap);
 }
 async function sendNow(c: Chat, qid: string) {
   const msg = c.queue.find((m) => m.qid === qid);

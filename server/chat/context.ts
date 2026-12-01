@@ -1,6 +1,7 @@
 import { HttpError } from '../base/http.ts';
 import { memoryFile } from './memoryfiles.ts';
 import { accountNow, accountsOf } from './auth.ts';
+import { napMarked } from './shrink.ts';
 import type { Chat, Core } from './chat.ts';
 
 let k: Core;
@@ -37,6 +38,7 @@ async function peekContext(c: Chat) {
     c.busy = false;
     const next = !c.ended && c.queue.shift();
     if (next) k.prompt(c, next).catch(() => {});
+    else napMarked(c, k.nap);
   }
   if (!peek.got) throw new HttpError(502, peek.said.trim() ? 'This Claude Code is too old to split its context into parts. Update Claude Code, or type /context in the chat to see it as a table.' : 'Claude did not answer with its context.');
   return (c.ctxSeen = { context: contextShape(peek.got, c), at: Date.now() });

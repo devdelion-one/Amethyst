@@ -1,6 +1,6 @@
 import { redrawMenu } from '../base/controls.ts';
 import { S } from '../base/model.ts';
-import { undoer } from '../base/undo.ts';
+import { record, undoer } from '../base/undo.ts';
 import { amKey, store } from '../base/util.ts';
 import type { Project } from '../base/types.ts';
 
@@ -17,7 +17,12 @@ function put(ids: string[]) {
   store.set(KEY, { ...all(), [S.wid]: [...new Set(ids)].filter((id) => live.has(id)) });
   fire();
 }
-export const setPjHidden = (id: string, on: boolean) => put(hiddenIds().filter((x) => x !== id).concat(on ? [id] : []));
+export function setPjHidden(id: string, on: boolean) {
+  const before = hiddenIds();
+  put(before.filter((x) => x !== id).concat(on ? [id] : []));
+  const after = hiddenIds(), name = S.projects.find((p) => p.id === id)?.name || 'project';
+  if (before.includes(id) !== after.includes(id)) record('pjhide', `${on ? 'hid' : 'showed'} “${name}” in the dock`, { wid: S.wid, before, after });
+}
 export function setDockOrder(ids: string[]) {
   store.set('dockOrder', { ...store.get('dockOrder', {}), [S.wid]: ids });
   fire();

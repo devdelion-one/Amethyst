@@ -33,6 +33,7 @@ import { whenSaved as whenTextsSaved } from './textfile.ts';
 import { warmCode } from '../base/textbox.ts';
 import { floatOpen } from './float.ts';
 import { levelKey, S, showPid } from '../base/model.ts';
+import { esc } from '../base/text.ts';
 import { addAgent, chatFromText, chatPlaces, chatTo, openSettings, paintSwitch, sendChat, showAgent } from './modes.ts';
 import { pooled } from '../chat/chat.ts';
 import { debugStart } from '../debug/debug.ts';
@@ -80,7 +81,9 @@ tabsLevel();
 hereIs(() => ({ w: S.wid, p: S.pid }));
 const takeFiles = async () => openFiles((await DESKTOP!.takeFiles()) || []);
 if (DESKTOP && WIN === 1) DESKTOP.onFiles(takeFiles);
+let opened = false;
 reload()
+  .then(() => (opened = true))
   .then(() => sync())
   .then(() => POP && !SOLO && new URLSearchParams(location.search).get('act') && newInTab('board'))
   .then((): unknown => DESKTOP && WIN === 1 && takeFiles())
@@ -88,7 +91,7 @@ reload()
   .then(() => requestIdleCallback(warmCode))
   .catch((e: unknown) => {
     showErr(e);
-    $('#list').innerHTML = `<div class="hello">Can't reach the Amethyst server. Close Amethyst and start it again.</div>`;
+    if (!opened) $('#list').innerHTML = `<div class="hello">${(e as { status?: number }).status === 0 ? "Can't reach the Amethyst server. Close Amethyst and start it again." : esc((e as Error).message)}</div>`;
   });
 
 const SELECT_SCOPE = '.chat, .dk-cell, .dk-rail, aside, .box, #start, #launch';

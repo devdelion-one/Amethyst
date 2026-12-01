@@ -1,19 +1,10 @@
 import { ghState } from '../base/ghcli.ts';
 import { hands } from './hands.ts';
-import { target, ghJson, login } from './prs.ts';
+import { checkOf, ghJson, login, rollup, target } from './prs.ts';
 
 const EVERY = 2 * 60e3;
 type Seen = { roll: string; review: string; asked: boolean; state: string; title: string };
 const seen = new Map<string, Map<number, Seen>>();
-
-function roll(list: any[]) {
-  const s = (list || []).map((c: any) => {
-    if (c.__typename === 'StatusContext' || c.context) return String(c.state || '').toUpperCase() === 'SUCCESS' ? 'pass' : /FAIL|ERROR/i.test(c.state) ? 'fail' : 'running';
-    if (String(c.status || '').toUpperCase() !== 'COMPLETED') return 'running';
-    return /SUCCESS|NEUTRAL|SKIPPED/i.test(c.conclusion || '') ? 'pass' : 'fail';
-  });
-  return !s.length ? 'none' : s.includes('fail') ? 'fail' : s.includes('running') ? 'running' : 'pass';
-}
 
 async function look(root: string) {
   const t = await target(root).catch(() => null);
@@ -23,7 +14,7 @@ async function look(root: string) {
   const before = seen.get(`${root}|${t.repo}`), now = new Map<number, Seen>();
   for (const p of list) {
     const mine = p.author?.login === me;
-    const s: Seen = { roll: roll(p.statusCheckRollup), review: p.reviewDecision || '', asked: (p.reviewRequests || []).some((r: any) => r.login === me), state: p.state, title: p.title };
+    const s: Seen = { roll: rollup((p.statusCheckRollup || []).map(checkOf)), review: p.reviewDecision || '', asked: (p.reviewRequests || []).some((r: any) => r.login === me), state: p.state, title: p.title };
     now.set(p.number, s);
     const was = before?.get(p.number);
     if (!before) continue;

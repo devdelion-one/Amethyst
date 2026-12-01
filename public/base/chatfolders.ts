@@ -72,7 +72,7 @@ const unit = (key: string, html: string): Row => ({ key, html, cmp: html, shape:
 
 function folderRows(list: string, a: Agent) {
   const now = folderOf(list, a)?.id;
-  const rows = folders(list).map((f) => `<button class="mi${f.id === now ? ' on' : ''}" data-cfto="${esc(f.id)}""><i class="tb-ic cf-mi" style="color:${icTone(f)}">${folderIcon(f.icon)}</i><span class="mi-n">${esc(f.name)}</span>${f.id === now ? '<span class="d">in it</span>' : ''}</button>`).join('');
+  const rows = folders(list).map((f) => `<button class="mi${f.id === now ? ' on' : ''}" data-cfto="${esc(f.id)}"><i class="tb-ic cf-mi" style="color:${icTone(f)}">${folderIcon(f.icon)}</i><span class="mi-n">${esc(f.name)}</span>${f.id === now ? '<span class="d">in it</span>' : ''}</button>`).join('');
   const out = now ? `<button class="mi" data-cfout>${icon('close')}<span class="mi-n">out of the folder</span></button>` : '';
   return `${rows}${out}${rows || out ? '<div class="sep"></div>' : ''}<button class="mi" data-cfnew>${ICONS.newFolder}<span class="mi-n">new folder…</span></button>`;
 }
