@@ -18,14 +18,13 @@ const SEL: Record<string, string> = {
   note: '[data-dk-note]',
   pin: '[data-dk-pin]',
   pills: '.dk-tools .ch-pill:not(.ch-more)',
-  bench: '[data-dk-bench]',
   set: '[data-dk-set]',
   orch: '[data-dk-orch]',
   tab: '[data-dk-tab]',
 };
-const NAME: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', bench: 'deck:benchBtn', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
+const NAME: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
 export const foldName = (k: string) => PREFS[NAME[k]]?.item || PREFS[NAME[k]]?.label || k;
-export const foldIcon = (k: string, icon: (name: string) => string) => ({ spot: SPOT_IC, mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), bench: ICONS.bench, set: icon('move'), orch: gem('orch'), tab: '⤢' } as Record<string, string>)[k];
+export const foldIcon = (k: string, icon: (name: string) => string) => ({ spot: SPOT_IC, mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), set: icon('move'), orch: gem('orch'), tab: '⤢' } as Record<string, string>)[k];
 const HEAD: Record<string, [string, (icon: (name: string) => string) => string]> = {
   'subagents:chat': ['subagents', (icon) => icon('subs')],
   'edits:head': ['± review', () => '±'],
@@ -36,7 +35,6 @@ const HEAD: Record<string, [string, (icon: (name: string) => string) => string]>
   'deck:noteBtn': ['note', () => NOTE_IC],
   'deck:noteShow': ['the note, when its button is hidden', () => NOTE_IC],
   'deck:pinBtn': ['pin', () => ICONS.pin],
-  'deck:benchBtn': ['bench', () => ICONS.bench],
   'deck:setBtn': ['move to another set or tab', (icon) => icon('move')],
   'deck:orchBtn': ['move to Orchestration', () => gem('orch')],
   'deck:tabBtn': ['move to the Editor', () => '⤢'],
@@ -141,7 +139,6 @@ function iconOf(x: HTMLButtonElement): string {
   if (d.dkReport != null) return ICONS.bell;
   if (d.dkNote != null) return NOTE_IC;
   if (d.dkPin != null) return ICONS.pin;
-  if (d.dkBench != null) return ICONS.bench;
   if (d.dkSet != null) return icon('move');
   if (d.dkOrch != null) return gem('orch');
   if (d.dkTab != null) return '<span class="dk-mi-g">⤢</span>';

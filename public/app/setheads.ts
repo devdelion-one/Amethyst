@@ -71,10 +71,10 @@ const win2Rows = (): Row[] => [
 const sample = (status = 'idle') => ({ id: 'sample-992', kind: 'chat', program: 'claude', status, title: 'Fix the login page', model: 'Opus 5.5 · Medium', session: 'sample-992', at: Date.now() - 120000, report: false }) as unknown as Agent;
 const tools = () => chatTools(NAME, { rev: true, subs: '2' });
 const WIN_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, orch: true, place: 'win' };
-type Draw = { all?: boolean; show?: string[]; status?: string; done?: boolean; free?: boolean; bench?: boolean };
+type Draw = { all?: boolean; show?: string[]; status?: string; done?: boolean; free?: boolean };
 export function winHead(o: Draw = {}) {
   const spot = o.all || o.show?.includes('deck:spotBtn') || pref('deck:spotBtn') ? spotHtml(false, 2, false) : '';
-  return `<header class="dk-ch">${agentHead(sample(o.status), { ...WIN_CAN, bench: !!o.bench, orch: !o.bench, all: o.all, show: o.show, free: o.free, spot, tools: tools(), done: o.done })}</header>`;
+  return `<header class="dk-ch">${agentHead(sample(o.status), { ...WIN_CAN, all: o.all, show: o.show, free: o.free, spot, tools: tools(), done: o.done })}</header>`;
 }
 export function ocHead(o: Draw = {}) {
   const want = (k: string) => o.all || o.show?.includes(k) || !!pref(k);
@@ -136,7 +136,7 @@ function example(a: At) {
   const { key: k, place: p } = a;
   if (k === 'deck:doneBadge') return doneEx(p);
   if (k === 'chpill:off') return a.place === 'menu' ? menuPic(a) : pic(mark(winHead(), [a], sel, a), p, ' hr-ex hr-cell');
-  if (p === 'win') return pic(mk(winHead({ show: [k], bench: k === 'deck:benchBtn' }), p, [k], k), p, ' hr-ex hr-cell');
+  if (p === 'win') return pic(mk(winHead({ show: [k] }), p, [k], k), p, ' hr-ex hr-cell');
   if (p === 'oc') return pic(mk(ocHead({ show: [k] }), p, [k], k), p, ' hr-ex hr-cell');
   if (p === 'qagent' && k !== 'qagent:new' && k !== 'winSize') return pic(mk(qaBar([k]), p, [k], k), p, ' hr-ex hr-qa');
   const html = barOf(p), t = document.createElement('template');
@@ -145,20 +145,19 @@ function example(a: At) {
   if (el) el.hidden = false;
   return pic(mk(t.innerHTML, p, [k], k), p, ' hr-ex');
 }
-const extra = (a: At) => (a.key === 'deck:benchBtn' ? `<span class="hr-here hr-more">A project's chats have no bench (they go to Orchestration), so this is a workspace's chat window; terminal windows have it too.</span>` : '');
 
 
 const headRows = () => [...btnRows(), ...partRows(), ...pillRows(), doneRow()];
-addPart({ rows: headRows, example, extra, home: 'show/chat' });
-addPart({ rows: smallRows, example, extra, home: 'show/quick' });
-addPart({ rows: win2Rows, example, extra, home: 'show/win2' });
+addPart({ rows: headRows, example, home: 'show/chat' });
+addPart({ rows: smallRows, example, home: 'show/quick' });
+addPart({ rows: win2Rows, example, home: 'show/win2' });
 function headPic() {
   const keys = [...btnRows(), ...partRows()].flatMap((r) => r.at).filter((a) => a.place === 'win').map((a) => a.key);
   return bigPic(pic(mk(winHead({ all: true }), 'win', keys, '', true), 'win', ' hr-cell'), "A chat window's header, as it looks in the app. Point at a button to find its row. Click anything to hide or show it everywhere, like its row's switch; open its row to choose per place. Dashed and struck through: hidden in chat windows.");
 }
 
 const orderKeys = () => headKeys(barOrder('head')).filter((k) => k !== 'deck:markShow' && k !== 'deck:noteShow');
-const FOLD_KEY: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', bench: 'deck:benchBtn', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
+const FOLD_KEY: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
 const foldLabel = (k: string) => (k === 'pills' ? 'Agent activity and ± review buttons' : PREFS[FOLD_KEY[k]]?.label || foldName(k));
 const slot = (attr: string, k: string, i: number, name: string, ic: string, hid: boolean) =>
   `<span class="hr-slot" ${attr}="${esc(k)}"><span class="hr-n">${i + 1}</span><button class="hr-ob${hid ? ' off' : ''}" title="${esc(`${name}\nDrag to move it in the header.${hid ? ' It is hidden in a chat window now.' : ''}`)}" aria-label="${esc(name)}">${ic}</button></span>`;

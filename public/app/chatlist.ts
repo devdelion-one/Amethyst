@@ -27,7 +27,6 @@ type ListOpts = {
   el: HTMLElement;
   attr: string;
   mine: (a: Agent) => boolean;
-  benched?: (a: Agent) => boolean;
   cur: () => string | null;
   shown: () => boolean;
   repaint?: () => unknown;
@@ -231,16 +230,13 @@ export function createChatList(o: ListOpts) {
   }
   const isLive = (a: Agent) => busyNow(a) || a.status === 'asks';
   function groups(): Group[] {
-    const live: Agent[] = [], rest: Agent[] = [], bench: Agent[] = [];
+    const live: Agent[] = [], rest: Agent[] = [];
     for (const a of agents.all.values()) {
       if (!o.mine(a)) continue;
-      if (a.status !== 'asks' && o.benched?.(a)) bench.push(a);
-      else (isLive(a) ? live : rest).push(a);
+      (isLive(a) ? live : rest).push(a);
     }
     const asks = live.filter((a) => a.status === 'asks').sort((x, y) => (x.at || 0) - (y.at || 0));
-    const out: Group[] = [{ k: 'working', label: 'Live', list: [...asks, ...ordered(live.filter((a) => a.status !== 'asks'))] }, { k: 'done', label: 'All', list: ordered(rest) }];
-    if (o.benched) out.push({ k: 'bench', label: 'Benched', list: ordered(bench) });
-    return out;
+    return [{ k: 'working', label: 'Live', list: [...asks, ...ordered(live.filter((a) => a.status !== 'asks'))] }, { k: 'done', label: 'All', list: ordered(rest) }];
   }
   const again = () => (o.repaint ? o.repaint() : o.shown() && paint());
   el.addEventListener('contextmenu', (e) => {
@@ -272,7 +268,7 @@ export function createChatList(o: ListOpts) {
   }
   function paint() {
     learn();
-    const calm = pref(k('look')) === 'calm', tight = [...agents.all.values()].filter((a) => o.mine(a) && isLive(a) && !(a.status !== 'asks' && o.benched?.(a))).length > 3;
+    const calm = pref(k('look')) === 'calm', tight = [...agents.all.values()].filter((a) => o.mine(a) && isLive(a)).length > 3;
     el.dataset.look = calm ? 'calm' : 'detailed';
     let top = !!pref(k('newBtn'));
     const head = ({ k: g, label }: Group) => {

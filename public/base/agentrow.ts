@@ -168,7 +168,7 @@ const modelTip = (m: string) => {
   const [model, effort] = m.split(' · ');
   return effort ? `Model: ${model}, Effort: ${effort}\nThe model this chat runs on, and how much it thinks before it answers.` : `Model: ${model}\nThe model this chat runs on.`;
 };
-type RowOpts = { attr: string; show?: string[]; cls?: string; benched?: boolean; fold?: boolean; mark?: boolean; pre?: string; xTip?: string; xKeys?: string };
+type RowOpts = { attr: string; show?: string[]; cls?: string; fold?: boolean; mark?: boolean; pre?: string; xTip?: string; xKeys?: string };
 export function agentRow(a: Agent, o: RowOpts): Row {
   const topic = a.title ? esc(a.title) : `<i>${a.kind === 'term' ? `${esc(a.program || 'terminal')}, ready` : 'Ready'}</i>`;
   const line = a.status === 'ended' ? `ended${a.line ? ': ' + a.line : ''}` : a.line;
@@ -177,7 +177,7 @@ export function agentRow(a: Agent, o: RowOpts): Row {
   const subs = subsOf(a), shut = subs.length > 0 && subsShut().has(a.id);
   const n = o.mark && a.kind === 'chat' && a.session && pref('marks:on') ? markNo(a) : 0;
   const rc = on('deck:rowCode'), nb = noteBadge(a), two = pref('deck:title2') && !pref('deck:rowInfo');
-  const build = (text: string) => `<div class="dk-row dk-one${two ? ' dk-two' : ''}${o.cls ? ' ' + o.cls : ''}${shut ? ' subs-shut' : ''}"${o.benched ? ' data-bench' : ''} data-st="${a.status}" ${o.attr}="${esc(a.id)}"${gemStyle(a.id)}${a.title ? ` title="${esc(a.title)}" data-tip-cut=".dk-topic"` : ''} role="button" tabindex="0">
+  const build = (text: string) => `<div class="dk-row dk-one${two ? ' dk-two' : ''}${o.cls ? ' ' + o.cls : ''}${shut ? ' subs-shut' : ''}" data-st="${a.status}" ${o.attr}="${esc(a.id)}"${gemStyle(a.id)}${a.title ? ` title="${esc(a.title)}" data-tip-cut=".dk-topic"` : ''} role="button" tabindex="0">
         <i class="dk-tile">${tileOf(a)}${rc ? `<b class="dk-short">${code}</b>` : ''}${n ? `<i class="dk-bd m${n}">${ICONS['mark' + n]}</i>` : ''}${nb}${a.report ? `<i class="dk-rp">${ICONS.bell}</i>` : ''}${subCount(subs)}</i>
         <span class="dk-rt"><span class="dk-r1">${rc ? codeOf(a.id) : ''}<b class="dk-topic">${topic}</b></span>${info ? `<span class="dk-r2">${a.model ? `<span class="dk-md" title="${esc(modelTip(a.model))}" data-tip-icon="model">${esc(modelWords(a.model))}</span>` : `<i class="dk-provider">${esc(who)}</i>`}<span class="dk-line">${esc(text)}</span></span>` : ''}</span>${o.pre || ''}
         <span class="dk-slot">${whenSpan(a)}<span class="dk-acts">${o.mark ? markBtn(a, 'mk-row') : ''}<button class="dk-x" data-dk-end="${esc(a.id)}" title="${esc(o.xTip || (a.kind === 'chat' ? 'Close\nEnds this chat. A busy one asks first.' : 'Close\nStops the terminal and what runs in it.'))}" data-tip-keys="${esc(o.xKeys || '=shift+click:close without asking')}" aria-label="close">×</button></span></span></div>`;

@@ -30,7 +30,7 @@ type QWin = { el: HTMLElement; body: HTMLElement; pj: HTMLElement; cur: Cur | nu
 export const QAKEY = 'quickAgent';
 
 const state = () => store.get('qagent', { open: false });
-const QA_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, bench: false, closeTip: 'close the chat: it asks whether to end it, or move it to Orchestration (it keeps running there)', where: 'Quick Agent' };
+const QA_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, closeTip: 'close the chat: it asks whether to end it, or move it to Orchestration (it keeps running there)', where: 'Quick Agent' };
 const qaAgent = () => (w?.cur?.tab.chat ? agents.all.get(w.cur.tab.chat) : undefined);
 function paintQa() {
   const cur = w?.cur, f = cur?.frame;

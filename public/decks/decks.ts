@@ -83,7 +83,5 @@ export const decks = {
   open: pass('open'),
   resume: pass('resume'),
   take: pass('take'),
-  back: pass('back'),
-  again: pass('again'),
   newAgent: pass('newAgent'),
 };

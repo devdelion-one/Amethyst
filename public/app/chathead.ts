@@ -32,7 +32,7 @@ export const chatTools = (name: string, o: { rev?: boolean; subs?: string } = {}
       <button class="ch-pill ch-more" data-ch="more" title="More&#10;Everything else for this chat: earlier chats, sign-in, clear and continue with." aria-label="more" aria-haspopup="menu" aria-expanded="false">${icon('more')}</button></span>`;
 
 rowIcons({
-  'subagents:chat': () => icon('subs'), 'edits:head': () => ICONS.review, 'deck:spotBtn': () => SPOT_IC, 'deck:markBtn': () => ICONS.mark0, 'deck:reportBtn': () => ICONS.bell, 'deck:noteBtn': () => ICONS.note, 'deck:pinBtn': () => ICONS.pin, 'deck:benchBtn': () => ICONS.bench, 'deck:setBtn': () => icon('move'), 'deck:orchBtn': () => gem('orch'), 'deck:tabBtn': () => '<b class="tb-tx">⤢</b>', 'deck:closeBtn': () => ICONS.x, 'deck:more': () => icon('more'),
+  'subagents:chat': () => icon('subs'), 'edits:head': () => ICONS.review, 'deck:spotBtn': () => SPOT_IC, 'deck:markBtn': () => ICONS.mark0, 'deck:reportBtn': () => ICONS.bell, 'deck:noteBtn': () => ICONS.note, 'deck:pinBtn': () => ICONS.pin, 'deck:setBtn': () => icon('move'), 'deck:orchBtn': () => gem('orch'), 'deck:tabBtn': () => '<b class="tb-tx">⤢</b>', 'deck:closeBtn': () => ICONS.x, 'deck:more': () => icon('more'),
   'deck:model': () => icon('model'), 'deck:code': () => '<b class="tb-tx">K</b>', 'deck:title': () => '<b class="tb-tx">Ab</b>',
   'chpill:off:history': () => icon('history'), 'chpill:off:signin': () => icon('key'), 'chpill:off:clear': () => icon('clear'), 'chpill:off:swap': () => icon('move'),
   'orch:termBtn': () => gem('term'), 'orch:folderBtn': () => icon('folder'), 'orch:closeBtn': () => ICONS.x,
@@ -49,7 +49,7 @@ function idHead(a: Agent, o: HeadOpts = {}) {
   const word = (busyNow(a) && stepWord(a.step, a.program)) || WORD[a.status as string] || a.status as string, title = headTitle(a);
   return `<span class="dk-id"${a.kind === 'chat' ? ` data-chat="${esc(a.id)}"` : ''}><span class="dk-badge"><i class="dk-mark">${markOf(a)}</i>${headOn('deck:code', o) ? codeOf(a.id) : ''}</span>${title && headOn('deck:title', o) ? `<b class="dk-title" title="${esc(title)}" data-tip-cut>${esc(title)}</b>` : ''}${who}<span class="dk-st" data-st="${a.status}"><span class="dk-sw">${word}</span>${spark(groupOf(a))}</span></span>`;
 }
-export const HEAD_BTNS = ['deck:more', 'deck:spotBtn', 'deck:markBtn', 'deck:markShow', 'deck:reportBtn', 'deck:noteBtn', 'deck:noteShow', 'deck:pinBtn', 'deck:benchBtn', 'deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'deck:closeBtn', 'chpill:off'];
+export const HEAD_BTNS = ['deck:more', 'deck:spotBtn', 'deck:markBtn', 'deck:markShow', 'deck:reportBtn', 'deck:noteBtn', 'deck:noteShow', 'deck:pinBtn', 'deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'deck:closeBtn', 'chpill:off'];
 const fmore = () => `<button data-dk-fmore aria-label="more">${icon('more')}</button>`;
 export const toolsSlot = (place = 'win', inner = '', all = false) => `<span class="dk-tools${all || pref('deck:more', place) ? '' : ' nomore'}">${inner}</span>`;
 export const offBtn = (html: string, on: boolean, row = '') => (html ? html.replace('<button', `<button${on ? '' : ' data-off'}${row ? ` data-row="${esc(row)}"` : ''}`) : '');
@@ -81,7 +81,7 @@ function headActs(el: HTMLElement, spot = false) {
   const ask = a?.kind === 'chat' ? `<div class="sep"></div>` + cacheOpt(a) + topRow(!!pref('clear:ask'), `data-clear-ask title="${esc(`${PREFS['clear:ask'].label}\n${pref('clear:ask') ? PREFS['clear:ask'].on : PREFS['clear:ask'].off}`)}"`, icon('clear'), PREFS['clear:ask'].label) : '';
   return { html: `${ren}${more.map(row).join('')}${close}`, ask, chat, x, more, hd, a };
 }
-const PLACE_KEYS = ['deck:spotBtn', 'deck:benchBtn', 'deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'deck:pinBtn', 'deck:closeBtn', 'orch:closeBtn', 'orch:folderBtn', 'orch:termBtn'];
+const PLACE_KEYS = ['deck:spotBtn', 'deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'deck:pinBtn', 'deck:closeBtn', 'orch:closeBtn', 'orch:folderBtn', 'orch:termBtn'];
 export const headMenu = (el: HTMLElement, e?: MouseEvent) => {
   const acts = headActs(el, !!(e?.target as Element | null)?.closest?.('[data-dk-spot]'));
   return {
@@ -132,23 +132,22 @@ export async function reportMenu(a: Agent, over: HTMLElement | null) {
     showErr(e);
   }
 }
-export type HeadCan = HeadOpts & { orch?: boolean; spot?: string; mark?: boolean; pin?: boolean; set?: boolean; setTip?: string; tab?: boolean; bench?: boolean; close?: boolean | 'menu'; closeTip?: string; closeKey?: string; done?: boolean; info?: string; where?: string; tools?: string };
+export type HeadCan = HeadOpts & { orch?: boolean; spot?: string; mark?: boolean; pin?: boolean; set?: boolean; setTip?: string; tab?: boolean; close?: boolean | 'menu'; closeTip?: string; closeKey?: string; done?: boolean; info?: string; where?: string; tools?: string };
 const headPlace = (c: HeadCan) => c.place || (c.where?.toLowerCase() === 'orchestration' ? 'oc' : 'win');
 export function agentHead(a: Agent, c: HeadCan) {
-  const place = headPlace(c), o = { ...c, place }, chat = a.kind === 'chat', on = (k: string) => headOn(k, o), where = c.where || 'window';
+  const place = headPlace(c), o = { ...c, place }, chat = a.kind === 'chat', on = (k: string) => headOn(k, o);
   const done = c.done !== false && a.status === 'done' && on('deck:doneBadge') ? `<span class="dk-done">${doneInner(a, 'data-dk-down')}</span>` : '';
   const mark = c.mark ? offBtn(markBtn(a), on('deck:markBtn'), 'mark…') + (!on('deck:markBtn') && on('deck:markShow') ? markSign(a) : '') : '';
   const report = chat ? offBtn(reportBtn(a), on('deck:reportBtn'), a.report ? 'notifying you' : 'notify me') : '';
   const note = chat ? offBtn(noteBtn(a), on('deck:noteBtn'), a.note ? 'note' : 'add a note') + (!on('deck:noteBtn') && on('deck:noteShow') ? noteSign(a) : '') : '';
   const pin = c.pin ? offBtn(pinOf(a), on('deck:pinBtn')) : '';
-  const bench = c.bench !== false ? offBtn(`<button data-dk-bench title="Bench&#10;Takes the ${chat ? 'chat' : 'terminal'} out of the ${where}. It keeps running under Benched in the list." data-tip-keys="benchKey:bench" aria-label="bench">${ICONS.bench}</button>`, on('deck:benchBtn')) : '';
   const set = c.set && chat ? offBtn(`<button data-dk-set title="${esc(c.setTip || 'Move to\nMoves the chat to another set, or to a tab in the editor.')}" aria-label="move to…">${icon('move')}</button>`, on('deck:setBtn')) : '';
   const orch = c.orch && chat ? offBtn(`<button data-dk-orch title="${esc(c.where === 'tab' ? ORCH_TIP.replace('this set', 'this tab') : ORCH_TIP)}" aria-label="move to Orchestration">${gem('orch')}</button>`, on('deck:orchBtn')) : '';
   const tab = c.tab ? offBtn(`<button data-dk-tab title="Move to the editor&#10;Makes this ${chat ? 'chat' : 'terminal'} a tab in the editor." aria-label="move to the Editor">⤢</button>`, on('deck:tabBtn')) : '';
   const xTip = c.closeTip || (chat ? 'Close\nEnds this chat. A busy one asks first.' : 'Close\nStops the terminal and what runs in it.');
   const x = c.close === false ? '' : `<button data-dk-out title="${esc(xTip)}"${chat ? ' data-tip-keys="=shift+click:close without asking"' : ''} aria-label="close"${c.close === 'menu' ? ' hidden' : ''}>${ICONS.x}</button>`;
   const close = c.close === 'menu' ? x : offBtn(x, on(c.closeKey || 'deck:closeBtn'), chat ? 'close the chat' : 'close');
-  return `${done}${idHead(a, o)}${c.info || ''}<span class="grow"></span>${chat ? toolsSlot(place, c.tools, c.all) : fmore()}${c.spot || ''}${mark}${report}${note}${pin}${bench}${set}${orch}${tab}${close}`;
+  return `${done}${idHead(a, o)}${c.info || ''}<span class="grow"></span>${chat ? toolsSlot(place, c.tools, c.all) : fmore()}${c.spot || ''}${mark}${report}${note}${pin}${set}${orch}${tab}${close}`;
 }
 
 type HeadEl = HTMLElement & { _fdMenu?: Element | null; sig?: string };
@@ -168,15 +167,14 @@ export function paintHead(hd: HeadEl, html: string, o: { bar?: HTMLElement | nul
   }
 }
 
-type HeadActs = { agent: () => Agent | null | undefined; out?: (b: HTMLElement, sure?: boolean) => unknown; bench?: (b: HTMLElement) => unknown; set?: (b: HTMLElement) => unknown; orch?: (b: HTMLElement) => unknown; tab?: (b: HTMLElement) => unknown; spot?: (b: HTMLElement) => unknown; pin?: (a: Agent) => unknown; mark?: (a: Agent, x: number, y: number) => unknown; down?: (b: HTMLElement) => unknown };
-export const HEAD_SEL = '[data-dk-spot],[data-dk-out],[data-dk-bench],[data-dk-orch],[data-dk-tab],[data-dk-set],[data-dk-pin],[data-dk-mark],[data-dk-report],[data-dk-down]';
+type HeadActs = { agent: () => Agent | null | undefined; out?: (b: HTMLElement, sure?: boolean) => unknown; set?: (b: HTMLElement) => unknown; orch?: (b: HTMLElement) => unknown; tab?: (b: HTMLElement) => unknown; spot?: (b: HTMLElement) => unknown; pin?: (a: Agent) => unknown; mark?: (a: Agent, x: number, y: number) => unknown; down?: (b: HTMLElement) => unknown };
+export const HEAD_SEL = '[data-dk-spot],[data-dk-out],[data-dk-orch],[data-dk-tab],[data-dk-set],[data-dk-pin],[data-dk-mark],[data-dk-report],[data-dk-down]';
 export function headClick(b: HTMLElement, acts: HeadActs, e?: MouseEvent) {
   const d = b.dataset, cell = b.closest('.dk-cell, .qawin, .oc-main') || document;
   if (b.closest('.ch-menu')) cell.querySelector<HTMLElement>('.ch-more[aria-expanded="true"]')?.click();
   if (d.dkDown != null) return acts.down ? acts.down(b) : cell.querySelector<HTMLElement>('.ch-jump')?.click();
   if (d.dkOut != null) return acts.out?.(b, !!e?.shiftKey);
   if (d.dkSpot != null) return acts.spot?.(b);
-  if (d.dkBench != null) return acts.bench?.(anchorOf(b));
   if (d.dkOrch != null) return acts.orch?.(anchorOf(b));
   if (d.dkTab != null) return acts.tab?.(b);
   if (d.dkSet != null) return acts.set?.(anchorOf(b));

@@ -6,7 +6,6 @@ import { agentPin, api, atWs, isPinned, levelKey, S, wsColor } from '../base/mod
 import { page } from '../base/page.ts';
 import { termOn, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { agents, endAgent, onAgents, started } from '../base/stream.ts';
-import { record } from '../base/undo.ts';
 import { AM, inText, setSave, showErr, store, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem } from '../base/kinds.ts';
@@ -32,11 +31,10 @@ import type { SetLayout } from './sets.ts';
 type CellView = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop(): void; home?: () => void; bar?: HTMLElement; draft?: () => string; clear?: () => unknown; take?: (e: DragEvent) => unknown; attach?: (rel: string) => unknown; key?: (e: KeyboardEvent) => unknown; find?: () => unknown };
 type MakeTerm<V> = (agent: { id: string | null }) => V;
 type Cell = { id: string | null; view: CellView };
-type Back = { i: number; id: string | null; ended?: boolean; pid: string; program?: string; at?: number };
 
 const CELL = { w: 280 }, GAP = 6;
-const GROUPS = [['asks', 'Needs you'], ['working', 'Working'], ['done', 'Done'], ['bench', 'Benched']];
-const HEAD_IC: Record<string, string> = { asks: 'bell', done: 'check', bench: 'bench' };
+const GROUPS = [['asks', 'Needs you'], ['working', 'Working'], ['done', 'Done']];
+const HEAD_IC: Record<string, string> = { asks: 'bell', done: 'check' };
 
 const KIND: Record<string, { one: string; many: string; mark: string }> = {
   term: { one: 'terminal', many: 'terminals', mark: 'term' },
@@ -190,7 +188,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     }
     return agentHead(a, can);
   }
-  const can: HeadCan = { mark: !!mark, pin: !!pin, set: !!sendTo, tab: !!openTab, orch: false, bench: true };
+  const can: HeadCan = { mark: !!mark, pin: !!pin, set: !!sendTo, tab: !!openTab, orch: false };
   const markSig = () => JSON.stringify([S.marks, pref('marks:on'), pref('marks:names'), pref('deck:model', 'win'), pref('deck:code', 'win'), pref('deck:title', 'win'), pref('deck:rowCode'), pref('deck:rowInfo'), pref('deck:title2'), ...HEAD_BTNS.map((k) => pref(k, 'win'))]);
   let markKey = '';
   function paintCell(i: number) {
@@ -221,16 +219,16 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     const at = new Map<string, number>();
     cells.slice(0, n).forEach((id, i) => id && at.set(id, i));
     const here = listed(mine, at, inTab);
-    const by: Record<string, Agent[]> = { asks: [], working: [], done: [], bench: [] };
+    const by: Record<string, Agent[]> = { asks: [], working: [], done: [] };
     for (const a of agents.all.values()) {
       if (!here(a)) continue;
       const g = groupOf(a);
-      by[g !== 'asks' && !at.has(a.id) ? 'bench' : g === 'idle' ? 'done' : g]?.push(a);
+      by[g === 'idle' ? 'done' : g]?.push(a);
     }
     by.asks.sort((x, y) => x.at - y.at);
-    for (const k of ['working', 'done', 'bench']) by[k].sort((x, y) => y.at - x.at);
+    for (const k of ['working', 'done']) by[k].sort((x, y) => y.at - x.at);
     const head = ({ k, label }: Group): Row => headRow(k, `<h4 class="dk-gh" data-st="${k}">${HEAD_IC[k] ? `<i class="dk-gi">${ICONS[HEAD_IC[k]]}</i>` : spark(k)}<b${k === 'working' ? ' class="dk-wd"' : ''}>${k === 'working' && workVerb() !== 'Working' ? workVerb() + '…' : label}</b></h4>`);
-    const row = (a: Agent, k: string) => agentRow(a, { attr: 'data-dk-agent', benched: k === 'bench', fold: true, mark: !!mark });
+    const row = (a: Agent) => agentRow(a, { attr: 'data-dk-agent', fold: true, mark: !!mark });
     const none = agents.why ? `<p class="dk-none err">${esc(agents.why)}</p>` : `<p class="dk-none">${agents.loaded ? `No ${K.many} in this ${ws ? 'workspace' : 'project'} yet. ${noneLine()}` : `Looking for ${K.many}…`}</p>`;
     el.toggleAttribute('data-asks', by.asks.length > 0);
     const drawn = fh.paint(GROUPS.map(([k, label]) => ({ k, label, list: by[k] })), head, row, none, asks.card);
@@ -363,12 +361,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
     const a = get(cells[i]);
     return a ? end(a.id, sure) : out(i);
   }
-  function bench(i: number, at?: Element) {
-    const a = get(cells[i]);
-    if (!a) return tell(at || boxes[i] || el, { title: 'Nothing to bench here', line: 'Bench works on a terminal in a window.', ms: 1500 });
-    record('deck', `benched “${titleOf(a)}”`, { kind, set, i, id: a.id, program: a.program });
-    out(i);
-  }
   async function end(id: string, sure = false) {
     const a = agents.all.get(id), there = openAway(id);
     if (there) {
@@ -466,14 +458,13 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
   });
   el.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.dk-ask') || fh.dragged()) return;
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dk-new],[data-dk-out],[data-dk-bench],[data-dk-close],[data-dk-tab],[data-dk-set],[data-dk-pin],[data-dk-mark],[data-dk-end],[data-dk-agent]');
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dk-new],[data-dk-out],[data-dk-close],[data-dk-tab],[data-dk-set],[data-dk-pin],[data-dk-mark],[data-dk-end],[data-dk-agent]');
     if (!b) return;
     const d = b.dataset, cell = +((b.closest('[data-cell]') as HTMLElement)?.dataset.cell as string);
     if (grid.contains(b) && b.matches(HEAD_SEL))
       return headClick(b, {
         agent: () => get(cells[cell]),
         out: (_, sure) => closeCell(cell, sure),
-        bench: (at) => bench(cell, at),
         tab: () => toTab(cell),
         set: (at) => toSet(cell, at),
         pin: (a) => pin?.(agentPin(a, titleOf(a))),
@@ -568,12 +559,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       if (!e.repeat) setN(n + 1);
       return;
     }
-    if (is(e, 'benchKey') && (el.contains(document.activeElement) || document.activeElement === document.body)) {
-      e.preventDefault();
-      const c = document.activeElement?.closest?.<HTMLElement>('.dk-cell');
-      if (!e.repeat) bench(c && el.contains(c) ? +c.dataset.cell! : Math.max(sel, 0));
-      return;
-    }
     if (is(e, 'railKey') && (el.contains(document.activeElement) || document.activeElement === document.body)) {
       e.preventDefault();
       if (!e.repeat) toggleRail();
@@ -639,22 +624,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       }
       el.hidden = false;
       sync();
-    },
-    back(d: Back) {
-      const a = get(d.id), alive = a && a.status !== 'ended';
-      if (!alive) return false;
-      const at = d.i >= 0 && d.i < n && !cells[d.i] && !views.has(d.i) ? d.i : firstEmpty();
-      cells[at] = d.id;
-      claim(kind, d.id!, set);
-      d.at = at;
-      sel = at;
-      save();
-      paint();
-    },
-    again(d: Back) {
-      const i = cells.indexOf(d.id);
-      if (i < 0) return false;
-      out(i);
     },
     detach() {
       liveDecks.delete(paintRailBtns);

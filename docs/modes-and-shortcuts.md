@@ -54,7 +54,7 @@ Every shortcut can be rebound in **Settings**. Press `Ctrl+Shift+P` anytime to s
 | `Alt+N` | Jump to the next chat that needs you |
 | `Alt+J` / `Alt+K` | Next / previous cell in a deck |
 | `Ctrl+Q` | Add an empty cell to the current set |
-| `Alt+B` | Bench the selected terminal |
+| `Alt+B` | Move a chat tab to Orchestration |
 | `Alt+H` | Show / hide the agents or terminals list rail |
 | `Ctrl+R` | New chat picker at pointer |
 | `Ctrl+1` .. `Ctrl+5` | New chat: `1` Claude, `2` Codex, `3` Antigravity, `4` Cursor, `5` Copilot |

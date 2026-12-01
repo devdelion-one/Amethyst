@@ -93,7 +93,6 @@ export function frameOf(t: Tab) {
       headClick(b, {
         agent: () => agents.all.get(t.chat as string),
         out: (_, sure) => closeTabAsking([t.id], sure),
-        bench: () => agents.all.has(t.chat as string) && giveAway(t.id),
         orch: (at) => tabToOrch(t, at),
         set: (at) => chatToSet(t, at),
         pin: (a) => togglePin(agentPin(a, titleOf(a))),
@@ -105,7 +104,7 @@ export function frameOf(t: Tab) {
   return c.frame;
 }
 const toOrchHere = () => !atWs() && !orchOn();
-const tabCan = (): HeadCan => ({ mark: !atWs(), pin: !atWs(), set: !atWs(), bench: atWs(), orch: toOrchHere(), where: 'tab' });
+const tabCan = (): HeadCan => ({ mark: !atWs(), pin: !atWs(), set: !atWs(), orch: toOrchHere(), where: 'tab' });
 function tabToOrch(t: Tab, at?: Element | null) {
   const id = t.chat as string;
   if (!agents.all.has(id)) return tell(at || document.body, { title: 'This chat is still starting', line: 'Send it to Orchestration once it has started.', ms: 1500 });
@@ -116,16 +115,13 @@ function tabToOrch(t: Tab, at?: Element | null) {
   });
 }
 document.addEventListener('keydown', (e) => {
-  const key = is(e, 'benchKey') ? 'bench' : is(e, 'orchKey') ? 'orch' : '';
-  if (!key) return;
+  if (!is(e, 'orchKey')) return;
   const cell = (document.activeElement as HTMLElement | null)?.closest?.('.ed-cell'), hit = cell && [...chats].find(([, c]) => c.frame === cell);
   if (!hit) return;
   const t = tabById(hit[0]);
-  if (key === 'orch' && (!t || !toOrchHere())) return;
+  if (!t || !toOrchHere()) return;
   e.preventDefault();
-  if (e.repeat || !t) return;
-  if (atWs()) giveAway(hit[0]);
-  else tabToOrch(t, cell);
+  if (!e.repeat) tabToOrch(t, cell);
 });
 export function frameHead(t: Tab | undefined, c: any) {
   if (!t) return;

@@ -110,7 +110,6 @@ function topGroups(all = false): any[][] {
     bk('cellNext'),
     bk('cellPrev'),
     bk('newCell'),
-    bk('benchKey'),
     bk('orchKey'),
     bk('windowKey'),
     bk('boxKey'),

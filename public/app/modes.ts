@@ -34,7 +34,6 @@ import { refuse, tell } from '../base/notify.ts';
 import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, openInTab, showEditor, useOrch } from './tabs.ts';
 import { newOfType } from './newfile.ts';
 import { col, paleOnFlip } from '../base/theme.ts';
-import { undoer } from '../base/undo.ts';
 import { $, AM, amElse, chatTabOf, quietly, setSave, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
@@ -98,7 +97,7 @@ function orchFile(path: string) {
   return openInTab(path);
 }
 
-export const ORCH_CAN: HeadCan = { mark: true, pin: true, set: true, bench: false, closeKey: 'orch:closeBtn', closeTip: "Close\nAsks where to close it from.", done: false, where: 'Orchestration' };
+export const ORCH_CAN: HeadCan = { mark: true, pin: true, set: true, closeKey: 'orch:closeBtn', closeTip: "Close\nAsks where to close it from.", done: false, where: 'Orchestration' };
 let closing = false;
 async function orchClose(a: Agent, sure = false): Promise<'end' | 'left' | 'stay' | null> {
   if (closing) return null;
@@ -441,16 +440,6 @@ export function resumeChat({ session, program }: { session: string; program?: st
   setMode('orch');
   requestAnimationFrame(() => decks.resume('orch', setOn('orch'), { session, program, pid: S.pid }));
 }
-const inDeck = (d: any, how: 'back' | 'again') => (decks.has(d.kind, d.set) ? decks[how](d.kind, d.set, d) : false);
-undoer('deck', {
-  there: (d) => mode() === d.kind && setOn(d.kind) === d.set,
-  go(d) {
-    if (mode() !== d.kind) setMode(d.kind);
-    if (setOn(d.kind) !== d.set) toSet(d.kind, d.set);
-  },
-  undo: (d) => inDeck(d, 'back'),
-  redo: (d) => inDeck(d, 'again'),
-});
 function dropDeckSet(kind: string, id: string) {
   decks.close(kind, id);
   const back = dropSet(kind, id);

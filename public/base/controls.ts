@@ -157,7 +157,6 @@ export const ICONS: Record<string, string> = {
   check: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg>',
   bin: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6"/></svg>',
   moon: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 10.2A5.2 5.2 0 0 1 5.8 3.5a5.2 5.2 0 1 0 6.7 6.7z"/></svg>',
-  bench: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h11M2.5 8.5h11M3.5 5v7.5M12.5 5v7.5"/></svg>',
   explorer: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="6" height="4.5" rx="1"/><rect x="10" y="9" width="7.5" height="3.5" rx="1"/><rect x="10" y="14.5" width="7.5" height="3.5" rx="1"/><path d="M5.5 7.5v9.25H10M5.5 10.75H10"/></svg>',
   search: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.3 12.3 4.7 4.7"/></svg>',
   editor: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 7h15M7 7v9.5"/></svg>',

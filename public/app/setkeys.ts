@@ -43,7 +43,7 @@ const fixedRow = ([k, what, note]: [string, string, string]): Row => {
 const ueOn = () => !!pref('ue:on');
 const debugOn = () => ueOn() && !!pref('debug:on');
 const MODES = [['fn:editor', 'modeEditor'], ['fn:orch', 'modeOrch'], ['fn:term', 'modeTerm'], 'newLayout', 'newSetTerm', 'closeSet', 'projPrev', 'projNext'];
-const DECK = ['next', 'cellNext', 'cellPrev', 'newCell', 'benchKey', 'orchKey', 'windowKey', 'boxKey', 'modeKey', 'modelNextKey', 'modelPrevKey', 'micKey', 'railKey', 'quoteKey', 'noteKey', 'clearKey', 'find', 'newAgentKey', 'newChatN'];
+const DECK = ['next', 'cellNext', 'cellPrev', 'newCell', 'orchKey', 'windowKey', 'boxKey', 'modeKey', 'modelNextKey', 'modelPrevKey', 'micKey', 'railKey', 'quoteKey', 'noteKey', 'clearKey', 'find', 'newAgentKey', 'newChatN'];
 const WRITE = () => ['scratch', 'sketch', 'newForget', 'quickAgent', 'quickTerm', ...(PROG.pwsh ? ['quickPwsh'] : []), ...(ueOn() ? ['ueBuild', 'ueWindow', 'ueNewClass', 'ueNewModule', 'ueNewPlugin'] : [])];
 const TABS = ['split', 'closeTab', 'headerSwitch', 'reopen', 'refreshBrowser', 'tabN', 'tabPrev', 'tabNext', 'grpPrev', 'grpNext'];
 const MORE = ['up', 'files', 'commands', 'openFile', 'search', 'explorerKey', 'gitKey', 'pinsKey', 'bottomBarKey', 'dashKey', 'settings', 'newWindowKey', 'winEvery', 'undo', 'redo', 'archive', 'save', 'sheet', 'newWorkspace'];

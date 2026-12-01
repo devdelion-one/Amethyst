@@ -6,7 +6,7 @@ export type ChatFolder = { id: string; name: string; at: string; shut: boolean; 
 type Saved = { list: ChatFolder[]; of: Record<string, string> };
 type Chat = { kind?: string; session?: string | null };
 
-export const ANCHORS = ['asks', 'working', 'done', 'bench', ''];
+export const ANCHORS = ['asks', 'working', 'done', ''];
 const keyOf = (list: string) => 'chat:folders:' + (list === 'orch' ? '' : list + ':') + levelKey() + amKey;
 const fns = new Set<() => void>();
 const EMPTY: Saved = { list: [], of: {} };
