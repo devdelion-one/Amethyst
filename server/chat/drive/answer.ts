@@ -7,6 +7,7 @@ import { byUser, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
 import { heldOption, heldQids, planOpen } from './modes.ts';
 import type { Args, Caller } from './caller.ts';
 import type { Live } from '../../base/live.ts';
+import type { AskCard } from '../../../public/base/types.ts';
 import type { Chat } from '../agents.ts';
 
 function kindOf(c: Chat | undefined, k: any) {
@@ -112,7 +113,7 @@ export async function answerAsk(who: Caller, a: Live, o: { ask?: unknown; option
   if (!ids.length) throw new HttpError(409, `${code} asks nothing now`);
   const askId = o.ask != null && o.ask !== '' ? ids.find((k) => String(k) === String(o.ask)) : ids[0];
   if (askId === undefined) throw new HttpError(404, `${code} has no ask ${o.ask}: amethyst chat asks lists them`);
-  const req = c.asks.get(askId), card = c.cards?.get(askId) || {};
+  const req = c.asks.get(askId), card: Partial<AskCard> = c.cards?.get(askId) || {};
   if (req?.user && !byUser(who)) throw new HttpError(403, `${code}: only the user answers this one, in Amethyst's window.`);
   const word = String(o.option ?? '').trim(), cancel = /^(cancel|dismiss|skip)$/i.test(word);
   const out: Args = { id: a.id, ask: askId };

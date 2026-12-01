@@ -10,7 +10,7 @@ import type { Quota } from './quota.ts';
 import type { subagents } from '../../public/chat/subagents.ts';
 import type { StartFrom } from '../base/worktrees.ts';
 import type { Account } from '../base/accounts.ts';
-import type { ChatConfig, ChatEvent } from '../../public/base/types.ts';
+import type { AskCard, AskId, ChatConfig, ChatEvent } from '../../public/base/types.ts';
 
 export type Ev = ChatEvent;
 export interface RpcMsg {
@@ -90,7 +90,7 @@ export interface Chat {
   held?: boolean;
   nextId: number;
   waiting: Map<number, Waiter>;
-  asks: Map<string | number, Asked>;
+  asks: Map<AskId, Asked>;
   events: Ev[];
   state: Map<string, Ev>;
   clients: Set<(ev: Ev) => void>;
@@ -135,7 +135,7 @@ export interface Chat {
   prompts?: Promise<any>[] | null;
   key?: string;
   subs?: ReturnType<typeof subagents>;
-  cards?: Map<any, any>;
+  cards?: Map<AskId, AskCard>;
   agySkip?: boolean;
   agySandbox?: boolean;
   cursorForce?: boolean;

@@ -217,7 +217,10 @@ export interface State {
   dragging: string | null;
 }
 
-export type AskCard = { id: string; q: string; why: string; what: string; input?: string; files: { path: string; add?: number; del?: number; fresh?: boolean }[]; options: { optionId: string; name: string; kind?: string }[]; form?: { message: string; schema: unknown } };
+export type AskId = string | number;
+export type AskCard =
+  | { id: AskId; q: string; why: string; what: string; input?: string; files: { path: string; add?: number; del?: number; fresh?: boolean }[]; options: { optionId: string; name: string; kind?: string }[]; form?: undefined }
+  | { id: AskId; form: { message: string; schema: unknown }; q?: undefined; why?: undefined; what?: undefined; input?: undefined; files?: undefined; options?: undefined };
 export type SubSummary = { id: string; name: string; type?: string; status: string; now?: string; why?: string; start: number; end?: number };
 export interface AgentInfo {
   id: string;
@@ -288,9 +291,9 @@ export type ChatEvent = At &
     | { type: 'wtstep'; step: 'making' | 'starting' }
     | { type: 'renamed'; title: string; mine: boolean }
     | { type: 'update'; update: AgentUpdate; [k: string]: unknown }
-    | { type: 'ask'; ask: string; toolCall?: any; options: { kind: string; optionId: string; name: string }[]; form?: undefined }
-    | { type: 'ask'; ask: string; toolCall?: any; form: { message: string; schema: unknown }; options?: unknown[] }
-    | { type: 'answered'; ask: string; optionId: string | null }
+    | { type: 'ask'; ask: AskId; toolCall?: any; options: { kind: string; optionId: string; name: string }[]; form?: undefined }
+    | { type: 'ask'; ask: AskId; toolCall?: any; form: { message: string; schema: unknown }; options?: unknown[] }
+    | { type: 'answered'; ask: AskId; optionId: string | null }
     | { type: 'own'; line?: string }
     | { type: 'turn'; stopReason: string; text?: string; signIn?: boolean; own?: boolean; since?: number }
     | { type: 'end'; why?: string; gone?: boolean }

@@ -3,7 +3,7 @@ import path from 'path';
 import { CALM, exists, logErr, readJson, replace, replaceSync } from '../base/util.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import type { Chat, Ev } from './chat.ts';
-import type { AgentUpdate } from '../../public/base/types.ts';
+import type { AgentUpdate, AskId } from '../../public/base/types.ts';
 
 type TextUpdate = Extract<AgentUpdate, { sessionUpdate: 'agent_message_chunk' | 'agent_thought_chunk' | 'user_message_chunk' | 'compaction_update' | 'compaction_summary_chunk' | 'notice' }> & { content: { type: 'text'; text: string } };
 type TextEv = Extract<Ev, { type: 'update' }> & { update: TextUpdate };
@@ -194,7 +194,7 @@ function slim(u: any) {
 }
 
 function tidy(all: Ev[]) {
-  const out: Ev[] = [], open = new Map<string, Ev>(), queued = new Set<string>();
+  const out: Ev[] = [], open = new Map<AskId, Ev>(), queued = new Set<string>();
   let running = false, changed = false;
   const ready = all.findLastIndex((e) => e.type === 'status' && e.state === 'ready');
   all.forEach((ev, i) => {

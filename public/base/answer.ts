@@ -12,7 +12,7 @@ const opt = (n: number | string, text: string, data: string, cls = '') => `<butt
 const words = (o: { const: unknown; title?: string; description?: string }) => `${esc(o.title ?? String(o.const))}${o.description && o.description !== o.title ? `<span class="d">${esc(o.description)}</span>` : ''}`;
 const foot = (send: boolean) => `<div class="dk-afoot"><button type="button" class="dk-ago" data-dk-goto>open chat ↗</button>${send ? '<button type="button" class="dk-asend" data-dk-send disabled>send answer</button>' : '<span></span>'}</div>`;
 
-function allowHtml(k: Ask) {
+function allowHtml(k: Exclude<Ask, { form: object }>) {
   const files = k.files.length ? `<div class="dk-afiles">${k.files.map((f) => `<div class="dk-afile"><span class="p">${esc(f.path)}</span><span class="df">${f.add ? `<b class="a">+${f.add}</b>` : ''}${f.del ? ` <b class="r">−${f.del}</b>` : ''}${f.fresh ? ', new' : ''}</span></div>`).join('')}</div>` : '';
   const opts = k.options.map((o, i) => opt(i + 1, esc(o.name), `data-dk-opt="${esc(o.optionId)}"`, o.kind === 'allow_once' ? ' p' : '')).join('');
   return `<div class="dk-aq">${esc(k.q)}${k.why ? `<span class="why">${esc(k.why)}</span>` : ''}</div><pre class="dk-acmd">${esc(k.what)}${inputHtml(k.input)}</pre>${files}<div class="dk-aopts">${opts}</div>${foot(false)}`;
@@ -39,7 +39,7 @@ export function answers(open: (id: string) => unknown) {
     el.className = 'dk-ask';
     el.dataset.tip = '';
     const fields = k.form ? fieldsOf(k.form.schema) : null;
-    el.innerHTML = fields ? formHtml(k, fields) : allowHtml(k);
+    el.innerHTML = k.form ? formHtml(k, fields!) : allowHtml(k);
     const partOf = (f: Field) => [...el.querySelectorAll<HTMLElement>('.dk-apart')].find((p) => p.dataset.k === f.key);
     const got = () => answersOf(fields!, (f) => (f.choices ? [...partOf(f)!.querySelectorAll<HTMLElement>('.dk-aopt.sel')].map((b) => +b.dataset.dkPick!) : partOf(f)!.querySelector('input')!.value));
     const sendBtn = el.querySelector('[data-dk-send]') as HTMLButtonElement;

@@ -38,7 +38,7 @@ import { record } from '../base/undo.ts';
 import { CHAT_SIZES, lookOf } from '../base/theme.ts';
 import { every } from '../base/life.ts';
 import { cmdRuns, subagents } from './subagents.ts';
-import type { AgentCan, AgentUpdate, Artifact, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
+import type { AgentCan, AgentUpdate, Artifact, AskId, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
 import { AGENT_IDS, tabAgent } from '../base/agents.ts';
 import { modelTip, modelWords, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
@@ -315,7 +315,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   });
   let setting: Promise<void> | null = null;
   let working: Line | null = null, since = 0, tick: (() => void) | null = null, turnAt = 0;
-  const tools = new Map<string, Step>(), asks = new Map<string, AskLine>();
+  const tools = new Map<string, Step>(), asks = new Map<AskId, AskLine>();
   const subs = subagents();
   let runs = cmdRuns();
   const queued = new Map<string, { text: string; images: string[]; row: HTMLElement }>();
@@ -979,7 +979,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const row = asks.get(a.ask.id);
     return row && dock.contains(row) && !row.hidden ? null : a.ask.id;
   }
-  function missLine(id: string) {
+  function missLine(id: AskId) {
     const row = asks.get(id), kids = [...flow.children] as HTMLElement[];
     const rowAt = row ? `${row.isConnected ? 'in ' + (row.parentElement?.className || '?') : 'detached'}${row.hidden ? ', hidden' : ''}` : 'none';
     const workAt = !working ? 'none' : working.isConnected ? `${kids.indexOf(working)} of ${kids.length}` : 'detached';

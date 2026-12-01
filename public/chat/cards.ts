@@ -7,18 +7,18 @@ import type { Field } from '../base/asks.ts';
 import { tell } from '../base/notify.ts';
 import { bound, show } from '../base/binds.ts';
 import { heldKey, onScreen, watchKeys } from '../base/settle.ts';
-import type { ChatEvent } from '../base/types.ts';
+import type { AskId, ChatEvent } from '../base/types.ts';
 import { diffBtn } from './steps.ts';
 import type { Line, Part, Step } from './steps.ts';
 
 type AskEvent = Extract<ChatEvent, { type: 'ask' }>;
 type FormEvent = Extract<AskEvent, { form: object }>;
-export type AskLine = Line & { mark: Line; askId: string; what?: string; toolId?: string; fields?: Field[] };
+export type AskLine = Line & { mark: Line; askId: AskId; what?: string; toolId?: string; fields?: Field[] };
 type CardsCtx = {
   line: (cls: string, html: string) => Line;
   state: (s: string, cls?: string) => void;
   tools: Map<string, Step>;
-  asks: Map<string, AskLine>;
+  asks: Map<AskId, AskLine>;
   dock: HTMLElement;
   chat: () => string | null | undefined;
   backToEnd: () => void;
@@ -97,7 +97,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     else q.querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('p', x === b));
     formReady(row);
   }
-  function answered(ev: { ask: string; optionId?: string | null }) {
+  function answered(ev: { ask: AskId; optionId?: string | null }) {
     const row = asks.get(ev.ask);
     asks.delete(ev.ask);
     const held = row?.contains(document.activeElement) ? row.closest<HTMLElement>('.chat') : null;
