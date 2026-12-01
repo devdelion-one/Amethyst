@@ -1,7 +1,7 @@
 {
   "name": "amethyst-desktop",
   "productName": "Amethyst",
-  "version": "0.3.18",
+  "version": "0.3.21",
   "private": true,
   "description": "Amethyst for Windows: windows around the app (server.ts and public/ one folder up).",
   "main": "boot.ts",

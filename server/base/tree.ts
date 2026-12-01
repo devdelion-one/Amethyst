@@ -92,13 +92,13 @@ export function treeCache(caseless: boolean) {
       if (on && !held(rel, true)) dirAt(rel, true)!.list = list;
       return list;
     },
-    async file(rel: string, read: () => Promise<CachedFile>): Promise<CachedFile> {
+    async file(rel: string, read: () => Promise<CachedFile | null>): Promise<CachedFile | null> {
       if (!on) return read();
       const name = key(baseName(rel)), dir = parentOf(rel);
       const got = dirAt(dir, false)?.files.get(name);
       if (got) return got;
       const info = await read();
-      if (on && !held(rel, false)) dirAt(dir, true)!.files.set(name, info);
+      if (info && on && !held(rel, false)) dirAt(dir, true)!.files.set(name, info);
       return info;
     },
   };

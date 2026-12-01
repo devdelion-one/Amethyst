@@ -229,7 +229,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
 
   async function scan(rel: string): Promise<TreeNode> {
     const ignored = await ignores(), budget = { left: MAX_ENTRIES, hidden: 0, cut: false };
-    const jobs: Promise<unknown>[] = [];
+    const jobs: Promise<unknown>[] = [], gone: [TreeNode, FileInfo][] = [];
     const root: TreeNode = { path: rel, name: baseName(rel), dirs: [], files: [] };
     const queue: TreeNode[] = [root];
     while (queue.length && !budget.cut) {
@@ -259,30 +259,32 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
             }
             const f = {} as FileInfo;
             node.files.push(f);
-            jobs.push(quiet(fileInfo(r).then((inf) => Object.assign(f, inf))));
+            jobs.push(quiet(fileInfo(r).then((inf) => (inf ? Object.assign(f, inf) : gone.push([node, f])))));
           }
         }
         if (budget.cut) break;
       }
     }
     await Promise.all(jobs);
+    for (const [node, f] of gone) node.files.splice(node.files.indexOf(f), 1);
     if (!rel && budget.cut) root.cut = MAX_ENTRIES;
     if (!rel && budget.hidden) root.hidden = budget.hidden;
     return root;
   }
 
-  async function fileInfo(rel: string): Promise<FileInfo> {
+  async function fileInfo(rel: string): Promise<FileInfo | null> {
     const name = baseName(rel);
     const c = await tree.file(rel, () =>
       slots(async () => {
-        const st = (await disk.stat(rel))!;
+        const st = await disk.stat(rel);
+        if (!st) return null;
         const c: CachedFile = { title: titleOf(name), kind: kindOf(name), size: st.size, mtime: st.mtime };
         if (c.kind === 'file' && (await isText(rel, st.size).catch(() => false))) c.kind = 'code';
         if (c.kind === 'board' && !(await head(rel).catch(() => 'data-mind="board"')).includes('data-mind="board"')) Object.assign(c, { kind: 'code', title: name });
         return c;
       }),
     );
-    return infoOf(rel, name, c);
+    return c && infoOf(rel, name, c);
   }
   const infoOf = (rel: string, name: string, c: CachedFile): FileInfo => ({ path: rel, name, title: c.title, kind: c.kind, size: c.size, mtime: c.mtime, meta: meta.files[rel] || {} });
 
@@ -629,7 +631,10 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
         const st = await disk.stat(r);
         if (!st || (await skips(r))) entries.push({ path: r, gone: true });
         else if (st.dir) entries.push({ path: r, dir: true });
-        else entries.push({ path: r, info: await fileInfo(r) });
+        else {
+          const info = await fileInfo(r);
+          entries.push(info ? { path: r, info } : { path: r, gone: true });
+        }
       }
       return { entries, pins: cleanPins(meta.pins) };
     },

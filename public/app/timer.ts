@@ -100,7 +100,7 @@ function chime() {
     o.stop(at + 0.75);
   });
 }
-tb.addEventListener('click', toggleTimer);
+tb.addEventListener('click', (e: MouseEvent) => (e.shiftKey ? resetTimer() : toggleTimer()));
 buttonMenu('#btn-timer', {
   name: 'timer',
   icon: () => gem('timer'),

@@ -113,7 +113,10 @@ export function nodeDisk(ROOT: string): Disk & { abs: (rel: string) => string; r
       await replace(p, text);
     },
     stat: (rel: string) => real(rel).then((p) => fsp.stat(p)).then((s) => ({ dir: s.isDirectory(), size: s.size, mtime: s.mtimeMs }), () => null),
-    list: async (rel: string) => (await fsp.readdir(await real(rel), { withFileTypes: true })).map((e) => ({ name: e.name, dir: e.isDirectory(), file: e.isFile() })),
+    async list(rel: string) {
+      const p = await real(rel);
+      return (await fsp.readdir(p, { withFileTypes: true })).filter((e) => !hidden(ROOT, path.join(p, e.name))).map((e) => ({ name: e.name, dir: e.isDirectory(), file: e.isFile() }));
+    },
     async mkdir(rel: string) {
       const p = await real(rel);
       if (!(await fsp.stat(p).catch(() => null))) touch(p);
