@@ -135,7 +135,7 @@ export function quotePieces(t: string, c: ChatCtx): { from: number; to: number; 
   if (!q) return [];
   const out = [{ from: 0, to: q.from, html: '' }];
   for (const m of String(t).slice(q.from).matchAll(/\[(\d+)\]/g))
-    if (q.quotes[(m[1] as unknown as number) - 1]) out.push({ from: q.from + m.index, to: q.from + m.index + m[0].length, html: c.quote!(m[1], q.quotes[(m[1] as unknown as number) - 1]) });
+    if (q.quotes[+m[1] - 1]) out.push({ from: q.from + m.index, to: q.from + m.index + m[0].length, html: c.quote!(m[1], q.quotes[+m[1] - 1]) });
   return out;
 }
 

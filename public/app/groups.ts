@@ -26,7 +26,7 @@ import { isOpen, setOpen } from './treesel.ts';
 import { newOfType } from './newfile.ts';
 import { draggingTab } from './tabdrop.ts';
 
-type Pointed = MouseEvent & { target: HTMLElement };
+type Pointed = PointerEvent & { target: HTMLElement };
 
 const ICON = {
   row: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/></svg>',
@@ -102,7 +102,7 @@ function floatHost() {
     host = W!.active;
   }
 }
-export const tabBarPic = () => `<div class="tbar">${tabBar(activeGroup() || ({ g: '', tabs: [], on: '' } as unknown as TabGroup), true)}</div>`;
+export const tabBarPic = () => `<div class="tbar">${tabBar(activeGroup() || { g: '', tabs: [], on: '' }, true)}</div>`;
 function paintBar(g: TabGroup, el: HTMLElement) {
   const bar = tabBar(g);
   if (bars.get(g.g) !== bar && !draggingTab()) {
@@ -126,20 +126,20 @@ onAgents(({ lineOnly }) => {
   if (now === asking) return;
   asking = now;
   for (const g of groups()) {
-    const el = main.querySelector(`.grp[data-g="${g.g}"]`);
+    const el = main.querySelector<HTMLElement>(`.grp[data-g="${g.g}"]`);
     if (el) paintBar(g, el);
   }
 });
 
 function paint(g: TabGroup) {
-  const el = main.querySelector(`.grp[data-g="${g.g}"]`);
+  const el = main.querySelector<HTMLElement>(`.grp[data-g="${g.g}"]`);
   if (!el) return;
   el.classList.toggle('on', g.g === W!.active);
   paintBar(g, el);
   const t = shown(g);
   const els = t ? [content(t)] : [];
   if (host === g.g && floats()) els.push(ED);
-  mount(el.lastElementChild, els);
+  mount(el.lastElementChild as HTMLElement, els);
 }
 function content(t: Tab) {
   if (EL[t.type]) return EL[t.type];
@@ -172,7 +172,7 @@ function tabBar(g: TabGroup, all = false) {
 
 const floating = (id: string | undefined) => (S.pages?.tabs || []).find((x) => x.id === id);
 let titleSave = 0;
-export function browserOf(t: Tab) {
+export function browserOf(t: Pick<Tab, 'id' | 'url'>) {
   let x = browsers.get(t.id);
   if (!x)
     browsers.set(
@@ -182,7 +182,7 @@ export function browserOf(t: Tab) {
           const own = allEds().flatMap((e) => allTabs(e.root)).find((o) => o.id === t.id) || floating(t.id);
           if (!own) return;
           Object.assign(own, seen);
-          const g = Object.keys(seen).every((k) => k === 'title') && groupOf(t.id), el = g && main.querySelector(`.grp[data-g="${g.g}"]`);
+          const g = Object.keys(seen).every((k) => k === 'title') && groupOf(t.id), el = g && main.querySelector<HTMLElement>(`.grp[data-g="${g.g}"]`);
           if (el) {
             paintBar(g as TabGroup, el);
             clearTimeout(titleSave);
@@ -201,7 +201,7 @@ export function browserOf(t: Tab) {
         },
         chats: () => projectChats().map((a) => ({ id: a.id, title: titleOf(a), code: crystalOf(a.id).code })),
         last: lastChat,
-        send: (item: any, to?: string | null) => toPickedChat(t, item, to),
+        send: (item: Parameters<typeof toPickedChat>[1], to?: string | null) => toPickedChat(t, item, to),
       })),
     );
   return x;
@@ -213,7 +213,8 @@ window.amethyst?.onBrowserOpen?.(({ url, from, behind }) => {
 });
 main.addEventListener(
   'pointerdown',
-  (e: PointerEvent & { target: HTMLElement }) => {
+  (ev) => {
+    const e = ev as PointerEvent & { target: HTMLElement };
     const el = e.target.closest<HTMLElement>('.grp');
     if (!el || e.target.closest('.gut')) return;
     const g = groupById(el.dataset.g!);
@@ -222,11 +223,12 @@ main.addEventListener(
     save();
     const t = shown(g);
     if (writes(t) && S.open?.tab !== t.id) return void sync();
-    for (const x of main.querySelectorAll('.grp')) x.classList.toggle('on', x.dataset.g === W!.active);
+    for (const x of main.querySelectorAll<HTMLElement>('.grp')) x.classList.toggle('on', x.dataset.g === W!.active);
   },
   true,
 );
-main.addEventListener('click', async (e: Pointed) => {
+main.addEventListener('click', async (ev) => {
+  const e = ev as Pointed;
   if (e.target.closest('.pview')) return sync();
   const nv = e.target.closest<HTMLElement>('[data-ntview]');
   if (nv) return setNewTabView(nv.dataset.ntview === 'explorer' ? 'explorer' : 'recent');
@@ -265,7 +267,8 @@ async function askCloseGroup(g: TabGroup) {
   if (n > 1 ? !(await ask({ title: 'close this group?', text: `It closes all ${n} tabs in it.${busy ? ' Some are still at work, wait for you, have answers not read yet or text not sent.' : ''}`, confirm: true })) : !(await mayEnd(g.tabs))) return;
   return closeGroup(g);
 }
-main.addEventListener('dblclick', (e: Pointed) => {
+main.addEventListener('dblclick', (ev) => {
+  const e = ev as Pointed;
   const el = e.target.closest<HTMLElement>('[data-tab]');
   if (!el || e.target.closest('[data-tabx]')) return;
   keepTab(el.dataset.tab!);
@@ -305,7 +308,8 @@ function flyTab(e: Pointed, el: HTMLElement, k: string) {
   tabMenu(e, el, true);
   tabFly ? flyFocus()?.focus() : focusInMenu(`[data-fly="${k}"]`);
 }
-main.addEventListener('contextmenu', (e: Pointed) => {
+main.addEventListener('contextmenu', (ev) => {
+  const e = ev as Pointed;
   const el = e.target.closest<HTMLElement>('[data-tab]');
   if (!el || !groupById(el.closest<HTMLElement>('.grp')?.dataset.g as string)?.tabs.some((x) => x.id === el.dataset.tab)) return;
   e.preventDefault();
@@ -346,7 +350,8 @@ async function tabAction(what: string, g: TabGroup, t: Tab) {
 }
 main.addEventListener(
   'wheel',
-  (e: WheelEvent & { target: HTMLElement }) => {
+  (ev) => {
+    const e = ev as WheelEvent & { target: HTMLElement };
     const tabs = e.target.closest('.tabs');
     if (!tabs || tabs.scrollWidth <= tabs.clientWidth || !e.deltaY) return;
     e.preventDefault();
@@ -355,14 +360,16 @@ main.addEventListener(
   { passive: false },
 );
 
-main.addEventListener('auxclick', (e: Pointed) => {
+main.addEventListener('auxclick', (ev) => {
+  const e = ev as Pointed;
   const t = e.button === 1 && e.target.closest<HTMLElement>('[data-tab]');
   if (!t) return;
   e.preventDefault();
   closeTabAsking([t.dataset.tab!]);
 });
 
-main.addEventListener('pointerdown', (e: PointerEvent & { target: HTMLElement }) => {
+main.addEventListener('pointerdown', (ev) => {
+  const e = ev as PointerEvent & { target: HTMLElement };
   if (orchOn() && e.target.closest('.tbar') && !e.target.closest('[data-tab], button, input')) return dragSection(e, 'files');
   const gut = e.target.closest<HTMLElement>('.gut');
   if (!gut) return;

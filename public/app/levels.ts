@@ -161,7 +161,7 @@ export async function removeProject(id: string) {
 }
 
 export async function pinOrder(ids: string[]) {
-  const rank = new Map<any, number>(ids.map((id, i) => [id, i + 1]));
+  const rank = new Map<string, number>(ids.map((id, i) => [id, i + 1]));
   const next = S.workspaces.map((x) => ({ ...x, pin: rank.get(x.id) || null }));
   try {
     await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
@@ -251,7 +251,7 @@ export function askWorkspace(text = 'One place for the projects that belong toge
       about: "Type a new folder and it's made for you, or browse… to one you already have: nothing in it changes, and the projects already in it show up. New projects are offered a place in it.",
       ...(note ? { note } : {}),
     },
-  }) as Promise<{ name: string; path: string } | null>;
+  });
 }
 export async function newWorkspace() {
   const r = await askWorkspace();
@@ -389,7 +389,7 @@ async function workspacesMenu(btn: HTMLElement) {
 }
 onWsAllMenu(workspacesMenu);
 async function orderProjects(ids: string[]) {
-  const rank = new Map<any, number>(ids.map((id, i) => [id, i]));
+  const rank = new Map<string, number>(ids.map((id, i) => [id, i]));
   const at = (x: Project) => rank.get(x.id) ?? Infinity;
   const next = [...S.projects].sort((a, b) => at(a) - at(b) || 0);
   try {

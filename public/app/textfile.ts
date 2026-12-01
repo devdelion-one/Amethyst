@@ -361,7 +361,7 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
     wrap.hidden = on;
     box.hidden = !on;
     $('.tx-pv').classList.toggle('on', on);
-    $('.tx-pv').setAttribute('aria-pressed', on as unknown as string);
+    $('.tx-pv').setAttribute('aria-pressed', String(on));
     if (!on && view) view.scrollDOM.scrollTop = pvTop;
   }
   unpref = onPref('txbar:off', () => {

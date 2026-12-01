@@ -19,7 +19,7 @@ import { topBarMenu, topBarRows } from './topbar.ts';
 const deck = () => mode() !== 'editor';
 const inDeck = (m: string) => addAgent(m, $('#btn-more'));
 const folder = () => newFolder(deck() ? '' : undefined);
-export const MAKE: Record<string, any[]> = {
+export const MAKE: Record<string, [pre: string, name: string, what: string, gem: string, run: () => unknown, drag?: string, tag?: string]> = {
   folder: ['', NAME.folder, `a new ${NAME.folder} (in the selected one: a ${NAME.subfolder})`, 'folder', folder, 'folder'],
   file: ['', 'file', 'a new file: any name, any extension', 'file', () => (deck() ? floatMake('text') : newFile()), 'text'],
   md: ['', '.md file', 'a new markdown file', 'file', () => (deck() ? floatMake('text', '.md') : newFile(null, null, '.md')), 'md', 'md'],

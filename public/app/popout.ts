@@ -1,4 +1,5 @@
 import { mode, S } from '../base/model.ts';
+import type { Target } from '../base/links.ts';
 import { undoer } from '../base/undo.ts';
 import { setSave } from '../base/util.ts';
 import { address, freeNumber, send } from '../base/windows.ts';
@@ -11,7 +12,7 @@ export async function popOut(id: string, x: number, y: number) {
   storeTab(n, tabById(id)!);
   giveAway(id);
 }
-export async function openInWindow(t: any) {
+export async function openInWindow(t: Target | null | undefined) {
   const th = t?.rel != null ? S.thoughts.get(t.rel) : null;
   const it = t?.kind === 'web' ? { ...tab('browser'), url: t.url } : th ? fileTab(th) : t?.kind === 'path' && !t.dir && t.abs && !t.abs.startsWith('~') ? { ...tab('ext'), abs: t.abs } : null;
   const n = it && (await openWindow());

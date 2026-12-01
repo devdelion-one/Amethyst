@@ -1,7 +1,7 @@
 import { plural } from './words.ts';
 import { AGENTS, agentOf, isAgentTab, tabAgent } from './agents.ts';
 
-export const $ = <T = any>(s: string): T => document.querySelector(s) as T;
+export const $ = <T extends Element | null = HTMLElement>(s: string): NoInfer<T> => document.querySelector(s) as T;
 export const parentOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 export const baseName = (p: string): string => p.split(/[\\/]/).pop() || '';
 export const folderName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() || '';
@@ -126,7 +126,7 @@ export function channel<T = unknown>(name: string): Channel<T> {
 
 const SPAN = { m: 1, h: 60, d: 1440, w: 10080 };
 export const parseSpans = (text: unknown): number[] =>
-  [...new Set([...String(text).toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*([mhdw]?)/g)].map((x) => Math.round((x[1] as unknown as number) * (SPAN as Record<string, number>)[x[2] || 'm'])).filter((m) => m > 0))].sort((x, y) => x - y);
+  [...new Set([...String(text).toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*([mhdw]?)/g)].map((x) => Math.round(+x[1] * (SPAN as Record<string, number>)[x[2] || 'm'])).filter((m) => m > 0))].sort((x, y) => x - y);
 export const spanText = (m: number): string => (m % 10080 ? (m % 1440 ? (m % 60 ? `${m}m` : `${m / 60}h`) : `${m / 1440}d`) : `${m / 10080}w`);
 
 let dragOn: { e: PointerEvent; quit: (ev?: Event) => void } | null = null;
@@ -245,7 +245,7 @@ export function setSave(text: string, isErr = false) {
   if (text) saveTell?.(text, isErr);
 }
 export const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const stackAt = (e: any): string => ((e?.stack || '') as string).split('\n').slice(1).map((l) => l.match(/\/([\w.-]+\.m?js)(?:\?[^:)]*)?:(\d+):\d+/)).filter(Boolean as unknown as (m: RegExpMatchArray | null) => m is RegExpMatchArray).slice(0, 3).map((m) => `${m[1]}:${m[2]}`).join(' < ');
+const stackAt = (e: any): string => ((e?.stack || '') as string).split('\n').slice(1).map((l) => l.match(/\/([\w.-]+\.m?js)(?:\?[^:)]*)?:(\d+):\d+/)).filter((m) => m !== null).slice(0, 3).map((m) => `${m[1]}:${m[2]}`).join(' < ');
 export function logErr(e: any, how = '') {
   const at = stackAt(e);
   window.amethyst?.hitchLog?.([`error ${how ? how + ' ' : ''}${e?.name || 'Error'}: ${e?.message ?? e}${at ? ' at ' + at : ''}`]);

@@ -113,7 +113,7 @@ export function createFind(parent: Element, scopes: Record<string, FindScope>) {
     scope = name;
     for (const b of bar.querySelectorAll<HTMLElement>('[data-find-scope]')) {
       const k = b.dataset.findScope;
-      b.setAttribute('aria-pressed', (k === name) as unknown as string);
+      b.setAttribute('aria-pressed', String(k === name));
       b.title = scopes[k!].tip;
       if (Object.keys(scopes).length > 1) b.dataset.tipKeys = 'find:find, again: the other one';
     }

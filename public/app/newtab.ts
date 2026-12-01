@@ -16,7 +16,7 @@ import { treeTop } from './tree.ts';
 import type { Note, Tab, Tree } from '../base/types.ts';
 import { upFirst } from '../base/words.ts';
 
-type Pointed = MouseEvent & { target: HTMLElement };
+type Pointed = PointerEvent & { target: HTMLElement };
 type NtView = 'recent' | 'explorer';
 
 const main = $('#main');
@@ -163,7 +163,8 @@ function tilesOpts() {
 export function tilesMenu(x: number, y: number) {
   hideMenu(x, y, 'tiles', { ...tilesOpts(), remake: tilesOpts });
 }
-main.addEventListener('contextmenu', (e: Pointed) => {
+main.addEventListener('contextmenu', (ev) => {
+  const e = ev as Pointed;
   if (!e.target.closest('.newtab')) return;
   const row = e.target.closest<HTMLElement>('.nt-tree .ti:not(.note-ti)');
   if (row) return treeMenu(e, row);

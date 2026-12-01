@@ -128,7 +128,7 @@ export function renderLaunch() {
   const list = ordered([...S.workspaces], (w: WorkspaceEntry) => opened[w.id]);
   const resetVis = list.some((w) => w.pin) ? '' : 'visibility:hidden';
   $('#la-reset').setAttribute('style', resetVis);
-  $('#la-n').textContent = list.length;
+  $('#la-n').textContent = String(list.length);
   const first = !list.length || (list.length === 1 && list[0].home && !list[0].projects.length);
   $('#la-line').textContent = first ? 'a workspace is one place for the projects that belong together' : 'Pick a workspace, or make a new one.';
   $('#la-grid').innerHTML = list.map((w) => wsTile(w)).join('') + `<button class="ws-tile new" data-newws tabindex="-1" title="New workspace&#10;Makes a workspace: a place for project folders that belong together." data-tip-keys="newWorkspace:new workspace"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg><span>new workspace</span></button>`;

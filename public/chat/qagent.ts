@@ -55,7 +55,7 @@ function moveOut(id: string, to: unknown, how: typeof GO) {
 async function toEditor(id: string) {
   const r = modeOfOne() === 'editor' ? 'go' : await ask({ title: 'Move the chat to the Editor?', text: 'It becomes a tab in the Editor you used last. Stay where you are, or go to the Editor to see it.', choices: [{ label: 'send and stay', value: 'stay' }, { label: 'send and go', value: 'go' }] });
   if (!r) return;
-  await moveOut(id, { ed: '' }, (r.value ?? r) === 'go' ? GO : STAY);
+  await moveOut(id, { ed: '' }, r === 'go' ? GO : STAY);
   requestAnimationFrame(() => w?.cur?.view.focus?.());
 }
 function frameOf(cur: Cur) {
@@ -240,8 +240,7 @@ async function close(shut = true, sure = false) {
   const text = id ? "Move it to Orchestration: it leaves the Quick Agent and keeps running in Orchestration's list. Or close it for good (it stays in its history)." : 'Nothing was sent in it yet, so there is nothing to keep.';
   const r = sure ? 'close' : await ask({ title: 'Close the quick chat?', text, choices: [...move, { label: 'close the chat', value: 'close' }] });
   if (!r) return;
-  const v = r.value ?? r;
-  if (v === 'orch' && id) {
+  if (r === 'orch' && id) {
     moveOut(id, TO_ORCH, STAY);
     if (shut) hide();
     return;

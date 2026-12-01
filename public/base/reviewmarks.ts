@@ -1,9 +1,12 @@
 import { editFile, keepBase, noteReject, onEdits, reviewOf } from './edits.ts';
 import { tell } from './notify.ts';
 import { agents } from './stream.ts';
+import type * as CM from '/vendor/codemirror.mjs';
 import type { EditorView } from '/vendor/codemirror.mjs';
 import { quietly } from './util.ts';
 
+type Doc = EditorView['state']['doc'];
+type ViewUpdate = Parameters<Parameters<typeof CM.EditorView.updateListener.of>[0]>[0];
 type Rev = { chat: string; rel: string; base: string };
 const FOLLOW = ['input', 'delete', 'move'];
 
@@ -20,8 +23,8 @@ function markButton(type: 'accept' | 'reject', run: (btn: HTMLElement) => void) 
   return btn;
 }
 
-export function chunkMeta(L: any) {
-  const lines = (doc: any, from: number, to: number) => (to <= from ? 0 : doc.lineAt(Math.max(from, to - 1)).number - doc.lineAt(from).number + 1);
+export function chunkMeta(L: typeof CM) {
+  const lines = (doc: Doc, from: number, to: number) => (to <= from ? 0 : doc.lineAt(Math.max(from, to - 1)).number - doc.lineAt(from).number + 1);
   const paint = (view: EditorView) => {
     const chunks = L.getChunks(view.state)?.chunks;
     if (!chunks?.length) return;
@@ -33,7 +36,7 @@ export function chunkMeta(L: any) {
       } catch {
         continue;
       }
-      const idx = chunks.findIndex((c: any) => pos >= c.fromB && pos <= Math.max(c.toB, c.fromB));
+      const idx = chunks.findIndex((c) => pos >= c.fromB && pos <= Math.max(c.toB, c.fromB));
       if (idx < 0) continue;
       const c = chunks[idx];
       const del = lines(orig, c.fromA, c.toA), add = lines(view.state.doc, c.fromB, c.toB);
@@ -54,16 +57,16 @@ export function chunkMeta(L: any) {
       constructor(view: EditorView) {
         queueMicrotask(() => paint(view));
       }
-      update(u: any) {
-        if (u.docChanged || u.viewportChanged || u.transactions.some((t: any) => t.reconfigured || t.effects.some((e: any) => e.is(L.updateOriginalDoc)))) paint(u.view);
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.viewportChanged || u.transactions.some((t) => t.reconfigured || t.effects.some((e) => e.is(L.updateOriginalDoc)))) paint(u.view);
       }
     },
   );
 }
 
-export function reviewMarks(L: any, absOf: () => string | null, bar: (text: string) => void) {
+export function reviewMarks(L: typeof CM, absOf: () => string | null, bar: (text: string) => void) {
   const comp = new L.Compartment();
-  let view: EditorView | null = null, rev: Rev | null = null, post = 0, gen = 0, off: (() => unknown) | null = null;
+  let view: EditorView | null = null, rev: Rev | null = null, post: ReturnType<typeof setTimeout> | undefined, gen = 0, off: (() => unknown) | null = null;
 
   const merge = (base: string) =>
     L.unifiedMergeView({
@@ -77,7 +80,7 @@ export function reviewMarks(L: any, absOf: () => string | null, bar: (text: stri
           if (!view || !rev) return;
           const pos = view.posAtDOM(btn);
           if (type === 'accept') return void L.acceptChunk(view, pos);
-          const ch = L.getChunks(view.state)?.chunks.find((c: any) => pos >= c.fromB && pos <= Math.max(c.toB, c.fromB));
+          const ch = L.getChunks(view.state)?.chunks.find((c) => pos >= c.fromB && pos <= Math.max(c.toB, c.fromB));
           const back = ch ? L.getOriginalDoc(view.state).sliceString(ch.fromA, ch.toA).replace(/\n$/, '') : '';
           const line = ch ? view.state.doc.lineAt(ch.fromB).number : 0;
           if (!L.rejectChunk(view, pos)) return tell(btn, { title: 'Nothing to reject here', line: 'the change moved: try again', ms: 2000 });
@@ -85,13 +88,13 @@ export function reviewMarks(L: any, absOf: () => string | null, bar: (text: stri
         }),
     });
 
-  const follow = L.EditorState.transactionExtender.of((tr: any) => {
+  const follow = L.EditorState.transactionExtender.of((tr) => {
     if (!rev || !tr.docChanged || !FOLLOW.some((k) => tr.isUserEvent(k))) return null;
     const chunks = L.getChunks(tr.startState)?.chunks;
     if (!chunks) return null;
     const specs: { from: number; to: number; insert: string }[] = [];
-    tr.changes.iterChanges((from: number, to: number, _fb: number, _tb: number, ins: any) => {
-      if (chunks.some((c: any) => from <= c.toB && to >= c.fromB)) return;
+    tr.changes.iterChanges((from, to, _fb, _tb, ins) => {
+      if (chunks.some((c) => from <= c.toB && to >= c.fromB)) return;
       let delta = 0;
       for (const c of chunks) if (c.toB <= from) delta += c.toA - c.fromA - (c.toB - c.fromB);
       specs.push({ from: from + delta, to: to + delta, insert: ins.toString() });
@@ -101,8 +104,8 @@ export function reviewMarks(L: any, absOf: () => string | null, bar: (text: stri
     return { effects: L.originalDocChangeEffect(tr.startState, L.ChangeSet.of(specs, orig.length)) };
   });
 
-  const posted = L.EditorView.updateListener.of((u: any) => {
-    if (!rev || !u.transactions.some((t: any) => t.effects.some((e: any) => e.is(L.updateOriginalDoc)))) return;
+  const posted = L.EditorView.updateListener.of((u) => {
+    if (!rev || !u.transactions.some((t) => t.effects.some((e) => e.is(L.updateOriginalDoc)))) return;
     clearTimeout(post);
     post = setTimeout(() => {
       if (!rev || !view) return;
@@ -110,7 +113,7 @@ export function reviewMarks(L: any, absOf: () => string | null, bar: (text: stri
       if (b === rev.base) return;
       rev.base = b;
       quietly(keepBase(rev.chat, rev.rel, b));
-    }, 500) as unknown as number;
+    }, 500);
   });
 
   async function sync() {

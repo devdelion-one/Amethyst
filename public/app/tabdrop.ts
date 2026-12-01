@@ -24,7 +24,7 @@ const hint = document.createElement('div');
 hint.id = 'drop-hint';
 hint.hidden = true;
 document.body.append(hint);
-function spotAt(e: DragEvent, tabby = !!dragging): Spot | null {
+function spotAt(e: Pick<DragEvent, 'target' | 'clientX' | 'clientY'>, tabby = !!dragging): Spot | null {
   const el = (e.target as Element).closest?.<HTMLElement>('.grp');
   const g = el && groupById(el.dataset.g!);
   if (!g) return null;
@@ -50,7 +50,7 @@ function spotAt(e: DragEvent, tabby = !!dragging): Spot | null {
 }
 const pointAt = (x: number, y: number) => {
   const target = document.elementFromPoint(x, y);
-  return target && main.contains(target) ? ({ target, clientX: x, clientY: y } as unknown as DragEvent) : null;
+  return target && main.contains(target) ? { target, clientX: x, clientY: y } : null;
 };
 const panelSpot = (x: number, y: number) => {
   const e = pointAt(x, y);
@@ -89,7 +89,8 @@ const endDrag = () => {
   dragging = null;
   hint.hidden = true;
 };
-main.addEventListener('dragstart', (e: DragEvent & { target: HTMLElement; dataTransfer: DataTransfer }) => {
+main.addEventListener('dragstart', (ev) => {
+  const e = ev as DragEvent & { target: HTMLElement; dataTransfer: DataTransfer };
   const el = e.target.closest?.<HTMLElement>('[data-tab]');
   if (!el) return;
   dragging = el.dataset.tab!;
@@ -128,7 +129,8 @@ const newDragged = (e: DragEvent) => {
 const imagesIntoText = (e: DragEvent) => !!(e.target as Element).closest?.('.takes-images') && [...e.dataTransfer!.items].every((i) => i.kind === 'file' && i.type.startsWith('image/'));
 const osFiles = (e: DragEvent) => !dragging && !S.dragging && !!window.amethyst?.pathOf && !!e.dataTransfer?.types.includes('Files') && !imagesIntoText(e) && !(e.target as Element).closest?.('[data-drop]');
 const droppedPaths = (e: DragEvent) => [...e.dataTransfer!.files].map((f) => window.amethyst!.pathOf(f)).filter(Boolean);
-main.addEventListener('dragover', (e: DragEvent & { target: HTMLElement; dataTransfer: DataTransfer }) => {
+main.addEventListener('dragover', (ev) => {
+  const e = ev as DragEvent & { target: HTMLElement; dataTransfer: DataTransfer };
   const other = fromOther(e), os = osFiles(e);
   if (!dragging && !other && !os && !fromTree(e) && !newDragged(e)) return void (hint.hidden = true);
   const s = spotAt(e, !!dragging || other === 'tab');
@@ -235,17 +237,17 @@ function takeOther(e: DragEvent, s: Drop) {
   put(into(), t, s.side ? null : s.at);
   commit();
 }
-const ownOut = (e: DragEvent) => dragging && movable(dragging) && S.pid && !main.contains(e.target);
-const awayTab = (e: DragEvent) => fromOther(e) === 'tab' && mode() !== 'editor' && !main.contains(e.target);
+const ownOut = (e: DragEvent) => dragging && movable(dragging) && S.pid && !main.contains(e.target as Element);
+const awayTab = (e: DragEvent) => fromOther(e) === 'tab' && mode() !== 'editor' && !main.contains(e.target as Element);
 document.addEventListener('dragover', (e) => {
-  if (osFiles(e) && !main.contains(e.target)) {
+  if (osFiles(e) && !main.contains(e.target as Element)) {
     e.preventDefault();
     return void (e.dataTransfer!.dropEffect = 'copy');
   }
   const own = ownOut(e);
-  if (!own && fromOther(e) === 'tab' && !main.contains(e.target) && elsewhere(e)) return refuse(mode() === 'editor' ? main : $('#decks'));
+  if (!own && fromOther(e) === 'tab' && !main.contains(e.target as Element) && elsewhere(e)) return refuse(mode() === 'editor' ? main : $('#decks'));
   if (!own && awayTab(e)) return tell($('#decks'), { title: 'You cannot drop a tab here', line: 'Open the Editor tab first' });
-  if (!own && (fromOther(e) !== 'tab' || main.contains(e.target))) return;
+  if (!own && (fromOther(e) !== 'tab' || main.contains(e.target as Element))) return;
   e.preventDefault();
   e.dataTransfer!.dropEffect = 'move';
 });
@@ -256,7 +258,7 @@ document.addEventListener('dragover', (e) => {
 });
 document.addEventListener('drop', (e) => {
   if (inMain.has(e)) return;
-  if (osFiles(e) && !main.contains(e.target)) {
+  if (osFiles(e) && !main.contains(e.target as Element)) {
     e.preventDefault();
     return page.openFiles(droppedPaths(e), undefined, e.target as Element);
   }
@@ -270,7 +272,7 @@ document.addEventListener('drop', (e) => {
     e.preventDefault();
     return endDrag();
   }
-  if (fromOther(e) !== 'tab' || main.contains(e.target)) return;
+  if (fromOther(e) !== 'tab' || main.contains(e.target as Element)) return;
   takeOther(e, { g: activeGroup(), at: null });
 });
 function dropTab(id: string, s: Spot) {

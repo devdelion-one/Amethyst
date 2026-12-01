@@ -5,7 +5,6 @@ import { isOff, onPref, pref } from '../base/prefs.ts';
 import type { EditRow } from '../base/editmenu.ts';
 import { $, fileUrl, setSave, showErr, store, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import type { Tab } from '../base/types.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';
 
@@ -194,7 +193,7 @@ export function normalize(text: string) {
 export const brBarHtml = (tools: boolean, zoom: boolean) => `<div class="br-bar"><button data-br="back" title="Back\nThe page before." aria-label="back" disabled>${ICON.back}</button><button data-br="forward" title="Forward\nThe page after." aria-label="forward" disabled>${ICON.forward}</button><button data-br="refresh" aria-label="refresh"></button>${tools ? `<span class="br-tools"><button data-br="inspect" aria-label="inspect" aria-pressed="false" title="Pick an element\nClick an element of the page, then copy it or add it to a chat." data-tip-keys="=ctrl+shift+c:pick an element;=esc:stop">${ICON.inspect}</button><button data-br="paint" aria-label="paint" aria-pressed="false" title="Paint\nDraws over the page, to show a chat what you mean." data-tip-keys="=ctrl+z:take back a line;=delete:clear it all;=ctrl+enter:copy as a picture;=esc:stop">${ICON.paint}</button><button data-br="tool" aria-label="pen or box" disabled></button><button data-br="snap" aria-label="snap" title="Copy as a picture\nCopies the page with your drawing, to paste into a chat." data-tip-keys="=ctrl+enter:copy as a picture" disabled>${ICON.snap}</button><button data-br="to" aria-label="which chat" title="Chat to add to\nPicks where an element you pick goes: the chat used last, an open chat, or a new one.">${ICON.to}</button></span>` : ''}<input class="br-url" spellcheck="false" autocomplete="off" aria-label="address" placeholder="an address, like localhost:3000">${zoom ? `<span class="br-zoom"><span data-br="level">100 %</span><button data-br="zoom" aria-label="back to 100 %" title="Reset zoom\nBack to 100 %." data-tip-keys="=ctrl+0:reset zoom" disabled>${ICON.reset}</button></span>` : ''}</div>`;
 export const brBarPic = () => brBarHtml(true, true).replace('aria-label="refresh"></button>', `aria-label="refresh">${ICON.refresh}</button>`).replace('aria-label="pen or box" disabled></button>', `aria-label="pen or box" disabled>${ICON.pen}</button>`);
 
-export function createBrowser(t: Tab & { chatTo?: string | null }, { changed = () => {}, picked = () => {}, chats = () => [], last = () => null, send = null }: { changed?: (seen: Seen) => void; picked?: () => unknown; chats?: () => ChatRef[]; last?: () => LastChat | null; send?: Send | null } = {}) {
+export function createBrowser(t: { url?: string; chatTo?: string | null }, { changed = () => {}, picked = () => {}, chats = () => [], last = () => null, send = null }: { changed?: (seen: Seen) => void; picked?: () => unknown; chats?: () => ChatRef[]; last?: () => LastChat | null; send?: Send | null } = {}) {
   const el = document.createElement('div');
   el.className = 'browser';
   el.innerHTML = `${brBarHtml(WEBVIEW && !!send, WEBVIEW)}<div class="br-slot"><p class="br-note" hidden></p></div>`;

@@ -12,6 +12,7 @@ import { offTell, tell } from '../base/notify.ts';
 import { padOut } from './float.ts';
 import { addAgent, agentTab, closeHere, closeSettings, NEW_BINDS, newView, openSettings, setMode } from './modes.ts';
 import { palette } from './palette.ts';
+import type { Key, KeyGroup } from './palette.ts';
 import { chatOn, pref } from '../base/prefs.ts';
 import { QAKEY, toggleQuickAgent } from '../chat/qagent.ts';
 import { PROG, QKEYS, toggleQuick } from '../terminal/qterm.ts';
@@ -38,7 +39,6 @@ import { WIN } from '../base/windows.ts';
 import { openCounterpart } from '../editor/pairopen.ts';
 import { upFirst } from '../base/words.ts';
 
-type Key = [string, string, (() => unknown)?, string[]?];
 
 const openLast = () => lastWorkspace() && switchWorkspace(lastWorkspace()!.id);
 function scratchOnTop() {
@@ -84,7 +84,7 @@ export const ESC_KEY: [string, string, string] = ['esc', 'Go one step back', '']
 const fixedRow = ([k, what]: [string, string, string]): Key => [k, what];
 const palKeys = () => [bk('files'), bk('commands')];
 
-function sheet(): any[][] {
+function sheet(): KeyGroup[] {
   const win = bk('newWindowKey', () => openWindow());
   const sett = bk('settings', () => openSettings());
   const foot = bk('bottomBarKey', () => toggleBottomBar());
@@ -95,8 +95,8 @@ function sheet(): any[][] {
   if (atWs()) return [modes, deck, ['projects', [bk('up', goUp, 'Up to all your workspaces'), open, sett, foot, win, fixedRow(ESC_KEY), palKeys()[1]]]];
   return editorGroups();
 }
-function topGroups(all = false): any[][] {
-  const modes = ['modes', [
+function topGroups(all = false): KeyGroup[] {
+  const modes: KeyGroup = ['modes', [
     bk(['fn:editor', 'modeEditor'], toEditor, atWs() ? 'Open the projects' : ''),
     ...(atWs() ? [] : [bk(['fn:orch', 'modeOrch'], () => setMode('orch'))]),
     bk(['fn:term', 'modeTerm'], () => setMode('term')),
@@ -105,7 +105,7 @@ function topGroups(all = false): any[][] {
     bk('projPrev'),
     bk('projNext'),
   ]];
-  const deck = ['in agents and terminals', [
+  const deck: KeyGroup = ['in agents and terminals', [
     bk('next'),
     bk('cellNext'),
     bk('cellPrev'),
@@ -127,7 +127,7 @@ function topGroups(all = false): any[][] {
   ]];
   return [modes, deck];
 }
-function editorGroups(all = false): any[][] {
+function editorGroups(all = false): KeyGroup[] {
   const win = bk('newWindowKey', () => openWindow());
   const foot = bk('bottomBarKey', () => toggleBottomBar());
   const sett = bk('settings', () => openSettings());
@@ -404,7 +404,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (is(e, 'refreshBrowser') && !decked && !(e.target as HTMLElement).closest?.('.term') && browserInView()) {
     e.preventDefault();
-    return browserInView().reload();
+    return browserInView()!.reload();
   }
   if (is(e, 'tabN')) {
     if (decked) return;
@@ -446,7 +446,7 @@ document.addEventListener('keydown', (e) => {
   const enter = e.key === 'Enter' && !e.defaultPrevented && !onControl && rows.find(([k, , run]) => k === 'enter' && run);
   if (enter) {
     e.preventDefault();
-    enter[2]();
+    enter[2]!();
   }
 });
 

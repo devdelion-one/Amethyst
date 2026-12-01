@@ -246,7 +246,7 @@ export const lookOf = (): Look => look;
 export function setLook(key: string, value: unknown, keep = true): Look {
   const ok = ({ size: (v) => CODE_SIZES.includes(v), chat: (v) => CHAT_SIZES.includes(v), bright: (v) => BRIGHTS.includes(v), accent: (v) => v === '' || HEX.test(v), strength: (v) => STRENGTHS.includes(v), winbar: (v) => v === '' || v === 'accent' || HEX.test(v) } as Record<string, (v: any) => unknown>)[key];
   if (!ok?.(value)) return look;
-  const was = (look as unknown as Record<string, unknown>)[key];
+  const was = look[key as keyof Look];
   look = { ...look, [key]: value };
   if ((key === 'accent' || key === 'strength' || key === 'winbar') && was !== value) setTheme(current);
   const root = document.documentElement.style;
@@ -415,12 +415,12 @@ presets = Object.fromEntries(Object.entries(presets).filter(([n, id]) => THEMES[
 solid = SOLIDS[store.text('solid')!] ? store.text('solid')! : 'v1';
 setTheme(saved as string);
 setSolid(solid);
-for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
+for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? LOOK[k as keyof Look], false);
 store.watch('theme3', (raw) => raw && setTheme(raw, false));
 store.watch('solid', (raw) => raw && setSolid(raw, false));
 store.watch('look', (raw) => {
   try {
     const v = JSON.parse(raw || 'null');
-    for (const k of ['bright', 'accent', 'strength', 'winbar']) setLook(k, v?.[k] ?? (LOOK as unknown as Record<string, unknown>)[k], false);
+    for (const k of ['bright', 'accent', 'strength', 'winbar']) setLook(k, v?.[k] ?? LOOK[k as keyof Look], false);
   } catch {}
 });

@@ -87,21 +87,21 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus }: Rewi
       const q = xs.map((t) => `"${t}"`);
       return q.length === 1 ? `Another chat is working in this folder: ${q[0]}.` : `${q.length} other chats are working in this folder: ${andList(q)}.`;
     };
-    let ask;
+    let asked;
     if (plan.none) {
-      ask = { title: 'Go back to this message?', text: base, warn: [`The files stay as they are: ${plan.none}.`, cantNote].filter(Boolean).join(' '), confirm: true };
+      asked = askUser({ title: 'Go back to this message?', text: base, warn: [`The files stay as they are: ${plan.none}.`, cantNote].filter(Boolean).join(' '), confirm: true });
     } else if (!items.length) {
-      ask = cant.length
-        ? { title: 'Go back to this message?', text: base, warn: `No tracked files changed, but can't bring back: ${cant.join(', ')}. Those stay as they are.`, confirm: true }
-        : { title: 'Go back to this message?', text: base, safe: 'No files changed since then. Safe to go back: nothing on disk will be touched.', confirm: true };
+      asked = cant.length
+        ? askUser({ title: 'Go back to this message?', text: base, warn: `No tracked files changed, but can't bring back: ${cant.join(', ')}. Those stay as they are.`, confirm: true })
+        : askUser({ title: 'Go back to this message?', text: base, safe: 'No files changed since then. Safe to go back: nothing on disk will be touched.', confirm: true });
     } else if (plan.busy?.length) {
       const many = plan.busy.length > 1;
-      ask = {
+      asked = askUser({
         title: 'Go back to this message?',
         text: base,
         warn: [`${others(plan.busy)} Going back now edits the message and leaves files as they are. Wait for ${many ? 'them' : 'it'} or stop ${many ? 'them' : 'it'}, then go back to bring files back too.${wtTip}`, cantNote].filter(Boolean).join(' '),
         confirm: true,
-      };
+      });
     } else {
       const warn = [
         unsure
@@ -109,17 +109,17 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus }: Rewi
           : '',
         cantNote,
       ].filter(Boolean).join(' ');
-      ask = {
+      asked = askUser({
         title: 'Go back to this message?',
         text: `${base} The ticked files go back to how they were then. Changes made after ${short}'s turns stay.`,
         ...(warn ? { warn } : { safe: "Safe to go back: only this chat's changes will be undone, and edits made after it stay." }),
         checks: { label: `files back as they were (${items.length})`, rows: true, open: true, items: items.map((x) => ({ id: x.path, group: x.tick ? `${short}'s changes` : 'check these', name: `${x.path}: ${x.how}`, on: x.tick, busy: x.why ? `Check this file\n${upFirst(x.why)}.` : '' })) },
         choices: [{ label: 'go back', value: true }],
-      };
+      });
     }
-    const ok = await askUser(ask);
+    const ok = await asked;
     if (!ok) return;
-    const picks = ok.ticked || [];
+    const picks = ok === true ? [] : ok.ticked;
     try {
       const session = agents.all.get(id!)?.session;
       const files = picks.length ? await api('POST', '/api/agent/rewind/files', { id, token: plan.token, picks }) : null;

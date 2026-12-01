@@ -43,7 +43,7 @@ export function addClosed(a: { kind: string; title?: string; program?: string; s
 }
 export const stillAt = (a: { status?: string } | null | undefined) => ({ working: 'It is still at work.', running: 'It is still running.', asks: 'It is waiting for you.', done: 'It finished, and its answer hasn’t been read yet.' } as Record<string, string>)[a?.status as string] || '';
 export async function askEnd(title: string, why: string, after: string, restart = true): Promise<'close' | 'restart' | null> {
-  const choices = [...(restart ? [{ label: 'restart', value: 'restart' }] : []), { label: 'close', value: 'close', main: true }];
+  const choices: { label: string; value: 'close' | 'restart'; main?: boolean }[] = [...(restart ? [{ label: 'restart', value: 'restart' as const }] : []), { label: 'close', value: 'close', main: true }];
   const text = `${why} ${after}${restart ? ' Restart starts a fresh chat here with the same agent.' : ''} Shift+click on × closes without asking.`;
-  return (await ask({ title, text, choices })) || null;
+  return ask({ title, text, choices });
 }

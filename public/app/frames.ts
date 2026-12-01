@@ -24,6 +24,7 @@ import { gem } from '../base/kinds.ts';
 import { heldElsewhere, POP } from '../base/windows.ts';
 import { activate, activeGroup, addEditor, allEds, allTabs, chats, closeTab, closeTabAsking, commit, diffs, editors, eds, findTab, giveAway, goLineOf, group, groupById, groupOf, groups, lastEd, openExternal, openInTab, orchOn, panes, placeBeside, put, putAway, reviews, save, showEditor, shown, tab, tabById, targetGroup, terms, textTabs, use, W } from './tabs.ts';
 import type { Agent } from '../base/stream.ts';
+import type { ChatView } from './tabs.ts';
 import type { FileDiff, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
 
 export function textOf(t: Tab) {
@@ -123,7 +124,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (!e.repeat) tabToOrch(t, cell);
 });
-export function frameHead(t: Tab | undefined, c: any) {
+export function frameHead(t: Tab | undefined, c: ChatView) {
   if (!t) return;
   const a = agents.all.get(t.chat as string), f = c.frame, hd = f.firstElementChild;
   const h = a
@@ -228,7 +229,7 @@ export function openDiff(d: FileDiff, beside = false) {
   if (!W) return;
   if (!edShown()) toEditor();
   const same = (x: FileDiff) => x.path === d.path && x.oldText === d.oldText && x.newText === d.newText;
-  const hit = findTab((t) => t.type === 'diff' && diffs.has(t.id) && same(diffs.get(t.id).data));
+  const hit = findTab((t) => t.type === 'diff' && diffs.has(t.id) && same(diffs.get(t.id)!.data));
   if (hit) return activate(hit.g, hit.t);
   const t = { ...tab('diff'), title: `${baseName(d.path)} diff` };
   diffs.set(t.id, { data: d, el: createDiff(d, { openFile: (rel) => openInTab(rel, { beside: true }) }) });
@@ -238,7 +239,7 @@ export function openDiff(d: FileDiff, beside = false) {
 
 export function projectChats() {
   const last = lastChatId();
-  return [...agents.all.values()].filter((a) => a.kind === 'chat' && a.status !== 'ended' && a.pid === S.pid).sort((a, b) => ((b.id === last) as unknown as number) - ((a.id === last) as unknown as number) || (b.at || 0) - (a.at || 0));
+  return [...agents.all.values()].filter((a) => a.kind === 'chat' && a.status !== 'ended' && a.pid === S.pid).sort((a, b) => Number(b.id === last) - Number(a.id === last) || (b.at || 0) - (a.at || 0));
 }
 type ChatRef = { id: string; title: string; code?: string };
 const refOf = (a: Agent): ChatRef => ({ id: a.id, title: titleOf(a), code: crystalOf(a.id).code });
@@ -266,12 +267,12 @@ function besideChat(src: TabGroup): { g: TabGroup | null; key: string; ref: Chat
   return l && chatShown(l.id) ? { g: null, key: l.id, ref: l } : null;
 }
 const refOfTab = (t: Tab): ChatRef => (t.chat && agents.all.get(t.chat) ? refOf(agents.all.get(t.chat)!) : { id: t.id, title: 'the new chat' });
-const grpOf = (bt: Tab | null, from?: Element | null) => (W && (groupById(from?.closest<HTMLElement>('.grp[data-g]')?.dataset.g || null) || (bt && groupOf(bt.id)))) || null;
+const grpOf = (bt: Pick<Tab, 'id'> | null, from?: Element | null) => (W && (groupById(from?.closest<HTMLElement>('.grp[data-g]')?.dataset.g || null) || (bt && groupOf(bt.id)))) || null;
 export function chatsFor(from?: Element | null) {
   const src = grpOf(null, from), to = src ? besideChat(src)?.ref || null : lastChat();
   return { to, beside: !!src, all: projectChats().filter((a) => a.id !== to?.id).map(refOf) };
 }
-export async function toPickedChat(bt: Tab | null, item: any, to?: string | null, from?: Element | null) {
+export async function toPickedChat(bt: Pick<Tab, 'id'> | null, item: Parameters<typeof toChat>[1], to?: string | null, from?: Element | null) {
   const want = to?.startsWith('new:') ? to.slice(4) : '';
   if (want) to = 'new';
   const src = grpOf(bt, from);

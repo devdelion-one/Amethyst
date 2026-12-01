@@ -42,7 +42,7 @@ import { andList, upFirst, plural } from '../base/words.ts';
 import { onWsGo, paintHere, paintProjects } from './dock.ts';
 
 type ModeDef = { label?: string; what?: string; icon?: () => string };
-type Info = { chats?: number; asks?: number; done?: number; working?: number; [k: string]: any };
+type Info = { chats?: number; asks?: number; done?: number; working?: number; doneIds?: string[] };
 type Peek = { b: HTMLElement; style: string; mk: boolean; base: string };
 
 export const MODES: Record<string, ModeDef> = {
@@ -71,7 +71,7 @@ const infosOf = (k: string, tab?: ((a: Agent) => boolean) | null) => {
   const all = k === 'orch' ? null : setInfos(k, tab);
   return (id: string): Info => all?.get(id) ?? infoOf(k, id, tab);
 };
-const onScreen = (): [any, any] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
+const onScreen = (): [string | null, string | null] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
 let drawn = '', lastAll: SlotView[] = [], switchDirty = false;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && switchDirty) paintSwitch();
@@ -211,7 +211,7 @@ export function renderModes() {
     if (m === 'orch') quietly(api('POST', '/api/agent/warm', { ...(pinOf('top') ? { agent: pinOf('top') } : {}) }, S.pid));
   }
   decks.at(atLaunch() ? '' : `${S.wid}|${S.pid}`);
-  decks.show(...((at ? [m, setOn(m)] : [null]) as [any, any]));
+  decks.show(at ? m : null, at ? setOn(m) : null);
   decks.refresh(...onScreen());
   paintSwitch();
   paintProjects();

@@ -105,7 +105,7 @@ function timeReads() {
       } finally {
         const d = performance.now() - t;
         if (d >= 4) {
-          const at = (new Error().stack || '').split('\n').slice(1).filter((l) => !l.includes('hitch.ts')).map((l) => l.match(lineRe)).filter(Boolean as unknown as (m: RegExpMatchArray | null) => m is RegExpMatchArray).slice(0, 2).map((m) => `${m[1]}:${m[2]}`);
+          const at = (new Error().stack || '').split('\n').slice(1).filter((l) => !l.includes('hitch.ts')).map((l) => l.match(lineRe)).filter((m) => m !== null).slice(0, 2).map((m) => `${m[1]}:${m[2]}`);
           keep(slowReads, { t, d, what: `${k} ${at.join(' < ') || 'unknown'}` });
         }
       }

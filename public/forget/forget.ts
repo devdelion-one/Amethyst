@@ -19,7 +19,7 @@ import { HOUR, LEVELS, nextAt, noteOf, readLine, type Fg } from './line.ts';
 
 const MIN_W = 180, MIN_H = 80;
 const lv = (n: { level: string }) => LEVELS.indexOf(n.level) + 1 || 1;
-const btn = $('#fg-btn'), win = $('#forget'), form = $('#fg-form'), input = $('#fg-text'), list = $('#fg-list'), head = $('#fg-head');
+const btn = $('#fg-btn'), win = $('#forget'), form = $('#fg-form'), input = $<HTMLInputElement>('#fg-text'), list = $('#fg-list'), head = $('#fg-head');
 const mir = $('#fg-form .fg-mir'), pv = $('#fg-form .fg-pv'), hint = $('#fg-form .fg-hint');
 let mirDrawn: string | null = null;
 const drawnHtml = new WeakMap<Element, string>();
@@ -132,7 +132,7 @@ export function newForget() {
 }
 
 function shake() {
-  form.querySelector('.fg-line').animate([{ transform: 'none' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 180);
+  form.querySelector('.fg-line')!.animate([{ transform: 'none' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 180);
 }
 
 async function add() {
@@ -387,20 +387,20 @@ function paint() {
   if (btn) (btn.hidden = !loaded), btn.setAttribute('aria-expanded', OUT ? popped && !awayNow : open);
   tipTo(input, "New don't forget\nWrite what not to forget, then press enter.");
   input.dataset.tipKeys = "newForget:new don't forget";
-  const plus = head.querySelector('[data-fgnew]');
-  plus.setAttribute('aria-expanded', adding);
+  const plus = head.querySelector<HTMLElement>('[data-fgnew]')!;
+  plus.setAttribute('aria-expanded', String(adding));
   tipTo(plus, adding ? 'Hide the add line\nHides the line where you write a new one.' : "New don't forget\nOpens the line to write what not to forget.");
   plus.dataset.tipKeys = "newForget:new don't forget";
   plus.hidden = pref('forget:addLine');
   form.hidden = !lineOn();
   paintForm();
-  const pop = head.querySelector('[data-fgpop]');
+  const pop = head.querySelector<HTMLElement>('[data-fgpop]')!;
   pop.hidden = !desk?.forgetToast || !pref('forget:popBtn');
   pop.setAttribute('aria-checked', String(store.get('forget:pop', true)));
   const popNow = store.get('forget:pop', true);
   pop.title = `Corner reminders: ${popNow ? 'on' : 'off'}\nA reminder also shows in the corner of the screen, outside the app. Click to turn it ${popNow ? 'off' : 'on'}.`;
-  head.querySelector('[data-fginfo]').hidden = !pref('forget:info');
-  head.querySelector('[data-fgset]').hidden = !pref('forget:setBtn');
+  head.querySelector<HTMLElement>('[data-fginfo]')!.hidden = !pref('forget:info');
+  head.querySelector<HTMLElement>('[data-fgset]')!.hidden = !pref('forget:setBtn');
   remind(all);
   if (btn) {
     const waiting = all.filter((n) => isDue(n) || rang.has(n.id)).length;
@@ -475,7 +475,7 @@ input.addEventListener('keydown', (e: KeyboardEvent) => {
   e.stopPropagation();
 });
 win.addEventListener('focusin', () => win.classList.add('sel'));
-win.addEventListener('focusout', (e: FocusEvent) => !win.contains(e.relatedTarget) && win.classList.remove('sel'));
+win.addEventListener('focusout', (e: FocusEvent) => !win.contains(e.relatedTarget as Node | null) && win.classList.remove('sel'));
 win.addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.target !== win || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
   adding = true;
@@ -501,9 +501,9 @@ export function forgetWinPic(list = ''): string {
     (list ? `<div id="fg-list">${list}</div>` : '') +
     '</section>';
 }
-head.querySelector('[data-fgset]').innerHTML = ICONS.settings;
-head.querySelector('[data-fginfo]').innerHTML = ICONS.info;
-head.querySelector('[data-fgpop]').innerHTML = BELL_SLASH;
+head.querySelector('[data-fgset]')!.innerHTML = ICONS.settings;
+head.querySelector('[data-fginfo]')!.innerHTML = ICONS.info;
+head.querySelector('[data-fgpop]')!.innerHTML = BELL_SLASH;
 if (POP) {
   document.body.classList.add('fg-pop');
   document.documentElement.classList.add('wbar');

@@ -14,7 +14,7 @@ const GROUPS: [string, [string, string][]][] = [
 const MODE: Record<string, string> = { modeEditor: 'editor', modeTerm: 'term', modeOrch: 'orch' };
 
 const btn = document.querySelector<HTMLElement>('#btn-keys');
-let box: HTMLElement = null as unknown as HTMLElement;
+let box: HTMLElement;
 
 const keyOf = (id: string) => keyText(id) || (MODE[id] && modeFns()[MODE[id]]) || '';
 const caps = (k: string) => (k ? k.split(' ').map((p) => `<kbd>${esc(p)}</kbd>`).join('') : '<span class="kh-none">no key</span>');

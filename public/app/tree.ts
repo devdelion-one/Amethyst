@@ -16,7 +16,7 @@ import type { Folder, Note } from '../base/types.ts';
 import { focused } from '../focus/focus.ts';
 import { paintFocusButton } from '../focus/focusbtn.ts';
 
-type Naming = { dir: string; row: HTMLElement; input: HTMLInputElement; shown?: boolean; done(name: any): void };
+type Naming = { dir: string; row: HTMLElement; input: HTMLInputElement; shown?: boolean; done(name: string | null): void };
 let naming: Naming | null = null;
 
 const WINDOW_AT = 300, AROUND = 40, STEP = 20;
@@ -184,7 +184,7 @@ function placeDraft() {
   if (!n) return;
   const at = n.row.previousElementSibling as HTMLElement | null;
   if (!n.row.isConnected || !at) return n.shown ? n.done(null) : undefined;
-  n.row.style.setProperty('--d', ((parseInt(at.style.getPropertyValue('--d')) || 0) + 1) as unknown as string);
+  n.row.style.setProperty('--d', String((parseInt(at.style.getPropertyValue('--d')) || 0) + 1));
   if (n.shown) return;
   n.shown = true;
   n.input.focus();

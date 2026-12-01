@@ -16,7 +16,7 @@ type Undone = { done: string[]; skipped: string[]; undo: string };
 
 const lists = new Map<string, EditList>();
 const listeners = new Set<(chat: string) => void>();
-const timers = new Map<string, number>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 
 export const editsOf = (chat: string): EditList | null => lists.get(chat) || null;
@@ -40,7 +40,7 @@ export async function loadEdits(chat: string) {
 }
 export function editsSoon(chat: string, ms = 250) {
   clearTimeout(timers.get(chat));
-  timers.set(chat, setTimeout(() => (timers.delete(chat), loadEdits(chat)), ms) as unknown as number);
+  timers.set(chat, setTimeout(() => (timers.delete(chat), loadEdits(chat)), ms));
 }
 
 export function firstChange(base: string | null, now: string | null) {

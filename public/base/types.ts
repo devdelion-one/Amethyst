@@ -118,7 +118,7 @@ export interface OpenFile {
 
 export interface FloatTabs {
   pid?: string;
-  tabs: any[];
+  tabs: { id: string; kind: string; url: string; title?: string }[];
   on: string | null;
   min?: boolean;
 }
@@ -207,7 +207,7 @@ export interface State {
 
   settingsOpen: boolean;
 
-  archive: any[];
+  archive: { id: string; type: string; title: string; from: string; at: number; known: boolean; lost: boolean; count: number; board: boolean }[];
   query: string;
   hits: Set<string> | null;
 
@@ -369,6 +369,9 @@ export interface UsageNow {
   to: string;
 }
 
+type HitchShot = { path?: string; error?: string; busy?: boolean; devtools?: boolean } | null;
+type TrayNow = { on: boolean; login: boolean } | null;
+
 interface UsageBridge {
   state(): Promise<UsageNow>;
   onState(fn: (s: UsageNow) => void): void;
@@ -408,60 +411,60 @@ interface DesktopBridge {
   setGround(color: string): void;
   hitchLog(lines: unknown): void;
   hitchMetrics(why: string): void;
-  hitchWindow(on?: boolean | null | 'ask'): Promise<any>;
+  hitchWindow(on?: boolean | null | 'ask'): Promise<boolean>;
   onHitchPop(fn: (on: boolean) => void): void;
-  hitchTail(): Promise<any>;
+  hitchTail(): Promise<string>;
   onHitch(fn: (text: string) => void): void;
-  hitchFolder(): Promise<any>;
-  hitchSnapshot(): Promise<any>;
-  hitchRecord(): Promise<any>;
+  hitchFolder(): Promise<false | void>;
+  hitchSnapshot(): Promise<HitchShot>;
+  hitchRecord(): Promise<HitchShot>;
   onHitchDump(fn: () => Record<string, unknown>): void;
-  onBrowserOpen(fn: (d: any) => void): void;
-  onBrowserZoom(fn: (d: any) => void): void;
-  capturePage(id: number | string): Promise<any>;
-  pickFolder(opts?: { title?: string; defaultPath?: string }): Promise<any>;
-  pickFiles(): Promise<any>;
-  clipboardFiles(): Promise<any>;
+  onBrowserOpen(fn: (d: { url: string; from: number; behind: boolean }) => void): void;
+  onBrowserZoom(fn: (d: { id: number; factor: number }) => void): void;
+  capturePage(id: number | string): Promise<Uint8Array<ArrayBuffer> | null>;
+  pickFolder(opts?: { title?: string; defaultPath?: string }): Promise<string | null>;
+  pickFiles(): Promise<string[]>;
+  clipboardFiles(): Promise<string[]>;
   edit(what: 'cut' | 'copy' | 'paste' | 'selectAll'): void;
   pathOf(file: File): string;
   onFiles(fn: () => void): void;
-  takeFiles(): Promise<any>;
-  defaultApps(): Promise<any>;
-  newAmethyst(): Promise<any>;
-  amethysts(): Promise<any>;
-  openAmethyst(n: number): Promise<any>;
-  forgetAmethyst(n: number): Promise<any>;
-  trayState(): Promise<any>;
-  traySet(c: { on?: boolean; login?: boolean }): Promise<any>;
-  forgetWindow(at?: (Box & { near?: boolean }) | null | false): Promise<any>;
+  takeFiles(): Promise<string[]>;
+  defaultApps(): Promise<void>;
+  newAmethyst(): Promise<void>;
+  amethysts(): Promise<{ n: number; open: boolean; w: string; p: string }[]>;
+  openAmethyst(n: number): Promise<void>;
+  forgetAmethyst(n: number): Promise<boolean>;
+  trayState(): Promise<TrayNow>;
+  traySet(c: { on?: boolean; login?: boolean }): Promise<TrayNow>;
+  forgetWindow(at?: (Box & { near?: boolean }) | null | false): Promise<boolean>;
   onForgetPop(fn: (on: boolean) => void): void;
-  forgetGuide(on?: boolean | null): Promise<any>;
-  forgetToast(o: { text?: string; level?: number; id?: string; again?: string; from?: string }): Promise<any>;
-  forgetList(list: unknown): Promise<any>;
+  forgetGuide(on?: boolean | null): Promise<void>;
+  forgetToast(o: { text?: string; level?: number; id?: string; again?: string; from?: string }): Promise<boolean | undefined>;
+  forgetList(list: unknown): Promise<void>;
   toastAct(what: string): void;
   onForgetAct(fn: (what: string) => void): void;
-  quickWindow(kind: string, at?: Box | 'show' | null): Promise<any>;
+  quickWindow(kind: string, at?: Box | 'show' | null): Promise<string[]>;
   onQuickPop(fn: (kinds: string[]) => void): void;
   onQtermClaim?(fn: (d: { kind: string; wid: string; pid: string; am: number }) => void): void;
-  minimizeWindow(): Promise<any>;
-  claimSpare(opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Box | null }): Promise<any>;
-  atProject(wid: string, pid: string): Promise<any>;
-  windowAlive(n: number): Promise<any>;
+  minimizeWindow(): Promise<void>;
+  claimSpare(opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Box | null }): Promise<boolean>;
+  atProject(wid: string, pid: string): Promise<void>;
+  windowAlive(n: number): Promise<boolean>;
   quickOf?(): Promise<number>;
   soloFront?(kind: string): Promise<number>;
-  showWindow(kind?: string, focus?: boolean): Promise<any>;
-  focusPid?(pid: number): Promise<any>;
-  flash?(): Promise<any>;
+  showWindow(kind?: string, focus?: boolean): Promise<void>;
+  focusPid?(pid: number): Promise<boolean>;
+  flash?(): Promise<void>;
   onAway(fn: (kinds: string[]) => void): void;
-  sizeWindow(k: number): Promise<any>;
-  zoomWindow(): Promise<any>;
-  osWindow(what: 'max' | 'ask' | 'min'): Promise<any>;
-  onSize(fn: (k: any) => void): void;
+  sizeWindow(k: number): Promise<void>;
+  zoomWindow(): Promise<void>;
+  osWindow(what: 'max' | 'ask' | 'min'): Promise<boolean | undefined>;
+  onSize(fn: (k: number) => void): void;
   dragWindow(phase: string, color?: string): void;
   onAskClose(fn: () => void): void;
   closeWindow(answer: boolean | 'asking'): void;
   holdClose(): boolean;
-  closeHeld(): Promise<any>;
+  closeHeld(): Promise<boolean>;
   update: UpdateBridge;
   usage: UsageBridge;
   report?: ReportBridge;
@@ -472,6 +475,6 @@ declare global {
   interface Window {
     amethyst?: DesktopBridge;
     __amPick?: { cancel(): void };
-    mind?: { S: State; web: any; tabs: any; bound: any; pooled: any };
+    mind?: { S: State; web: unknown; tabs: unknown; bound: unknown; pooled: unknown };
   }
 }

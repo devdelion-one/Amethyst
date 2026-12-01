@@ -29,9 +29,9 @@ type ScratchStep = { before: string; after: string; made?: any; sent?: boolean }
 
 export function renderWhere() {
   if (!S.open) return;
-  const sel = $('#ed-where');
+  const sel = $<HTMLSelectElement>('#ed-where');
   sel.innerHTML = containerOptions();
-  sel.value = S.open.dir;
+  sel.value = S.open.dir!;
 }
 
 export function renderEditorMeta() {
@@ -40,7 +40,7 @@ export function renderEditorMeta() {
   $('#ed-webv').textContent = (o.dir != null && dirLabel(o.dir)) || 'where';
   renderLinks();
   const kind = o.board ? 'board' : 'file', c = S.thoughts.get(o.path as string)?.color;
-  const mark = $('#ed-mark');
+  const mark = $<HTMLButtonElement>('#ed-mark');
   mark.innerHTML = gem(kind);
   mark.style.setProperty('--tc', c ? col(c) : 'var(--accent)');
   mark.style.setProperty('--mc', c ? col(c) : 'var(--accent)');
@@ -100,12 +100,12 @@ $('#ed-web').addEventListener('toggle', fitWeb);
 
 function openEditor(o: OpenFile) {
   S.open = o;
-  $('#ed-title').value = o.autoTitle ? '' : o.title;
+  $<HTMLInputElement>('#ed-title').value = o.autoTitle ? '' : o.title;
   if (o.board) span('editor.board', () => board.load(o.content));
   else if (o.scratch && !isText(o)) span('editor.sketch', () => pad.load(o.content));
   else if (body) span('editor.text', () => setBody(o.content));
   showClash();
-  $('#ed-web').open = !o.board && store.get('webOpen', false);
+  $<HTMLDetailsElement>('#ed-web').open = !o.board && store.get('webOpen', false);
   fitWeb();
   updateTitleHint();
   renderEditorMeta();
@@ -132,7 +132,7 @@ on('text', (m) => {
   if (!o.scratch && m.title !== o.title) {
     o.title = m.title;
     o.autoTitle = !!m.autoTitle;
-    $('#ed-title').value = o.autoTitle ? '' : o.title;
+    $<HTMLInputElement>('#ed-title').value = o.autoTitle ? '' : o.title;
   }
   updateTitleHint();
   renderLinks();
@@ -149,7 +149,7 @@ on('moved', (m) => {
 });
 function lock() {
   const o = S.open, n = o?.path ? lockOf(levelKey(), o.path) : 0;
-  bodyLocked = $('#ed-title').readOnly = !!n;
+  bodyLocked = $<HTMLInputElement>('#ed-title').readOnly = !!n;
   for (const el of [$('#ed-bodywrap'), $('#ed-board')]) {
     el.classList.toggle('locked', !!n);
     el.dataset.lock = n ? lockText(n) : '';
@@ -159,8 +159,8 @@ onLock(lock);
 
 function updateTitleHint() {
   const o = S.open;
-  if (o?.board) $('#ed-title').placeholder = 'board title';
-  else if (o) $('#ed-title').placeholder = o.autoTitle ? derive(o.content) || 'title (or just start typing below)' : 'title';
+  if (o?.board) $<HTMLInputElement>('#ed-title').placeholder = 'board title';
+  else if (o) $<HTMLInputElement>('#ed-title').placeholder = o.autoTitle ? derive(o.content) || 'title (or just start typing below)' : 'title';
 }
 
 export async function closeEditor() {
@@ -364,7 +364,7 @@ const board = createBoard($('#ed-board'), {
     scheduleSave();
     tell();
   },
-  onPress: () => ($('#ed-web').open = false),
+  onPress: () => ($<HTMLDetailsElement>('#ed-web').open = false),
 });
 $('#ed-wide').addEventListener('click', () => {
   S.boardWide = !S.boardWide;

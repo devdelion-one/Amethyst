@@ -353,7 +353,7 @@ if (dock) {
   sortable($('#projects'), {
     item: '.pj-tab:not([hidden])',
     drop(shown) {
-      const ids = [...shown, ...$('#projects').querySelectorAll('.pj-tab[hidden]')].map((t: HTMLElement) => t.dataset.pjsel!);
+      const ids = [...shown, ...$('#projects').querySelectorAll<HTMLElement>('.pj-tab[hidden]')].map((t) => t.dataset.pjsel!);
       const all = dockProjects().map((p) => p.id), out = all.filter((id) => !ids.includes(id));
       for (const id of out) ids.splice(Math.min(ids.length, all.indexOf(id)), 0, id);
       store.set('dockOrder', { ...store.get('dockOrder', {}), [S.wid]: ids });
@@ -369,7 +369,7 @@ if (dock) {
     if (!more) return;
     const b = more.getBoundingClientRect();
     const item = (t: HTMLElement) => `<button class="mi pj-mi" data-pj="${esc(t.dataset.pjsel)}" style="${esc(t.getAttribute('style'))}">${t.innerHTML}</button>`;
-    const html = [...$('#projects').querySelectorAll('.pj-tab[hidden]')].map(item).join('');
+    const html = [...$('#projects').querySelectorAll<HTMLElement>('.pj-tab[hidden]')].map(item).join('');
     popMenu(b.left, b.top - 6, html, (btn) => page.switchLevel(btn.dataset.pj!), true);
   });
 }

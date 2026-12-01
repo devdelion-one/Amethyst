@@ -20,8 +20,8 @@ export function imgHover(el: Element | null, url?: string, rel?: string) {
   const c = hoverCard();
   c.hidden = !el;
   if (!el) return;
-  c.querySelector('img').src = url;
-  c.querySelector('code').textContent = rel;
+  c.querySelector('img')!.src = url!;
+  c.querySelector('code')!.textContent = rel!;
   const r = el.getBoundingClientRect(), up = r.top > innerHeight / 2;
   c.style.left = Math.max(8, Math.min(r.left, innerWidth - 330)) + 'px';
   c.style.top = up ? 'auto' : r.bottom + 6 + 'px';

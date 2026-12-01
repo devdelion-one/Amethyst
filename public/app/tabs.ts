@@ -16,7 +16,13 @@ import { beside, without } from '../base/split.ts';
 import { busyNow, gem, workCorner, workGem } from '../base/kinds.ts';
 import { askEnd, crystalOf, stillAt, titleOf } from '../base/agentlook.ts';
 import { openAway, send, share, WIN } from '../base/windows.ts';
-import type { Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
+import type { createBrowser } from '../browser/browser.ts';
+import type { createChat } from '../chat/chat.ts';
+import type { createDiff } from '../editor/diff.ts';
+import type { reviewView } from '../editor/review.ts';
+import type { createTerm } from '../terminal/term.ts';
+import type { createText } from './textfile.ts';
+import type { FileDiff, Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
 import { upFirst } from '../base/words.ts';
 
 interface TabKind {
@@ -105,14 +111,15 @@ export const orchOn = () => !!O && W === O;
 export const lastEd = (): string | undefined => (W && W === O ? (eds.find((e) => e.id === back) || eds[0])?.id : W?.id);
 let mru: string[] = [];
 let closed: { t: Tab; g: string; i: number }[] = [];
-export const pages = new Map<string, any>();
+export type ChatView = ReturnType<typeof createChat> & { frame?: HTMLElement | null };
+export const pages = new Map<string, { el: HTMLElement; sig: string | null; rc: string }>();
 const carets = new Map<string, Caret>();
-export const chats = new Map<string, any>();
-export const textTabs = new Map<string, any>();
-export const terms = new Map<string, any>();
-export const browsers = new Map<string, any>();
-export const diffs = new Map<string, any>();
-export const reviews = new Map<string, any>();
+export const chats = new Map<string, ChatView>();
+export const textTabs = new Map<string, ReturnType<typeof createText> & { path?: string | null }>();
+export const terms = new Map<string, ReturnType<typeof createTerm>>();
+export const browsers = new Map<string, ReturnType<typeof createBrowser>>();
+export const diffs = new Map<string, { data: FileDiff; el: ReturnType<typeof createDiff> }>();
+export const reviews = new Map<string, ReturnType<typeof reviewView>>();
 export const panes = new Map<string, { el: HTMLElement; stop?: () => void }>();
 
 const key = (n = WIN) => 'tabs:' + levelKey() + amKey + (n > 1 ? '#' + n : '');

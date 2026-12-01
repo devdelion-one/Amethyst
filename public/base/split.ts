@@ -46,8 +46,8 @@ export function dragGap(e: PointerEvent, gut: HTMLElement, sp: { split: string; 
   let frame = 0;
   const paint = () => {
     frame = 0;
-    a.style.flexGrow = sp.sizes[i - 1] as unknown as string;
-    b.style.flexGrow = sp.sizes[i] as unknown as string;
+    a.style.flexGrow = String(sp.sizes[i - 1]);
+    b.style.flexGrow = String(sp.sizes[i]);
   };
   gut.classList.add('drag');
   document.body.classList.add(row ? 'resizing-x' : 'resizing-y');

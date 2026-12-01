@@ -203,7 +203,7 @@ function placeUnits(list: HTMLElement, was: Map<string, Placed>, units: Row[], c
       if (l && u.text !== o.text) l.textContent = u.text;
       const w = e.querySelector<HTMLElement>('.dk-when');
       if (w && u.at !== o.at) {
-        w.dataset.at = u.at as unknown as string;
+        w.dataset.at = String(u.at);
         w.textContent = tiny(u.at);
         if (w.classList.contains('dk-cache')) cool(w);
       }

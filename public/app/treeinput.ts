@@ -100,9 +100,9 @@ roving($('#tree'), '.ti:not(.note-ti)', {
   mark: (r: HTMLElement) => {
     const t = foldOf(r);
     r.setAttribute('role', 'treeitem');
-    r.setAttribute('aria-level', (depthOf(r) + 1) as unknown as string);
-    r.setAttribute('aria-selected', r.classList.contains('on') as unknown as string);
-    if (t) r.setAttribute('aria-expanded', t.classList.contains('open') as unknown as string);
+    r.setAttribute('aria-level', String(depthOf(r) + 1));
+    r.setAttribute('aria-selected', String(r.classList.contains('on')));
+    if (t) r.setAttribute('aria-expanded', String(t.classList.contains('open')));
   },
   on: {
     Enter: (r) => (r.matches('[data-open],[data-dir]') ? r.click() : foldOf(r)?.click()),

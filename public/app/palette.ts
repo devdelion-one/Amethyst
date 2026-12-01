@@ -18,8 +18,10 @@ import { tell } from '../base/notify.ts';
 import { icon } from '../base/icon.ts';
 import { treeMenu } from './treemenu.ts';
 import { plural } from '../base/words.ts';
+import type { Note } from '../base/types.ts';
 
-type Key = [string, string, (() => unknown)?, string[]?];
+export type Key = [string, string, (() => unknown)?, string[]?];
+export type KeyGroup = [string, Key[]];
 interface Row extends Rankable {
   html: () => string;
   run: (side: boolean) => unknown;
@@ -53,7 +55,7 @@ interface ChatHit {
 const box = $<HTMLElement>('#palette');
 const inp = box.querySelector('input')!;
 const list = box.querySelector('ul')!;
-let sheet: any[][] = [], hits: Row[] = [], at = 0, back: HTMLElement | null = null, memories: Mem[] = [], globalRows: Mem[] = [], missing: string[] = [];
+let sheet: KeyGroup[] = [], hits: Row[] = [], at = 0, back: HTMLElement | null = null, memories: Mem[] = [], globalRows: Mem[] = [], missing: string[] = [];
 let q = '', cmd = false, names: Row[] = [], loose: Row[] = [];
 let texts: Hit[] = [], textQ = '', asked = '', asking = false, timer = 0;
 let said: ChatHit[] = [], saidQ = '', saidAsked = '', saidAsking = false, saidTimer = 0;
@@ -72,7 +74,7 @@ function nameMarked(name: string) {
   return marked(name.slice(0, cut), i, q.length) + nameHtml(name).slice(esc(name.slice(0, cut)).length);
 }
 const pageIcon = (own: string | null = null, board = false) => `<i class="gl" style="${fileTint(own)}">${fileIcon(board)}</i>`;
-const noteIcon = (t: any) => pageIcon(t.meta?.color ? col(t.meta.color as string) : t.board ? col(DEFAULT.board) : null, t.board);
+const noteIcon = (t: Note) => pageIcon(t.meta?.color ? col(t.meta.color as string) : t.board ? col(DEFAULT.board) : null, t.board);
 
 let rowsOf: typeof S.data | undefined, fileRows: Row[] = [], folderRows: Row[] = [];
 function treeRows() {
@@ -174,7 +176,7 @@ function saidRows(h: ChatHit): Row[] {
 function commands(): Row[] {
   const seen = new Set<unknown>();
   return sheet.flatMap(([group, rows]) =>
-    (rows as Key[])
+    rows
       .filter(([, , run]) => run && !seen.has(run) && seen.add(run))
       .map(([k, label, run]) => ({
         name: label,
@@ -325,7 +327,7 @@ function onKey(e: KeyboardEvent) {
   e.stopPropagation();
 }
 
-export function palette(mode: string, rows: any[][]) {
+export function palette(mode: string, rows: KeyGroup[]) {
   sheet = rows;
   if (box.hidden) {
     back = document.activeElement as HTMLElement | null;

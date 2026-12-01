@@ -374,7 +374,7 @@ rail.addEventListener('click', (e: MouseEvent) => {
 });
 
 const findAt = $('#set-find-at');
-const findIn = $('#set-find');
+const findIn = $<HTMLInputElement>('#set-find');
 const findN = $('#set-find-n');
 const found = new Highlight();
 CSS.highlights.set('set-find', found);
@@ -507,7 +507,7 @@ export function renderSettings() {
   for (const o of el.querySelectorAll('.set-of[data-tab-name]:not([data-tab-name=""])') as NodeListOf<HTMLElement>) for (const t of o.querySelectorAll<HTMLElement>('.set-grp > .bt')) t.dataset.tab = o.dataset.tabName;
   if (ws.length) applyFind(ws);
   else if (cur === 'changed') applyChanged();
-  const rs = el.querySelector('[data-rs-sec]');
+  const rs = el.querySelector<HTMLElement>('[data-rs-sec]');
   if (rs) rs.style.visibility = el.querySelector('.sr-rs.on[data-rs]') ? '' : 'hidden';
   const rHtml = railHtml(el), hasRail = !!rHtml, showRail = hasRail && railOn();
   railBtn.hidden = !hasRail;
@@ -589,7 +589,7 @@ findIn.addEventListener('keydown', (e: KeyboardEvent) => {
   }
   if (e.key === 'Enter') {
     e.preventDefault();
-    el.querySelector(`.set-grp:not(.set-miss) :is(${UNIT}):not(.set-miss) :is(button, input, select, textarea):not(:disabled)`)?.focus();
+    el.querySelector<HTMLElement>(`.set-grp:not(.set-miss) :is(${UNIT}):not(.set-miss) :is(button, input, select, textarea):not(:disabled)`)?.focus();
   }
 });
 document.addEventListener('keydown', (e) => {
@@ -612,7 +612,7 @@ el.addEventListener('click', async (e: MouseEvent) => {
   const d = b.dataset;
   if (d.setGo) return settingsAt(d.setGo);
   if (d.rs) return resetTokens([d.rs]);
-  if ('rsSec' in d) return resetTokens([...el.querySelectorAll('.sr-rs.on[data-rs]')].map((x: HTMLElement) => x.dataset.rs!));
+  if ('rsSec' in d) return resetTokens([...el.querySelectorAll<HTMLElement>('.sr-rs.on[data-rs]')].map((x) => x.dataset.rs!));
   if ('rsAll' in d) return resetTokens(changedTokens());
   if (d.adv) {
     openAdv.has(d.adv) ? openAdv.delete(d.adv) : openAdv.add(d.adv);
@@ -653,7 +653,8 @@ el.addEventListener('click', async (e: MouseEvent) => {
     return;
   }
 });
-el.addEventListener('change', (e: Field) => {
+el.addEventListener('change', (ev) => {
+  const e = ev as Field;
   if (e.target.matches('[data-hide]')) {
     hide.hidden = e.target.value;
     return saveHide();
@@ -665,7 +666,7 @@ el.addEventListener('change', (e: Field) => {
   if (e.target.matches('select[data-pref-sel]')) {
     const k = e.target.dataset.pref!, e2 = PREFS[k];
     setPref(k, JSON.parse(e.target.value));
-    return setSave(`${nameOf(e2)}: ${(e.target as unknown as HTMLSelectElement).selectedOptions[0].text}`);
+    return setSave(`${nameOf(e2)}: ${(ev.target as HTMLSelectElement).selectedOptions[0].text}`);
   }
 });
 

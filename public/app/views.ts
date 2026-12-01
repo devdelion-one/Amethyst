@@ -443,7 +443,7 @@ function drawSearch() {
 export function clearSearch() {
   clearTimeout(searchTimer);
   wanted = '';
-  $('#search').value = '';
+  $<HTMLInputElement>('#search').value = '';
   S.query = '';
   S.hits = null;
 }

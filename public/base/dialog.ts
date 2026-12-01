@@ -7,6 +7,9 @@ import { hideTip, hint } from './tips.ts';
 import { $, folderName } from './util.ts';
 
 type AskCheck = { id: string; name: string; group?: string; on?: boolean; busy?: string; mark?: string };
+type Choice<V = unknown> = { label: unknown; value: V; main?: boolean };
+type Given<K extends keyof AskOpts> = { [P in K]-?: NonNullable<AskOpts[P]> };
+type Absent<K extends keyof AskOpts> = { [P in K]?: null };
 interface AskOpts {
   title: string;
   text?: string;
@@ -16,7 +19,7 @@ interface AskOpts {
   value?: string;
   placeholder?: string;
   confirm?: boolean;
-  choices?: { label: unknown; value: unknown; main?: boolean }[] | null;
+  choices?: Choice[] | null;
   pick?: [number, number] | null;
   tick?: string | null;
   tick2?: string | null;
@@ -42,12 +45,26 @@ export function onModalClose(fn: () => void): () => void {
   return () => void closeWatchers.delete(fn);
 }
 
-export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: AskOpts) {
+type Asked = Omit<AskOpts, 'choices' | 'tick' | 'checks' | 'ticks' | 'folder' | 'menu' | 'confirm'>;
+type Picks<V> = Asked & Absent<'folder' | 'menu'> & { choices: readonly Choice<V>[]; confirm?: boolean };
+type Plain = Asked & Absent<'folder' | 'menu' | 'choices' | 'checks' | 'ticks'>;
+export function ask(o: Asked & Given<'folder'>): Promise<{ name: string; path: string } | null>;
+export function ask(o: Asked & Given<'menu'> & Pick<AskOpts, 'ticks'>): Promise<{ value: unknown; ticked: string[] } | null>;
+export function ask<const V>(o: Picks<V> & Absent<'tick'> & (Given<'checks'> | Given<'ticks'>)): Promise<{ value: V; ticked: string[] } | null>;
+export function ask<const V>(o: Picks<V> & Given<'tick'> & Absent<'checks' | 'ticks'>): Promise<{ value: V; tick: boolean; tick2?: boolean } | null>;
+export function ask<const V>(o: Picks<V> & Absent<'tick' | 'checks' | 'ticks'>): Promise<V | null>;
+export function ask(o: Plain & Given<'tick'> & { confirm?: boolean }): Promise<{ tick: boolean } | null>;
+export function ask(o: Plain & Absent<'tick'> & { confirm: true }): Promise<boolean>;
+export function ask(o: Plain & { tick: string | null; confirm: true }): Promise<{ tick: boolean } | boolean | null>;
+export function ask(o: Plain & Absent<'tick'> & { confirm?: false }): Promise<string | null>;
+export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: Omit<AskOpts, 'choices'> & { choices?: readonly Choice[] | null }): Promise<unknown> {
   if (signal?.aborted) return Promise.resolve(choices || tick || menu ? null : confirm ? false : null);
-  return new Promise<any>((resolve) => {
+  return new Promise((resolve) => {
     const m = $('#modal');
-    const inp = m.querySelector('input');
-    const row = m.querySelector('.row');
+    const inp = m.querySelector('input')!;
+    const row = m.querySelector<HTMLElement>('.row')!;
+    const part = <T extends HTMLElement = HTMLElement>(sel: string) => m.querySelector<T>(sel)!;
+    const above = () => row.previousElementSibling as HTMLElement;
     const plain = row.innerHTML;
     const top = () => Math.max(0, choices?.findIndex((c) => c.main) ?? 0);
     const back = document.activeElement as HTMLElement;
@@ -55,9 +72,9 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     let tks: HTMLInputElement[] = [];
     const mb = (): HTMLButtonElement | null => row.querySelector('[data-mn]') || (tks.length && !menu ? row.querySelector('[data-ok]') : null);
     const said = () => tks.filter((x) => x.checked).map((x) => x.dataset.tk!);
-    const sayIt = (s: string) => (m.querySelector('p').innerHTML = esc(s).replace(/\*(.+?)\*/g, '<b>$1</b>'));
+    const sayIt = (s: string) => (part('p').innerHTML = esc(s).replace(/\*(.+?)\*/g, '<b>$1</b>'));
     const reTick = () => {
-      const n = said().length, b = mb(), mm = row.querySelector('[data-main]');
+      const n = said().length, b = mb(), mm = row.querySelector<HTMLButtonElement>('[data-main]');
       if (b) b.disabled = !!tks.length && !n;
       if (mm) mm.disabled = !!tks.length && !n;
       if (ticks?.say) sayIt(ticks.say(n, tks.length, said()));
@@ -70,9 +87,9 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     };
     if (ticks?.items.length && (menu || choices)) {
       row.insertAdjacentHTML('beforebegin', `<div class="m-ticks">${ticks.items.map((x) => `<label class="tick m-tk"><input type="checkbox" data-tk="${esc(x.id)}"${x.off ? '' : ' checked'}>${x.html}</label>`).join('')}</div>`);
-      added.push(row.previousElementSibling);
-      tks = [...row.previousElementSibling.querySelectorAll('[data-tk]')];
-      row.previousElementSibling.addEventListener('change', onTick);
+      added.push(above());
+      tks = [...above().querySelectorAll<HTMLInputElement>('[data-tk]')];
+      above().addEventListener('change', onTick);
     }
     if (menu) {
       confirm = true;
@@ -82,12 +99,12 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     if (tick) {
       confirm = true;
       row.insertAdjacentHTML('beforebegin', `<label class="tick"><input type="checkbox"> ${esc(tick)}</label>`);
-      added.push(row.previousElementSibling);
-      box = row.previousElementSibling.firstElementChild;
+      added.push(above());
+      box = above().firstElementChild as HTMLInputElement;
       if (tick2) {
         row.insertAdjacentHTML('beforebegin', `<label class="tick"><input type="checkbox"> ${esc(tick2)}</label>`);
-        added.push(row.previousElementSibling);
-        box2 = row.previousElementSibling.firstElementChild;
+        added.push(above());
+        box2 = above().firstElementChild as HTMLInputElement;
         box!.addEventListener('change', () => box!.checked && (box2!.checked = false));
         box2!.addEventListener('change', () => box2!.checked && (box!.checked = false));
       }
@@ -106,8 +123,8 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       const item = (x: AskCheck) => `<label class="mc-it"${x.busy ? ` title="${esc(x.busy)}"` : ''}><input type="checkbox" data-mc="${esc(x.id)}"${x.on ? ' checked' : ''}>${x.mark || ''}<span>${esc(x.name)}</span>${x.busy ? '<b class="mc-busy">•</b>' : ''}</label>`;
       const rows = groups.map((g) => `<div class="mc-grp">${many ? `<button type="button" class="mc-g" data-mc-g="${esc(g)}">${esc(g)}</button>` : ''}<span class="mc-items">${checks.items.filter((x) => x.group === g).map(item).join('')}</span></div>`).join('');
       row.insertAdjacentHTML('beforebegin', `<div class="m-checks${checks.rows ? ' mc-rows' : ''}"><div class="mc-top"><label class="tick"><input type="checkbox" data-mc-all> ${esc(checks.label)}</label><button type="button" class="mc-fold" data-mc-fold></button></div><div class="mc-list"${checks.open ? '' : ' hidden'}>${rows}</div></div>`);
-      const el = row.previousElementSibling, all = el.querySelector('[data-mc-all]'), fold = el.querySelector('[data-mc-fold]'), panel = el.querySelector('.mc-list');
-      const items = [...el.querySelectorAll('[data-mc]')];
+      const el = above(), all = el.querySelector<HTMLInputElement>('[data-mc-all]')!, fold = el.querySelector('[data-mc-fold]')!, panel = el.querySelector<HTMLElement>('.mc-list')!;
+      const items = [...el.querySelectorAll<HTMLInputElement>('[data-mc]')];
       added.push(el);
       ticked = () => items.filter((x) => x.checked).map((x) => x.dataset.mc as string);
       const paint = () => {
@@ -135,7 +152,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     }
     if (label) {
       inp.insertAdjacentHTML('beforebegin', `<span class="m-lbl">${esc(label)}${about ? hint(about) : ''}</span>`);
-      added.push(inp.previousElementSibling);
+      added.push(inp.previousElementSibling!);
     }
     let path: HTMLInputElement | null = null, note: HTMLElement | null = null, own = false;
     const follow = () => {
@@ -145,44 +162,44 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     };
     if (folder) {
       inp.insertAdjacentHTML('afterend', `<div class="m-folder"><span class="m-lbl">folder${folder.about ? hint(folder.about) : ''}</span><div class="m-frow"><input class="m-path" autocomplete="off" spellcheck="false">${folder.pick ? '<button class="outline" data-browse>browse…</button>' : ''}</div><span class="m-note"></span></div>`);
-      const fd = inp.nextElementSibling;
+      const fd = inp.nextElementSibling!;
       added.push(fd);
       path = fd.querySelector('.m-path') as HTMLInputElement;
       note = fd.querySelector('.m-note');
-      row.querySelector('[data-ok]').innerHTML = 'create<kbd>↵</kbd>';
+      part('[data-ok]').innerHTML = 'create<kbd>↵</kbd>';
       path.addEventListener('input', () => {
         own = true;
         follow();
       });
       inp.addEventListener('input', follow);
     }
-    m.querySelector('.bt').textContent = title;
+    part('.bt').textContent = title;
     sayIt(text);
     if (menu || tks.length) reTick();
     if (warn) {
-      m.querySelector('p').insertAdjacentHTML('afterend', `<p class="m-warn">${esc(warn)}</p>`);
-      added.push(m.querySelector('.m-warn'));
+      part('p').insertAdjacentHTML('afterend', `<p class="m-warn">${esc(warn)}</p>`);
+      added.push(part('.m-warn'));
     }
     if (safe) {
-      m.querySelector('p').insertAdjacentHTML('afterend', `<p class="m-safe">${esc(safe)}</p>`);
-      added.push(m.querySelector('.m-safe'));
+      part('p').insertAdjacentHTML('afterend', `<p class="m-safe">${esc(safe)}</p>`);
+      added.push(part('.m-safe'));
     }
     const lines = (list || []).filter((l) => l.names.length);
     if (lines.length) {
-      m.querySelector('p').insertAdjacentHTML('afterend', `<div class="m-list">${lines.map((l) => `<div class="m-li"><i aria-label="${esc(l.kind)}s">${gem(l.kind)}</i><span>${l.names.map(esc).join(', ')}</span></div>`).join('')}</div>`);
-      added.push(m.querySelector('.m-list'));
+      part('p').insertAdjacentHTML('afterend', `<div class="m-list">${lines.map((l) => `<div class="m-li"><i aria-label="${esc(l.kind)}s">${gem(l.kind)}</i><span>${l.names.map(esc).join(', ')}</span></div>`).join('')}</div>`);
+      added.push(part('.m-list'));
     }
     if (code != null) {
-      m.querySelector('p').insertAdjacentHTML('afterend', codeBox(code));
-      added.push(m.querySelector('.m-codebox'));
-      m.querySelector('.box').classList.add('m-wide');
+      part('p').insertAdjacentHTML('afterend', codeBox(code));
+      added.push(part('.m-codebox'));
+      part('.box').classList.add('m-wide');
     }
     inp.hidden = confirm;
     inp.value = value;
     inp.placeholder = placeholder;
     m.hidden = false;
     if (folder) follow();
-    const para = m.querySelector('p') as HTMLElement;
+    const para = part('p');
     if (ticks?.say && tks.length) {
       const ids = tks.map((x) => x.dataset.tk!), now = para.innerHTML;
       let h = 0;
@@ -207,7 +224,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       m.hidden = true;
       row.innerHTML = plain;
       for (const el of added) el.remove();
-      m.querySelector('.box').classList.remove('m-wide');
+      part('.box').classList.remove('m-wide');
       para.style.minHeight = '';
       if (folder) inp.removeEventListener('input', follow);
       hideTip();
@@ -294,7 +311,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     m.addEventListener('wheel', onWheel, { passive: true });
     setTimeout(() => {
       if (over) return;
-      (menu ? (main && m.querySelector('[data-main]')) || mb() || m.querySelector('[data-cancel]') : confirm ? m.querySelector('[data-ok]') : inp).focus();
+      (menu ? (main && m.querySelector<HTMLElement>('[data-main]')) || mb() || part('[data-cancel]') : confirm ? part('[data-ok]') : inp).focus();
       if (pick && !confirm) inp.setSelectionRange(...pick);
     }, 0);
   });

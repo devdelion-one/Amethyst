@@ -69,12 +69,12 @@ function openPin(p: Pin) {
 }
 
 list.addEventListener('click', (e) => {
-  const row = (e.target as HTMLElement).closest<HTMLElement>('[data-pin]'), p = S.pins[row?.dataset.pin as unknown as number];
+  const row = (e.target as HTMLElement).closest<HTMLElement>('[data-pin]'), p = S.pins[Number(row?.dataset.pin)];
   if (!p || (e.target as HTMLElement).closest('[data-pn-grip]')) return;
   (e.target as HTMLElement).closest('[data-pn-x]') ? togglePin(p) : openPin(p);
 });
 list.addEventListener('keydown', (e) => {
-  const p = S.pins[(e.target as HTMLElement).closest?.<HTMLElement>('[data-pin]')?.dataset.pin as unknown as number];
+  const p = S.pins[Number((e.target as HTMLElement).closest?.<HTMLElement>('[data-pin]')?.dataset.pin)];
   if (p && e.key === 'Enter' && !(e.target as HTMLElement).closest('[data-pn-x]')) openPin(p);
 });
 

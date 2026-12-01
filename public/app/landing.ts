@@ -14,7 +14,7 @@ import { openAgent } from './frames.ts';
 import { setMode } from './modes.ts';
 import { onPlace, onSwitched } from './places.ts';
 
-const onScreen = (): [any, any] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
+const onScreen = (): [string | null, string | null] => (mode() === 'editor' ? [null, null] : [mode(), setOn(mode())]);
 
 const landed = new Set<string>();
 function land() {
