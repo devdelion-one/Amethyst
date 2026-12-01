@@ -89,6 +89,13 @@ function skills(i: any) {
   const add = i.skills.global.dir || i.skills.project.dir ? plus('data-su="skill-where"', 'new skill') : '';
   return section('skills', n, add, list('global') + own);
 }
+function agents(i: any) {
+  const g = i.agents;
+  if (!g) return '';
+  const list = (w: Scope) => g[w].list.map((k: any) => row(w, k.abs, k.name, '', delBtn(`data-su="del-agent" data-su-w="${w}" data-su-n="${esc(k.name)}"`, `agent ${k.name}`), k.description || '')).join('');
+  const own = g.project.dir ? list('project') : none('project', 'open a project to see its own');
+  return section('agents', g.global.list.length + g.project.list.length, plus('data-su="agent-where"', 'new agent'), list('global') + own);
+}
 function config(i: any) {
   const list = i.configs || [];
   if (!list.length) return '';
@@ -134,7 +141,7 @@ function account(i: any) {
 function draw() {
   const i = U.info;
   const chips = AGENTS.filter(([k]) => chatOn(k)).map(([k, w]) => `<button class="chip ${k === U.agent ? 'on' : ''}" data-su-agent="${k}" title="${esc(w)}\nThe skills, memory and instructions ${esc(w)} uses here." data-tip-icon="agent">${esc(w)}</button>`).join('');
-  const body = !U.key ? `<p class="su-empty">open a workspace or a project</p>` : !i ? '' : i.error ? `<p class="su-empty err">${esc(i.error)}</p>` : instructions(i) + memory(i) + skills(i) + config(i) + plugins(i);
+  const body = !U.key ? `<p class="su-empty">open a workspace or a project</p>` : !i ? '' : i.error ? `<p class="su-empty err">${esc(i.error)}</p>` : instructions(i) + memory(i) + skills(i) + agents(i) + config(i) + plugins(i);
   panel.innerHTML = `<div class="su-agents">${chips}</div>${account(i)}${versionRow()}<div class="su-body">${body}</div>`;
 }
 
@@ -161,6 +168,10 @@ async function newRule(w: Scope) {
   const name = await ask({ title: `New ${nameOf()} rule`, text: w === 'global' ? 'For every project.' : 'For this project.', placeholder: 'its name, e.g. keep-it-short' });
   if (name) run(() => post('/api/setup/rule', { where: w, name }));
 }
+async function newAgent(w: Scope) {
+  const name = await ask({ title: `New ${nameOf()} agent`, text: w === 'global' ? 'For every project.' : 'For this project.', placeholder: 'its name, e.g. reviewer' });
+  if (name) run(() => post('/api/setup/agent', { where: w, name }));
+}
 async function newPlugin(w: Scope) {
   const name = await ask({ title: `New ${nameOf()} plugin`, text: w === 'global' ? 'For every project.' : 'For this project.', placeholder: 'its name, e.g. team-tools' });
   if (name) run(() => post('/api/setup/plugin', { where: w, name }));
@@ -174,6 +185,7 @@ function pickScope(b: HTMLElement, hasGlobal: boolean, hasProject: boolean, fn: 
 
 const ACTS: Record<string, (b: HTMLElement) => unknown> = {
   'skill-where': (b: HTMLElement) => pickScope(b, !!U.info?.skills?.global?.dir, !!U.info?.skills?.project?.dir, newSkill),
+  'agent-where': (b: HTMLElement) => pickScope(b, !!U.info?.agents?.global?.dir, !!U.info?.agents?.project?.dir, newAgent),
   'plugin-where': (b: HTMLElement) => pickScope(b, !!U.info?.plugins?.global?.dir, !!U.info?.plugins?.project?.dir, newPlugin),
   memory: async () => {
     const name = await ask({ title: 'New memory', text: "Claude reads it in this project; it goes into MEMORY.md, the index.", placeholder: 'its name, e.g. user-prefers-short-answers' });
@@ -186,6 +198,7 @@ const ACTS: Record<string, (b: HTMLElement) => unknown> = {
     run(() => post('/api/setup/file', k ? { which: w, kind: k } : { which: w }));
   },
   'del-skill': (b: HTMLElement) => takeOut(`Remove the skill “${b.dataset.suN}”?`, 'Its whole folder goes to the archive.', { kind: 'skill', where: b.dataset.suW, name: b.dataset.suN }, `skill ${b.dataset.suN}`),
+  'del-agent': (b: HTMLElement) => takeOut(`Remove the agent “${b.dataset.suN}”?`, 'Its file goes to the archive.', { kind: 'agent', where: b.dataset.suW, name: b.dataset.suN }, `agent ${b.dataset.suN}`),
   'del-plugin': (b: HTMLElement) => takeOut(`Remove the plugin “${b.dataset.suN}”?`, 'Its whole folder goes to the archive.', { kind: 'plugin', where: b.dataset.suW, name: b.dataset.suN }, `plugin ${b.dataset.suN}`),
   'del-mem': (b: HTMLElement) => takeOut(`Remove “${b.dataset.suN}” from memory?`, 'It goes to the archive, and its line leaves MEMORY.md.', { kind: 'memory', name: b.dataset.suN }, b.dataset.suN!),
   clear: () => takeOut("Clear this project's memory?", 'All its memory files go to the archive, MEMORY.md too.', { kind: 'memories' }, "this project's memory"),

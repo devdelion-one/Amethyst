@@ -8,13 +8,16 @@ import { readJsonAsync, stamp } from '../base/util.ts';
 import { HttpError } from '../base/http.ts';
 
 type Skill = { name: string; abs: string; description: string };
+type Md = { name: string; abs: string };
+type Agent = Md & { description: string };
 type Plugin = { id: string; name: string; abs: string; disabled: boolean; description: string };
 type ConfigSpec = { kind: string; label: string; about: string; seed: string; paths: Record<string, (root: string) => string[]> };
 type MoveAcross = (from: string, to: string) => Promise<{ left?: string }>;
 interface SetupAgent {
-  skills: Record<string, (root: string) => string>;
+  skills: Record<string, (root: string) => string[]>;
   instructions: Record<string, (root: string) => string[]>;
   rules?: Record<string, (root: string) => string>;
+  agents?: Record<string, (root: string) => string[]>;
   configs?: ConfigSpec[];
   plugins?: Record<string, (root: string) => string[]>;
   memory: ((root: string) => string) | null;
@@ -32,7 +35,7 @@ const grokDir = () => process.env.GROK_HOME || path.join(os.homedir(), '.grok');
 const claudeOf = (am: number): SetupAgent => {
   const h = homeOf(accountInUse(am));
   return {
-    skills: { global: () => path.join(h.setup, 'skills'), project: (root) => path.join(root, '.claude', 'skills') },
+    skills: { global: () => [path.join(h.setup, 'skills')], project: (root) => [path.join(root, '.claude', 'skills')] },
     instructions: { global: () => [path.join(h.setup, 'CLAUDE.md')], project: (root) => [path.join(root, '.claude', 'CLAUDE.md'), path.join(root, 'CLAUDE.md')] },
     rules: { global: () => path.join(h.setup, 'rules') },
     memory: (root) => h.memory(root),
@@ -40,16 +43,27 @@ const claudeOf = (am: number): SetupAgent => {
 };
 const AGENTS: Record<string, SetupAgent> = {
   codex: {
-    skills: { global: () => path.join(codexDir(), 'skills'), project: (root) => path.join(root, '.agents', 'skills') },
+    skills: { global: () => [path.join(codexDir(), 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
     instructions: { global: () => [path.join(codexDir(), 'AGENTS.md')], project: (root) => [path.join(root, 'AGENTS.md')] },
     memory: null,
     note: 'Codex keeps its memory itself, not in files',
   },
   antigravity: {
-    skills: { global: () => path.join(geminiDir(), 'config', 'skills'), project: (root) => path.join(root, '.agents', 'skills') },
+    skills: { global: () => [path.join(geminiDir(), 'config', 'skills'), path.join(os.homedir(), '.agents', 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
     instructions: { global: () => [path.join(geminiDir(), 'GEMINI.md')], project: (root) => [path.join(root, 'GEMINI.md'), path.join(root, 'AGENTS.md')] },
     rules: { global: () => path.join(geminiDir(), 'config', 'rules'), project: (root) => path.join(root, '.agents', 'rules') },
+    agents: {
+      global: () => [path.join(geminiDir(), 'config', 'agents'), path.join(geminiDir(), 'antigravity-cli', 'agents')],
+      project: (root) => [path.join(root, '.agents', 'agents')],
+    },
     configs: [
+      {
+        kind: 'settings',
+        label: 'settings',
+        about: 'CLI settings, permission rules, and model options for Antigravity.',
+        seed: '{\n}\n',
+        paths: { global: () => [path.join(geminiDir(), 'antigravity-cli', 'settings.json')] },
+      },
       {
         kind: 'hooks',
         label: 'hooks',
@@ -70,6 +84,16 @@ const AGENTS: Record<string, SetupAgent> = {
           project: (root) => [path.join(root, '.agents', 'mcp_config.json')],
         },
       },
+      {
+        kind: 'sidecars',
+        label: 'sidecars',
+        about: 'Sidecar processes for Antigravity.',
+        seed: '{\n}\n',
+        paths: {
+          global: () => [path.join(geminiDir(), 'config', 'sidecars.json'), path.join(geminiDir(), 'antigravity-cli', 'sidecars.json')],
+          project: (root) => [path.join(root, '.agents', 'sidecars.json')],
+        },
+      },
     ],
     plugins: {
       global: () => [path.join(geminiDir(), 'config', 'plugins'), path.join(geminiDir(), 'antigravity-cli', 'plugins')],
@@ -79,19 +103,19 @@ const AGENTS: Record<string, SetupAgent> = {
     note: 'Antigravity keeps no memory files: its /learn command writes skills and rules instead',
   },
   cursor: {
-    skills: { global: () => path.join(os.homedir(), '.cursor', 'skills'), project: (root) => path.join(root, '.cursor', 'skills') },
+    skills: { global: () => [path.join(os.homedir(), '.cursor', 'skills')], project: (root) => [path.join(root, '.cursor', 'skills')] },
     instructions: { project: (root) => [path.join(root, 'AGENTS.md'), path.join(root, 'CLAUDE.md')] },
     memory: null,
     note: 'Cursor keeps no memory files: its project rules are in .cursor/rules',
   },
   copilot: {
-    skills: { global: () => path.join(copilotDir(), 'skills'), project: (root) => path.join(root, '.github', 'skills') },
+    skills: { global: () => [path.join(copilotDir(), 'skills')], project: (root) => [path.join(root, '.github', 'skills')] },
     instructions: { global: () => [path.join(copilotDir(), 'copilot-instructions.md')], project: (root) => [path.join(root, '.github', 'copilot-instructions.md'), path.join(root, 'AGENTS.md'), path.join(root, 'CLAUDE.md')] },
     memory: null,
     note: 'Copilot keeps its memories itself, not in files: it also reads .agents/skills, .claude/skills and .github/instructions',
   },
   grok: {
-    skills: { global: () => path.join(grokDir(), 'skills'), project: (root) => path.join(root, '.grok', 'skills') },
+    skills: { global: () => [path.join(grokDir(), 'skills')], project: (root) => [path.join(root, '.grok', 'skills')] },
     instructions: { project: (root) => [path.join(root, 'AGENTS.md'), path.join(root, 'CLAUDE.md')] },
     rules: { global: () => path.join(grokDir(), 'rules'), project: (root) => path.join(root, '.grok', 'rules') },
     memory: null,
@@ -127,6 +151,11 @@ async function describe(file: string) {
   const m = fm && /^description:\s*(.*)$/m.exec(fm[1]);
   return m ? m[1].replace(/^(["'])(.*)\1$/, '$2').trim() : '';
 }
+async function firstWins<T extends Md>(dirs: string[], read: (dir: string) => Promise<T[]>) {
+  const seen = new Map<string, T>();
+  for (const dir of dirs) for (const x of await read(dir)) if (!seen.has(x.name)) seen.set(x.name, x);
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 async function skillsIn(dir: string) {
   const names = await fsp.readdir(dir).catch(() => []);
   const rows = await Promise.all(
@@ -142,6 +171,7 @@ async function mdIn(dir: string) {
   const stats = await Promise.all(names.map((n) => statOf(path.join(dir, n))));
   return names.flatMap((name, i) => (stats[i]?.isFile() ? [{ name, abs: path.join(dir, name) }] : [])).sort((a, b) => (a.name === 'MEMORY.md' ? -1 : b.name === 'MEMORY.md' ? 1 : a.name.localeCompare(b.name)));
 }
+const agentsIn = async (dir: string): Promise<Agent[]> => Promise.all((await mdIn(dir)).map(async (f) => ({ ...f, description: await describe(f.abs) })));
 const PLUGIN_MANIFESTS = ['plugin.json', path.join('.antigravity-plugin', 'plugin.json'), path.join('.gemini-plugin', 'plugin.json')];
 async function pluginsIn(dirs: string[]) {
   const seen = new Set<string>(), out: Plugin[] = [];
@@ -173,6 +203,7 @@ async function firstOf(list: string[]) {
   return { abs: list[0], exists: false };
 }
 
+const writeStarter = (abs: string, name: string) => fsp.writeFile(abs, `---\nname: ${name}\ndescription: \n---\n\n`);
 async function takeOut(abs: string, label: string, forever: boolean) {
   if (forever) return fsp.rm(abs, { recursive: true, force: true });
   return moveAcross!(abs, path.join(archiveAt('agent setup'), `${stamp()} ${label}`));
@@ -183,8 +214,16 @@ const ROUTES: Routes = {
     const id = q!.get('agent'), a = agentOf(id, am);
     const skills: Record<string, { dir: string | null; list: Skill[] }> = {};
     for (const w of ['global', 'project']) {
-      const dir = w === 'project' && !root ? null : a.skills[w](root!);
-      skills[w] = { dir, list: dir ? await skillsIn(dir) : [] };
+      const dirs = w === 'project' && !root ? [] : a.skills[w](root!);
+      skills[w] = { dir: dirs[0] || null, list: await firstWins(dirs, skillsIn) };
+    }
+    let agents: Record<string, { dir: string | null; list: Agent[] }> | null = null;
+    if (a.agents) {
+      agents = {};
+      for (const w of ['global', 'project']) {
+        const dirs = w === 'project' && !root ? [] : a.agents[w](root!);
+        agents[w] = { dir: dirs[0] || null, list: await firstWins(dirs, agentsIn) };
+      }
     }
     const instructions: { which: string; abs: string; exists: boolean }[] = [];
     for (const w of ['global', 'project']) if (a.instructions[w] && (w === 'global' || root)) instructions.push({ which: w, ...(await firstOf(a.instructions[w](root!))) });
@@ -216,15 +255,26 @@ const ROUTES: Routes = {
       const mine = (n: string) => !!list.find((x) => x.name === n)?.shared;
       account = { id: acc.id, name: acc.dir ? tagOf(acc) : 'main account', dir: h.dir, share: shareOf(acc), shared: { instructions: mine('CLAUDE.md'), rules: mine('rules'), skills: mine('skills'), memory: !h.own } };
     }
-    return { agent: id, project: !!root, skills, instructions, rules, projectRules, hasRules: !!a.rules, ruleScopes, configs, plugins, memory, account };
+    return { agent: id, project: !!root, skills, instructions, rules, projectRules, hasRules: !!a.rules, ruleScopes, agents, configs, plugins, memory, account };
   },
   'POST /api/setup/skill': async ({ agent, where, name }, _q, root: string | null, _p, _R, am = 1) => {
     const a = agentOf(agent, am), n = nameOf(name), w = whereOf(where);
-    const dir = path.join(a.skills[w](w === 'project' ? needRoot(root) : root!), n);
-    if (await statOf(dir)) throw new HttpError(409, `there is a skill called ${n} already`);
+    const dirs = a.skills[w](w === 'project' ? needRoot(root) : root!), dir = path.join(dirs[0], n);
+    if ((await statOf(dir)) || (await firstOf(dirs.map((d) => path.join(d, n, 'SKILL.md')))).exists) throw new HttpError(409, `there is a skill called ${n} already`);
     await fsp.mkdir(dir, { recursive: true });
     const abs = path.join(dir, 'SKILL.md');
-    await fsp.writeFile(abs, `---\nname: ${n}\ndescription: \n---\n\n`);
+    await writeStarter(abs, n);
+    return { abs };
+  },
+  'POST /api/setup/agent': async ({ agent, where, name }, _q, root: string | null, _p, _R, am = 1) => {
+    const a = agentOf(agent, am), w = whereOf(where);
+    const n = nameOf(name).replace(/\.md$/i, '');
+    const dirFn = a.agents?.[w];
+    if (!dirFn) throw new HttpError(400, 'this agent has no agents folder');
+    const files = dirFn(w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, `${n}.md`)), abs = files[0];
+    if ((await firstOf(files)).exists) throw new HttpError(409, `there is an agent called ${n} already`);
+    await fsp.mkdir(path.dirname(abs), { recursive: true });
+    await writeStarter(abs, n);
     return { abs };
   },
   'POST /api/setup/plugin': async ({ agent, where, name }, _q, root: string | null, _p, _R, am = 1) => {
@@ -279,7 +329,7 @@ const ROUTES: Routes = {
     const file = `${n}.md`, abs = path.join(dir, file);
     if (file.toLowerCase() === 'memory.md' || (await statOf(abs))) throw new HttpError(409, `there is a memory called ${n} already`);
     await fsp.mkdir(dir, { recursive: true });
-    await fsp.writeFile(abs, `---\nname: ${n}\ndescription: \n---\n\n`);
+    await writeStarter(abs, n);
     const index = path.join(dir, 'MEMORY.md');
     const old = await fsp.readFile(index, 'utf8').catch(() => '');
     await fsp.writeFile(index, `${old}${old && !old.endsWith('\n') ? '\n' : ''}- [${n}](${file})\n`);
@@ -289,9 +339,17 @@ const ROUTES: Routes = {
     const a = agentOf(agent, am);
     if (kind === 'skill') {
       const n = nameOf(name), w = whereOf(where);
-      const dir = path.join(a.skills[w](w === 'project' ? needRoot(root) : root!), n);
-      if (!(await statOf(dir))?.isDirectory()) throw new HttpError(404, 'no such skill');
-      return { ok: true, ...(await takeOut(dir, `${agent} skill ${n}`, !!forever)) };
+      const found = await firstOf(a.skills[w](w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, n, 'SKILL.md')));
+      if (!found.exists) throw new HttpError(404, 'no such skill');
+      return { ok: true, ...(await takeOut(path.dirname(found.abs), `${agent} skill ${n}`, !!forever)) };
+    }
+    if (kind === 'agent') {
+      const n = nameOf(name), w = whereOf(where);
+      const dirFn = a.agents?.[w];
+      if (!dirFn) throw new HttpError(400, 'this agent has no agents folder');
+      const found = await firstOf(dirFn(w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, n)));
+      if (!/\.md$/i.test(n) || !found.exists) throw new HttpError(404, 'no such agent');
+      return { ok: true, ...(await takeOut(found.abs, `${agent} agent ${n}`, !!forever)) };
     }
     if (kind === 'plugin') {
       const n = nameOf(name), w = whereOf(where);
