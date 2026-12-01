@@ -3,8 +3,8 @@ import * as agents from '../agents.ts';
 import { answerJob, cancelJob, deleteChat } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { logErr } from '../../base/util.ts';
-import { codeOf } from '../drive/caller.ts';
-import { answerOf } from '../drive/answer.ts';
+import { codeOf, mayAnswer } from '../drive/caller.ts';
+import { answerOf, modeNamed, putMode, setOption } from '../drive/answer.ts';
 import { sendTo, startChat, waitFor } from '../drive/track.ts';
 import { mirror, stepId, view } from './mirror.ts';
 import type { Live } from '../../base/live.ts';
@@ -214,6 +214,20 @@ export function mine(who: NonNullable<Caller>, word: unknown) {
   return w;
 }
 
+async function bypassFor(parent: Chat, c: Chat, named: string) {
+  const own = agents.agentOf(c.agent)?.bypass || [];
+  if (!own.length) return null;
+  if (c.woken) await c.woken.catch(() => {});
+  const want = named ? modeNamed(c, named)?.value : agents.agentOf(parent.agent)?.bypass.includes(parent.mode() || '') ? own[0] : c.mode();
+  return (want && own.includes(want) && modeNamed(c, want)) || null;
+}
+
+async function pickMode(c: Chat, value: string, free: boolean) {
+  if (free) return c.mode() === value ? undefined : putMode(c, value);
+  const def = agents.agentOf(c.agent);
+  if (def?.bypass.includes(c.mode() || '')) await putMode(c, def.asking[0]);
+}
+
 type Run = { agent: string; prompt: string; model?: unknown; effort?: unknown; mode?: unknown; worktree?: boolean; background?: boolean; secs?: number; R: unknown; am: number; gone?: AbortSignal };
 
 export async function run(who: NonNullable<Caller>, o: Run) {
@@ -224,23 +238,27 @@ export async function run(who: NonNullable<Caller>, o: Run) {
   const parent = agents.chatFor(who.id, false);
   if (!parent) throw new HttpError(410, 'your chat has ended');
   const call = bind(who.id, prompt);
-  const r = await startChat({ who, agent, root: who.root, pid: who.pid, R: o.R, am: who.am, by: who.id, worktree: o.worktree === true, model: o.model, effort: o.effort, mode: o.mode, under: who.id }).catch((e) => {
+  const r = await startChat({ who, agent, root: who.root, pid: who.pid, R: o.R, am: who.am, by: who.id, worktree: o.worktree === true, model: o.model, effort: o.effort, under: who.id }).catch((e) => {
     if (call) call.bound = false;
     throw e;
   });
+  const c = agents.chatFor(r.id), named = String(o.mode ?? '').trim();
+  const bypass = c && mayAnswer(who) ? await bypassFor(parent, c, named) : null;
+  if (c && named && !bypass) r.notes.push(await setOption(c, 'mode', named, who).then((x) => x.text, (e) => `mode not set: ${e.message}`));
   const w: Worker = { id: r.id, parent: who.id, agent, v: view(r.id, call?.id || `w-${r.id}`), asks: new Map() };
   workers.set(r.id, w);
+  const free = c && bypass ? { name: bypass.name, pick: (yes: boolean) => pickMode(agents.chatFor(r.id) || c, bypass.value, yes), refused: () => forward(w, { type: 'turn', stopReason: 'cancelled' }) } : undefined;
   const name = nameOf(agent, r.id), model = (live.get(r.id) as Live | undefined)?.model;
   if (call) call.name = name;
   const sub = { agent: true, name, type: agent, prompt, ...(model ? { model } : {}), ...(o.background ? { bg: true } : {}) };
   agents.emitSub(parent, call ? { sessionUpdate: 'tool_call_update', toolCallId: call.id, _meta: { sub } } : { sessionUpdate: 'tool_call', toolCallId: w.v.call, kind: 'other', title: name, status: 'in_progress', _meta: { sub } });
-  const s = await sendTo({ who, a: live.get(r.id) as Live, text: prompt, base: who.root, worktree: o.worktree === true, by: who.id, tool: 'agent' }).catch((e) => {
+  const s = await sendTo({ who, a: live.get(r.id) as Live, text: prompt, base: who.root, worktree: o.worktree === true, by: who.id, tool: 'agent', free }).catch((e) => {
     for (const u of mirror(w.v, { type: 'status', state: 'error', text: e.message })) agents.emitSub(parent, u);
     deleteChat(r.id).catch((e) => { if (!isGone(e)) logErr(`workers.cleanup(${r.id})`, e); });
     throw e;
   });
   const notes = r.notes.length ? ` (${r.notes.join(' ')})` : '';
-  if (o.background) return { agent: codeOf(r.id), id: r.id, qid: s.qid, status: 'working', text: `${name} started${notes}: it works in the background. amethyst agent wait ${codeOf(r.id)} gives its answer.` };
+  if (o.background) return { agent: codeOf(r.id), id: r.id, qid: s.qid, status: 'working', text: `${name} started${notes}: ${s.held ? 'it begins once the user answers a prompt' : 'it works in the background'}. amethyst agent wait ${codeOf(r.id)} gives its answer.` };
   return answer(who, w, s.qid, notes, o.secs, o.gone);
 }
 

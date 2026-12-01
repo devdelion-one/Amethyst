@@ -75,6 +75,7 @@ export function grokAgent(k: Kit): AgentDef {
     rewind: 'copy',
     compact: true,
     asking: ['default'],
+    bypass: [ALWAYS],
     plans: [],
     effortId: 'reasoning_effort',
     store: grokStore,

@@ -209,6 +209,7 @@ export interface AgentDef {
   compact: boolean;
   steer?: 'prompt';
   asking: string[];
+  bypass: string[];
   plans: string[];
   effortId?: string;
   store?: { search(root: string, words: string[]): Promise<Hit[]>; title?(root: string, id: string): Promise<string | null>; root?: boolean; dir?(root: string): string };

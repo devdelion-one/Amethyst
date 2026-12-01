@@ -232,6 +232,7 @@ export function antigravityAgent(k: Core) {
     compact: true,
     steer: 'prompt',
     asking: ['default', 'plan'],
+    bypass: [SKIP],
     plans: [],
     effortId: 'thought_level',
     store: agyStore,

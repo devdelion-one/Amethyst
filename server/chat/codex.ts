@@ -316,7 +316,7 @@ export function codexAgent(k: Kit) {
     get probe() { return probeOver ?? `${quoteCommand(codexCmd())} --version`; },
     set probe(v: string) { probeOver = v; },
     hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
-    protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], plans: [],
+    protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], bypass: [], plans: [],
     spareKey: () => 'codex',
     signedIn,
     signInError: /auth|login|signed out/i,

@@ -7,7 +7,7 @@ import * as agents from '../agents.ts';
 import { nowJob, promptJob, unqueueJob } from '../routes.ts';
 import { HttpError } from '../../base/http.ts';
 import { logErr } from '../../base/util.ts';
-import { ago, byUser, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
+import { ago, byUser, cfg, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
 import { askOut, optionsLine, permissionLike, setOption } from './answer.ts';
 import { asksIn, heldQids, heldText } from './modes.ts';
 import type { Live } from '../../base/live.ts';
@@ -149,7 +149,7 @@ function lineOf(s: Sent) {
   const a = live.get(s.worker) as Live | undefined, code = codeOf(s.worker), took = ago(s.at), read = s.tool === 'agent' ? `amethyst agent wait ${code}` : `amethyst chat read ${code}`;
   if (s.state === 'asks') {
     const k = a?.ask;
-    return `${code} asks${k ? `: ${quote(k.form?.message || `${k.q} ${k.what}`, 160)}` : ''}. See it with amethyst chat asks ${code}; answer with amethyst chat answer (permission asks are the user's).`;
+    return `${code} asks${k ? `: ${quote(k.form?.message || `${k.q} ${k.what}`, 160)}` : ''}. See it with amethyst chat asks ${code}; answer with amethyst chat answer${cfg.settings().asks ? '' : " (permission asks are the user's)"}.`;
   }
   if (s.state === 'ended') return `${code} ended (${s.reason || 'closed'}) before it answered.`;
   if (s.reason === 'cancelled') return `${code} was stopped (${took}).`;
@@ -322,7 +322,8 @@ export async function startChat(o: Start) {
 }
 
 type Picture = { name: string; mimeType: string; data: string } | { path: string };
-type Send = { who: Caller; a: Live; text: string; attach?: unknown; images?: Picture[]; base: string; root?: string; worktree?: boolean; now?: boolean; tell?: boolean; by: string; tool?: Tool };
+type Send = { who: Caller; a: Live; text: string; attach?: unknown; images?: Picture[]; base: string; root?: string; worktree?: boolean; now?: boolean; tell?: boolean; by: string; tool?: Tool; free?: Free };
+type Free = { name: string; pick: (free: boolean) => Promise<unknown>; refused: () => void };
 
 export async function sendTo(o: Send) {
   const { who, a } = o, code = codeOf(a.id);
@@ -345,7 +346,7 @@ export async function sendTo(o: Send) {
   const prompt = [o.text, ...refs].filter(Boolean).join(' ');
   const all = [...images, ...(o.images || [])], worktree = o.worktree === true || wantWt.has(a.id);
   wantWt.delete(a.id);
-  if (!mayAnswer(who) && !(await asksNow(a.id))) return hold(o, a, prompt, all, worktree);
+  if (o.free || (!mayAnswer(who) && !(await asksNow(a.id)))) return hold(o, a, prompt, all, worktree);
   return deliver(o, a, prompt, all, worktree);
 }
 
@@ -384,11 +385,26 @@ function hold(o: Send, a: Live, prompt: string, images: Pics, worktree: boolean)
     Object.assign(s, { state: 'done', reason });
     changed(s);
     poke();
+    o.free?.refused();
   };
+  const go = () => {
+    heldQids.delete(qid);
+    return deliver(o, a, prompt, images, worktree, qid).then(() => poke(), () => refuse('error'));
+  };
+  if (o.free) {
+    const { name, pick } = o.free;
+    agents.addAsk(c, ask, { user: true, toolCall: { toolCallId: ask, title: `Run in ${name}?`, rawInput: { command: prompt, description: `Run in ${name}? It can run commands and edit files without asking you.` } }, options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'ask', name: 'Ask each time', kind: 'reject_once' }] }, (optionId) => {
+      if (optionId !== 'allow' && optionId !== 'ask') return refuse('refused');
+      pick(optionId === 'allow').then(go, (e) => {
+        logErr(`track.mode(${a.id})`, e);
+        refuse('error');
+      });
+    });
+    return { qid, queued: true, held: true, how: `the user is asked whether ${code} may work without asking first` };
+  }
   agents.addAsk(c, ask, { toolCall: { toolCallId: ask, title: `${sender} sends you work`, rawInput: { command: prompt || '(pictures)', description: `${sender} sends you work. ${code} works without asking, so it waits for your OK.` } }, options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: "Don't allow", kind: 'reject_once' }] }, (optionId) => {
     if (optionId !== 'allow') return refuse('refused');
-    heldQids.delete(qid);
-    deliver(o, a, prompt, images, worktree, qid).then(() => poke(), () => refuse('error'));
+    go();
   });
   return { qid, queued: true, held: true, how: `${code} works without asking, so the user is asked to allow your message first` };
 }

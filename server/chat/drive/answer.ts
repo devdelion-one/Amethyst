@@ -2,7 +2,7 @@ import { HttpError } from '../../base/http.ts';
 import { fieldsOf } from '../../../public/base/asks.ts';
 import * as agents from '../agents.ts';
 import { answerJob, configJob, modeJob } from '../routes.ts';
-import { chatOf, codeOf, mayAnswer, quote } from './caller.ts';
+import { byUser, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
 import { heldOption, heldQids, planOpen } from './modes.ts';
 import type { Args, Caller } from './caller.ts';
 import type { Live } from '../../base/live.ts';
@@ -42,6 +42,15 @@ const pickFrom = <T extends { name: string }>(list: T[], word: string, key: (x: 
   return list.find((x) => key(x).toLowerCase() === w) || list.find((x) => x.name.toLowerCase() === w) || list.find((x) => x.name.toLowerCase().startsWith(w));
 };
 
+const putOption = (c: Chat, o: { id: string; mode: boolean }, value: string) => (o.mode ? modeJob(c.id, value) : configJob(c.id, { id: o.id, value }));
+const modeOf = (c: Chat) => pickFrom(optionsOf(c), 'mode', (x) => x.id);
+export const modeNamed = (c: Chat, word: string) => pickFrom(modeOf(c)?.choices || [], word, (x) => x.value);
+export async function putMode(c: Chat, value: string) {
+  const o = modeOf(c);
+  if (!o) throw new HttpError(409, `${codeOf(c.id)} has no modes`);
+  await putOption(c, o, value);
+}
+
 export async function setOption(c: Chat, option: string, value: string, who: Caller) {
   if (c.woken) await c.woken.catch(() => {});
   const list = optionsOf(c), code = codeOf(c.id);
@@ -56,7 +65,7 @@ export async function setOption(c: Chat, option: string, value: string, who: Cal
   const v = pickFrom(o.choices, value, (x) => x.value);
   if (!v) throw new HttpError(400, `${o.name} takes ${o.choices.map((x) => x.value).join(', ')}`);
   if (!mayAnswer(who)) heldOption(c.agent, code, o, v);
-  await (o.mode ? modeJob(c.id, v.value) : configJob(c.id, { id: o.id, value: v.value }));
+  await putOption(c, o, v.value);
   const later = c.agent === 'copilot' && o.id === 'reasoning_effort' && configsOf(c).find((x: any) => x.id === 'reasoning_effort')?._meta?.amethyst;
   return { option: o.id, value: v.value, text: `${code}: ${o.name} is ${v.name}.${later ? ' Copilot starts again with it before the next message; the conversation stays.' : ''}` };
 }
@@ -106,6 +115,7 @@ export async function answerAsk(who: Caller, a: Live, o: { ask?: unknown; option
   const askId = o.ask != null && o.ask !== '' ? ids.find((k) => String(k) === String(o.ask)) : ids[0];
   if (askId === undefined) throw new HttpError(404, `${code} has no ask ${o.ask}: amethyst chat asks lists them`);
   const req = c.asks.get(askId), card = c.cards?.get(askId) || {};
+  if (req?.user && !byUser(who)) throw new HttpError(403, `${code}: only the user answers this one, in Amethyst's window.`);
   const word = String(o.option ?? '').trim(), cancel = /^(cancel|dismiss|skip)$/i.test(word);
   const out: Args = { id: a.id, ask: askId };
   if (req?.form || card.form) {

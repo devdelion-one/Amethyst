@@ -52,7 +52,7 @@ export function claudeAgent(k: Kit): AgentDef {
   return {
     name: 'Claude Agent', word: 'Claude', program: 'claude', cmd: 'npx', args: ['-y', ADAPTER], adapter: ADAPTER,
     probe: 'npx --version', hint: 'Claude Agent needs Node.js (with npx) on this PC: nodejs.org.',
-    protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], plans: ['exit-plan-default'],
+    protocol: 'acp', rewind: 'cut', compact: true, asking: ['default'], bypass: ['bypassPermissions'], plans: ['exit-plan-default'],
     store: { search: (root, words) => search(transcriptsDir(root), words), title: (root, id) => firstAsked(path.join(transcriptsDir(root), id + '.jsonl')), root: true, dir: transcriptsDir },
     how: (am) => auth(am),
     meta,

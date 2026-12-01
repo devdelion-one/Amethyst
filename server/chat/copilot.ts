@@ -109,6 +109,7 @@ export function copilotAgent(k: Kit): AgentDef {
     rewind: 'copy',
     compact: true,
     asking: ['default', 'plan'],
+    bypass: [ALL, 'autopilot'],
     plans: [],
     effortId: 'reasoning_effort',
     store: copilotStore,

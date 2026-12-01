@@ -95,6 +95,7 @@ export function cursorAgent(k: Kit): AgentDef {
     rewind: 'copy',
     compact: false,
     asking: ['agent', 'plan', 'ask'],
+    bypass: [FORCE],
     plans: ['accepted'],
     meta: () => ({}),
     env: key.env,
