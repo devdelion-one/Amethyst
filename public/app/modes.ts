@@ -9,7 +9,7 @@ import { modeOrder, railActions, topBarMenu } from './topbar.ts';
 import { createDeck } from '../decks/deck.ts';
 import { agentLine, moveAway, setsMenu } from '../decks/move.ts';
 import { addSet, dropSet, markSet, moveSet, moveSetChats, nextColor, orderHex, putInSet, setAgents, setAway, setColor, setInfo, setInfos, setOf, setOn, sets, setTurn, shareDeck, showSet, takeHere, toOrch } from '../decks/sets.ts';
-import { aim, baseOf, bottomBtns, btnShown, clearSpans, dragging, freeAt, freeNear, inDash, isCopy, moveRef, orderAt, paintSlots, pinDropIn, placeAt, placeBoth, railSel, setSpan, slotDrag, topBtns, watchFold, watchSlots, withCopies } from './slots.ts';
+import { aim, baseOf, bottomBtns, btnShown, clearSpans, dragging, freeAt, freeNear, inDash, isCopy, moveRef, orderAt, paintSlots, pinDropIn, placeAt, placeBoth, railSel, setSpan, shortcutSpan, slotDrag, topBtns, watchFold, watchSlots, withCopies } from './slots.ts';
 import type { Side, SlotView, Spot } from './slots.ts';
 import { drawDash, showDash } from './topdash.ts';
 import type { MoveHow } from '../decks/move.ts';
@@ -276,6 +276,10 @@ export function paintSwitch() {
     const b = baseOf(v.ref);
     if (b === 'btn:newchat' && isBig(v.ref)) setSpan(v.ref, 4, 1);
     else if (b === 'btn:ue' && isBig(v.ref)) setSpan(v.ref, 4, 4);
+    else if (v.kind === 'sc') {
+      const sp = shortcutSpan(v.ref);
+      if (sp > 1) setSpan(v.ref, sp, 1);
+    }
   }
   lastAll = all;
   showDash(all.some((v) => v.shown && inDash(v.ref)));
@@ -610,7 +614,7 @@ const refsOfShow = (r: { k?: string; id?: string; sel?: string; pin?: string }) 
   if (r.k === 'modesHidden') return lastAll.filter((v) => v.kind === r.id).map((v) => v.ref);
   return lastAll.filter((v) => v.kind === 'btn' && railSel(v.ref) === r.sel).map((v) => v.ref);
 };
-export const shownRefs = () => lastAll.filter((v) => (v.kind === 'btn' ? btnShown(v.ref) : !isOff('modesHidden', v.kind))).map((v) => v.ref);
+export const shownRefs = () => lastAll.filter((v) => (v.kind === 'btn' || v.kind === 'sc' ? btnShown(v.ref) : !isOff('modesHidden', v.kind))).map((v) => v.ref);
 const slotCopy: { count: (r: TopRowRef) => number | null; put: (r: TopRowRef, at: Spot | null) => unknown } = { count: () => null, put: () => {} };
 export const useSlotCopy = (h: typeof slotCopy) => Object.assign(slotCopy, h);
 function slotMenu(e: MouseEvent, side: Side) {

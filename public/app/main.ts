@@ -24,6 +24,7 @@ import '../phone/phone.ts';
 import './treeinput.ts';
 import './winlink.ts';
 import './tabdrop.ts';
+import './shortcuts.ts';
 import { openDash } from '../dash/dash.ts';
 import { archiveOpenNote, closeEditorNow, flushNow, openMoved, renderEditorMeta, replaceOpenBody, setOpenDir, whenSaved as whenEditorSaved } from '../editor/editor.ts';
 import { addProject, moveExt, openFiles, showWsEditor, switchLevel, switchWorkspace } from './levels.ts';

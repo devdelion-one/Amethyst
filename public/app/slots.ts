@@ -99,9 +99,14 @@ const elOf = (ref: string) => $<HTMLElement>(railSel(ref));
 type Pins = { views: () => SlotView[] };
 let pins: Pins = { views: () => [] };
 export const usePins = (p: Pins) => (pins = p);
+type Shortcuts = { views: () => SlotView[]; span: (ref: string) => number };
+let shortcuts: Shortcuts = { views: () => [], span: () => 1 };
+export const useShortcuts = (s: Shortcuts) => (shortcuts = s);
+export const shortcutSpan = (ref: string) => shortcuts.span(ref);
 export function btnShown(ref: string) {
   ref = baseOf(ref);
   if (isPin(ref)) return !!pins.views().find((v) => v.ref === ref)?.shown;
+  if (ref.startsWith('sc:')) return !!shortcuts.views().find((v) => v.ref === ref)?.shown;
   if (atWs() && !WS_BTNS.includes(ref)) return false;
   const el = elOf(ref);
   return !el.hidden && !el.classList.contains('off');
@@ -112,7 +117,7 @@ const dashPos = (s: number) => (s < 0 ? `right:${local(s) * PITCH}px` : `left:${
 export const topBtns = () => railViews('t');
 export function bottomBtns() {
   const b = railViews('b'), at = b.findIndex((v) => v.ref === 'btn:more');
-  b.splice(at < 0 ? b.length : at, 0, ...pins.views());
+  b.splice(at < 0 ? b.length : at, 0, ...pins.views(), ...shortcuts.views());
   return b;
 }
 const endOf = (ref: string) => (isPin(ref) ? 'b' : RAIL.find((x) => x[0] === baseOf(ref))?.[2] || 't');
@@ -647,6 +652,20 @@ export function slotDrag(drop: (ref: string, slot: number, side: Side) => void) 
 }
 
 export const railSpots = () => spots();
+export function dropSlot(ref: string) {
+  const R = spots(), D = dashSpots();
+  if (!(ref in R) && !(ref in D)) return;
+  delete R[ref];
+  delete D[ref];
+  save(R);
+  saveDash(D);
+}
+export function dashCellAt(clientX: number): { cell: number; slot: number } | null {
+  const c = nearest(DASH_S, clientX);
+  if (c == null) return null;
+  const n = DASH_S.n();
+  return { cell: c, slot: spotAt(c, n) };
+}
 
 let pinDrag = '';
 export const setPinDrag = (ref: string) => (pinDrag = ref);

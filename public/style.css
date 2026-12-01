@@ -5044,3 +5044,20 @@ html.phone .ch-lv, html.phone .ch-tg, html.phone .ch-wt, html.phone .ch-mic { di
 #projects .pj-tab[data-dbg-dot]::after { content: ''; position: absolute; left: 15px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bar); pointer-events: none; }
 #projects .pj-tab[data-dbg-dot="stopped"]::after { background: var(--warn); }
 #projects .pj-tab[data-dbg-dot="crash"]::after { background: var(--danger); }
+
+:is(#dash, #switch) .sc-btn .mgem { width: 18px; height: 18px; }
+:root:not([data-light]) :is(.sc-btn, .sc-mh-ic) .mgem { color: color-mix(in srgb, var(--ly-c, var(--text-strong)) 55%, var(--bg)); }
+:root:not([data-light]) :is(.sc-btn, .sc-mh-ic) .mgem .b { fill: var(--ly-c, var(--text-strong)); }
+:root[data-light] :is(.sc-btn, .sc-mh-ic)[style*="--ly-c"] .mgem { color: color-mix(in srgb, var(--ly-c) 55%, var(--text-strong)); }
+:root[data-light] :is(.sc-btn, .sc-mh-ic)[style*="--ly-c"] .mgem .b { fill: var(--ly-c); }
+:root[data-light] :is(.sc-btn, .sc-mh-ic):not([style*="--ly-c"]) .mgem { color: color-mix(in srgb, var(--text-strong) 55%, var(--bg)); }
+:root[data-light] :is(.sc-btn, .sc-mh-ic):not([style*="--ly-c"]) .mgem .b { fill: var(--text-strong); }
+.sc-btn .sc-tag { right: 1px; bottom: 1px; font-size: var(--fs-mark); color: var(--text-strong); background: color-mix(in srgb, var(--bar) 88%, transparent); padding: 0 2px; border-radius: var(--r-mark); }
+#dash .sv[data-span] > .sc-pill, .sv.sl-ghost[data-span][data-surf="dash"] > .sc-pill { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; width: calc(var(--span, 3) * 32px - 4px); height: 28px; min-height: 28px; padding: 0 8px 0 6px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font-size: var(--fs-xs); font-weight: 500; overflow: hidden; }
+#dash .sv[data-span] > .sc-pill:hover { background: color-mix(in srgb, var(--text) 13%, transparent); border-color: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text-strong); }
+#dash .sv[data-span] > .sc-pill .mgem, .sv.sl-ghost[data-span][data-surf="dash"] > .sc-pill .mgem { width: 15px; height: 15px; flex: none; }
+#dash .sv[data-span] > .sc-pill .sc-lbl, .sv.sl-ghost[data-span][data-surf="dash"] > .sc-pill .sc-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#switch .sc-pill .sc-lbl { display: none; }
+.sc-mh-ic { display: inline-grid; place-items: center; font-style: normal; }
+.sc-mh-ic .mgem { width: 15px; height: 15px; }
+#colormenu .as > .as-seg > button.as-v { min-height: 0; padding: 1px 9px; border: 0; font-size: var(--fs-xs); font-weight: 500; }

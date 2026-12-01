@@ -21,6 +21,7 @@ import type { Layout, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base
 import { chatOf, frameHead, frameOf, lastChat, projectChats, termOf, textOf, toPickedChat } from './frames.ts';
 import { refreshNewTabs, setNewTabView, tabPage, tilesMenu } from './newtab.ts';
 import { copyPath, renderTree, reveal } from './tree.ts';
+import { hasShortcut, toggleShortcut } from './shortcuts.ts';
 import { isOpen, setOpen } from './treesel.ts';
 import { newOfType } from './newfile.ts';
 import { draggingTab } from './tabdrop.ts';
@@ -288,7 +289,7 @@ function tabMenu(e: Pointed, el: HTMLElement, again = false) {
   const html = menuHead(gemOfTab, name, `color:${color}`) + bands({ actions:
     item('row', ICON.row, 'split right', 'Moves this tab into a new group on the right (with one tab, splits the group).', show(bound('split'))) +
     item('col', ICON.col, 'split down', 'Moves this tab into a new group below (with one tab, splits the group).') +
-    (t.path ? gap + item('reveal', ICONS.explorer, 'show in the explorer', 'Shows the file in the explorer.', 'double-click') + item('copy', ICONS.copy, 'copy path', "Copies the file's full path.") : '') +
+    (t.path ? gap + item('reveal', ICONS.explorer, 'show in the explorer', 'Shows the file in the explorer.', 'double-click') + item('copy', ICONS.copy, 'copy path', "Copies the file's full path.") + (!t.abs ? item('dashsc', ICONS.topDash, hasShortcut(t.path) ? 'remove shortcut from dashboard' : 'pin shortcut to dashboard', 'Pins a quick-open icon to the Dashboard bar. You can also drag the tab onto the bar.') : '') : '') +
     (isChatTab(t.type) ? gap + tabDoneItem(item) : '') +
     gap +
     item('close', ICON.x, 'close', 'Closes this tab.', [show(bound('closeTab')), 'del', 'middle click']) +
@@ -341,6 +342,7 @@ async function tabAction(what: string, g: TabGroup, t: Tab) {
   if (what === 'tdone') return setPref('tab:done', pref('tab:done') === 'tint' ? 'icon' : 'tint');
   if (what === 'reveal') return reveal(t.path!);
   if (what === 'copy') copyPath(t.path!);
+  if (what === 'dashsc' && t.path) toggleShortcut(t.path);
 }
 main.addEventListener(
   'wheel',

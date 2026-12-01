@@ -69,9 +69,16 @@ const MODE_GEMS: Record<string, { d: string; a: string }> = {
   orch: { d: 'M0.8 1.2H15.2V8H0.8Z', a: 'M0.8 9.6H4.7V14.8H0.8ZM6.05 9.6H9.95V14.8H6.05ZM11.3 9.6H15.2V14.8H11.3Z' },
   editor: { d: 'M0.8 1.2H15.2V4.6H0.8ZM0.8 6.3H11.2V9.7H0.8Z', a: 'M0.8 11.4H15.2V14.8H0.8Z' },
   term: { d: 'M0.8 1.2H15.2V9.6H0.8ZM3 2.8V4.4L5.2 5.4L3 6.4V8L7.4 5.4ZM8.2 6.6V8H12.4V6.6Z', a: 'M0.8 11.2H7.2V14.8H0.8ZM8.8 11.2H15.2V14.8H8.8Z' },
+  file: { d: 'M1.8 1.2H9.6V5.2H14.2V14.8H1.8ZM4.0 7.8H12.0V9.5H4.0ZM4.0 11.1H9.4V12.8H4.0Z', a: 'M11.0 1.2L14.2 4.2H11.0Z' },
+  browser: { d: 'M0.8 5.2H15.2V14.8H0.8ZM3.4 7.4H12.6V9.2H3.4ZM3.4 10.6H8.8V12.6H3.4Z', a: 'M0.8 1.2H4.2V3.8H0.8ZM5.6 1.2H15.2V3.8H5.6Z' },
+  preview: { d: 'M0.8 1.2H15.2V10.2H0.8ZM6.0 3.2V8.2L11.2 5.7Z', a: 'M0.8 11.6H15.2V14.8H0.8Z' },
+  code: { d: 'M0.8 1.2H15.2V10.2H0.8ZM6.2 3.2L2.8 5.7L6.2 8.2V6.6L4.8 5.7L6.2 4.8ZM9.8 3.2V4.8L11.2 5.7L9.8 6.6V8.2L13.2 5.7Z', a: 'M0.8 11.6H9.6V14.8H0.8ZM11.0 11.6H15.2V14.8H11.0Z' },
+  image: { d: 'M0.8 1.2H15.2V9.8H0.8ZM3.4 3.2H6.0V5.8H3.4Z', a: 'M0.8 14.8V11.2L5.2 7.2L9.2 11.0L11.6 8.8L15.2 12.0V14.8Z' },
+  folder: { d: 'M0.8 4.8H15.2V14.8H0.8Z', a: 'M0.8 1.4H7.4V3.6H0.8Z' },
 };
+export const SHORTCUT_ICONS = ['file', 'browser', 'preview', 'code', 'image', 'folder'] as const;
 export const modeGem = (kind: string): string => {
-  const g = MODE_GEMS[kind];
+  const g = MODE_GEMS[kind] || MODE_GEMS.file;
   return `<svg class="gem mgem" viewBox="0 0 16 16" aria-hidden="true"><path class="b" fill-rule="evenodd" d="${g.d}"/><path d="${g.a}"/></svg>`;
 };
 export const workMark = (): string => `<b class="ly-wk" data-st="working">${workGem()}</b>`;

@@ -134,6 +134,8 @@ export const PREFS: Record<string, Pref> = {
   'deck:moveGo': { def: true, box: 'agents', label: 'Go with a chat you move', on: 'You go with the chat, to its layout or to the Amethyst it went to.', off: 'The chat moves and you stay where you are.', desc: 'Ctrl click on a row in the Move menu does the other one, once. The arrow in that menu flips this setting too.', redraw: 'render' },
   'deck:setAms': { def: false, box: 'agents', label: 'Other Amethysts in the Move menu', on: 'Every Amethyst is a row in the Move menu that unfolds to its places.', off: "The Move menu lists only this Amethyst's places.", desc: 'It shows only while more than one Amethyst is open.', when: () => !!window.amethyst?.amethysts, redraw: 'render' },
   'subagents:open': { def: 'here', quiet: true, redraw: 'render' },
+  'shortcut:style': { def: 'tag', quiet: true },
+  'shortcut:where': { def: 'closest', quiet: true },
   'orch:order': { def: ['files', 'chat', 'list'], quiet: true, redraw: 'render' },
   'orch:term': { group: 'part', def: false, quiet: true, menu: ['orch', 'ochead'], item: 'terminal under the chat', desc: 'Shows a terminal under the chat in Orchestration.', label: 'terminal under the chat in Orchestration', off: "no terminal; the terminal button on the chat's bar shows it again", redraw: 'render' },
   'orch:termBtn': { item: 'terminal', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Terminal button', on: 'The button is shown.', off: "The button is in the chat's ⋯ menu instead.", desc: 'Shows the button that opens a terminal under the chat, in the project folder. Hiding the terminal leaves it running.', redraw: 'render' },

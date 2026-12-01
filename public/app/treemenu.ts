@@ -16,6 +16,7 @@ import { floatMake } from './float.ts';
 import { gem } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
 import { hereOf, openFile } from './open.ts';
+import { hasShortcut, toggleShortcut } from './shortcuts.ts';
 import { createRows } from '../ue/create.ts';
 import { fileBlame, fileHistory } from '../git/git.ts';
 import type { Where } from './open.ts';
@@ -91,6 +92,10 @@ function rowsOf(x: Target): Row[] {
   if (file(x) && !S.wsEditor) rows.push({ label: 'show who changed each line', icon: 'git', run: (t) => fileBlame(t.path) });
   if (file(x) || folder(x)) rows.push('-', { label: 'archive…', icon: 'archive', key: 'del', run: (t) => removeAsked(t.path) });
   if (file(x)) rows.push('-', { label: isPinned(pinOf(x)) ? 'unpin' : 'pin', icon: 'pin', run: (t) => togglePin(pinOf(t)) });
+  if ((file(x) || folder(x)) && !S.wsEditor) {
+    const k = file(x) ? 'file' : 'dir';
+    rows.push({ label: hasShortcut(x.path, k) ? 'remove shortcut from dashboard' : 'pin shortcut to dashboard', icon: 'topDash', tip: 'Dashboard shortcut\nPins a quick-open icon to the Dashboard bar. You can also drag it onto the bar.', run: (t) => toggleShortcut(t.path, k) });
+  }
   if ((file(x) || folder(x)) && pref('filestyle:on')) rows.push(...(file(x) ? ['style' as const] : ['-' as const, 'style' as const]));
   return rows;
 }
