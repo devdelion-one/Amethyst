@@ -190,7 +190,7 @@
     .band-alt { background: var(--bg-alt); }
     .band-sep {
       position: relative;
-      height: 26px;
+      height: 22px;
       background-color: var(--bg);
       border-bottom: 1px solid var(--line-strong);
       background-image: repeating-linear-gradient(
@@ -200,17 +200,6 @@
         transparent 1px,
         transparent 8px
       );
-    }
-    .band-sep::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 7px;
-      height: 7px;
-      background: var(--purple-bright);
-      transform: translate(-50%, -50%) rotate(45deg);
-      box-shadow: 0 0 0 5px var(--bg);
     }
     .wrap {
       max-width: var(--container);
@@ -599,69 +588,28 @@
     .hair-cell p { margin: 0; font-size: 13.8px; line-height: 1.56; color: var(--text-dim); }
 
     
-    .agent-extras {
+    .lead-split {
       display: grid;
-      grid-template-columns: minmax(280px, 0.92fr) minmax(0, 1.08fr);
-      gap: clamp(28px, 4vw, 56px);
-      align-items: stretch;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: center;
+      padding: 34px 0 28px;
+      border-bottom: 1px solid var(--line);
     }
-    .agent-hero-note {
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      background: var(--surface);
-      padding: 26px 28px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 20px;
-    }
-    .agent-hero-top { display: flex; flex-direction: column; gap: 12px; }
-    .agent-hero-note h3 {
+    .lead-split h3 {
       margin: 0;
-      font-family: var(--display);
-      font-size: 22px;
-      font-weight: 700;
-      line-height: 1.2;
+      font: 700 clamp(20px, 2.1vw, 26px)/1.18 var(--display);
       letter-spacing: -0.025em;
       color: var(--text-strong);
+      max-width: 26ch;
     }
-    .agent-hero-note p { margin: 0; font-size: 14.2px; line-height: 1.56; color: var(--text-dim); }
-    .agent-tags-inline {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 18px;
-      padding-top: 16px;
-      border-top: 1px solid var(--line);
-      font: 500 12.5px/1.4 var(--font);
+    .lead-split p {
+      margin: 0;
+      font-size: 14.8px;
+      line-height: 1.6;
       color: var(--text-dim);
+      max-width: 50ch;
     }
-    .agent-tags-inline span { display: inline-flex; align-items: center; gap: 8px; }
-    .agent-tags-inline span::before {
-      content: ""; width: 5px; height: 5px; border-radius: 1px; transform: rotate(45deg);
-      background: var(--purple-bright); flex: none;
-    }
-    .agent-list-col {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border-top: 1px solid var(--line);
-    }
-    .agent-list-row {
-      padding: 18px 0;
-      border-bottom: 1px solid var(--line);
-      display: grid;
-      grid-template-columns: 185px minmax(0, 1fr);
-      gap: 18px;
-      align-items: baseline;
-    }
-    .agent-list-row b { font-size: 15px; font-weight: 700; color: var(--text-strong); }
-    .agent-list-row p { margin: 0; font-size: 14px; line-height: 1.54; color: var(--text-dim); }
-
-    .opt-icon {
-      width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--tag-border);
-      background: var(--tag-bg); color: var(--purple-bright); display: grid; place-items: center; flex: none;
-    }
-    .opt-icon svg { width: 18px; height: 18px; display: block; }
 
     
     .micro-bar { border-top: 1px solid var(--line); background: var(--bg-subtle); }
@@ -948,7 +896,7 @@
 
     @media (max-width: 900px) {
       .nav { display: none; }
-      .hero-split, .hero-duo, .showcase, .agent-extras, .agent-list-row, .trial-hero, .dbg-grid, .ue-tools-grid, .hair-grid-4, .hair-grid-3 { grid-template-columns: 1fr; }
+      .hero-split, .hero-duo, .showcase, .lead-split, .trial-hero, .dbg-grid, .ue-tools-grid, .hair-grid-4, .hair-grid-3 { grid-template-columns: 1fr; }
       .ue-window { height: auto; }
       .dbg-side { border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.09); }
       .ue-tools-left { border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
@@ -1167,39 +1115,33 @@
 
     
     <section class="band band-alt" aria-label="Agent capabilities">
-      <div class="pad">
-        <div class="agent-extras">
-          <div class="agent-hero-note">
-            <div class="agent-hero-top">
-              <div class="opt-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M11.2 2.5 4.8 11h5.2l-1.2 6.5 6.4-8.5H10l1.2-6.5Z"/>
-                </svg>
-              </div>
-              <h3>Built to stay responsive with many chats open at once</h3>
-              <p>Run parallel conversations and live terminals across projects without slowing down scrolling, typing, or switching views.</p>
-            </div>
-            <div class="agent-tags-inline">
-              <span>Handoffs &amp; continue with chat</span>
-              <span>Continue after quota refresh</span>
-              <span>Finished notifications</span>
-              <span>Cache expiry alerts</span>
-            </div>
+      <div class="wrap">
+        <div class="lead-split">
+          <h3>Built to stay responsive with many chats open at once</h3>
+          <p>Run parallel conversations and live terminals across projects without slowing down scrolling, typing, or switching views.</p>
+        </div>
+        <div class="hair-grid-3">
+          <div class="hair-cell">
+            <h3>Worktrees per chat</h3>
+            <p>Isolate parallel chats on their own git worktrees and branches so multiple agents edit the same repo without clashes.</p>
           </div>
-
-          <div class="agent-list-col">
-            <div class="agent-list-row">
-              <b>Worktrees per chat</b>
-              <p>Isolate parallel chats on their own git worktrees and branches so multiple agents edit the same repo without clashes.</p>
-            </div>
-            <div class="agent-list-row">
-              <b>Agent-to-agent MCP</b>
-              <p>Let one chat start, message, wait for, and read other chats in your project through Amethyst's built-in MCP server.</p>
-            </div>
-            <div class="agent-list-row">
-              <b>Phone remote</b>
-              <p>Pair over Wi-Fi to read streaming chats, reply, and answer permission asks away from your desk.</p>
-            </div>
+          <div class="hair-cell">
+            <h3>Agent-to-agent MCP</h3>
+            <p>Let one chat start, message, wait for, and read other chats in your project through Amethyst's built-in MCP server.</p>
+          </div>
+          <div class="hair-cell">
+            <h3>Phone remote</h3>
+            <p>Pair over Wi-Fi to read streaming chats, reply, and answer permission asks away from your desk.</p>
+          </div>
+        </div>
+      </div>
+      <div class="micro-bar">
+        <div class="wrap">
+          <div class="micro-strip">
+            <span>Handoffs &amp; continue with chat</span>
+            <span>Continue after quota refresh</span>
+            <span>Finished notifications</span>
+            <span>Cache expiry alerts</span>
           </div>
         </div>
       </div>
