@@ -8,7 +8,7 @@ import { page } from '../base/page.ts';
 import { openBranch } from './gitviews.ts';
 import { moveCommits } from './githead.ts';
 import { plural } from '../base/words.ts';
-import { G, files, gitRow, gapi, doing, post, say, okWhileWorking } from './gitstate.ts';
+import { files, gitRow, gapi, doing, post, say, okWhileWorking, repoInfo } from './gitstate.ts';
 
 type Branch = { name: string; at: number; upstream: string; ahead: number; behind: number; gone: boolean };
 const WARN_DO: Record<string, string> = { switch: 'Switching', merge: 'Merging', rebase: 'Rebasing' };
@@ -22,7 +22,7 @@ async function switchTo(name: string) {
   if (n) {
     const pick = await ask({
       title: `Switch to ${name} with ${plural(n, 'changed file')}?`,
-      text: `Bring them along: they come with you to ${name} (git refuses if they clash with it).\n\nStash them here: they wait on ${G.info.branch} and come back when you switch back.`,
+      text: `Bring them along: they come with you to ${name} (git refuses if they clash with it).\n\nStash them here: they wait on ${repoInfo().branch} and come back when you switch back.`,
       choices: [{ label: 'bring them along', value: 'carry' }, { label: 'stash them here', value: 'stash' }],
     });
     if (!pick) return;
@@ -50,10 +50,10 @@ async function remove(name: string) {
 }
 
 function oneMenu(x: number, y: number, name: string, ref: string, local: boolean) {
-  const cur = G.info.branch, here = local && name === cur && !G.info.detached, lone = G.info.detached;
+  const cur = repoInfo().branch, here = local && name === cur && !repoInfo().detached, lone = repoInfo().detached;
   const rows =
     (here
-      ? mi('new', 'new branch from here…') + (G.info.upstream && G.info.ahead ? mi('move', 'move my commits to a new branch…', `the ${G.info.ahead} not pushed; ${name} goes back to the remote's`) : '') + mi('rename', 'rename…')
+      ? mi('new', 'new branch from here…') + (repoInfo().upstream && repoInfo().ahead ? mi('move', 'move my commits to a new branch…', `the ${repoInfo().ahead} not pushed; ${name} goes back to the remote's`) : '') + mi('rename', 'rename…')
       : mi('switch', 'switch to it') +
         mi('merge', `merge it into ${cur}`, 'its commits come here', lone) +
         mi('rebase', `rebase ${cur} onto it`, 'your commits go on top of it', lone) +
@@ -81,15 +81,15 @@ async function inFolder(branch: string) {
 }
 
 async function newTag(push: boolean) {
-  const name = await ask({ title: push ? `Tag this commit and push it to ${G.info.remote.label}` : 'Tag this commit', text: 'A name that stays on the commit you are on, usually a version.', placeholder: 'e.g. v1.2.0' });
+  const name = await ask({ title: push ? `Tag this commit and push it to ${repoInfo().remote!.label}` : 'Tag this commit', text: 'A name that stays on the commit you are on, usually a version.', placeholder: 'e.g. v1.2.0' });
   if (name) doing(push ? 'tagging and pushing…' : 'tagging…', post('/api/git/tag', { name, push }));
 }
 function tagMenu(x: number, y: number, tags: string[]) {
-  const html = `<div class="ml">tags</div>` + (tags.length ? tags.map((t) => `<button class="mi" data-gtag="${esc(t)}">${esc(t)}</button>`).join('') : '<button class="mi" disabled>no tags yet</button>') + `<div class="sep"></div><button class="mi" data-gtag="" data-gnew="here">+ tag this commit…</button>` + (G.info.remote ? `<button class="mi" data-gtag="" data-gnew="push">+ tag it and push…</button>` : '');
+  const html = `<div class="ml">tags</div>` + (tags.length ? tags.map((t) => `<button class="mi" data-gtag="${esc(t)}">${esc(t)}</button>`).join('') : '<button class="mi" disabled>no tags yet</button>') + `<div class="sep"></div><button class="mi" data-gtag="" data-gnew="here">+ tag this commit…</button>` + (repoInfo().remote ? `<button class="mi" data-gtag="" data-gnew="push">+ tag it and push…</button>` : '');
   popMenu(x, y, html, (el: HTMLElement) => {
     const t = el.dataset.gtag;
     if (!t) return newTag(el.dataset.gnew === 'push');
-    const remote = G.info.remote;
+    const remote = repoInfo().remote;
     popMenu(x, y, `<div class="ml">${esc(t)}</div>` + mi('new', 'new branch from it…') + mi('folder', 'open it in its own folder', 'a worktree, as a project of its own') + (remote ? mi('push', `push it to ${remote.label}`) + (remote.github ? mi('release', 'make a GitHub release…', 'notes written by GitHub') : '') : '') + `<div class="sep"></div>` + mi('delete', 'delete…'), async (m: HTMLElement) => {
       const act = m.dataset.gb;
       if (act === 'new') newBranch(t);
@@ -112,7 +112,7 @@ export async function branchMenu(btn: HTMLElement) {
   } catch (e: any) {
     return say(e.message, true);
   }
-  const cur = G.info.branch, b = btn.getBoundingClientRect(), x = b.left, y = b.bottom + 4;
+  const cur = repoInfo().branch, b = btn.getBoundingClientRect(), x = b.left, y = b.bottom + 4;
   const dots = '<span class="k sc-dots" data-gmore>⋯</span>';
   const track = (l: Branch) => (l.gone ? 'gone on the remote' : [l.name === cur ? 'here' : '', l.ahead ? `↑${l.ahead}` : '', l.behind ? `↓${l.behind}` : ''].filter(Boolean).join(' '));
   const html =
@@ -137,6 +137,6 @@ export async function branchMenu(btn: HTMLElement) {
     if ('gtags' in el.dataset) return tagMenu(x, y, r.tags);
     const name = el.dataset.gbr!;
     if (more) return oneMenu(x, y, name, el.dataset.gref!, 'glocal' in el.dataset);
-    if (name !== cur || G.info.detached) switchTo(name);
+    if (name !== cur || repoInfo().detached) switchTo(name);
   });
 }

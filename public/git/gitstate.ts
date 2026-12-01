@@ -9,11 +9,45 @@ import { onSize } from '../base/measure.ts';
 export type GitFile = { path: string; from?: string; x: string; secret?: boolean; staged?: true | 'part'; fresh?: boolean; sub?: boolean; dir?: boolean; n?: number; secrets?: string[]; eol?: boolean; lock?: string; mine?: boolean; by?: string[]; kid?: string };
 type Chat = { id: string; title: string; working: boolean };
 export type Wt = { path: string; branch?: string; exists?: boolean; changes?: number; ahead?: number; locked?: boolean };
+type Wts = { list: Wt[]; base?: string | null };
+type Remote = { name: string; url: string; web: string | null; label: string; github: boolean };
+export type RepoInfo = {
+  repo: true;
+  name: string;
+  branch: string;
+  detached: boolean;
+  commits: boolean;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+  more: number;
+  staged: number;
+  total: number;
+  lfs?: 'on' | 'missing';
+  locks?: boolean;
+  head?: { hash: string; parents: number; subject: string };
+  back?: string;
+  remote: Remote | null;
+  remotes: Remote[];
+  state: '' | 'rebase' | 'merge' | 'pick' | 'revert' | 'unstash';
+  step?: number;
+  steps?: number;
+  pushed: boolean;
+  canUndo: boolean;
+  pullMode?: 'merge' | 'rebase' | null;
+  stashes: number;
+  fetchedAt: number | null;
+  fetchError: string;
+  gh: string | null;
+  chats?: Chat[];
+};
+export type NoRepo = { repo?: false; available?: boolean; git?: boolean; project?: boolean; why?: string; error?: string } & { [K in Exclude<keyof RepoInfo, 'repo'>]?: undefined };
 type Repo = { path: string; name: string; kind: 'own' | 'sub' | 'below' };
 
 export const G = {
   key: null as string | null,
-  info: null as any,
+  info: null as RepoInfo | NoRepo | null,
   busy: '',
   long: false,
   progress: '',
@@ -26,7 +60,7 @@ export const G = {
   stageSig: '',
   connect: false,
   vis: 'private',
-  wts: null as any,
+  wts: null as Wts | null,
   count: null as number | null,
   repo: '',
   repos: null as Repo[] | null,
@@ -57,12 +91,13 @@ onSize(panel, {
     }
   },
 });
+export const repoInfo = () => G.info as RepoInfo;
 export const files = (): GitFile[] => G.info?.files || [];
 export const stagedMode = () => !!G.info?.staged;
 export const sizeOf = (f: GitFile) => (f.n ? f.n : 1);
 export const total = () => files().reduce((n, f) => n + sizeOf(f), 0) + (G.info?.more || 0);
 export const secretsIn = () => files().reduce((n, f) => n + (f.secret && !f.staged ? 1 : f.secrets?.length || 0), 0);
-export const taken = () => (stagedMode() ? G.info.staged : total() - secretsIn());
+export const taken = () => (stagedMode() ? repoInfo().staged : total() - secretsIn());
 export const fullyStaged = () => files().every((f) => f.staged === true || (f.secret && !f.staged) || (f.dir && f.n === f.secrets?.length));
 export function rows(): GitFile[] {
   const out: GitFile[] = [];
@@ -146,7 +181,7 @@ export async function load(all = false) {
   else if (!G.repos) G.repo = picks()[key] || '';
   if (n !== seq || key !== G.key) return;
   const repo = G.repo;
-  let info: any;
+  let info: RepoInfo | NoRepo;
   try {
     info = await gapi('GET', '/api/git?fetch=1');
   } catch (e: any) {

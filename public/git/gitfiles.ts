@@ -11,7 +11,7 @@ import { isOff } from '../base/prefs.ts';
 import { crystalOf } from '../base/codes.ts';
 import { onSize } from '../base/measure.ts';
 import { plural } from '../base/words.ts';
-import { G, gitRow, panel, files, rows, total, sizeOf, chats, chatCode, okWhileWorking, unfold, stagedMode, fullyStaged, stage, gapi, doing, post, say, pickRepo, refreshGit } from './gitstate.ts';
+import { G, gitRow, panel, files, rows, total, sizeOf, chats, chatCode, okWhileWorking, unfold, stagedMode, fullyStaged, stage, gapi, doing, post, say, pickRepo, refreshGit, repoInfo } from './gitstate.ts';
 import type { GitFile } from './gitstate.ts';
 import { api } from '../base/model.ts';
 import type { DiffParts } from '../base/types.ts';
@@ -89,7 +89,7 @@ function markOf(f: GitFile) {
 const fileRow = (f: GitFile) => {
   const shown = f.dir ? f.path.replace(/\/$/, '') : f.path;
   const cut = f.kid ? f.kid.length - 1 : shown.lastIndexOf('/'), name = f.kid ? shown.slice(f.kid.length) : shown.slice(cut + 1), dir = f.kid ? '' : cut > 0 ? shown.slice(0, cut) : '';
-  const staged = stagedMode(), merging = !!G.info.state;
+  const staged = stagedMode(), merging = !!repoInfo().state;
   const on = f.staged === true;
   const fold = f.dir ? `<span class="sc-cv">${G.open.has(f.path) ? '▾' : '▸'}</span>` : '';
   return `<div class="sc-f${f.x === 'D' ? ' gone' : ''}${staged && !f.staged ? ' out' : ''}${f.kid ? ' kid' : ''}${f.dir ? ' dir' : ''}" data-gfile="${esc(f.path)}" data-tip-mono data-tip-icon="${f.dir ? 'folder' : 'file'}">
@@ -189,7 +189,7 @@ async function discard(list: GitFile[], what = '') {
   doing('discarding…', post('/api/git/discard', { paths: mine.map((f) => f.path) }), filesChanged);
 }
 async function toChat(f: GitFile) {
-  const i = G.info, text = `a ${i.state || 'merge'} conflict in ${inProject(f.path)} (branch ${i.branch}): resolve it so both sides' changes are kept where they can be, and say what you chose`;
+  const i = repoInfo(), text = `a ${i.state || 'merge'} conflict in ${inProject(f.path)} (branch ${i.branch}): resolve it so both sides' changes are kept where they can be, and say what you chose`;
   try {
     say(`${folderName(f.path)} → ${await groups.pickToChat({ label: folderName(f.path), title: inProject(f.path), text })}`);
   } catch (e: any) {
@@ -222,7 +222,7 @@ function ignoreRows(f: GitFile) {
   );
 }
 function rowMenu(f: GitFile, x: number, y: number) {
-  const busy = !!G.busy, state = G.info.state, lock = G.info.locks && !f.dir && !f.fresh && !f.lock, ignores = ignoreRows(f);
+  const busy = !!G.busy, state = repoInfo().state, lock = repoInfo().locks && !f.dir && !f.fresh && !f.lock, ignores = ignoreRows(f);
   const rows =
     (f.sub
       ? mi('open', 'open this repository', 'its changes and branches, here')
@@ -250,7 +250,7 @@ function rowMenu(f: GitFile, x: number, y: number) {
   });
 }
 export function changesMenu(btn: HTMLElement) {
-  const b = btn.getBoundingClientRect(), i = G.info, busy = !!G.busy, none = !files().length, state = i.state;
+  const b = btn.getBoundingClientRect(), i = repoInfo(), busy = !!G.busy, none = !files().length, state = i.state;
   const why = state ? `not during a ${state}` : '';
   const own = chats().filter((c) => files().some((f) => f.by?.includes(c.id)));
   const eol = files().filter((f) => f.eol);

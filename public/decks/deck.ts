@@ -343,7 +343,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
   function toSet(i: number, btn: Element) {
     const id = cells[i];
     if (!get(id)) return;
-    setsMenu(kind, btn, set, async (to, how) => {
+    setsMenu({ kind, btn, here: set, layouts: openTab && layouts?.(), who: get(id), pick: async (to, how) => {
       if (cells[i] !== id) return;
       if (how.am !== AM && !(await moveAway(get(id)!, how.am, to, how))) return;
       if (cells[i] !== id) return;
@@ -355,7 +355,7 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       if (how.am === AM) sendTo!(kind, id!, to, how.go);
       paint();
       page.render();
-    }, openTab && layouts?.(), get(id), false);
+    } });
   }
   function closeCell(i: number, sure = false) {
     const a = get(cells[i]);

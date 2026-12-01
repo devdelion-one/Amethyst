@@ -10,7 +10,7 @@ import { G, panel, doing, post, say } from './gitstate.ts';
 import type { Wt } from './gitstate.ts';
 import { openBranch } from './gitviews.ts';
 
-const wtOf = (p: string): Wt | undefined => G.wts?.list.find((w: Wt) => w.path === p);
+const wtOf = (p: string): Wt | undefined => G.wts?.list.find((w) => w.path === p);
 const lowPath = (p?: string) => String(p || '').toLowerCase();
 const wtChat = (w: Wt) => [...agents.all.values()].find((a) => a.kind === 'chat' && a.wt && lowPath(a.wt) === lowPath(w.path));
 function wtState(w: Wt) {

@@ -8,7 +8,7 @@ import { quietly } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 
 type VoiceState = { os: boolean; ready: boolean; program: boolean; models: Record<string, { have: boolean; mb: number }>; live: { os: boolean; have: boolean; mb: number }; installing: boolean; got: number; total: number; error: string; bytes: number };
-type Box = HTMLElement & { setRangeText(t: string, a: number, b: number): void; readonly selectionStart: number; readonly selectionEnd: number; value: string; focus(): void };
+type Box = HTMLElement & { setRangeText(t: string, a: number, b: number): void; setSelectionRange?(a: number, b: number): void; readonly selectionStart: number; readonly selectionEnd: number; value: string; focus(): void };
 
 const MIC_TIP = 'Speak your message\nClick to start, click again to stop. Whisper turns it into text on this computer, so nothing you say leaves it.';
 const LIVE_TIP = 'Speak your message\nClick and talk. Your words show up as you speak, and it stops by itself when you go quiet. Whisper then tidies each sentence, all on this computer, so nothing you say leaves it.';
@@ -278,7 +278,7 @@ function show(L: Live, sentences: { text: string }[]) {
   L.changed = Date.now();
   L.own = v.slice(0, a) + ins + v.slice(b);
   box.setRangeText(ins, a, b);
-  if (focused) (box as unknown as HTMLTextAreaElement).setSelectionRange?.(a + before.length + t.length, a + before.length + t.length);
+  if (focused) box.setSelectionRange?.(a + before.length + t.length, a + before.length + t.length);
   box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 

@@ -43,6 +43,7 @@ import { AGENT_IDS, tabAgent } from '../base/agents.ts';
 import { modelTip, modelWords, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
+import type { AskLine } from './cards.ts';
 import { checkPaths, imgChip, imgInText, imgSrc, linkPath, recheck, shaped } from './shape.ts';
 import { linkRoots } from './linkroots.ts';
 import { fromTag } from '../base/drive.ts';
@@ -314,7 +315,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   });
   let setting: Promise<void> | null = null;
   let working: Line | null = null, since = 0, tick: (() => void) | null = null, turnAt = 0;
-  const tools = new Map<string, Step>(), asks = new Map<string, Line>();
+  const tools = new Map<string, Step>(), asks = new Map<string, AskLine>();
   const subs = subagents();
   let runs = cmdRuns();
   const queued = new Map<string, { text: string; images: string[]; row: HTMLElement }>();
@@ -587,7 +588,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     const b = line('ch-msg ch-you', '');
     b.raw = t;
     b.at = at;
-    b.before = lastAi;
+    b.aiBefore = lastAi;
     const lines = ctx?.lines ? `, ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
     b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
@@ -1193,12 +1194,12 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     titled(null);
     await begin(resume);
   }
-  function rewound(box: Line, key: string | null = box.before || null) {
+  function rewound(box: Line, key: string | null = box.aiBefore || null) {
     closeSteps();
     cancelAnimationFrame(text?.raf!);
     text = thought = you = null;
     const prevAi = lastAi;
-    const target = flow.contains(box) ? box : [...flow.querySelectorAll<Line>('.ch-you')].find((b) => (b.before || null) === key);
+    const target = flow.contains(box) ? box : [...flow.querySelectorAll<Line>('.ch-you')].find((b) => (b.aiBefore || null) === key);
     const kids = [...flow.children] as HTMLElement[];
     const at = target ? kids.indexOf(target) : -1;
     const rows = at >= 0 ? kids.slice(at).filter((e) => !e.classList.contains('ch-working') && !e.classList.contains('ch-earlier')) : [];

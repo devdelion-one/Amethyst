@@ -4,7 +4,7 @@ import { popMenu } from '../base/controls.ts';
 import { showErr, agoShort, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
-import { G, gapi, say } from './gitstate.ts';
+import { G, gapi, say, repoInfo } from './gitstate.ts';
 import { page } from '../base/page.ts';
 
 export type Commit = { hash: string; short: string; parents: string[]; author: string; email: string; at: number; refs: string[]; subject: string; body: string; pushed: boolean };
@@ -59,7 +59,7 @@ export function openCommit(hash: string) {
   });
 }
 
-export function openBranch(ref: string, base?: string) {
+export function openBranch(ref: string, base?: string | null) {
   const key = `branch:${G.key}:${G.repo}:${ref}:${base || ''}`;
   groups.openPane(key, `${ref} branch`, () => {
     const el = shell('<p class="dim gv-wait">comparing…</p>');
@@ -131,8 +131,8 @@ export function openBlame(path: string) {
 
 export async function reflogMenu(x: number, y: number, pick: (hash: string, what: string) => void) {
   try {
-    const r = await gapi('GET', `/api/git/reflog?ref=${encodeURIComponent(G.info.detached ? 'HEAD' : G.info.branch)}`);
-    const html = `<div class="ml">where ${esc(G.info.detached ? 'HEAD' : G.info.branch)} has been</div>` + (r.list.length ? r.list.slice(0, 30).map((e: any) => `<button class="mi" data-grl="${esc(e.hash)}" title="${esc(`${e.what}\nThe branch was here on ${when(e.at)}. Click to open it, branch from it or reset to it.`)}">${esc(e.what)}<span class="d">${esc(e.short)}, ${agoShort(e.at, true)}</span></button>`).join('') : '<button class="mi" disabled>nothing yet</button>');
+    const r = await gapi('GET', `/api/git/reflog?ref=${encodeURIComponent(repoInfo().detached ? 'HEAD' : repoInfo().branch)}`);
+    const html = `<div class="ml">where ${esc(repoInfo().detached ? 'HEAD' : repoInfo().branch)} has been</div>` + (r.list.length ? r.list.slice(0, 30).map((e: any) => `<button class="mi" data-grl="${esc(e.hash)}" title="${esc(`${e.what}\nThe branch was here on ${when(e.at)}. Click to open it, branch from it or reset to it.`)}">${esc(e.what)}<span class="d">${esc(e.short)}, ${agoShort(e.at, true)}</span></button>`).join('') : '<button class="mi" disabled>nothing yet</button>');
     popMenu(x, y, html, (el: HTMLElement) => pick(el.dataset.grl!, el.textContent || ''));
   } catch (e) {
     showErr(e);

@@ -9,7 +9,7 @@ import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { page } from '../base/page.ts';
-import { G, gitRow, panel, gapi, doing, post, say, draw, okWhileWorking } from './gitstate.ts';
+import { G, gitRow, panel, gapi, doing, post, say, draw, okWhileWorking, repoInfo } from './gitstate.ts';
 import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, when } from './gitviews.ts';
 import type { Commit } from './gitviews.ts';
 
@@ -154,7 +154,7 @@ function commitMenu(c: Commit, x: number, y: number) {
     H.sel.add(c.hash);
     drawHist();
   }
-  const sel = H.list.filter((k) => H.sel.has(k.hash)), i = G.info, busy = !!G.busy || !!i.state, br = i.detached ? 'HEAD' : i.branch;
+  const sel = H.list.filter((k) => H.sel.has(k.hash)), i = repoInfo(), busy = !!G.busy || !!i.state, br = i.detached ? 'HEAD' : i.branch;
   const run = newestRun(sel);
   let html = '';
   if (sel.length === 1) {
@@ -239,7 +239,7 @@ async function refMenu(btn: HTMLElement) {
     return say(e.message, true);
   }
   const item = (ref: string, d = '') => `<button class="mi${ref === H.ref ? ' on' : ''}" data-ghr="${esc(ref)}">${esc(ref || 'this branch')}${d ? `<span class="d">${esc(d)}</span>` : ''}</button>`;
-  const html = `<div class="ml">whose history</div>` + item('', G.info.branch) + r.local.filter((l: any) => l.name !== G.info.branch).map((l: any) => item(l.name)).join('') + r.remote.map((x: string) => item(x, 'on the remote')).join('') + r.tags.slice(0, 10).map((t: string) => item(t, 'tag')).join('');
+  const html = `<div class="ml">whose history</div>` + item('', repoInfo().branch) + r.local.filter((l: any) => l.name !== repoInfo().branch).map((l: any) => item(l.name)).join('') + r.remote.map((x: string) => item(x, 'on the remote')).join('') + r.tags.slice(0, 10).map((t: string) => item(t, 'tag')).join('');
   popMenu(b.left, b.bottom + 4, html, (el: HTMLElement) => {
     Object.assign(H, { ref: el.dataset.ghr || '', range: '', sig: '' });
     drawHist();
@@ -277,14 +277,14 @@ export function wireHist() {
     if (t.closest('[data-ghmore]')) return fetchList(true);
     if (t.closest('[data-ghref]'))
       return reflogMenu(e.clientX, e.clientY, (hash) => {
-        popMenu(e.clientX, e.clientY, menuHead(ICONS.git, hash.slice(0, 7)) + bands({ actions: mi('open', 'open') + mi('branch', 'new branch from here…') + mi('reset', `reset ${G.info.branch} to here…`, '', !!G.busy || !!G.info.state || G.info.detached) }), async (m: HTMLElement) => {
+        popMenu(e.clientX, e.clientY, menuHead(ICONS.git, hash.slice(0, 7)) + bands({ actions: mi('open', 'open') + mi('branch', 'new branch from here…') + mi('reset', `reset ${repoInfo().branch} to here…`, '', !!G.busy || !!repoInfo().state || repoInfo().detached) }), async (m: HTMLElement) => {
           if (m.dataset.gh === 'open') return openCommit(hash);
           if (m.dataset.gh === 'branch') {
             const name = await ask({ title: `New branch from ${hash.slice(0, 7)}`, placeholder: 'its name, e.g. rescued' });
             if (name) doing('making the branch…', post('/api/git/branch', { do: 'create', name, from: hash }), filesChanged);
             return;
           }
-          if (await ask({ title: `Reset ${G.info.branch} to ${hash.slice(0, 7)}?`, text: 'The branch and its files go back to that commit. Your uncommitted changes stay; git refuses if that commit would overwrite one of them.', confirm: true })) doing('resetting…', post('/api/git/reset', { hash, how: 'keep' }), filesChanged);
+          if (await ask({ title: `Reset ${repoInfo().branch} to ${hash.slice(0, 7)}?`, text: 'The branch and its files go back to that commit. Your uncommitted changes stay; git refuses if that commit would overwrite one of them.', confirm: true })) doing('resetting…', post('/api/git/reset', { hash, how: 'keep' }), filesChanged);
         });
       });
     const f = t.closest<HTMLElement>('[data-gvf]');

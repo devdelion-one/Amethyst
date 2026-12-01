@@ -5,7 +5,7 @@ import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
-import { G, panel, doing, post, say, pickRepo, okWhileWorking, gapi } from './gitstate.ts';
+import { G, panel, doing, post, say, pickRepo, okWhileWorking, gapi, repoInfo } from './gitstate.ts';
 import { seeCame } from './githistory.ts';
 import { page } from '../base/page.ts';
 import { setHtml } from './gitfiles.ts';
@@ -28,19 +28,19 @@ const moved = (r: any) => {
 };
 
 export async function moveCommits() {
-  const name = await ask({ title: 'Move your commits to a new branch', text: `${plural(G.info.ahead, 'commit')} leave ${G.info.branch} for the new branch; ${G.info.branch} goes back to where the remote has it. Then publish the branch.`, placeholder: 'its name, e.g. fix-login' });
+  const name = await ask({ title: 'Move your commits to a new branch', text: `${plural(repoInfo().ahead, 'commit')} leave ${repoInfo().branch} for the new branch; ${repoInfo().branch} goes back to where the remote has it. Then publish the branch.`, placeholder: 'its name, e.g. fix-login' });
   if (name) doing('moving the commits…', post('/api/git/branch', { do: 'move', name }), filesChanged);
 }
 export const NET = {
   fetch: () => doing('checking the remote…', post('/api/git/fetch')),
   down: async (how?: string) => (await okWhileWorking('Pulling')) && doing('pulling…', post('/api/git/pull', { how: how || pullHow() || undefined }), moved),
-  up: () => doing(G.info.upstream ? 'pushing…' : 'publishing…', post('/api/git/push')),
-  sync: async () => (!G.info.behind || (await okWhileWorking('Pulling'))) && doing(G.info.upstream ? 'syncing…' : 'publishing…', post('/api/git/sync', { how: pullHow() || undefined }), moved),
+  up: () => doing(repoInfo().upstream ? 'pushing…' : 'publishing…', post('/api/git/push')),
+  sync: async () => (!repoInfo().behind || (await okWhileWorking('Pulling'))) && doing(repoInfo().upstream ? 'syncing…' : 'publishing…', post('/api/git/sync', { how: pullHow() || undefined }), moved),
   rebase: () => (setHow('rebase'), NET.down('rebase')),
   merge: () => (setHow('merge'), NET.down('merge')),
   again: () => (setHow(undefined), say('')),
   abort: async () => {
-    const what = G.info.state;
+    const what = repoInfo().state;
     if (!(await ask({ title: `Abort the ${what}?`, text: `Everything goes back to how it was before the ${what} began. What you fixed in the conflict files so far is lost.`, confirm: true }))) return;
     if (!(await okWhileWorking('Aborting'))) return;
     doing('aborting…', post('/api/git/abort'), filesChanged);
@@ -49,15 +49,15 @@ export const NET = {
   cancel: () => post('/api/git/cancel')().catch((e: Error) => say(e.message, true)),
   details: () => ask({ title: 'What git said', text: G.detail.split('\n').slice(-40).join('\n'), confirm: true }),
   lease: async () => {
-    if (!(await ask({ title: 'Push over the old version?', text: `The remote's copy of ${G.info.branch} is replaced by yours. It only goes through if nobody pushed there since (git's “force with lease”).`, confirm: true }))) return;
+    if (!(await ask({ title: 'Push over the old version?', text: `The remote's copy of ${repoInfo().branch} is replaced by yours. It only goes through if nobody pushed there since (git's “force with lease”).`, confirm: true }))) return;
     doing('pushing…', post('/api/git/push', { lease: true }));
   },
   move: () => moveCommits(),
   came: () => seeCame(),
   fork: async () => {
-    if (await ask({ title: 'Fork it on GitHub?', text: `GitHub makes a copy of ${G.info.remote?.label || 'the repository'} on your account. Your copy becomes origin, the original becomes upstream, and ${G.info.branch} is pushed to your copy. Then open a pull request to the original.`, confirm: true })) doing('forking…', post('/api/gh/fork'));
+    if (await ask({ title: 'Fork it on GitHub?', text: `GitHub makes a copy of ${repoInfo().remote?.label || 'the repository'} on your account. Your copy becomes origin, the original becomes upstream, and ${repoInfo().branch} is pushed to your copy. Then open a pull request to the original.`, confirm: true })) doing('forking…', post('/api/gh/fork'));
   },
-  back: () => doing(`back to ${G.info.back}…`, post('/api/git/branch', { name: G.info.back }), filesChanged),
+  back: () => doing(`back to ${repoInfo().back}…`, post('/api/git/branch', { name: repoInfo().back }), filesChanged),
   skip: () => doing('skipping the commit…', post('/api/git/skip'), filesChanged),
   undiscard: () => doing('putting it back…', post('/api/git/discard/undo'), filesChanged),
   identity: async () => {
@@ -71,14 +71,14 @@ export const NET = {
     if (email) doing('saving…', post('/api/git/identity', { name, email }));
   },
   remotes: (btn: HTMLElement) => {
-    const b = btn.getBoundingClientRect(), i = G.info, list: any[] = i.remotes || [];
+    const b = btn.getBoundingClientRect(), i = repoInfo(), list = i.remotes || [];
     const html =
       (i.remote?.web ? `<div class="ml">${esc(i.remote.label)}</div><button class="mi" data-grm="web">open it in the browser</button><div class="sep"></div>` : '<div class="ml">remotes</div>') +
       list.map((x) => `<button class="mi" data-grm="one" data-gname="${esc(x.name)}">${esc(x.name)}<span class="d">${esc(x.label)}</span></button>`).join('') +
       `<div class="sep"></div><button class="mi" data-grm="add">+ add a remote…<span class="d">another copy to fetch from</span></button>`;
     popMenu(b.left, b.bottom + 4, html, async (el: HTMLElement) => {
       const what = el.dataset.grm, name = el.dataset.gname || '';
-      if (what === 'web') return Object.assign(document.createElement('a'), { href: i.remote.web, target: '_blank', rel: 'noopener' }).click();
+      if (what === 'web') return Object.assign(document.createElement('a'), { href: i.remote!.web, target: '_blank', rel: 'noopener' }).click();
       if (what === 'add') {
         const n = await ask({ title: 'Add a remote', text: 'A name for it: upstream is the usual one for the project you forked from.', value: list.some((x) => x.name === 'upstream') ? '' : 'upstream', placeholder: 'upstream' });
         const u = n && (await ask({ title: `The address of ${n}`, text: 'Git fetches its branches right away.', placeholder: 'https://github.com/owner/repo' }));
@@ -121,7 +121,7 @@ const FIX: Record<string, [string, string, string]> = {
 const btn = ([act, label, tip]: string[], busy: boolean) => `<button class="sc-b" data-gact="${act}" title="${esc(tip)}"${busy ? ' disabled' : ''}>${esc(label)}</button>`;
 
 export function drawHead() {
-  const i = G.info, r = i.remote, busy = !!G.busy;
+  const i = repoInfo(), r = i.remote, busy = !!G.busy;
   const q = (s: string) => panel.querySelector<any>(s);
   const many = (G.repos?.length || 0) > 1, mine = G.repos?.find((x) => x.path === G.repo);
   setHtml(
@@ -159,7 +159,7 @@ export function drawHead() {
 }
 
 function prSlot() {
-  const p = G.pr, i = G.info;
+  const p = G.pr, i = repoInfo();
   if (!p || (!p.n && !p.none)) return '<span class="sc-pr"></span>';
   if (p.none) return i.upstream ? `<button class="sc-pr new" data-gact="newpr">open PR</button>` : '<span class="sc-pr"></span>';
   const mark = ({ pass: '✓', fail: '✗', running: '●' } as Record<string, string>)[p.roll || ''] || '';
@@ -168,7 +168,7 @@ function prSlot() {
 }
 
 export function drawNote() {
-  const i = G.info, busy = !!G.busy, st = i.state;
+  const i = repoInfo(), busy = !!G.busy, st = i.state;
   const q = (s: string) => panel.querySelector<any>(s);
   const split = !st && !!i.upstream && i.ahead > 0 && i.behind > 0, how = pullHow();
   let text = '';

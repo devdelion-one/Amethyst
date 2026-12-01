@@ -147,12 +147,12 @@ async function bringHere(a: Agent) {
 }
 function orchToSet(a: Agent, btn: Element, layouts = false, done?: () => void, more: { html: string; pick: (b: HTMLElement) => unknown } | null = null, beside: HTMLElement | null = null) {
   const was = openAt(a), look = { verb: openSomewhere(a) ? 'move to' : 'open in', eds: was.eds };
-  setsMenu('chat', btn, null, async (to, how) => {
+  setsMenu({ kind: 'chat', btn, layouts: layouts ? editors() : null, who: a, more, look, beside, pick: async (to, how) => {
     if (how.am !== AM) return moveAway(a, how.am, to, how);
     if (!(await bringHere(a))) return;
     if (to?.ed != null) await openAgent(a, String(to.ed), how.go);
     done?.();
-  }, layouts ? editors() : null, a, false, more, look, beside);
+  } });
 }
 const orchHead = {
   html: (a: Agent, info: string) => agentHead(a, { ...ORCH_CAN, setTip: openSomewhere(a) ? MOVE_TIP : OPEN_TIP, info }),
@@ -359,7 +359,7 @@ export function sendChat(kind: string, id: string, set?: string | null, go = tru
   decks.has(kind, set) ? decks.take(kind, set, id) : putInSet(kind, id, set);
   go ? toSet(kind, set) : paintSwitch();
 }
-export const chatPlaces = (a: Agent, btn: HTMLElement, pick: (to: any, how: MoveHow) => unknown) => setsMenu('chat', btn, null, pick, atWs() ? null : editors(), a, !atWs());
+export const chatPlaces = (a: Agent, btn: HTMLElement, pick: (to: any, how: MoveHow) => unknown) => setsMenu({ kind: 'chat', btn, pick, layouts: atWs() ? null : editors(), who: a, orch: !atWs() });
 export async function chatTo(id: string, to: any, how: MoveHow) {
   const a = agents.all.get(id);
   if (!a) return;
@@ -409,7 +409,7 @@ export const goTo = (a: Agent) => (WIN === 1 ? showAgent(a) : window.amethyst?.r
 export function chatFromText(btn: HTMLElement, text: string, done: (said: string) => void, program = '') {
   const chats = [...agents.all.values()].filter((a) => a.kind === 'chat' && a.status !== 'ended' && (a.pid || '') === S.pid && (a.am || 1) === AM).sort((x, y) => y.at - x.at).slice(0, 8);
   const pick = (to: any, how: MoveHow) => void handOff(btn, text, to, how, program || undefined).then((said) => said && done(said)).catch(showErr);
-  setsMenu('chat', btn, null, pick, WIN === 1 ? editors() : editorsOfAm(AM, S.pid), { chats, pid: S.pid });
+  setsMenu({ kind: 'chat', btn, pick, layouts: WIN === 1 ? editors() : editorsOfAm(AM, S.pid), who: { chats, pid: S.pid } });
 }
 async function handOff(btn: HTMLElement, text: string, to: any, how: MoveHow, program?: string): Promise<string | null> {
   if (to?.chat) {
@@ -472,7 +472,7 @@ async function closeKeeping(kind: string, id: string, n: number) {
     title: `Close set ${n}?`,
     text: say(list.length, list.length),
     ticks: { items: list.map((a) => ({ id: a.id, html: agentLine(a), off: false })), say },
-    menu: { label: 'move to…', open: (btn, pick, ticked) => setsMenu(kind, btn, id, (to, how) => pick({ to, how }), null, list.filter((a) => ticked.includes(a.id))) },
+    menu: { label: 'move to…', open: (btn, pick, ticked) => setsMenu({ kind, btn, here: id, pick: (to, how) => pick({ to, how }), who: list.filter((a) => ticked.includes(a.id)) }) },
     end: { label: list.length === 1 ? `end it` : `end all ${list.length}`, value: 'end' },
     main: null,
   });

@@ -43,7 +43,19 @@ export async function moveAway(a: Agent, n: number, to: any, how: MoveHow, quiet
   else setSave(`Moved to Amethyst ${n}, ${how.label}. ${how.open ? 'You stayed here; it keeps running there.' : `It's there when you open Amethyst ${n}.`}`);
   return true;
 }
-export function setsMenu(kind: string, btn: Element, here: string | null | undefined, pick: (to: any, how: MoveHow) => unknown, layouts: SetLayout[] | null | false | undefined = null, who: Agent | Agent[] | NewChat | null = null, orch = false, more: { html: string; pick: (b: HTMLElement) => unknown } | null = null, look: { verb: string; eds: string[] } | null = null, beside: HTMLElement | null = null) {
+type SetsMenu = {
+  kind: string;
+  btn: Element;
+  here?: string | null;
+  pick: (to: any, how: MoveHow) => unknown;
+  layouts?: SetLayout[] | null | false;
+  who?: Agent | Agent[] | NewChat | null;
+  orch?: boolean;
+  more?: { html: string; pick: (b: HTMLElement) => unknown } | null;
+  look?: { verb: string; eds: string[] } | null;
+  beside?: HTMLElement | null;
+};
+export function setsMenu({ kind, btn, here = null, pick, layouts = null, who = null, orch = false, more = null, look = null, beside = null }: SetsMenu) {
   const nc = who && !Array.isArray(who) && 'chats' in who ? who : null;
   const group = Array.isArray(who) ? who : null, a = nc ? null : group ? group[0] || null : (who as Agent | null);
   const { list } = sets(kind), r = btn.getBoundingClientRect(), ic = gem(kind === 'chat' ? 'ai' : 'term'), pid = a?.pid ?? nc?.pid ?? S.pid, token = uid();

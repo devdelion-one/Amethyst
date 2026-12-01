@@ -8,7 +8,7 @@ import type { recentRows } from './recent.ts';
 import type { stick } from './stick.ts';
 import type { Line, Part } from './steps.ts';
 
-type Compact = Omit<Line, 'after'> & { after?: number };
+type Compact = { row: Line; status: string | null; summary: string; error?: string; before: number; after: number; at: number; waits: boolean };
 type Usage = { used: number; size: number; cost: { amount: number; currency: string } | null };
 type RingCtx = {
   u0: HTMLElement;
@@ -64,7 +64,7 @@ const noticeInner = (sev: string, title: string, desc?: string) => `<div class="
 export const noticeHtml = (sev: string, title: string) => `<div class="st ch-notice n-${sev}">${noticeInner(sev, title)}</div>`;
 export const usageInner = (text = '') => `<i class="ch-ring"></i><span class="ch-num">${esc(text)}</span>`;
 export function createRing({ u0, recent, st, line, timeline, busy, partOff, onShut, chat, agent }: RingCtx) {
-  RINGS.set(u0, { chat, agent, hasCompact: () => !!lastCompact && recent.has(lastCompact) && !lastCompact.hidden, showCompact });
+  RINGS.set(u0, { chat, agent, hasCompact: () => !!lastCompact && recent.has(lastCompact.row) && !lastCompact.row.hidden, showCompact });
   let usage: Usage | null = null;
   const compactions = new Map<string, Compact>();
   let lastCompact: Compact | null = null, shownUsed = 0, countRaf = 0, tintT = 0;
@@ -75,8 +75,8 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     if (!usage) return;
     const pct = usage.size ? Math.min(100, Math.round((usage.used / usage.size) * 100)) : 0;
     const cost = usage.cost ? `${usage.cost.currency === 'USD' ? '$' : usage.cost.currency + ' '}${usage.cost.amount.toFixed(2)}` : '';
-    const lastShown = recent.has(lastCompact) && !lastCompact!.hidden;
-    const more = u.classList.contains('compacting') ? 'compacting the chat…' : lastShown ? `compacted ${when(lastCompact!.at!)}, right-click to see its summary` : '';
+    const lastShown = !!lastCompact && recent.has(lastCompact.row) && !lastCompact.row.hidden;
+    const more = u.classList.contains('compacting') ? 'compacting the chat…' : lastShown ? `compacted ${when(lastCompact!.at)}, right-click to see its summary` : '';
     u.style.setProperty('--ch-p', pct as unknown as string);
     u.classList.toggle('full', pct >= 80);
     u.classList.toggle('has-compact', lastShown);
@@ -96,7 +96,7 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     step(t0);
   }
   function showCompact() {
-    const r = lastCompact;
+    const r = lastCompact?.row;
     if (!r || !recent.has(r) || r.hidden) return;
     if (!r.isConnected) recent.all();
     r.querySelector('details')!.open = true;
@@ -111,9 +111,8 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
   function compactRow(u: any, at?: number) {
     let r = compactions.get(u.compactionId);
     if (!r) {
-      r = line('st compact', COMPACT, timeline()) as unknown as Compact;
-      Object.assign(r, { status: null, summary: '', before: usage?.used || 0 });
-      r.hidden = partOff('compact');
+      r = { row: line('st compact', COMPACT, timeline()), status: null, summary: '', before: usage?.used || 0, after: 0, at: 0, waits: false };
+      r.row.hidden = partOff('compact');
       compactions.set(u.compactionId, r);
     }
     if (u.sessionUpdate === 'compaction_summary_chunk') r.summary += u.content?.type === 'text' ? u.content.text : '';
@@ -132,12 +131,12 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
   }
   function drawCompact(r: Compact) {
     const w = compactWords(r.status, r.before, r.after);
-    r.className = w.cls;
-    const [v, o, m] = r.querySelectorAll('summary > span');
+    r.row.className = w.cls;
+    const [v, o, m] = r.row.querySelectorAll('summary > span');
     v.textContent = w.v;
     o.textContent = w.o;
     m.innerHTML = w.m;
-    r.querySelector('.more')!.textContent = r.status === 'failed' ? r.error || 'compaction failed' : r.summary!;
+    r.row.querySelector('.more')!.textContent = r.status === 'failed' ? r.error || 'compaction failed' : r.summary;
   }
   function ringFor(st: string | null | undefined, at = 0) {
     const u = u0;

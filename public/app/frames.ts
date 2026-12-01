@@ -137,7 +137,7 @@ export function frameHead(t: Tab | undefined, c: any) {
 function chatToSet(t: Tab, btn: HTMLElement) {
   const id = t.chat!;
   if (!agents.all.has(id)) return setSave('this chat is still starting');
-  setsMenu('chat', btn, null, async (set: any, how) => {
+  setsMenu({ kind: 'chat', btn, layouts: editors(), who: agents.all.get(id), orch: toOrchHere(), pick: async (set: any, how) => {
     if (!tabById(t.id) || t.chat !== id) return;
     if (set?.orch && how.am === AM) return tabToOrch(t, btn);
     const a = agents.all.get(id);
@@ -146,7 +146,7 @@ function chatToSet(t: Tab, btn: HTMLElement) {
     if (how.am !== AM) return;
     if (set?.ed) return openAgent(a, set.ed, how.go);
     tabToOrch(t, btn);
-  }, editors(), agents.all.get(id), toOrchHere());
+  } });
 }
 
 export function openReviewTab(chat: string, path?: string | null) {

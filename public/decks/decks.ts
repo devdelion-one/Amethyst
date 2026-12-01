@@ -1,4 +1,16 @@
-type Deck = { el: HTMLElement; detach(): void; show(on: boolean): void; paintPins?(): void; [how: string]: any };
+type Deck = {
+  el: HTMLElement;
+  detach(): void;
+  show(on: boolean): void;
+  paintPins?(): void;
+  focus?(): unknown;
+  attach?(rel: string): unknown;
+  refresh?(): unknown;
+  open?(id: string): unknown;
+  resume?(from: { session: string; program?: string; title?: string; pid: string }): unknown;
+  take?(id: string): unknown;
+  newAgent?(x: number, y: number, into?: number, place?: string, program?: string): unknown;
+};
 type Make = (kind: string, set: string | null) => Deck;
 
 let make: Make | null = null;
@@ -28,7 +40,7 @@ const touchOrch = (lv: string) => {
   recentOrch.push(lv);
   while (recentOrch.length > ORCH_CAP) dropOrch(recentOrch.shift()!);
 };
-const pass = (how: string) => (kind: string | null, set: string | null, ...args: any[]) => levels.get(level)?.get(key(kind, set))?.[how]?.(...args);
+const at = (kind: string | null, set: string | null) => levels.get(level)?.get(key(kind, set));
 
 export function decksMaker(fn: Make) {
   make = fn;
@@ -67,7 +79,7 @@ export const decks = {
         if (lv === level) d.paintPins?.();
       }
   },
-  has: (kind: string | null, set: string | null) => !!levels.get(level)?.has(key(kind, set)),
+  has: (kind: string | null, set: string | null) => !!at(kind, set),
   close(kind: string | null, set: string | null) {
     if (!decks.has(kind, set)) return;
     const m = levels.get(level)!;
@@ -77,11 +89,11 @@ export const decks = {
       if (i >= 0) recentOrch.splice(i, 1);
     }
   },
-  focus: pass('focus'),
-  attach: pass('attach'),
-  refresh: pass('refresh'),
-  open: pass('open'),
-  resume: pass('resume'),
-  take: pass('take'),
-  newAgent: pass('newAgent'),
+  focus: (kind: string | null, set: string | null) => at(kind, set)?.focus?.(),
+  attach: (kind: string | null, set: string | null, rel: string) => at(kind, set)?.attach?.(rel),
+  refresh: (kind: string | null, set: string | null) => at(kind, set)?.refresh?.(),
+  open: (kind: string | null, set: string | null, id: string) => at(kind, set)?.open?.(id),
+  resume: (kind: string | null, set: string | null, from: Parameters<NonNullable<Deck['resume']>>[0]) => at(kind, set)?.resume?.(from),
+  take: (kind: string | null, set: string | null, id: string) => at(kind, set)?.take?.(id),
+  newAgent: (kind: string | null, set: string | null, ...how: Parameters<NonNullable<Deck['newAgent']>>) => at(kind, set)?.newAgent?.(...how),
 };

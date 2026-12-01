@@ -12,6 +12,8 @@ import type { Sizes } from '../base/measure.ts';
 import { cmdsWin, ioBox } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 
+type LaneLine = Line & { body: HTMLElement; res: HTMLElement };
+
 type LanesCtx = {
   el: HTMLElement;
   bar: HTMLElement;
@@ -39,18 +41,16 @@ const subsChat = () => pref('subagents:on') && pref('subagents:chat');
 const openTip = () => (pref('subagents:open') === 'win' ? "Subagent\nClick to open its chat in this chat's Agent activity window.\n\nRight-click to open it here, in the chat, from now on." : 'Subagent\nClick to open its chat here.\n\nRight-click to open it in a window of its own from now on.');
 
 export function createLanes({ el, bar, form, log, flow, st, line, timeline, tools, toolRow, fits, state, busy, ended, working, subs, runs, chat, openSub, onShut }: LanesCtx) {
-  const lanes = new Map<string, Line>();
+  const lanes = new Map<string, LaneLine>();
   el.classList.toggle('sa-open', subsChat());
   let laneTick: (() => void) | null = null;
   function lane(s: any) {
     let el = lanes.get(s.id);
     if (!el) {
       const at = callRow(s.id);
-      el = line('st sa', `<div class="row"><span class="v">Agent</span><span class="o"></span><span class="m"></span><i class="sa-ic"></i></div><div class="sa-now"><span class="nv"></span><span class="no"></span><span class="sa-chips"></span></div><div class="sa-body"></div><div class="sa-res"></div>`, at ? at.parentElement : timeline());
+      const made = line('st sa', `<div class="row"><span class="v">Agent</span><span class="o"></span><span class="m"></span><i class="sa-ic"></i></div><div class="sa-now"><span class="nv"></span><span class="no"></span><span class="sa-chips"></span></div><div class="sa-body"></div><div class="sa-res"></div>`, at ? at.parentElement : timeline());
+      el = Object.assign(made, { unfolded: new Set<number>(), body: made.querySelector<HTMLElement>('.sa-body')!, res: made.querySelector<HTMLElement>('.sa-res')! });
       el.dataset.sa = s.id;
-      el.unfolded = new Set();
-      el.body = el.querySelector<HTMLElement>('.sa-body')!;
-      el.res = el.querySelector<HTMLElement>('.sa-res')!;
       lanes.set(s.id, el);
       laneMode(el);
       if (at) at.after(el), lastUnder.set(s.id.slice(0, s.id.indexOf(':')), el);
@@ -64,11 +64,11 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     el.querySelector('.nv')!.textContent = nv;
     el.querySelector('.no')!.textContent = no;
     el.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
-    if (s.result && el.res!.dataset.of !== s.result) {
-      el.res!.dataset.of = s.result;
-      el.res!.querySelectorAll('.ch-io pre').forEach((p) => fits().unobserve(p));
-      el.res!.innerHTML = ioBox('RESULT', esc(s.result.slice(0, OUT_MAX)));
-      fits().observe(el.res!.querySelector('pre')!);
+    if (s.result && el.res.dataset.of !== s.result) {
+      el.res.dataset.of = s.result;
+      el.res.querySelectorAll('.ch-io pre').forEach((p) => fits().unobserve(p));
+      el.res.innerHTML = ioBox('RESULT', esc(s.result.slice(0, OUT_MAX)));
+      fits().observe(el.res.querySelector('pre')!);
     }
     if (seeing?.id === s.id) seeDraw();
     return el;
@@ -160,7 +160,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     const view = document.createElement('div');
     view.className = 'ch-subview';
     view.innerHTML = `<div class="sv-head"><button type="button" class="ch-pill sv-back" data-sv-back title="Back to the main chat\nLeaves this subagent and shows the main chat again." data-tip-keys="=esc:back">← main chat</button><b class="sv-name"></b><span class="sa-chips"></span><span class="sv-time"></span></div><div class="sv-from"><span class="k">from the main chat</span><div class="sv-prompt"></div></div><div class="sv-steps"></div>`;
-    view.querySelector('.sv-steps')!.append(l.body!, l.res!);
+    view.querySelector('.sv-steps')!.append(l.body, l.res);
     seeing = { id, view, top: log.scrollTop };
     flow.hidden = true;
     log.append(view);
@@ -171,7 +171,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   }
   function hideSub() {
     const { id, view, top } = seeing!, l = lanes.get(id)!;
-    l.append(l.body!, l.res!);
+    l.append(l.body, l.res);
     view.remove();
     seeing = null;
     flow.hidden = false;

@@ -64,8 +64,10 @@ const chipCss = document.head.appendChild(document.createElement('style'));
 const hideChips = () => (chipCss.textContent = (pref('chrow:chips') as string[]).map((k) => `.ch-opts [data-pick="${CSS.escape(k)}"]:not(.hr-keep)`).join(',') + (pref('chrow:chips').length ? ' { display: none !important; }' : ''));
 hideChips();
 onPref('chrow:chips', hideChips);
-onPref('effort:look', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
-onPref('chat:shrinkRow', () => document.querySelectorAll<HTMLElement & { drawOpts?: () => void }>('.ch-input').forEach((f) => f.drawOpts?.()));
+const REDRAW = new WeakMap<Element, () => void>();
+const redrawAll = () => document.querySelectorAll('.ch-input').forEach((f) => REDRAW.get(f)?.());
+onPref('effort:look', redrawAll);
+onPref('chat:shrinkRow', redrawAll);
 const LV_SLOTS: Record<string, number> = Object.fromEntries(AGENTS.map((a) => [a.id, a.effortSlots])), LV_WORDS = ['Default', 'Low', 'Medium', 'High', 'Xhigh', 'Max', 'none'];
 const CR_W = 8, CR_H = 14, CR_LOW = 7;
 const crystal = (i: number, n: number) => {
@@ -328,7 +330,7 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     if (refocus) input.focus();
   }
   let offPop = () => {};
-  (form as HTMLElement & { drawOpts?: () => void }).drawOpts = () => renderOpts();
+  REDRAW.set(form, () => renderOpts());
   let wheelSum = 0, wheelIdle = 0;
   $('.ch-row')!.addEventListener(
     'wheel',

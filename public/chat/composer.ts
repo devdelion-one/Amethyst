@@ -67,7 +67,8 @@ type ComposerOpts = {
 export const HINT_LONG = 'Message, @ to add a file, / for commands';
 const HINT_SHORT = 'Message…';
 const HINT_FROM = 360;
-onPref('chat:hint', () => document.querySelectorAll<HTMLElement & { fitHint?: () => void }>('.ch-input').forEach((f) => f.fitHint?.()));
+const REFIT = new WeakMap<Element, () => void>();
+onPref('chat:hint', () => document.querySelectorAll('.ch-input').forEach((f) => REFIT.get(f)?.()));
 const WT_OFF_TIP = "Worktree off\nThis chat works in the project's own folder instead, with your uncommitted changes.";
 export const wtStripOn = (label: string, note = '') => `${icon('branch')}<span class="wts-k">Worktree on:</span><span class="wts-t">new branch from</span><button type="button" class="wts-pk" data-wt="from" aria-haspopup="menu"><span>${esc(label)}</span>${icon('chev')}</button><span class="grow"></span><span class="wts-n">${esc(note)}</span><button type="button" class="wts-x" data-wt="off" title="${esc(WT_OFF_TIP)}" aria-label="worktree off">${icon('close')}</button>`;
 export const wtStripLive = (branch: string, base: string, note = '') => `${icon('branch')}<span class="wts-k">Worktree</span><span class="wts-v wts-b">${esc(branch)}</span><span class="wts-t">from</span><span class="wts-v">${esc(base)}</span><span class="grow"></span><span class="wts-n">${esc(note)}</span>`;
@@ -336,7 +337,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     if (ownHint != null) input.placeholder = ownHint;
     else fitHint();
   }
-  (form as HTMLElement & { fitHint?: () => void }).fitHint = () => ((longHint = null), fitHint());
+  REFIT.set(form, () => ((longHint = null), fitHint()));
   placeholder();
   onSize(box, { name: 'chat.hint', read: () => box.clientWidth, write: hintFor });
   input.takes = (e) => !!dragLink() || ['Files', 'application/x-pm-file', 'application/x-pm-tab'].some((t) => e.dataTransfer?.types.includes(t));

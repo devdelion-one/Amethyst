@@ -139,7 +139,6 @@ export interface St {
   view: View;
   calm: number;
 }
-type Colors = Record<string, string>;
 
 let paths: Record<string, { d: Path2D; a: Path2D }> | null = null;
 const pathsOf = () => (paths ||= Object.fromEntries(Object.entries(GEMS).map(([k, v]) => [k, { d: new Path2D(v.d), a: new Path2D(v.a) }])));
@@ -412,7 +411,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
       outline = n.stack ? gemHub(n, 'folder', hot, 18) : gemHub(n, 'project', hot, 12);
     } else if (n.fold) {
       const f = n.fold, x0 = f.body[0][0], x1 = f.body[1][0];
-      folder(g, st.C as unknown as Colors, col, f, o);
+      folder(g, st.C, col, f, o);
       outline = f.pts;
       g.font = FONT(n.fpx, n.bold);
       g.textAlign = 'left';
@@ -500,7 +499,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     const open = st.view.open === n.path;
     const { side, k, cw, h, x0, label } = chipLayout(n, cam, measure, open);
     g.font = FONT(12.5 * k, open);
-    page(g, st.C as unknown as Colors, pageOf(x0, n.y - h / 2, cw, h, side, false, 5 * k), open ? { edge: st.C.hi, width: 1.6 } : hot ? { hot: true } : {});
+    page(g, st.C, pageOf(x0, n.y - h / 2, cw, h, side, false, 5 * k), open ? { edge: st.C.hi, width: 1.6 } : hot ? { hot: true } : {});
     g.textBaseline = 'middle';
     g.textAlign = side > 0 ? 'left' : 'right';
     g.fillStyle = hot || open ? st.C.strong : st.C.fg;

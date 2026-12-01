@@ -1,5 +1,5 @@
 type Ctx = CanvasRenderingContext2D;
-type Colors = Record<string, string>;
+type Colors = { card: string; card2: string };
 
 const rgba = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16);

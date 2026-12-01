@@ -8,7 +8,8 @@ import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
-import { G, panel, shown, files, taken, stagedMode, fullyStaged, secretsIn, stage, load, refreshGit, gitCount, setKey, doing, post, onDraw, say, pickRepo } from './gitstate.ts';
+import { G, panel, shown, taken, stagedMode, fullyStaged, secretsIn, stage, load, refreshGit, gitCount, setKey, doing, post, onDraw, say, pickRepo, repoInfo } from './gitstate.ts';
+import type { NoRepo, RepoInfo } from './gitstate.ts';
 import { drawFiles, wireFiles, showDiff, changesMenu, setHtml, rowOf } from './gitfiles.ts';
 import { drawHead, drawNote, NET } from './githead.ts';
 import { branchMenu } from './gitbranches.ts';
@@ -61,14 +62,14 @@ onPref('writer:use', () => box && drawWriter());
 addEventListener('focus', () => G.key && shown() && refreshGit(100));
 
 async function commit(push: boolean) {
-  const i = G.info, message = box!.value.trim(), amend = G.amend;
+  const i = repoInfo(), message = box!.value.trim(), amend = G.amend;
   if (!message && i.state !== 'merge' && !amend) {
     say('Write a message first (or let ✦ write one).', true);
     return box!.focus();
   }
   let force = false;
   if (amend && i.pushed) {
-    if (!(await ask({ title: 'Amend a commit that is on the remote?', text: `“${i.head.subject}” was pushed already. Amending it makes a new commit here, and pushing it replaces the remote's one: fine on your own branch, trouble on a shared one.`, confirm: true }))) return;
+    if (!(await ask({ title: 'Amend a commit that is on the remote?', text: `“${i.head!.subject}” was pushed already. Amending it makes a new commit here, and pushing it replaces the remote's one: fine on your own branch, trouble on a shared one.`, confirm: true }))) return;
     force = true;
   }
   const word = `${amend ? 'amending' : 'committing'}${push ? ' and pushing' : ''}…`;
@@ -94,10 +95,10 @@ function writeMessage() {
   });
 }
 
-const whyNoUndo = (i: any) => (i.state ? `Finish or abort the ${i.state} first` : i.detached ? 'Switch to a branch first' : !i.commits || !i.head?.parents ? 'It is the first commit' : 'It is on the remote already: undoing it here would not undo it there');
+const whyNoUndo = (i: RepoInfo) => (i.state ? `Finish or abort the ${i.state} first` : i.detached ? 'Switch to a branch first' : !i.commits || !i.head?.parents ? 'It is the first commit' : 'It is on the remote already: undoing it here would not undo it there');
 
 function undo(btn: HTMLElement) {
-  const i = G.info;
+  const i = repoInfo();
   if (!i.canUndo) {
     const line = whyNoUndo(i);
     return tell(btn, { title: "Can't undo the last commit", line, ms: 2500 });
@@ -110,7 +111,7 @@ function undo(btn: HTMLElement) {
   });
 }
 function amend(el: HTMLInputElement) {
-  const i = G.info;
+  const i = repoInfo();
   if (!i.commits || i.state) {
     el.checked = false;
     return tell(el.closest('label')!, { title: "Can't amend now", line: i.state ? `Finish or abort the ${i.state} first` : 'There is no commit yet', ms: 2500 });
@@ -242,7 +243,7 @@ function build() {
   });
 }
 
-function drawNone(i: any) {
+function drawNone(i: NoRepo) {
   const many = (G.repos?.length || 0) > 0;
   const none = !i.available
     ? `<p>${esc(i.why)}</p>`
@@ -309,7 +310,7 @@ function drawPanel() {
   drawWts(setHtml);
 }
 
-function connectForm(i: any) {
+function connectForm(i: RepoInfo) {
   const gh = i.gh;
   const make =
     gh === 'in'
@@ -333,7 +334,7 @@ function connectForm(i: any) {
 }
 
 function drawBadge() {
-  const mine = G.info?.repo ? (G.info.total ?? files().length + (G.info.more || 0)) : 0;
+  const mine = G.info?.repo ? G.info.total : 0;
   const n = G.repo ? mine : (G.count ?? mine);
   page.setRailBadge?.('btn-git', n);
 }

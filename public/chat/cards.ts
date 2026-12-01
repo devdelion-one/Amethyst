@@ -13,11 +13,12 @@ import type { Line, Part, Step } from './steps.ts';
 
 type AskEvent = Extract<ChatEvent, { type: 'ask' }>;
 type FormEvent = Extract<AskEvent, { form: object }>;
+export type AskLine = Line & { mark: Line; askId: string; what?: string; toolId?: string; fields?: Field[] };
 type CardsCtx = {
   line: (cls: string, html: string) => Line;
   state: (s: string, cls?: string) => void;
   tools: Map<string, Step>;
-  asks: Map<string, Line>;
+  asks: Map<string, AskLine>;
   dock: HTMLElement;
   chat: () => string | null | undefined;
   backToEnd: () => void;
@@ -38,13 +39,12 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     wantQuestionBox = null;
     if (ok) toQuestion();
   }
-  function place(html: string) {
+  function place(html: string, own: Omit<AskLine, keyof Line | 'mark'>): AskLine {
     const mark = line('ch-note', '');
     mark.hidden = true;
-    const row = document.createElement('div') as Line;
+    const row = Object.assign(document.createElement('div'), { mark, ...own });
     row.className = 'ch-ask';
     row.innerHTML = html;
-    row.mark = mark;
     dock.append(row);
     dock.hidden = false;
     return row;
@@ -55,12 +55,9 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     const opts = ev.options.map((o: { kind: string; optionId: string; name: string }, i: number) => `<button type="button" class="${o.kind === 'allow_once' ? 'p' : ''}" data-opt="${esc(o.optionId)}"><span class="n">${i + 1}</span>${esc(o.name)}</button>`).join('');
     const holder = { diffs: (tc.content || []).filter((c: Part) => c.type === 'diff') };
     const files = holder.diffs.map((c: Part) => `<div class="ch-fileline"><span class="ch-file lk-chip lk lk-file" data-chopen="${esc(c.path)}">${icon('file')}${esc(c.path)}</span>${diffBtn(holder, c)}</div>`).join('');
-    const row = place(`<div class="ask-h"><span class="q">${q}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</div><pre class="ask-cmd">${esc(what)}${inputHtml(args)}</pre>${files}<div class="row">${opts}</div>`);
+    const row = place(`<div class="ask-h"><span class="q">${q}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</div><pre class="ask-cmd">${esc(what)}${inputHtml(args)}</pre>${files}<div class="row">${opts}</div>`, { askId: ev.ask, what, toolId: tc.toolCallId });
     row.diffs = holder.diffs;
     row.dataset.ask = '';
-    row.askId = ev.ask;
-    row.what = what;
-    row.toolId = tc.toolCallId;
     if (t) t.row.hidden = true;
     asks.set(ev.ask, row);
     watchKeys(row, '[data-opt]');
@@ -78,12 +75,8 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
         : `<input type="text" autocomplete="off" spellcheck="false" placeholder="${f.other ? 'other: type your own answer' : 'your answer'}">`;
       return `<div class="ask-q" data-k="${esc(f.key)}">${head}${body}</div>`;
     };
-    const row = place(`<div class="ask-h"><span class="why">${esc(message || 'The agent asks')}</span></div>${fields.map(part).join('')}<div class="row"><button type="button" class="p" data-send-answer>send answer</button></div>`);
+    const row = place(`<div class="ask-h"><span class="why">${esc(message || 'The agent asks')}</span></div>${fields.map(part).join('')}<div class="row"><button type="button" class="p" data-send-answer>send answer</button></div>`, { askId: ev.ask, what: message || 'a question', toolId: ev.toolCall?.toolCallId, fields });
     row.dataset.ask = '';
-    row.askId = ev.ask;
-    row.what = message || 'a question';
-    row.toolId = ev.toolCall?.toolCallId;
-    row.fields = fields;
     row.addEventListener('input', () => formReady(row));
     formReady(row);
     if (t) t.row.hidden = true;
@@ -93,13 +86,13 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     onQuestionMounted();
   }
   const partOf = (row: Line, f: Field) => [...row.querySelectorAll<HTMLElement>('.ask-q')].find((q) => q.dataset.k === f.key)!;
-  const formAnswers = (row: Line) => answersOf(row.fields, (f: Field) => (f.choices ? [...partOf(row, f).querySelectorAll<HTMLElement>('.p')].map((b) => +b.dataset.pick!) : partOf(row, f).querySelector('input')!.value));
-  function formReady(row: Line) {
-    row.querySelector<HTMLButtonElement>('[data-send-answer]')!.disabled = !readyOf(row.fields, formAnswers(row));
+  const formAnswers = (row: AskLine) => answersOf(row.fields!, (f: Field) => (f.choices ? [...partOf(row, f).querySelectorAll<HTMLElement>('.p')].map((b) => +b.dataset.pick!) : partOf(row, f).querySelector('input')!.value));
+  function formReady(row: AskLine) {
+    row.querySelector<HTMLButtonElement>('[data-send-answer]')!.disabled = !readyOf(row.fields!, formAnswers(row));
   }
   function pickChoice(b: HTMLElement) {
-    const q = b.closest<HTMLElement>('.ask-q')!, row = b.closest<Line>('[data-ask]')!;
-    const many = row.fields.find((f: Field) => f.key === q.dataset.k).many;
+    const q = b.closest<HTMLElement>('.ask-q')!, row = b.closest<AskLine>('[data-ask]')!;
+    const many = row.fields!.find((f) => f.key === q.dataset.k)!.many;
     if (many) b.classList.toggle('p');
     else q.querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('p', x === b));
     formReady(row);
@@ -110,7 +103,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     const held = row?.contains(document.activeElement) ? row.closest<HTMLElement>('.chat') : null;
     queueMicrotask(() => held && !held.contains(document.activeElement) && held.focus({ preventScroll: true }));
     if (!row) return;
-    const t = tools.get(row.toolId), mark = row.mark;
+    const t = tools.get(row.toolId!), mark = row.mark;
     row.remove();
     dock.hidden = !dock.childElementCount;
     if (t) {
@@ -123,7 +116,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       mark.textContent = `${ev.optionId ? 'Answered' : 'Cancelled'}: ${(row.what || '').split('\n')[0]}`;
     }
   }
-  const optsOf = (row: Line, from?: Element | null) => {
+  const optsOf = (row: AskLine, from?: Element | null) => {
     if (!row.fields) return [...row.querySelectorAll<HTMLElement>('[data-opt]')];
     const lists = [...row.querySelectorAll('.ask-opts')];
     const list = from?.closest('.ask-opts') || lists.find((l) => !l.querySelector('.p')) || lists.at(-1);
@@ -146,7 +139,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       if (!input.value) tell([...asks.values()].at(-1)!, { title: 'Digits are typed in the box', line: bound('boxKey') ? `${show(bound('boxKey')) === 'ctrl ctrl' ? 'Press ctrl twice' : show(bound('boxKey'))}: go to the question, then 1-9 answer it` : 'Click outside the box, then 1-9 answer it', ms: 2500 });
       return true;
     }
-    const own = (e.target as HTMLElement).closest?.<Line>('[data-ask]');
+    const own = (e.target as HTMLElement).closest?.<AskLine>('[data-ask]');
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && own && asks.has(own.askId) && (e.target as HTMLElement).matches('[data-opt], [data-pick]')) {
       const bs = optsOf(own, e.target as Element), i = bs.indexOf(e.target as HTMLElement);
       e.preventDefault();
@@ -154,7 +147,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       return true;
     }
     if (digit && !(e.target as HTMLElement).closest('.si-way, .ask-q input, .ch-find')) {
-      const target = (row: Line) => optsOf(row, row === own ? (e.target as Element) : null)[+e.key - 1];
+      const target = (row: AskLine) => optsOf(row, row === own ? (e.target as Element) : null)[+e.key - 1];
       const all = [...asks.values()], row = own && asks.has(own.askId) ? own : all.find((r) => onScreen(target(r))) || all[0];
       const b = target(row);
       if (b) {
@@ -177,7 +170,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       return true;
     }
     if (d.sendAnswer != null) {
-      const row = b.closest<Line>('[data-ask]')!;
+      const row = b.closest<AskLine>('[data-ask]')!;
       b.disabled = true;
       backToEnd();
       api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, content: formAnswers(row) }).catch((err) => {
@@ -187,7 +180,7 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       return true;
     }
     if (d.opt) {
-      const row = b.closest<Line>('[data-ask]')!;
+      const row = b.closest<AskLine>('[data-ask]')!;
       backToEnd();
       api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, optionId: d.opt }).catch(showErr);
       return true;
