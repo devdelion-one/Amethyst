@@ -3,188 +3,352 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Amethyst: the ADE built for managing agent chats</title>
-  <meta name="description" content="Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
+  <title>Amethyst: Code, coding agents, and Unreal Engine in one workspace</title>
+  <meta name="description" content="Amethyst is a desktop workspace for running multiple coding agents in parallel, editing code right beside live diffs, and building or debugging Unreal Engine projects.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://amethyst.run/">
-  <meta property="og:title" content="Amethyst: the ADE built for managing agent chats">
-  <meta property="og:description" content="Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.">
+  <meta property="og:title" content="Amethyst: Code, coding agents, and Unreal Engine in one workspace">
+  <meta property="og:description" content="Run multiple coding agents in parallel on your own accounts, edit code right beside live diffs, and build or debug Unreal Engine projects in one desktop app.">
   <meta property="og:image" content="https://amethyst.run/shots/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#141416">
+  <meta name="theme-color" content="#111113">
   <link rel="canonical" href="https://amethyst.run/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amethyst","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","url":"https://amethyst.run/","downloadUrl":"https://amethyst.run/download","image":"https://amethyst.run/shots/og.png","description":"Amethyst is an ADE for running multiple coding agents in parallel. Watch your code beside the chat, pick up any chat when you're ready, and switch projects in one click while every agent keeps working."}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amethyst","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","url":"https://amethyst.run/","downloadUrl":"https://amethyst.run/download","image":"https://amethyst.run/shots/og.png","description":"Amethyst is a desktop workspace for running multiple coding agents in parallel, editing code right beside live diffs, and building or debugging Unreal Engine projects."}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root,
     [data-theme="ink"] {
-      --ground: #141416;
-      --chrome: #1f1f23;
-      --surface: #26262a;
-      --elevated: #2e2e33;
-      --hover: #323237;
-      --line: #3a3a40;
-      --line-soft: #2c2c31;
-      --line-strong: #484852;
-      --text: #e2e2e7;
-      --text-strong: #ffffff;
-      --text-dim: #8f8f99;
-      --text-faint: #5c5c64;
-      --accent: #a47dff;
-      --accent-text: #b89aff;
-      --accent-hover: #b696ff;
-      --on-accent: #000000;
-      --winbar: #342b49;
-      --shadow: 0 24px 60px rgb(0 0 0 / .68);
+      --page-bg: #111113;
+      --bg: #111113;
+      --bg-alt: #17171a;
+      --bg-subtle: #1c1c20;
+      --surface: #1f1f24;
+      --surface-hover: #27272d;
+      --code-bg: #121215;
+      --code-chrome: #18181c;
+      --line: rgb(255 255 255 / 0.09);
+      --line-strong: rgb(255 255 255 / 0.16);
+      --hatch: rgb(255 255 255 / 0.065);
+      --text: #d6d4cf;
+      --text-strong: #f4f2ec;
+      --text-dim: #96948e;
+      --text-faint: #6c6a65;
+
+      
+      --purple: #7c2ae8;
+      --purple-hover: #6a1fd1;
+      --purple-bright: #9c52ff;
+      --purple-soft: #b882ff;
+      --purple-bg: #222227;
+      --purple-line: #34343c;
+
+      --tag-bg: #232328;
+      --tag-border: #36363e;
+      --tag-text: #e6e3dc;
+
+      --gem-mid: #8a2be2;
+
+      --ok: #3fbf7f;
+      --ok-bg: #1a2d24;
+      --err: #d9646d;
+      --err-bg: #2f1c1e;
+      --warn: #d4a72c;
+      --bp-blue: #6b9ce8;
+      --bp-bg: #1c2638;
+
+      --cta-bg: #f4f2ec;
+      --cta-text: #111113;
+      --cta-hover: #e4e0d6;
       color-scheme: dark;
     }
 
     [data-theme="ink-light"] {
-      --ground: #e9e9ee;
-      --chrome: #f3f3f6;
-      --surface: #fafafc;
-      --elevated: #ffffff;
-      --hover: #ececf2;
-      --line: #d4d4dc;
-      --line-soft: #e2e2e8;
-      --line-strong: #bdbdc8;
-      --text: #23232a;
-      --text-strong: #101014;
-      --text-dim: #5e5e6a;
-      --text-faint: #848492;
-      --accent: #7428eb;
-      --accent-text: #651cd8;
-      --accent-hover: #5e18cc;
-      --on-accent: #ffffff;
-      --winbar: #dcd4f0;
-      --shadow: 0 24px 60px rgb(20 20 32 / .16);
+      --page-bg: #f5f4f0;
+      --bg: #f5f4f0;
+      --bg-alt: #eceae3;
+      --bg-subtle: #e5e2d9;
+      --surface: #fbfaf7;
+      --surface-hover: #efede6;
+      --code-bg: #161619;
+      --code-chrome: #1e1e22;
+      --line: rgb(20 18 14 / 0.11);
+      --line-strong: rgb(20 18 14 / 0.20);
+      --hatch: rgb(20 18 14 / 0.07);
+      --text: #2e2c28;
+      --text-strong: #141311;
+      --text-dim: #5e5b54;
+      --text-faint: #848078;
+
+      --purple: #6d28d9;
+      --purple-hover: #5b21b6;
+      --purple-bright: #6d28d9;
+      --purple-soft: #5b21b6;
+      --purple-bg: #e7e4dc;
+      --purple-line: #cbc6ba;
+
+      --tag-bg: #e7e4dc;
+      --tag-border: #ccc7bb;
+      --tag-text: #22201c;
+
+      --gem-mid: #7428eb;
+
+      --ok: #257a4c;
+      --ok-bg: #dceee3;
+      --err: #b83b3b;
+      --err-bg: #f5e1e1;
+      --warn: #9c6f19;
+      --bp-blue: #2e64b8;
+      --bp-bg: #dde8f8;
+
+      --cta-bg: #161513;
+      --cta-text: #f5f4f0;
+      --cta-hover: #2c2a26;
       color-scheme: light;
     }
 
     [data-theme="paper"] {
-      --ground: #e5dece;
-      --chrome: #f0e9d9;
-      --surface: #f7f1e3;
-      --elevated: #fdfaf2;
-      --hover: #ebe3d1;
-      --line: #d4c9b2;
-      --line-soft: #e2d8c5;
-      --line-strong: #bfb297;
-      --text: #27231c;
-      --text-strong: #110e09;
-      --text-dim: #665e50;
-      --text-faint: #8f8675;
-      --accent: #7428eb;
-      --accent-text: #651cd8;
-      --accent-hover: #5e18cc;
-      --on-accent: #ffffff;
-      --winbar: #dcd2c4;
-      --shadow: 0 24px 60px rgb(60 45 20 / .22);
+      --page-bg: #ede6d6;
+      --bg: #ede6d6;
+      --bg-alt: #e4dcc9;
+      --bg-subtle: #dbd1bc;
+      --surface: #f5efe2;
+      --surface-hover: #e9e1cf;
+      --code-bg: #181613;
+      --code-chrome: #211e1a;
+      --line: rgb(42 33 20 / 0.13);
+      --line-strong: rgb(42 33 20 / 0.23);
+      --hatch: rgb(42 33 20 / 0.08);
+      --text: #2e2820;
+      --text-strong: #15120d;
+      --text-dim: #645b4d;
+      --text-faint: #8a806f;
+
+      --purple: #6b21a8;
+      --purple-hover: #581c87;
+      --purple-bright: #6b21a8;
+      --purple-soft: #581c87;
+      --purple-bg: #dfd7c4;
+      --purple-line: #c4b9a1;
+
+      --tag-bg: #dfd7c4;
+      --tag-border: #c4b9a1;
+      --tag-text: #1c1812;
+
+      --gem-mid: #7428eb;
+
+      --ok: #257a4c;
+      --ok-bg: #dceee3;
+      --err: #b8422b;
+      --err-bg: #f2dfd9;
+      --warn: #9c6f19;
+      --bp-blue: #2e64b8;
+      --bp-bg: #dde8f8;
+
+      --cta-bg: #18140e;
+      --cta-text: #f5efe2;
+      --cta-hover: #2e271c;
       color-scheme: light;
     }
 
     :root {
-      --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-      --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-      --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-      --r-sm: 4px;
-      --r-md: 6px;
+      --display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font: "Plus Jakarta Sans", "Segoe UI Variable Text", system-ui, -apple-system, sans-serif;
+      --tag-font: "Space Grotesk", system-ui, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+      --container: 1440px;
+      --container-narrow: 1180px;
+      --gutter: clamp(28px, 4.5vw, 64px);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    html, body { height: 100%; margin: 0; }
+    html { scroll-behavior: smooth; }
     body {
-      font-family: var(--font);
-      font-size: 14px;
-      line-height: 1.5;
+      margin: 0;
+      background: var(--page-bg);
       color: var(--text);
-      background: var(--ground);
+      font: 400 15px/1.6 var(--font);
       -webkit-font-smoothing: antialiased;
-      overflow: hidden;
     }
-
-    a { color: var(--accent-text); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: inherit; text-decoration: none; }
     code {
       font-family: var(--mono);
-      font-size: 0.88em;
-      padding: 1px 4px;
-      border-radius: 3px;
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
       color: var(--text-strong);
     }
 
-    .screen {
-      height: 100vh;
-      width: 100%;
-      max-width: 100%;
-      display: grid;
-      grid-template-rows: 46px minmax(0, 1fr) 32px;
+    
+    .frame { width: 100%; background: var(--bg); }
+    .band { position: relative; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
+    .band-alt { background: var(--bg-alt); }
+    .band-sep {
+      position: relative;
+      height: 26px;
+      background-color: var(--bg);
+      border-bottom: 1px solid var(--line-strong);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        var(--hatch) 0,
+        var(--hatch) 1px,
+        transparent 1px,
+        transparent 8px
+      );
+    }
+    .band-sep::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      background: var(--purple-bright);
+      transform: translate(-50%, -50%) rotate(45deg);
+      box-shadow: 0 0 0 5px var(--bg);
+    }
+    .wrap {
+      max-width: var(--container);
+      margin: 0 auto;
+      padding-inline: var(--gutter);
+    }
+    .wrap-narrow {
+      max-width: var(--container-narrow);
+      margin: 0 auto;
+      padding-inline: var(--gutter);
+    }
+    .pad {
+      max-width: var(--container);
+      margin: 0 auto;
+      padding: clamp(32px, 3.6vw, 52px) var(--gutter);
+    }
+    .pad-narrow {
+      max-width: var(--container-narrow);
+      margin: 0 auto;
+      padding: clamp(36px, 4vw, 56px) var(--gutter);
     }
 
+    
+    .core-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border: 1px solid var(--tag-border);
+      border-radius: 4px;
+      background: var(--tag-bg);
+      font: 700 11px/1 var(--tag-font);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tag-text);
+    }
+
+    
     .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line-strong);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .topbar.is-hidden { transform: translateY(-100%); }
+    .topbar-in {
+      max-width: var(--container);
+      margin: 0 auto;
+      height: 54px;
+      padding: 0 var(--gutter);
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 0 clamp(18px, 3vw, 40px);
-      border-bottom: 1px solid var(--line-soft);
-      background: var(--chrome);
+      gap: 28px;
     }
+    .to-top-btn {
+      position: fixed;
+      top: 14px;
+      right: 20px;
+      z-index: 39;
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--text-strong);
+      font: 700 15px/1 var(--display);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+      transition: opacity 220ms ease, transform 220ms ease, background 120ms, border-color 120ms;
+    }
+    .to-top-btn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .to-top-btn:hover { background: var(--surface-hover); border-color: var(--purple); }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.025em;
       color: var(--text-strong);
-      font-family: var(--font-display);
-      font-weight: 600;
-      font-size: 15px;
-      letter-spacing: -0.01em;
     }
-    .brand-mark { width: 18px; height: 22px; display: block; flex: none; }
+    .brand svg { width: 22px; height: 26px; display: block; flex: none; }
 
-    .top-right {
-      margin-left: auto;
+    .nav {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 24px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-dim);
     }
+    .nav a { transition: color 120ms; }
+    .nav a:hover { color: var(--text-strong); }
 
-    .theme-group {
+    .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .themes {
       display: inline-flex;
-      align-items: center;
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      overflow: hidden;
-      height: 28px;
-      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 2px;
+      background: var(--bg-subtle);
     }
-    .theme-opt {
-      height: 100%;
-      padding: 0 9px;
+    .th-btn {
+      height: 24px;
+      padding: 0 10px;
       border: 0;
+      border-radius: 4px;
       background: transparent;
       color: var(--text-dim);
-      font: 500 11.5px/1 var(--font);
+      font: 600 11.5px/1 var(--font);
       cursor: pointer;
+      transition: background 120ms, color 120ms;
     }
-    .theme-opt + .theme-opt { border-left: 1px solid var(--line); }
-    .theme-opt:hover { background: var(--hover); color: var(--text-strong); }
-    .theme-opt[aria-pressed="true"] {
-      background: var(--elevated);
+    .th-btn:hover { color: var(--text-strong); }
+    .th-btn[aria-pressed="true"] {
+      background: var(--surface-hover);
       color: var(--text-strong);
-      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--line);
     }
 
+    
     .btn {
-      height: 35px;
-      padding: 0 15px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line);
-      background: var(--elevated);
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
       color: var(--text-strong);
-      font: 500 13.5px/1 var(--font);
+      font: 600 13px/1 var(--font);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -193,683 +357,1268 @@
       transition: background 120ms, border-color 120ms;
       white-space: nowrap;
     }
-    .btn:hover { background: var(--hover); text-decoration: none; }
-    .btn-sm { height: 28px; padding: 0 12px; font-size: 12.5px; }
-    .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--on-accent);
-      font-weight: 600;
-    }
-    .btn-primary:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-      color: var(--on-accent);
-    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--purple); }
+    .btn-sm { height: 30px; padding: 0 13px; font-size: 12.5px; }
+    .btn-lg { height: 44px; padding: 0 22px; font-size: 14.5px; border-radius: 8px; }
+    .btn-primary { background: var(--cta-bg); border-color: var(--cta-bg); color: var(--cta-text); font-weight: 700; }
+    .btn-primary:hover { background: var(--cta-hover); border-color: var(--cta-hover); }
+    .btn-purple { background: var(--purple); border-color: var(--purple); color: #ffffff; font-weight: 700; }
+    .btn-purple:hover { background: var(--purple-hover); border-color: var(--purple-hover); }
+    .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 
-    .stage {
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(310px, 0.72fr) minmax(0, 1.28fr);
-      gap: clamp(24px, 3.4vw, 48px);
-      align-items: center;
-      padding: clamp(16px, 2.4vh, 30px) clamp(18px, 3vw, 40px);
-      max-width: 1520px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    .pitch {
+    
+    .hero-band {
+      min-height: 100vh;
+      padding-top: 54px;
       display: flex;
       flex-direction: column;
-      gap: clamp(13px, 1.9vh, 20px);
-      min-width: 0;
+      justify-content: center;
     }
-
-    .kicker-row {
-      display: flex;
-      flex-wrap: wrap;
+    .hero-band > .pad {
+      width: 100%;
+      padding-top: clamp(20px, 2.4vw, 32px);
+      padding-bottom: clamp(24px, 2.8vw, 36px);
+    }
+    .hero-split {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: clamp(24px, 3.6vw, 48px);
       align-items: center;
-      gap: 7px;
+      margin-bottom: clamp(22px, 2.6vw, 32px);
     }
-    .pill {
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 4px 9px;
-      border-radius: 3px;
-      background: var(--chrome);
-      border: 1px solid var(--line-soft);
-      color: var(--text-dim);
-    }
-    .pill-accent {
-      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
-      color: var(--accent-text);
-    }
-
-    .hero-head {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .logo-wrap {
-      position: relative;
-      width: clamp(68px, 6vw, 86px);
-      aspect-ratio: 441 / 540;
-      flex: none;
+    .hero-icon-col {
       display: grid;
       place-items: center;
+      width: clamp(86px, 8.6vw, 114px);
+      height: clamp(102px, 10vw, 134px);
+      flex: none;
     }
-    .hero-logo {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      display: block;
-      overflow: visible;
-    }
-    .logo-body {
-      animation: logoFloat 5.5s ease-in-out infinite;
-      transform-origin: center;
-    }
-    .logo-shard-1 { animation: shardFloatA 4.6s ease-in-out infinite; }
-    .logo-shard-2 { animation: shardFloatB 5.2s ease-in-out infinite; }
-    .logo-shard-3 { animation: shardFloatC 4.9s ease-in-out infinite; }
-
-    @keyframes logoFloat {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-10px); }
-    }
-    @keyframes shardFloatA {
-      0%, 100% { transform: translate(0, 0); }
-      50% { transform: translate(-4px, -12px); }
-    }
-    @keyframes shardFloatB {
-      0%, 100% { transform: translate(0, 0); }
-      50% { transform: translate(-3px, -8px); }
-    }
-    @keyframes shardFloatC {
-      0%, 100% { transform: translate(0, 0); }
-      50% { transform: translate(-5px, -11px); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .logo-body, .logo-shard-1, .logo-shard-2, .logo-shard-3 {
-        animation: none;
-      }
-    }
-
-    .hero-title {
-      font-family: var(--font-display);
-      font-size: clamp(36px, 4.2vw, 52px);
+    .hero-icon-col svg { width: 100%; height: 100%; display: block; }
+    .hero-copy { min-width: 0; }
+    .hero-core-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .hero-h1 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(34px, 4vw, 52px);
       font-weight: 700;
-      line-height: 0.98;
-      letter-spacing: -0.025em;
+      line-height: 1.04;
+      letter-spacing: -0.036em;
       color: var(--text-strong);
-      margin: 0;
+      max-width: 19ch;
     }
-    .hero-spell {
-      margin: 6px 0 0;
-      font-family: var(--mono);
-      font-size: 12px;
+    .hero-sub {
+      margin: 12px 0 0;
+      max-width: 56ch;
+      font-size: 15.5px;
+      line-height: 1.56;
       color: var(--text-dim);
     }
-    .hero-spell b { color: var(--accent-text); font-weight: 600; }
-
-    .hero-tagline {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: clamp(19px, 1.85vw, 23px);
-      font-weight: 600;
-      line-height: 1.24;
-      color: var(--text-strong);
-      text-wrap: balance;
-    }
-
-    .hero-lede {
-      margin: 0;
-      font-size: clamp(13.5px, 1.05vw, 14.5px);
-      line-height: 1.58;
-      color: var(--text-dim);
-      max-width: 48ch;
-    }
-
-    .agents-strip {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line-soft);
-    }
-    .agents-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-faint);
-    }
-    .agents-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .agent-chip {
-      font-family: var(--mono);
-      font-size: 11.5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--text) 8%, transparent);
-      color: var(--text);
-    }
-
-    .cta-row {
+    .hero-actions {
+      margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 14px;
     }
-
+    .hero-trial-note { font: 500 14px/1.4 var(--font); color: var(--text-dim); }
+    .hero-trial-note b { color: var(--purple-bright); font-weight: 700; }
     .site-users {
-      min-height: 2.4em;
-      margin: 0;
+      margin: 10px 0 0;
       font-size: 12.5px;
       line-height: 1.4;
       color: var(--text-dim);
     }
-    .site-users:empty { min-height: 0; }
+    .site-users:empty { display: none; }
     .site-users b { color: var(--text-strong); font-weight: 600; }
-    .site-users span { display: block; color: var(--text-faint); }
+    .site-users span { display: inline; margin-left: 6px; color: var(--text-faint); }
 
-    .sheet {
-      max-height: 100%;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      border-radius: var(--r-md);
-      border: 1px solid var(--line-soft);
-      background: var(--chrome);
-      padding: 4px;
-      overflow: hidden;
-    }
-
-    .sheet-head {
-      flex: none;
-      display: flex;
-      align-items: center;
-      padding: 2px 4px 6px;
-      background: var(--chrome);
-    }
-    .sheet-tabs {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      flex-wrap: wrap;
-    }
-    .sheet-tab {
-      height: 28px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--text-dim);
-      font: 500 12.5px/1 var(--font);
-      cursor: pointer;
-      transition: background 120ms, color 120ms;
-    }
-    .sheet-tab:hover { background: var(--hover); color: var(--text-strong); }
-    .sheet-tab[aria-selected="true"] {
-      background: var(--surface);
-      color: var(--text-strong);
-      font-weight: 600;
-    }
-
-    .sheet-body {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      border-radius: var(--r-sm);
-      background: var(--ground);
-      overflow: hidden;
-    }
-    .sheet-body > * {
-      grid-area: 1 / 1;
-      min-height: 0;
-    }
-    .sheet-body > .inactive {
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .bento-pane {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 6px;
-      background: var(--ground);
-      min-height: 0;
-    }
-
-    .shot-grid {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-    }
-
-    .tile {
-      background: var(--chrome);
-      border: 1px solid var(--line-soft);
-      border-radius: 5px;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: border-color 120ms, background 120ms, transform 120ms;
-    }
-    .tile.has-shot { cursor: pointer; }
-    .tile.has-shot:hover {
-      border-color: var(--accent);
-      background: var(--surface);
-      transform: translateY(-1px);
-    }
-    .tile-shot {
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      display: block;
-      background: var(--ground);
-      border-bottom: 1px solid var(--line-soft);
-    }
-    .tile-body {
-      padding: 9px 11px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .tile-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .tile-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-strong);
-      line-height: 1.25;
-    }
-    .tile-desc {
-      margin: 0;
-      font-size: 11.8px;
-      line-height: 1.38;
-      color: var(--text-dim);
-    }
-
-    .bento-strip {
-      flex: none;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-    }
-    .strip-card {
-      background: var(--chrome);
-      border: 1px solid var(--line-soft);
-      border-radius: 5px;
-      padding: 9px 11px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .strip-card b {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-strong);
-    }
-    .strip-card p {
-      margin: 0;
-      font-size: 11.8px;
-      line-height: 1.38;
-      color: var(--text-dim);
-    }
-
-    .pic-icon {
-      flex: none;
-      width: 22px;
-      height: 22px;
-      border-radius: 3px;
-      background: var(--surface);
-      color: var(--text-faint);
-      display: inline-grid;
-      place-items: center;
-      transition: color 120ms, background 120ms;
-    }
-    .pic-icon svg {
-      width: 12px;
-      height: 12px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .pricing-pane, .ue-pane {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 6px;
-      background: var(--ground);
-    }
-    .price-plans {
+    
+    .hero-duo {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      height: 172px;
+      gap: 20px;
     }
-    .plan-col {
-      background: var(--chrome);
-      border: 1px solid var(--line-soft);
-      border-radius: 5px;
-      padding: clamp(14px, 2vh, 22px) clamp(16px, 1.8vw, 22px);
+    .duo-card {
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      position: relative;
+      box-shadow: 0 12px 30px rgb(0 0 0 / 0.16);
     }
-    .plan-col.now {
-      background: color-mix(in srgb, var(--accent) 8%, var(--chrome));
-      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    .duo-shot {
+      border: 0;
+      padding: 0;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9.5;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
     }
-    .plan-head {
+    .duo-shot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: transform 220ms ease;
+    }
+    .duo-shot:hover img { transform: scale(1.018); }
+    .duo-foot {
+      padding: 13px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 14px;
     }
-    .plan-name {
-      font-family: var(--font-display);
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-strong);
+    .duo-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--text-strong); }
+    .duo-foot p { margin: 3px 0 0; font-size: 13px; color: var(--text-dim); line-height: 1.4; }
+
+    
+    .agents-band { text-align: center; }
+    .agents-kicker {
       margin: 0;
+      padding: 22px 0 16px;
+      font: 500 13.5px/1.4 var(--font);
+      color: var(--text-dim);
     }
-    .plan-price {
+    .agents-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+    .agent-cell {
+      padding: 18px 14px;
+      font: 700 14.5px/1 var(--tag-font);
+      letter-spacing: -0.01em;
+      color: var(--text-strong);
       display: flex;
-      align-items: baseline;
-      gap: 6px;
-      margin-top: 2px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--bg-alt);
+      transition: background 140ms;
     }
-    .plan-num {
-      font-family: var(--font-display);
-      font-size: clamp(28px, 3vw, 36px);
+    .agent-cell:hover { background: var(--surface); }
+    .agent-cell + .agent-cell { border-left: 1px solid var(--line); }
+    .agent-ic { width: 19px; height: 19px; flex: none; display: block; }
+
+    
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .sec-tag-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .sec-sub-note { font: 600 12.5px/1 var(--font); color: var(--text-dim); }
+    .sec-h2 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(28px, 3.2vw, 40px);
       font-weight: 700;
-      line-height: 1;
+      line-height: 1.08;
+      letter-spacing: -0.032em;
+      color: var(--text-strong);
+    }
+    .sec-lead {
+      margin: 10px 0 0;
+      max-width: 56ch;
+      font-size: 15px;
+      line-height: 1.58;
+      color: var(--text-dim);
+    }
+
+    
+    .showcase {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
+      gap: 36px;
+      align-items: start;
+    }
+    .acc-list { display: flex; flex-direction: column; border-top: 1px solid var(--line-strong); }
+    .acc-item { border-bottom: 1px solid var(--line); }
+    .acc-btn {
+      width: 100%;
+      padding: 16px 2px;
+      border: 0;
+      background: transparent;
+      color: var(--text-dim);
+      font: 700 15.5px/1.3 var(--font);
+      letter-spacing: -0.012em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: color 120ms;
+    }
+    .acc-btn:hover { color: var(--text-strong); }
+    .acc-item.open .acc-btn { color: var(--text-strong); }
+    .acc-plus { font: 500 19px/1 var(--tag-font); color: var(--text-faint); flex: none; transition: transform 150ms, color 150ms; }
+    .acc-item.open .acc-plus { color: var(--purple-bright); transform: rotate(45deg); }
+    .acc-body { display: none; padding: 0 2px 16px; font-size: 14px; line-height: 1.56; color: var(--text-dim); }
+    .acc-item.open .acc-body { display: block; }
+
+    .shot-frame {
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      box-shadow: 0 14px 36px rgb(0 0 0 / 0.18);
+    }
+    .shot-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+
+    
+    .hair-bar { border-top: 1px solid var(--line); }
+    .hair-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hair-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .hair-cell { padding: 26px 24px; border-bottom: 1px solid var(--line); }
+    .hair-grid-3 .hair-cell:nth-child(3n + 1),
+    .hair-grid-4 .hair-cell:nth-child(4n + 1) { padding-left: 0; }
+    .hair-grid-3 .hair-cell:nth-child(3n),
+    .hair-grid-4 .hair-cell:nth-child(4n) { padding-right: 0; }
+    .hair-grid-3 .hair-cell:not(:nth-child(3n + 1)) { border-left: 1px solid var(--line); }
+    .hair-grid-4 .hair-cell:not(:nth-child(4n + 1)) { border-left: 1px solid var(--line); }
+    .hair-grid-3 .hair-cell:nth-last-child(-n + 3),
+    .hair-grid-4 .hair-cell:nth-last-child(-n + 4) { border-bottom: 0; }
+    .hair-cell h3 { margin: 0 0 7px; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--text-strong); }
+    .hair-cell p { margin: 0; font-size: 13.8px; line-height: 1.56; color: var(--text-dim); }
+
+    
+    .agent-extras {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.92fr) minmax(0, 1.08fr);
+      gap: clamp(28px, 4vw, 56px);
+      align-items: stretch;
+    }
+    .agent-hero-note {
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .agent-hero-top { display: flex; flex-direction: column; gap: 12px; }
+    .agent-hero-note h3 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.2;
       letter-spacing: -0.025em;
       color: var(--text-strong);
     }
-    .plan-unit {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-dim);
-    }
-    .plan-alt {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-dim);
-    }
-    .plan-alt strong { color: var(--accent-text); font-weight: 600; }
-    .plan-desc {
-      margin: 2px 0 0;
-      font-size: 12.5px;
-      line-height: 1.44;
-      color: var(--text-dim);
-    }
-
-    .yr-line {
-      margin-top: 2px;
+    .agent-hero-note p { margin: 0; font-size: 14.2px; line-height: 1.56; color: var(--text-dim); }
+    .agent-tags-inline {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-strong);
-      font-weight: 600;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font: 500 12.5px/1.4 var(--font);
+      color: var(--text-dim);
     }
-
-    .price-label {
-      padding: 4px 6px 0;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--text-faint);
+    .agent-tags-inline span { display: inline-flex; align-items: center; gap: 8px; }
+    .agent-tags-inline span::before {
+      content: ""; width: 5px; height: 5px; border-radius: 1px; transform: rotate(45deg);
+      background: var(--purple-bright); flex: none;
     }
-
-    .price-facts {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-    }
-    .fact-cell {
-      background: var(--chrome);
-      border: 1px solid var(--line-soft);
-      border-radius: 5px;
-      padding: clamp(10px, 1.3vh, 14px) clamp(12px, 1.4vw, 16px);
+    .agent-list-col {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      justify-content: space-between;
+      border-top: 1px solid var(--line);
     }
-    .fact-cell b {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-strong);
-      display: inline-flex;
+    .agent-list-row {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr);
+      gap: 18px;
+      align-items: baseline;
+    }
+    .agent-list-row b { font-size: 15px; font-weight: 700; color: var(--text-strong); }
+    .agent-list-row p { margin: 0; font-size: 14px; line-height: 1.54; color: var(--text-dim); }
+
+    .opt-icon {
+      width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--tag-border);
+      background: var(--tag-bg); color: var(--purple-bright); display: grid; place-items: center; flex: none;
+    }
+    .opt-icon svg { width: 18px; height: 18px; display: block; }
+
+    
+    .micro-bar { border-top: 1px solid var(--line); background: var(--bg-subtle); }
+    .micro-strip {
+      padding: 15px 0;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-    }
-    .fact-cell b::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 2px;
-      background: var(--accent);
-      flex: none;
-    }
-    .fact-cell p {
-      margin: 0;
-      font-size: 12.2px;
-      line-height: 1.42;
+      gap: 10px 28px;
+      font: 500 13px/1.4 var(--font);
       color: var(--text-dim);
     }
-
-    .ue-hero {
-      height: 172px;
-      justify-content: center;
-    }
-    .ue-hero .plan-desc { max-width: none; }
-
-    .docs-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      padding: 6px;
-      background: var(--ground);
-      overflow-y: auto;
-    }
-    .doc-tile {
-      cursor: pointer;
-      padding: 10px 13px;
-      gap: 4px;
-    }
-    .doc-tile:hover {
-      border-color: var(--accent);
-      background: var(--surface);
-    }
-    .doc-tile:hover .pic-icon {
-      color: var(--accent-text);
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
+    .micro-strip span { display: inline-flex; align-items: center; gap: 9px; }
+    .micro-strip span::before {
+      content: ""; width: 5px; height: 5px; border-radius: 1px; transform: rotate(45deg);
+      background: var(--purple-bright); flex: none;
     }
 
-    dialog.doc-modal {
-      width: min(80vw, 960px);
-      max-width: 92vw;
-      height: 82vh;
-      max-height: 86vh;
-      margin: auto;
-      padding: 0;
+    
+    .ue-carousel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .ue-tabs {
+      display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: 9px;
+      border: 1px solid var(--line-strong); background: var(--bg-alt);
+    }
+    .ue-tab {
+      height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px;
+      background: transparent; color: var(--text-dim); font: 600 13px/1 var(--font);
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      transition: background 140ms, color 140ms, border-color 140ms;
+    }
+    .ue-tab:hover { color: var(--text-strong); }
+    .ue-tab[aria-selected="true"] { background: var(--surface-hover); border-color: var(--purple); color: var(--text-strong); }
+    .ue-tab-num { font: 700 11px/1 var(--tag-font); color: var(--purple-bright); }
+    .ue-arrows { display: inline-flex; align-items: center; gap: 8px; }
+    .ue-counter { font: 600 12.5px/1 var(--tag-font); color: var(--text-dim); margin-right: 4px; }
+    .ue-arrow {
+      width: 34px; height: 34px; border-radius: 7px; border: 1px solid var(--line-strong);
+      background: var(--surface); color: var(--text-strong); display: grid; place-items: center; cursor: pointer;
+    }
+    .ue-arrow:hover { background: var(--surface-hover); border-color: var(--purple); }
+    .ue-arrow svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .ue-window {
       border: 1px solid var(--line-strong);
-      border-radius: var(--r-md);
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow);
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: #dadbe5;
       overflow: hidden;
-    }
-    dialog.doc-modal[open] { display: flex; flex-direction: column; }
-    dialog.doc-modal::backdrop { background: rgb(0 0 0 / .72); backdrop-filter: blur(4px); }
-    .doc-head {
-      flex: none;
+      height: 440px;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 16px;
-      border-bottom: 1px solid var(--line);
-      background: var(--chrome);
+      flex-direction: column;
+      box-shadow: 0 22px 48px rgb(0 0 0 / 0.28);
     }
-    .doc-head b {
-      font-family: var(--font-display);
-      font-size: 14px;
-      color: var(--text-strong);
-      flex: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    .ue-slide { display: none; }
+    .ue-slide.active { display: flex; flex-direction: column; height: 100%; }
+    .ue-slide .ide-code,
+    .ue-slide .dbg-grid,
+    .ue-slide .ue-tools-grid { flex: 1; min-height: 0; overflow: hidden; }
+
+    .ide-topbar {
+      height: 38px; padding: 0 14px; background: var(--code-chrome);
+      border-bottom: 1px solid rgb(255 255 255 / 0.09);
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      font-size: 12px; color: #9b9cab; flex: none;
     }
-    .doc-body {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: clamp(20px, 3vh, 32px) clamp(20px, 3vw, 38px);
-      scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
+    .ide-tabs { display: flex; align-items: center; gap: 2px; height: 100%; }
+    .ide-tab {
+      height: 100%; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px;
+      font: 500 12px/1 var(--font); color: #8c8d9e; border-right: 1px solid rgb(255 255 255 / 0.06);
     }
-    .doc-body h1 { margin: 0 0 14px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; color: var(--text-strong); line-height: 1.2; }
-    .doc-body h2 { margin: 24px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text-strong); }
+    .ide-tab.on { background: var(--code-bg); color: #f4f4f8; box-shadow: inset 0 2px 0 #8a2be2; }
+    .ide-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .ide-dot-cpp { background: #60a5fa; }
+    .ide-dot-h { background: #a06cff; }
+    .ide-dot-cs { background: #3dd68c; }
+    .ide-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 5px;
+      font: 600 11px/1 var(--tag-font); letter-spacing: 0.04em; background: rgb(255 255 255 / 0.06); color: #d6d6e2;
+    }
+    .ide-badge-ok { background: rgb(61 214 140 / 0.14); color: #5ce6a0; }
+    .ide-badge-purple { background: rgb(124 42 232 / 0.24); color: #c8a2ff; }
+    .ide-crumb {
+      padding: 7px 16px; font: 500 11.5px/1 var(--mono); color: #7c7d8f;
+      border-bottom: 1px solid rgb(255 255 255 / 0.06); background: #121218;
+      display: flex; align-items: center; justify-content: space-between; flex: none;
+    }
+    .ide-code { padding: 14px 18px 16px; font: 500 12.8px/1.68 var(--mono); color: #d6d7e4; overflow-x: auto; }
+    .code-line { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 0 6px; border-radius: 4px; white-space: pre; }
+    .code-line.hl-err { background: rgb(242 109 120 / 0.10); }
+    .code-line.hl-bp { background: rgb(124 42 232 / 0.18); box-shadow: inset 3px 0 0 #9c52ff; }
+    .ln { color: #565768; text-align: right; user-select: none; position: relative; }
+    .bp-dot { position: absolute; left: 2px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #f26d78; }
+    .kw { color: #b688ff; }
+    .mac { color: #e2b86b; font-weight: 600; }
+    .ty { color: #67d4b4; }
+    .fn { color: #7cb3ff; }
+    .str { color: #8ad692; }
+    .num { color: #f0a476; }
+    .squiggle { text-decoration: underline wavy #f26d78; text-underline-offset: 3px; color: #ffd4d8; }
+    .uht-pop {
+      margin: 8px 0 6px 48px; max-width: 650px; border-radius: 8px;
+      border: 1px solid rgb(242 109 120 / 0.42); background: #1a1822; padding: 11px 14px;
+      font-family: var(--font); white-space: normal;
+    }
+    .uht-pop-top { display: flex; align-items: flex-start; gap: 10px; font-size: 12.8px; line-height: 1.48; color: #e6e6f0; }
+    .uht-err-pill {
+      padding: 2px 7px; border-radius: 4px; background: rgb(242 109 120 / 0.18); color: #ff8a94;
+      font: 700 10.5px/1.2 var(--tag-font); letter-spacing: 0.05em; text-transform: uppercase; flex: none; margin-top: 2px;
+    }
+    .uht-pop-fix {
+      margin-top: 9px; padding-top: 9px; border-top: 1px solid rgb(255 255 255 / 0.08);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.2px; color: #a7a8b8;
+    }
+    .uht-fix-btn { padding: 4px 10px; border-radius: 5px; background: #7c2ae8; color: #fff; font: 600 11.5px/1 var(--font); }
+    .ide-status {
+      padding: 8px 16px; background: var(--code-chrome); border-top: 1px solid rgb(255 255 255 / 0.08);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font: 500 11.5px/1 var(--font); color: #8c8d9e; flex: none;
+    }
+    .ide-status-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .st-err { color: #ff8a94; font-weight: 600; }
+    .st-ok { color: #5ce6a0; font-weight: 600; }
+
+    
+    .dbg-grid { display: grid; grid-template-columns: 1.18fr 0.82fr; }
+    .dbg-toolbar { display: flex; align-items: center; gap: 6px; }
+    .dbg-pill {
+      padding: 4px 9px; border-radius: 5px; border: 1px solid rgb(255 255 255 / 0.10);
+      background: #1d1d26; color: #dcdde8; font: 600 11px/1 var(--font);
+    }
+    .dbg-pill.go { background: rgb(61 214 140 / 0.16); border-color: rgb(61 214 140 / 0.35); color: #67ebb0; }
+    .dbg-side { border-left: 1px solid rgb(255 255 255 / 0.09); background: #14141b; display: flex; flex-direction: column; }
+    .dbg-sec { padding: 12px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+    .dbg-sec:last-child { border-bottom: 0; }
+    .dbg-sec-title {
+      font: 700 10.5px/1 var(--tag-font); letter-spacing: 0.08em; text-transform: uppercase;
+      color: #8b8c9d; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .stack-row { padding: 6px 8px; border-radius: 6px; font: 500 12px/1.35 var(--mono); color: #cfd0de; display: flex; flex-direction: column; gap: 2px; }
+    .stack-row.cur { background: rgb(124 42 232 / 0.18); border: 1px solid rgb(156 82 255 / 0.36); color: #fff; }
+    .stack-sub { font-size: 11px; color: #8c8d9f; }
+    .bp-tag {
+      display: inline-block; padding: 1px 6px; border-radius: 4px; background: rgb(96 165 250 / 0.18);
+      color: #93c5fd; font: 700 10px/1.3 var(--tag-font); margin-right: 5px;
+    }
+    .var-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      padding: 4px 2px; font: 500 12px/1.4 var(--mono); border-bottom: 1px solid rgb(255 255 255 / 0.05);
+    }
+    .var-row:last-child { border-bottom: 0; }
+    .var-k { color: #a792f8; }
+    .var-v { color: #e8e8f2; }
+    .var-v.num { color: #f0a476; }
+    .var-v.obj { color: #67d4b4; }
+
+    
+    .ue-tools-grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .ue-tools-left { padding: 16px 18px; border-right: 1px solid rgb(255 255 255 / 0.09); display: flex; flex-direction: column; gap: 14px; }
+    .ubt-card { border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.09); background: #16161e; padding: 13px 14px; }
+    .ubt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+    .ubt-title { font: 700 13.5px/1 var(--font); color: #f4f4f8; }
+    .ubt-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .ubt-chip { padding: 3px 8px; border-radius: 4px; background: #21212c; color: #b9bac9; font: 500 11px/1 var(--mono); }
+    .ubt-bar-track { height: 6px; border-radius: 99px; background: #262634; overflow: hidden; margin-bottom: 8px; }
+    .ubt-bar-fill { width: 100%; height: 100%; background: #3dd68c; }
+    .ubt-log { font: 500 11.8px/1.45 var(--mono); color: #9c9daf; }
+    .ubt-log b { color: #5ce6a0; font-weight: 600; }
+    .tpl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .tpl-item { padding: 9px 11px; border-radius: 7px; border: 1px solid rgb(255 255 255 / 0.08); background: #16161e; display: flex; flex-direction: column; gap: 3px; }
+    .tpl-item.picked { border-color: rgb(156 82 255 / 0.55); background: rgb(124 42 232 / 0.14); }
+    .tpl-item b { font-size: 12.5px; font-weight: 700; color: #f1f1f7; }
+    .tpl-item span { font-size: 11.2px; color: #8f90a2; }
+    .ue-viewport-col { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #121218; }
+    .mcp-panel { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+    .mcp-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .mcp-row {
+      padding: 10px 12px; border-radius: 7px; border: 1px solid rgb(255 255 255 / 0.08); background: #16161c;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .mcp-row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 12px/1 var(--mono); color: #f0f0f6; }
+    .mcp-row-top b { color: #b67dff; font-weight: 600; }
+    .mcp-row-top span { font-size: 11px; color: #3fbf7f; }
+    .mcp-row p { margin: 0; font: 400 11.5px/1.45 var(--mono); color: #9394a4; }
+
+    
+    .trial-hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center; }
+    .trial-big {
+      margin: 0; font-family: var(--display); font-size: clamp(36px, 4.4vw, 52px);
+      font-weight: 700; line-height: 1.04; letter-spacing: -0.036em; color: var(--text-strong);
+    }
+    .trial-big em { font-style: normal; color: var(--purple-bright); }
+    .trial-lead { margin: 14px 0 0; max-width: 38ch; font-size: 15.5px; line-height: 1.58; color: var(--text-dim); }
+    .trial-right {
+      border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface);
+      padding: 28px 30px; display: flex; flex-direction: column; gap: 13px;
+    }
+    .trial-price-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+    .trial-price-line strong { font-family: var(--display); font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: var(--text-strong); }
+    .trial-price-line span { font: 600 14px/1.3 var(--font); color: var(--text-dim); }
+    .trial-right p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-dim); }
+
+    
+    .doc-tile {
+      display: flex; flex-direction: column; gap: 6px; text-align: left; width: 100%;
+      padding: 22px 24px; border: 0; border-bottom: 1px solid var(--line);
+      background: transparent; color: inherit; font: inherit; cursor: pointer;
+      transition: background 120ms;
+    }
+    .hair-grid-3 .doc-tile:nth-child(3n + 1) { padding-left: 0; }
+    .hair-grid-3 .doc-tile:nth-child(3n) { padding-right: 0; }
+    .doc-tile:hover { background: var(--surface); }
+    .doc-tile b { font-size: 15px; font-weight: 700; color: var(--text-strong); display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .doc-tile b span { color: var(--purple-bright); font-weight: 700; font-size: 15px; }
+    .doc-tile p { margin: 0; font-size: 13.5px; color: var(--text-dim); line-height: 1.5; }
+    .hair-grid-3 .doc-tile:not(:nth-child(3n + 1)) { border-left: 1px solid var(--line); }
+    .hair-grid-3 .doc-tile:nth-last-child(-n + 3) { border-bottom: 0; }
+
+    
+    .monument { padding: clamp(56px, 6.8vw, 96px) var(--gutter) clamp(44px, 5vw, 70px); text-align: center; background: var(--bg); overflow: hidden; }
+    .monument-cta { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: clamp(36px, 5vw, 62px); }
+    .monument-cta p { margin: 0; font: 500 14.5px/1.4 var(--font); color: var(--text-dim); }
+    .monument-cta p b { color: var(--purple-bright); font-weight: 700; }
+    .monument-wordmark { display: inline-flex; align-items: center; justify-content: center; gap: clamp(16px, 2.4vw, 34px); max-width: 100%; }
+    .monument-wordmark svg { width: clamp(68px, 9.5vw, 132px); height: auto; flex: none; display: block; }
+    .monument-wordmark span { font-family: var(--display); font-size: clamp(64px, 11vw, 150px); font-weight: 700; line-height: 0.9; letter-spacing: -0.045em; color: var(--text-strong); }
+
+    
+    .footer { width: 100%; background: var(--bg-alt); border-top: 1px solid var(--line-strong); }
+    .footer-in {
+      max-width: var(--container); margin: 0 auto; padding: 22px var(--gutter);
+      display: flex; align-items: center; gap: 22px; font: 500 13px/1 var(--font); color: var(--text-faint); flex-wrap: wrap;
+    }
+    .footer a { color: var(--text-dim); transition: color 120ms; }
+    .footer a:hover { color: var(--text-strong); }
+    .footer .sp { flex: 1; }
+
+    
+    dialog.lightbox, dialog.doc-modal {
+      width: min(88vw, 1360px); max-height: 90vh; padding: 0; margin: auto;
+      border: 1px solid var(--line-strong); border-radius: 10px;
+      background: var(--surface); color: var(--text);
+      box-shadow: 0 32px 96px rgb(0 0 0 / 0.8); overflow: hidden;
+    }
+    dialog.doc-modal { width: min(80vw, 960px); height: 82vh; }
+    dialog.lightbox[open], dialog.doc-modal[open] { display: flex; flex-direction: column; }
+    dialog.lightbox::backdrop, dialog.doc-modal::backdrop { background: rgb(0 0 0 / 0.8); }
+    .lb-body { flex: 1; min-height: 50vh; display: grid; place-items: center; background: var(--bg); overflow: hidden; }
+    .lb-body img { max-width: 100%; max-height: 78vh; object-fit: contain; display: block; transition: opacity 120ms ease; }
+    .lb-body img.loading { opacity: 0; }
+    .lb-bar, .doc-head {
+      flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 18px;
+      border-top: 1px solid var(--line); background: var(--surface);
+    }
+    .doc-head { border-top: 0; border-bottom: 1px solid var(--line); }
+    .lb-info { min-width: 0; flex: 1; }
+    .lb-info b, .doc-head b { display: block; font-size: 14px; color: var(--text-strong); }
+    .doc-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-info span { display: block; font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-count { font: 600 12px/1 var(--tag-font); color: var(--text-faint); flex: none; }
+    .lb-btn {
+      height: 30px; width: 30px; border: 1px solid var(--line-strong); border-radius: 6px;
+      background: var(--bg-subtle); color: var(--text-strong); cursor: pointer;
+      display: inline-grid; place-items: center; flex: none;
+    }
+    .lb-btn:hover { background: var(--surface-hover); }
+    .doc-body { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3vh, 32px) clamp(22px, 3.2vw, 40px); }
+    .doc-body h1 { margin: 0 0 14px; font-family: var(--display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; color: var(--text-strong); line-height: 1.2; }
+    .doc-body h2 { margin: 24px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); font-family: var(--display); font-size: 17px; font-weight: 600; color: var(--text-strong); }
     .doc-body h3 { margin: 18px 0 8px; font-size: 14.5px; font-weight: 600; color: var(--text-strong); }
     .doc-body p { margin: 0 0 12px; font-size: 14px; line-height: 1.62; color: var(--text-dim); max-width: 72ch; }
     .doc-body strong { color: var(--text-strong); font-weight: 600; }
     .doc-body ul { margin: 0 0 14px; padding-left: 20px; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
     .doc-body li { margin: 5px 0; }
-    .doc-body li::marker { color: var(--accent); }
-    .doc-body pre { margin: 12px 0 16px; padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--elevated); overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--text); }
-    .doc-body pre code { background: none; padding: 0; font-size: inherit; }
+    .doc-body li::marker { color: var(--purple-bright); }
+    .doc-body pre { margin: 12px 0 16px; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-subtle); overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--text); }
+    .doc-body pre code { background: none; border: 0; padding: 0; font-size: inherit; }
     .doc-body table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13px; }
     .doc-body th, .doc-body td { text-align: left; padding: 8px 10px; border: 1px solid var(--line); }
-    .doc-body th { background: var(--chrome); color: var(--text-strong); font-family: var(--mono); font-size: 11.5px; }
+    .doc-body th { background: var(--bg-alt); color: var(--text-strong); font-family: var(--mono); font-size: 11.5px; }
     .doc-body td { color: var(--text-dim); }
 
-    .footbar {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 0 clamp(18px, 3vw, 40px);
-      border-top: 1px solid var(--line-soft);
-      background: var(--chrome);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--text-faint);
-      white-space: nowrap;
-    }
-    .footbar a { color: var(--text-dim); }
-    .footbar a:hover { color: var(--text-strong); }
-    .foot-spacer { flex: 1; }
-
-    dialog.lightbox {
-      width: min(84vw, 1420px);
-      max-width: 94vw;
-      max-height: 88vh;
-      margin: auto;
-      padding: 0;
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-md);
-      background: var(--elevated);
-      color: var(--text);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    dialog.lightbox[open] { display: flex; flex-direction: column; }
-    dialog.lightbox::backdrop { background: rgb(0 0 0 / .74); backdrop-filter: blur(4px); }
-    .lb-body {
-      flex: 1;
-      min-height: 55vh;
-      background: var(--ground);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    .lb-body img {
-      display: block;
-      max-width: 100%;
-      max-height: calc(88vh - 60px);
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      transition: opacity 120ms ease;
-    }
-    .lb-body img.loading { opacity: 0; }
-    .lb-bar {
-      flex: none;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 11px 16px;
-      border-top: 1px solid var(--line);
-      background: var(--chrome);
-    }
-    .lb-info { min-width: 0; flex: 1; }
-    .lb-info b { display: block; font-size: 13.5px; color: var(--text-strong); }
-    .lb-info span { display: block; font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lb-count { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); flex: none; }
-    .lb-btn {
-      height: 28px;
-      width: 28px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-      display: inline-grid;
-      place-items: center;
-      flex: none;
-    }
-    .lb-btn:hover { background: var(--hover); color: var(--text-strong); }
-
-    @media (max-width: 1080px), (max-height: 680px) {
-      body { overflow-y: auto; overflow-x: hidden; }
-      .screen { height: auto; min-height: 100vh; grid-template-rows: 46px auto auto; }
-      .stage { grid-template-columns: minmax(0, 1fr); padding-block: 22px; }
-    }
-    @media (max-width: 720px) {
-      .shot-grid, .bento-strip, .price-plans, .price-facts, .docs-grid { grid-template-columns: minmax(0, 1fr); }
-      .price-plans, .ue-hero { height: auto; }
-      .theme-group { display: none; }
-      .footbar { flex-wrap: wrap; gap: 6px 12px; padding-block: 8px; white-space: normal; }
-      .foot-spacer { display: none; }
+    @media (max-width: 900px) {
+      .nav { display: none; }
+      .hero-split, .hero-duo, .showcase, .agent-extras, .agent-list-row, .trial-hero, .dbg-grid, .ue-tools-grid, .hair-grid-4, .hair-grid-3 { grid-template-columns: 1fr; }
+      .ue-window { height: auto; }
+      .dbg-side { border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.09); }
+      .ue-tools-left { border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
+      .agents-row { grid-template-columns: repeat(2, 1fr); }
+      .agent-cell, .hair-cell, .doc-tile { border-left: 0 !important; padding-inline: 0 !important; border-bottom: 1px solid var(--line) !important; }
     }
   </style>
 </head>
 <body>
-  <div class="screen">
-    <header class="topbar">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="22.3 -14.0 440.8 540.0" aria-hidden="true">
-          <g fill="var(--accent)">
+
+  
+  <header class="topbar" id="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="#top">
+        <svg viewBox="0 -14 485 540" shape-rendering="geometricPrecision" aria-hidden="true">
+          <g fill="var(--gem-mid)">
+            <path d="M320.4,18.3 Q313.7,6 302.5,14.4 L137.9,137.3 Q126.7,145.7 137.1,155.1 L218.7,228.1 Q229.1,237.5 242.9,240 L309.8,252.4 Q323.5,254.9 337.3,252.6 L425.7,237.8 Q439.5,235.5 432.7,223.2 Z"/>
+            <path d="M240.8,492.8 Q245.4,506 253.8,494.8 L428.6,261.3 Q437,250.1 423.2,252.4 L337.2,266.8 Q323.4,269.1 309.7,266.6 L236.4,253.1 Q222.7,250.5 212.2,241.2 L136.2,173 Q125.7,163.7 130.4,176.9 Z"/>
+            <path d="M45.2,216.1 Q42.3,209.8 48.2,213.5 L112.6,253.5 Q118.5,257.3 111.5,257.4 L72.1,258.3 Q65.2,258.5 62.2,252.2 Z"/>
+            <path d="M87.6,279.1 Q83.4,273.5 90.4,274.1 L122.2,276.7 Q129.2,277.3 129.2,284.3 L129.2,327.8 Q129.2,334.8 125,329.1 Z"/>
+            <path d="M86.8,316.5 Q85,309.8 89.1,315.4 L118.9,355.4 Q123.1,361 121.2,367.7 L112.8,396.8 Q110.9,403.5 109,396.8 Z"/>
+          </g>
+        </svg>
+        <span>Amethyst</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#agents">Agents</a>
+        <a href="#editor">Editor</a>
+        <a href="#unreal">Unreal Engine</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#docs">Docs</a>
+      </nav>
+
+      <div class="top-right">
+        <div class="themes" role="group" aria-label="Theme">
+          <button type="button" class="th-btn" data-theme-set="ink" aria-pressed="true">Ink</button>
+          <button type="button" class="th-btn" data-theme-set="ink-light" aria-pressed="false">Light</button>
+          <button type="button" class="th-btn" data-theme-set="paper" aria-pressed="false">Paper</button>
+        </div>
+        <a class="btn btn-sm btn-purple site-dl" href="/download">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <button type="button" class="to-top-btn" id="to-top" aria-label="Back to top">↑</button>
+
+  <main class="frame" id="top">
+
+    
+    <section class="band hero-band">
+      <div class="pad">
+        <div class="hero-split">
+          <div class="hero-icon-col" aria-hidden="true">
+            <svg viewBox="0 -14 485 540" shape-rendering="geometricPrecision">
+              <g fill="var(--gem-mid)">
+                <path d="M320.4,18.3 Q313.7,6 302.5,14.4 L137.9,137.3 Q126.7,145.7 137.1,155.1 L218.7,228.1 Q229.1,237.5 242.9,240 L309.8,252.4 Q323.5,254.9 337.3,252.6 L425.7,237.8 Q439.5,235.5 432.7,223.2 Z"/>
+                <path d="M240.8,492.8 Q245.4,506 253.8,494.8 L428.6,261.3 Q437,250.1 423.2,252.4 L337.2,266.8 Q323.4,269.1 309.7,266.6 L236.4,253.1 Q222.7,250.5 212.2,241.2 L136.2,173 Q125.7,163.7 130.4,176.9 Z"/>
+                <path d="M45.2,216.1 Q42.3,209.8 48.2,213.5 L112.6,253.5 Q118.5,257.3 111.5,257.4 L72.1,258.3 Q65.2,258.5 62.2,252.2 Z"/>
+                <path d="M87.6,279.1 Q83.4,273.5 90.4,274.1 L122.2,276.7 Q129.2,277.3 129.2,284.3 L129.2,327.8 Q129.2,334.8 125,329.1 Z"/>
+                <path d="M86.8,316.5 Q85,309.8 89.1,315.4 L118.9,355.4 Q123.1,361 121.2,367.7 L112.8,396.8 Q110.9,403.5 109,396.8 Z"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="hero-copy">
+            <div class="hero-core-row">
+              <span class="core-tag">Agents</span>
+              <span class="core-tag">IDE</span>
+              <span class="core-tag">Unreal Engine</span>
+            </div>
+            <h1 class="hero-h1">One workspace for your code and coding agents.</h1>
+            <p class="hero-sub">
+              Run parallel agents on your own accounts, edit code right beside live diffs, and build or debug Unreal Engine projects in one fast desktop app.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-lg btn-primary site-dl" href="/download">
+                Download for Windows
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>
+              </a>
+              <a id="site-go" class="btn btn-lg" href="/app" target="_blank" rel="noopener" hidden>Open the app</a>
+              <span class="hero-trial-note"><b>Try it free for 30 days</b> ($0 during beta)</span>
+            </div>
+            <p class="site-users"></p>
+          </div>
+        </div>
+
+        <div class="hero-duo">
+          <div class="duo-card">
+            <button type="button" class="duo-shot tile has-shot" data-shot="shots/orchestration.webp" data-title="Orchestration" data-cap="Live diffs on the left, your active chat in the center, and every project chat listed cleanly on the right.">
+              <img src="shots/orchestration.webp" alt="Orchestration view in Amethyst">
+            </button>
+            <div class="duo-foot">
+              <div>
+                <div class="duo-title">Orchestration <span class="core-tag">Agents</span></div>
+                <p>Parallel chats grouped by state beside live diffs.</p>
+              </div>
+              <a class="btn btn-sm" href="#agents">Explore</a>
+            </div>
+          </div>
+
+          <div class="duo-card">
+            <button type="button" class="duo-shot tile has-shot" data-shot="shots/editor.webp" data-title="Editor" data-cap="Split file tabs, explorer, real terminals, git, and agent chats right beside your code.">
+              <img src="shots/editor.webp" alt="Editor view in Amethyst">
+            </button>
+            <div class="duo-foot">
+              <div>
+                <div class="duo-title">Editor <span class="core-tag">IDE</span></div>
+                <p>Split files, git diffs, real terminals, and Unreal C++ support.</p>
+              </div>
+              <a class="btn btn-sm" href="#editor">Explore</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section class="band band-alt agents-band" aria-label="Supported coding agents">
+      <div class="wrap-narrow">
+        <p class="agents-kicker">Works with your installed agent CLIs and existing accounts</p>
+        <div class="agents-row">
+          <div class="agent-cell">
+            <svg class="agent-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 2v16M2 10h16M4.34 4.34l11.32 11.32M15.66 4.34L4.34 15.66" stroke="#d97757" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+            <span>Claude Code</span>
+          </div>
+          <div class="agent-cell">
+            <svg class="agent-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M7.2 7.8 9.8 10l-2.6 2.2M10.8 12.2h2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Codex CLI</span>
+          </div>
+          <div class="agent-cell">
+            <svg class="agent-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 2.6 16.8 16.4 12.7 14.3 10 8.5 7.3 14.3 3.2 16.4Z" fill="#7aa7ff"/>
+              <circle cx="10" cy="14.9" r="1.7" fill="#9c52ff"/>
+            </svg>
+            <span>Antigravity</span>
+          </div>
+          <div class="agent-cell">
+            <svg class="agent-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M10 2v8m0 0 7-4m-7 4L3 6m7 4v8" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity="0.72"/>
+            </svg>
+            <span>Cursor CLI</span>
+          </div>
+          <div class="agent-cell">
+            <svg class="agent-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="2.2" y="6.2" width="15.6" height="8.6" rx="4.3" stroke="#9b87f5" stroke-width="1.8"/>
+              <circle cx="7.4" cy="10.5" r="1.5" fill="#9b87f5"/>
+              <circle cx="12.6" cy="10.5" r="1.5" fill="#9b87f5"/>
+              <path d="M7 6.2V4.8a3 3 0 0 1 6 0v1.4" stroke="#9b87f5" stroke-width="1.5"/>
+            </svg>
+            <span>Copilot CLI</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band" id="agents">
+      <div class="pad">
+        <div class="showcase" data-showcase="agents">
+          <div>
+            <div class="sec-head" style="margin-bottom: 22px;">
+              <div>
+                <div class="sec-tag-row"><span class="core-tag">Agents</span></div>
+                <h2 class="sec-h2">Organization &amp; Clarity</h2>
+                <p class="sec-lead">Give every task its own chat, see which agent needs you first, and switch accounts or models in one click.</p>
+              </div>
+            </div>
+
+            <div class="acc-list">
+              <div class="acc-item open">
+                <button type="button" class="acc-btn" data-src="shots/orchestration.webp" data-title="Orchestration Deck" data-cap="Live diffs on the left, your active chat in the center, and every project chat listed cleanly on the right.">
+                  <span>Orchestration deck</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Watch live diffs beside your active chat while every project chat stays grouped by state with waiting questions pinned first.</div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn" data-src="shots/usage.webp" data-title="Multi-account limits" data-cap="Switch Claude accounts in one click and keep session, weekly, Codex, and Antigravity limits in view.">
+                  <span>Multi-account usage &amp; limits</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Switch Claude accounts in one click, keep session and weekly limits visible, and automatically continue chats after quota refresh.</div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn" data-src="shots/agents-setup.webp" data-title="Agent Setup" data-cap="Manage each agent's instructions, memory, and skills from one panel.">
+                  <span>Instructions, memory &amp; skills</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Manage rules, skills, memory, and MCP servers for every installed agent from one panel.</div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn" data-src="shots/notification.webp" data-title="Notifications" data-cap="Instant cards when an agent finishes or asks a question, plus 1-hour prompt-cache reminders.">
+                  <span>Finished &amp; cache alerts</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Get notified the moment a chat finishes or asks a question, plus reminders before your prompt cache expires.</div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="shot-frame tile has-shot" data-showcase-img="agents" data-shot="shots/orchestration.webp" data-title="Orchestration Deck" data-cap="Live diffs on the left, your active chat in the center, and every project chat listed cleanly on the right.">
+            <img src="shots/orchestration.webp" alt="Agents Management in Amethyst">
+          </button>
+        </div>
+      </div>
+    </section>
+
+    
+    <section class="band band-alt" aria-label="Agent capabilities">
+      <div class="pad">
+        <div class="agent-extras">
+          <div class="agent-hero-note">
+            <div class="agent-hero-top">
+              <div class="opt-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11.2 2.5 4.8 11h5.2l-1.2 6.5 6.4-8.5H10l1.2-6.5Z"/>
+                </svg>
+              </div>
+              <h3>Built to stay responsive with many chats open at once</h3>
+              <p>Run parallel conversations and live terminals across projects without slowing down scrolling, typing, or switching views.</p>
+            </div>
+            <div class="agent-tags-inline">
+              <span>Handoffs &amp; continue with chat</span>
+              <span>Continue after quota refresh</span>
+              <span>Finished notifications</span>
+              <span>Cache expiry alerts</span>
+            </div>
+          </div>
+
+          <div class="agent-list-col">
+            <div class="agent-list-row">
+              <b>Worktrees per chat</b>
+              <p>Isolate parallel chats on their own git worktrees and branches so multiple agents edit the same repo without clashes.</p>
+            </div>
+            <div class="agent-list-row">
+              <b>Agent-to-agent MCP</b>
+              <p>Let one chat start, message, wait for, and read other chats in your project through Amethyst's built-in MCP server.</p>
+            </div>
+            <div class="agent-list-row">
+              <b>Phone remote</b>
+              <p>Pair over Wi-Fi to read streaming chats, reply, and answer permission asks away from your desk.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band" id="editor">
+      <div class="pad">
+        <div class="showcase" data-showcase="editor">
+          <div>
+            <div class="sec-head" style="margin-bottom: 22px;">
+              <div>
+                <div class="sec-tag-row"><span class="core-tag">IDE</span></div>
+                <h2 class="sec-h2">Fully Customizable</h2>
+                <p class="sec-lead">Shape every pane, bar, and dock around your workflow. Don't like an icon? Turn it off and keep only what matters.</p>
+              </div>
+            </div>
+
+            <div class="acc-list">
+              <div class="acc-item open">
+                <button type="button" class="acc-btn" data-src="shots/editor.webp" data-title="Editor & Terminals Dock" data-cap="Split file tabs, explorer, real terminals, git, and agent chats right beside your code.">
+                  <span>Editor, orchestration &amp; terminals dock</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Split files, inspect git diffs, and run persistent terminals beside your agent chats, with saved layouts per workspace.</div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn" data-src="shots/settings.webp" data-title="Themes & Hide Switches" data-cap="7 themes, any accent color, square or rounded corners, and hide switches for every icon.">
+                  <span>Themes &amp; customization</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Don't like an icon? Turn it off. Pick from 7 themes, any accent color, square or rounded corners, and 110+ hide switches across the interface.</div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn" data-src="shots/projects.webp" data-title="Multi-project dock" data-cap="Keep every project one click away while background agents and terminals keep running.">
+                  <span>Multi-project dock</span>
+                  <span class="acc-plus">+</span>
+                </button>
+                <div class="acc-body">Keep every repository one click away. Switch projects instantly while background agents and terminals keep running.</div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="shot-frame tile has-shot" data-showcase-img="editor" data-shot="shots/editor.webp" data-title="Editor & Terminals Dock" data-cap="Split file tabs, explorer, real terminals, git, and agent chats right beside your code.">
+            <img src="shots/editor.webp" alt="Code Editor in Amethyst">
+          </button>
+        </div>
+      </div>
+
+      <div class="micro-bar">
+        <div class="wrap">
+          <div class="micro-strip">
+            <span>Local voice control</span>
+            <span>Keybindings &amp; shortcuts</span>
+            <span>Per-turn edit review &amp; rewind</span>
+            <span>Chats survive restarts</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band band-alt" id="unreal">
+      <div class="pad" style="padding-bottom: 24px;">
+        <div class="sec-head" style="margin-bottom: 18px;">
+          <div>
+            <div class="sec-tag-row">
+              <span class="core-tag">Unreal Engine</span>
+              <span class="sec-sub-note">Supporting Game Development</span>
+            </div>
+            <h2 class="sec-h2">Unreal Engine workflow, built right in</h2>
+            <p class="sec-lead">Enable Unreal support in Settings. Check Unreal C++ and UHT as you type, debug C++ and Blueprints with the native Windows debugger, and drive UnrealBuildTool and editor automation from one workspace.</p>
+          </div>
+        </div>
+
+        <div class="ue-carousel-head">
+          <div class="ue-tabs" role="tablist" aria-label="Unreal Engine workspace views">
+            <button type="button" class="ue-tab" role="tab" aria-selected="true" data-ue-tab="0"><span class="ue-tab-num">01</span> Unreal C++ &amp; UHT Checks</button>
+            <button type="button" class="ue-tab" role="tab" aria-selected="false" data-ue-tab="1"><span class="ue-tab-num">02</span> Native Windows Debugger</button>
+            <button type="button" class="ue-tab" role="tab" aria-selected="false" data-ue-tab="2"><span class="ue-tab-num">03</span> Unreal Build &amp; Editor Tools</button>
+          </div>
+
+          <div class="ue-arrows">
+            <span class="ue-counter" id="ue-counter">1 / 3</span>
+            <button type="button" class="ue-arrow" id="ue-prev" aria-label="Previous Unreal slide">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+            </button>
+            <button type="button" class="ue-arrow" id="ue-next" aria-label="Next Unreal slide">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ue-window" id="ue-carousel">
+          
+          <div class="ue-slide active" data-ue-slide="0" role="tabpanel">
+            <div class="ide-topbar">
+              <div class="ide-tabs">
+                <span class="ide-tab on"><i class="ide-dot ide-dot-h"></i>PlayerCharacter.h</span>
+                <span class="ide-tab"><i class="ide-dot ide-dot-cpp"></i>PlayerCharacter.cpp</span>
+                <span class="ide-tab"><i class="ide-dot ide-dot-cs"></i>MyGame.Build.cs</span>
+              </div>
+              <span class="ide-badge ide-badge-purple">UHT Live Analysis</span>
+            </div>
+            <div class="ide-crumb">
+              <span>Source / MyGame / Character / PlayerCharacter.h</span>
+              <span>Unreal Engine 5.5</span>
+            </div>
+            <div class="ide-code">
+              <div class="code-line"><span class="ln">18</span><span><span class="mac">UCLASS</span>(Blueprintable, Config=Game)</span></div>
+              <div class="code-line"><span class="ln">19</span><span><span class="kw">class</span> MYGAME_API <span class="ty">APlayerCharacter</span> : <span class="kw">public</span> <span class="ty">ACharacter</span></span></div>
+              <div class="code-line"><span class="ln">20</span><span>{</span></div>
+              <div class="code-line"><span class="ln">21</span><span>    <span class="mac">GENERATED_BODY</span>()</span></div>
+              <div class="code-line"><span class="ln">22</span><span></span></div>
+              <div class="code-line"><span class="ln">23</span><span><span class="kw">public</span>:</span></div>
+              <div class="code-line"><span class="ln">24</span><span>    <span class="mac">UPROPERTY</span>(EditAnywhere, BlueprintReadWrite, Category=<span class="str">"Combat"</span>)</span></div>
+              <div class="code-line"><span class="ln">25</span><span>    <span class="kw">float</span> Health = <span class="num">100.0f</span>;</span></div>
+              <div class="code-line"><span class="ln">26</span><span></span></div>
+              <div class="code-line"><span class="ln">27</span><span>    <span class="mac">UPROPERTY</span>(EditAnywhere, BlueprintReadWrite, Category=<span class="str">"Combat"</span>)</span></div>
+              <div class="code-line hl-err"><span class="ln">28</span><span>    <span class="squiggle">uint32</span> ArmorTier = <span class="num">2</span>;</span></div>
+              <div class="uht-pop">
+                <div class="uht-pop-top">
+                  <span class="uht-err-pill">UHT</span>
+                  <span>Type <code>uint32</code> is not exposed to Blueprints with <code>BlueprintReadWrite</code>. Use <code>int32</code> or remove the Blueprint specifier.</span>
+                </div>
+                <div class="uht-pop-fix">
+                  <span>Quick Fix: Replace <code>uint32</code> with <code>int32</code></span>
+                  <span class="uht-fix-btn">Apply Fix</span>
+                </div>
+              </div>
+              <div class="code-line"><span class="ln">29</span><span></span></div>
+              <div class="code-line"><span class="ln">30</span><span>    <span class="mac">UFUNCTION</span>(BlueprintCallable, Category=<span class="str">"Combat"</span>)</span></div>
+              <div class="code-line"><span class="ln">31</span><span>    <span class="kw">void</span> <span class="fn">ApplyDamage</span>(<span class="kw">float</span> Amount, <span class="ty">AActor</span>* DamageCauser);</span></div>
+              <div class="code-line"><span class="ln">32</span><span>};</span></div>
+            </div>
+            <div class="ide-status">
+              <div class="ide-status-left">
+                <span class="st-err">1 UHT issue</span>
+                <span class="st-ok">0 C++ syntax errors</span>
+                <span>clangd + Unreal Header Tool</span>
+              </div>
+              <span>MyGameEditor (Win64)</span>
+            </div>
+          </div>
+
+          
+          <div class="ue-slide" data-ue-slide="1" role="tabpanel">
+            <div class="ide-topbar">
+              <div class="ide-tabs">
+                <span class="ide-tab on"><i class="ide-dot ide-dot-cpp"></i>PlayerCharacter.cpp</span>
+                <span class="ide-tab"><i class="ide-dot ide-dot-h"></i>PlayerCharacter.h</span>
+              </div>
+              <div class="dbg-toolbar">
+                <span class="dbg-pill go">Continue</span>
+                <span class="dbg-pill">Step Over</span>
+                <span class="dbg-pill">Step Into</span>
+                <span class="dbg-pill">Set Next</span>
+                <span class="ide-badge ide-badge-purple">Native DbgEng</span>
+              </div>
+            </div>
+            <div class="dbg-grid">
+              <div>
+                <div class="ide-crumb">
+                  <span>Source / MyGame / Character / PlayerCharacter.cpp</span>
+                  <span>Paused at breakpoint #1</span>
+                </div>
+                <div class="ide-code">
+                  <div class="code-line"><span class="ln">137</span><span><span class="kw">void</span> <span class="ty">APlayerCharacter</span>::<span class="fn">ApplyDamage</span>(<span class="kw">float</span> Amount, <span class="ty">AActor</span>* DamageCauser)</span></div>
+                  <div class="code-line"><span class="ln">138</span><span>{</span></div>
+                  <div class="code-line"><span class="ln">139</span><span>    <span class="kw">if</span> (bIsInvulnerable || Amount &lt;= <span class="num">0.0f</span>)</span></div>
+                  <div class="code-line"><span class="ln">140</span><span>        <span class="kw">return</span>;</span></div>
+                  <div class="code-line"><span class="ln">141</span><span></span></div>
+                  <div class="code-line hl-bp"><span class="ln"><i class="bp-dot"></i>142</span><span>    Health = <span class="ty">FMath</span>::<span class="fn">Clamp</span>(Health - Amount, <span class="num">0.0f</span>, MaxHealth);</span></div>
+                  <div class="code-line"><span class="ln">143</span><span>    <span class="fn">OnHealthChanged</span>(Health, DamageCauser);</span></div>
+                  <div class="code-line"><span class="ln">144</span><span></span></div>
+                  <div class="code-line"><span class="ln">145</span><span>    <span class="kw">if</span> (Health &lt;= <span class="num">0.0f</span>)</span></div>
+                  <div class="code-line"><span class="ln">146</span><span>    {</span></div>
+                  <div class="code-line"><span class="ln">147</span><span>        <span class="fn">HandleDefeated</span>(DamageCauser);</span></div>
+                  <div class="code-line"><span class="ln">148</span><span>    }</span></div>
+                  <div class="code-line"><span class="ln">149</span><span>}</span></div>
+                </div>
+              </div>
+              <div class="dbg-side">
+                <div class="dbg-sec">
+                  <div class="dbg-sec-title"><span>Call Stack</span><span>C++ &amp; Blueprint</span></div>
+                  <div class="stack-row cur">
+                    <span>#0 APlayerCharacter::ApplyDamage</span>
+                    <span class="stack-sub">PlayerCharacter.cpp:142</span>
+                  </div>
+                  <div class="stack-row">
+                    <span><i class="bp-tag">BP</i> BP_Enemy : OnHit</span>
+                    <span class="stack-sub">BP_Enemy_C_0 (Blueprint VM)</span>
+                  </div>
+                  <div class="stack-row">
+                    <span>#2 UPrimitiveComponent::DispatchHit</span>
+                    <span class="stack-sub">UnrealEditor-Engine.dll</span>
+                  </div>
+                </div>
+                <div class="dbg-sec">
+                  <div class="dbg-sec-title"><span>Variables</span><span>Locals</span></div>
+                  <div class="var-row"><span class="var-k">Health</span><span class="var-v num">84.0f</span></div>
+                  <div class="var-row"><span class="var-k">MaxHealth</span><span class="var-v num">100.0f</span></div>
+                  <div class="var-row"><span class="var-k">Amount</span><span class="var-v num">16.0f</span></div>
+                  <div class="var-row"><span class="var-k">Owner</span><span class="var-v obj">BP_Enemy_C_0</span></div>
+                  <div class="var-row"><span class="var-k">bIsInvulnerable</span><span class="var-v">false</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="ide-status">
+              <div class="ide-status-left">
+                <span class="st-ok">Attached to UnrealEditor.exe (PID 14820)</span>
+                <span>Symbols loaded</span>
+              </div>
+              <span>Agent MCP debugger ready</span>
+            </div>
+          </div>
+
+          
+          <div class="ue-slide" data-ue-slide="2" role="tabpanel">
+            <div class="ide-topbar">
+              <div class="ide-tabs">
+                <span class="ide-tab on"><i class="ide-dot ide-dot-cs"></i>Unreal Build &amp; Editor</span>
+                <span class="ide-tab"><i class="ide-dot ide-dot-h"></i>Class Templates</span>
+              </div>
+              <span class="ide-badge ide-badge-ok">Build Succeeded</span>
+            </div>
+            <div class="ue-tools-grid">
+              <div class="ue-tools-left">
+                <div class="ubt-card">
+                  <div class="ubt-head">
+                    <span class="ubt-title">UnrealBuildTool</span>
+                    <span class="ide-badge ide-badge-ok">11.4s</span>
+                  </div>
+                  <div class="ubt-meta">
+                    <span class="ubt-chip">MyGameEditor</span>
+                    <span class="ubt-chip">DebugGame</span>
+                    <span class="ubt-chip">Win64</span>
+                    <span class="ubt-chip">UE 5.5</span>
+                  </div>
+                  <div class="ubt-bar-track"><div class="ubt-bar-fill"></div></div>
+                  <div class="ubt-log"><b>0 errors, 0 warnings.</b> Hot reload modules synced with running editor.</div>
+                </div>
+                <div>
+                  <div class="dbg-sec-title" style="margin-bottom:10px"><span>Engine Templates</span><span>Create Class or Module</span></div>
+                  <div class="tpl-grid">
+                    <div class="tpl-item picked"><b>Actor (C++)</b><span>Header + source + UCLASS macro</span></div>
+                    <div class="tpl-item"><b>ActorComponent</b><span>Tickable gameplay component</span></div>
+                    <div class="tpl-item"><b>Runtime Module</b><span>Build.cs + module registration</span></div>
+                    <div class="tpl-item"><b>Editor Plugin</b><span>uplugin descriptor + toolbar hook</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="ue-viewport-col">
+                <div class="mcp-panel">
+                  <div class="dbg-sec-title"><span>Unreal Editor MCP</span><span>Live Linked Editor</span></div>
+                  <div class="mcp-list">
+                    <div class="mcp-row">
+                      <div class="mcp-row-top"><b>ue_console</b><span>ok 12ms</span></div>
+                      <p>stat unit &amp;&amp; show Collision</p>
+                    </div>
+                    <div class="mcp-row">
+                      <div class="mcp-row-top"><b>ue_python</b><span>ok 84ms</span></div>
+                      <p>Scripts/audit_lod_materials.py (42 meshes checked, 0 missing)</p>
+                    </div>
+                    <div class="mcp-row">
+                      <div class="mcp-row-top"><b>ue_assets</b><span>ok 36ms</span></div>
+                      <p>deps /Game/Characters/BP_PlayerCharacter (14 hard, 3 soft)</p>
+                    </div>
+                    <div class="mcp-row">
+                      <div class="mcp-row-top"><b>ue_screenshot</b><span>saved</span></div>
+                      <p>Saved/Screenshots/Amethyst/viewport_gameview.png (1280x720)</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="ide-status">
+              <div class="ide-status-left">
+                <span class="st-ok">Editor connected</span>
+                <span>Python scripts, console commands &amp; asset tools enabled</span>
+              </div>
+              <span>MyGame.uproject</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hair-bar">
+        <div class="wrap">
+          <div class="hair-grid-4">
+            <div class="hair-cell"><h3>Native Windows debugger</h3><p>Breakpoints, stepping, set next statement, variable inspection, and Blueprint call-stack frames directly inside Amethyst.</p></div>
+            <div class="hair-cell"><h3>Agent-driven debugging</h3><p>Your coding agents can set breakpoints, step through Unreal C++, inspect locals, and diagnose crashes live over MCP.</p></div>
+            <div class="hair-cell"><h3>UnrealBuildTool &amp; live C++</h3><p>Build, rebuild, and clean with the engine your <code>.uproject</code> names, with live C++ and UHT checks as you type.</p></div>
+            <div class="hair-cell"><h3>Editor automation &amp; templates</h3><p>Run console commands, Python scripts, viewport captures, and scaffold classes, modules, or plugins from engine templates.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band" id="pricing">
+      <div class="pad-narrow">
+        <div class="trial-hero">
+          <div>
+            <div class="sec-tag-row"><span class="core-tag">Pricing</span></div>
+            <h2 class="trial-big">Try it for free<br>for <em>30 days.</em></h2>
+            <p class="trial-lead">
+              Free for personal and work use during beta. Once Amethyst reaches 1.0, every user still gets 30 days free before a simple flat license kicks in.
+            </p>
+            <div class="hero-actions" style="margin-top:22px">
+              <a class="btn btn-lg btn-primary site-dl" href="/download">
+                Download for Windows
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="trial-right">
+            <span class="core-tag" style="width:max-content">From 1.0</span>
+            <div class="trial-price-line">
+              <strong>$5</strong>
+              <span>per month, or $45 per year</span>
+            </div>
+            <p>One flat desktop license. Bring your own Claude, Codex, Antigravity, Cursor, or Copilot accounts with zero markup.</p>
+            <p>Free licenses on request for students and open-source maintainers.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hair-bar">
+        <div class="wrap-narrow">
+          <div class="hair-grid-3">
+            <div class="hair-cell"><h3>No telemetry, full privacy</h3><p>Chats, layouts, voice typing, and project state stay on your PC. Code goes only to the agent you choose.</p></div>
+            <div class="hair-cell"><h3>GitHub source code available</h3><p>Readable TypeScript ships on GitHub and inside the installer so you can inspect every line or build it yourself.</p></div>
+            <div class="hair-cell"><h3>Your own accounts</h3><p>Sign in directly with the agent plans or API keys you already pay for.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band band-alt" id="next">
+      <div class="pad-narrow" style="padding-bottom: 24px;">
+        <div class="sec-head" style="margin-bottom:0">
+          <div>
+            <div class="sec-tag-row"><span class="core-tag">Coming Next</span></div>
+            <h2 class="sec-h2">On the way</h2>
+            <p class="sec-lead">What we are building next. Feature requests and feedback are welcome.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hair-bar">
+        <div class="wrap-narrow">
+          <div class="hair-grid-3">
+            <div class="hair-cell"><h3>Linux</h3><p>Native Linux build.</p></div>
+            <div class="hair-cell"><h3>macOS</h3><p>Native macOS build.</p></div>
+            <div class="hair-cell"><h3>Gemini CLI &amp; Grok</h3><p>Native chat support alongside the five live agents.</p></div>
+            <div class="hair-cell"><h3>Signed installers</h3><p>Code-signed Windows builds.</p></div>
+            <div class="hair-cell"><h3>Browser automation</h3><p>Let agents inspect pages and drive the built-in browser over MCP.</p></div>
+            <div class="hair-cell"><h3>Plan view</h3><p>Dedicated phases, steps, and progress tracking for multi-step tasks.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band-sep" aria-hidden="true"></div>
+
+    
+    <section class="band" id="docs">
+      <div class="pad-narrow" style="padding-bottom: 24px;">
+        <div class="sec-head" style="margin-bottom:0">
+          <div>
+            <div class="sec-tag-row"><span class="core-tag">Docs</span></div>
+            <h2 class="sec-h2">Guides &amp; CLI reference</h2>
+            <p class="sec-lead">Hand these docs to your coding agent so it can use Amethyst to the fullest.</p>
+          </div>
+          <a class="btn" href="https://github.com/devdelion-one/Amethyst/blob/main/docs/README.md" target="_blank" rel="noopener">All docs →</a>
+        </div>
+      </div>
+
+      <div class="hair-bar">
+        <div class="wrap-narrow">
+          <div class="hair-grid-3">
+            <button type="button" class="doc-tile" data-doc="getting-started"><b>Getting started <span>→</span></b><p>Install on Windows, set up workspaces, and sign in to your agents.</p></button>
+            <button type="button" class="doc-tile" data-doc="orchestration"><b>Orchestration <span>→</span></b><p>Have one chat start, message, wait for, and organize other chats.</p></button>
+            <button type="button" class="doc-tile" data-doc="worktrees-and-handoff"><b>Worktrees &amp; handoff <span>→</span></b><p>Isolate parallel chats on branches and switch agents mid-conversation.</p></button>
+            <button type="button" class="doc-tile" data-doc="cli-and-mcp"><b>CLI &amp; MCP server <span>→</span></b><p>Script Amethyst from the terminal and connect outside agents.</p></button>
+            <button type="button" class="doc-tile" data-doc="review-and-rewind"><b>Review &amp; rewind <span>→</span></b><p>Keep or reject edits per file or turn, and rewind checkpoints.</p></button>
+            <button type="button" class="doc-tile" data-doc="unreal-debugger"><b>Unreal &amp; debugger <span>→</span></b><p>Set up Windows DbgEng and let agents inspect a live Unreal session.</p></button>
+            <button type="button" class="doc-tile" data-doc="modes-and-shortcuts"><b>Modes &amp; shortcuts <span>→</span></b><p>Editor, Orchestration, Terminals, quick windows, and keybinds.</p></button>
+            <button type="button" class="doc-tile" data-doc="agent-setup-and-accounts"><b>Agent setup &amp; accounts <span>→</span></b><p>Instructions, skills, multi-account Claude switching, and usage limits.</p></button>
+            <button type="button" class="doc-tile" data-doc="commands"><b>Command &amp; MCP reference <span>→</span></b><p>Complete reference of every amethyst CLI command, flag, and MCP tool.</p></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section class="monument" id="download">
+      <div class="monument-cta">
+        <a class="btn btn-lg btn-primary site-dl" href="/download">
+          Download for Windows
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>
+        </a>
+        <p><b>Try it free for 30 days</b> ($0 during beta)</p>
+      </div>
+
+      <div class="monument-wordmark" aria-label="Amethyst">
+        <svg viewBox="0 -14 485 540" shape-rendering="geometricPrecision" aria-hidden="true">
+          <g fill="var(--gem-mid)">
             <path d="M320.4,18.3 Q313.7,6 302.5,14.4 L137.9,137.3 Q126.7,145.7 137.1,155.1 L218.7,228.1 Q229.1,237.5 242.9,240 L309.8,252.4 Q323.5,254.9 337.3,252.6 L425.7,237.8 Q439.5,235.5 432.7,223.2 Z"/>
             <path d="M240.8,492.8 Q245.4,506 253.8,494.8 L428.6,261.3 Q437,250.1 423.2,252.4 L337.2,266.8 Q323.4,269.1 309.7,266.6 L236.4,253.1 Q222.7,250.5 212.2,241.2 L136.2,173 Q125.7,163.7 130.4,176.9 Z"/>
             <path d="M45.2,216.1 Q42.3,209.8 48.2,213.5 L112.6,253.5 Q118.5,257.3 111.5,257.4 L72.1,258.3 Q65.2,258.5 62.2,252.2 Z"/>
@@ -879,363 +1628,26 @@
         </svg>
         <span>Amethyst</span>
       </div>
+    </section>
 
-      <div class="top-right">
-        <div class="theme-group" role="group" aria-label="Theme">
-          <button type="button" class="theme-opt" data-theme-set="ink" aria-pressed="true">Ink</button>
-          <button type="button" class="theme-opt" data-theme-set="ink-light" aria-pressed="false">Light</button>
-          <button type="button" class="theme-opt" data-theme-set="paper" aria-pressed="false">Paper</button>
-        </div>
-        <a class="btn btn-sm btn-primary site-dl" href="/download">Download</a>
-      </div>
-    </header>
+  </main>
 
-    <main class="stage">
-      <section class="pitch" aria-label="Amethyst overview">
-        <div class="kicker-row">
-          <span class="pill pill-accent">Free Beta</span>
-          <span class="pill">Windows 10 and 11</span>
-        </div>
-
-        <div class="hero-head">
-          <div class="logo-wrap" aria-hidden="true">
-            <svg class="hero-logo" viewBox="22.3 -14.0 440.8 540.0">
-              <g fill="var(--accent)">
-                <g class="logo-body">
-                  <path d="M320.4,18.3 Q313.7,6 302.5,14.4 L137.9,137.3 Q126.7,145.7 137.1,155.1 L218.7,228.1 Q229.1,237.5 242.9,240 L309.8,252.4 Q323.5,254.9 337.3,252.6 L425.7,237.8 Q439.5,235.5 432.7,223.2 Z"/>
-                  <path d="M240.8,492.8 Q245.4,506 253.8,494.8 L428.6,261.3 Q437,250.1 423.2,252.4 L337.2,266.8 Q323.4,269.1 309.7,266.6 L236.4,253.1 Q222.7,250.5 212.2,241.2 L136.2,173 Q125.7,163.7 130.4,176.9 Z"/>
-                </g>
-                <path class="logo-shard-1" d="M45.2,216.1 Q42.3,209.8 48.2,213.5 L112.6,253.5 Q118.5,257.3 111.5,257.4 L72.1,258.3 Q65.2,258.5 62.2,252.2 Z"/>
-                <path class="logo-shard-2" d="M87.6,279.1 Q83.4,273.5 90.4,274.1 L122.2,276.7 Q129.2,277.3 129.2,284.3 L129.2,327.8 Q129.2,334.8 125,329.1 Z"/>
-                <path class="logo-shard-3" d="M86.8,316.5 Q85,309.8 89.1,315.4 L118.9,355.4 Q123.1,361 121.2,367.7 L112.8,396.8 Q110.9,403.5 109,396.8 Z"/>
-              </g>
-            </svg>
-          </div>
-          <div>
-            <h1 class="hero-title">Amethyst</h1>
-            <p class="hero-spell"><b>A</b>gentic <b>D</b>evelopment <b>E</b>nvironment</p>
-          </div>
-        </div>
-
-        <p class="hero-tagline">The ADE built for managing agent chats.</p>
-        <p class="hero-lede">
-          Run your coding agents in parallel on your own accounts, watch your code right beside the chat, and switch projects in one click while every agent keeps working.
-        </p>
-
-        <div class="agents-strip">
-          <span class="agents-label">Works with your installed agent CLIs</span>
-          <div class="agents-row">
-            <span class="agent-chip">Claude Code</span>
-            <span class="agent-chip">Antigravity</span>
-            <span class="agent-chip">Codex CLI</span>
-            <span class="agent-chip">Cursor CLI</span>
-            <span class="agent-chip">Copilot CLI</span>
-          </div>
-        </div>
-
-        <div class="cta-row">
-          <a class="btn btn-primary site-dl" href="/download">Download for Windows</a>
-          <a class="btn site-discord" href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Join Discord</a>
-          <a id="site-go" class="btn" href="/app" target="_blank" rel="noopener" hidden>Open the app</a>
-        </div>
-        <p class="site-users"></p>
-      </section>
-
-      <section class="sheet" aria-label="What is inside Amethyst">
-        <div class="sheet-head">
-          <div class="sheet-tabs" role="tablist" aria-label="Sheet sections">
-            <button type="button" class="sheet-tab" role="tab" aria-selected="true" data-sheet="inside">Inside Amethyst</button>
-            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-sheet="pricing">Pricing</button>
-            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-sheet="unreal">Unreal Engine</button>
-            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-sheet="docs">Docs</button>
-            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-sheet="next">Coming next</button>
-          </div>
-        </div>
-
-        <div class="sheet-body">
-          <div class="bento-pane" data-pane="inside">
-            <div class="shot-grid">
-              <button type="button" class="tile has-shot" data-shot="shots/orchestration.webp" data-title="Orchestration" data-cap="Live diffs on the left, your focused chat in the center, and every project chat listed on the right with waiting questions pinned first.">
-                <img class="tile-shot" src="shots/orchestration.webp" alt="Orchestration view in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Orchestration</span>
-                  <p class="tile-desc">Code beside the chat, with waiting questions pinned first.</p>
-                </div>
-              </button>
-
-              <button type="button" class="tile has-shot" data-shot="shots/editor.webp" data-title="Editor" data-cap="Split file tabs, explorer, real terminals, git, and agent chats right beside your code, with saved layouts.">
-                <img class="tile-shot" src="shots/editor.webp" alt="Editor view in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Editor</span>
-                  <p class="tile-desc">Split files, git, real terminals and agent tabs.</p>
-                </div>
-              </button>
-
-              <button type="button" class="tile has-shot" data-shot="shots/agents-setup.webp" data-title="Agent Setup" data-cap="Manage each agent's instructions, memory and skills from one panel.">
-                <img class="tile-shot" src="shots/agents-setup.webp" alt="Agent Setup panel in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Agent Setup</span>
-                  <p class="tile-desc">Instructions, memory and skills in one panel.</p>
-                </div>
-              </button>
-
-              <button type="button" class="tile has-shot" data-shot="shots/usage.webp" data-title="Usage and accounts" data-cap="Switch Claude accounts in one click and keep session, weekly, Codex and Antigravity limits in view.">
-                <img class="tile-shot" src="shots/usage.webp" alt="Usage and accounts window in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Usage and accounts</span>
-                  <p class="tile-desc">Multi-account Claude, Codex and Antigravity limits.</p>
-                </div>
-              </button>
-
-              <button type="button" class="tile has-shot" data-shot="shots/notification.webp" data-title="Notifications" data-cap="Instant cards when an agent asks a question, plus 1-hour prompt-cache expiry reminders.">
-                <img class="tile-shot" src="shots/notification.webp" alt="Notification cards in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Notifications</span>
-                  <p class="tile-desc">Permission prompts and 1-hour cache reminders.</p>
-                </div>
-              </button>
-
-              <button type="button" class="tile has-shot" data-shot="shots/settings.webp" data-title="Themes and customization" data-cap="7 themes (ink, ash, slate dark/light and paper), any accent colour and strength, title bar colour, brightness, square or rounded corners, and hide switches for every icon.">
-                <img class="tile-shot" src="shots/settings.webp" alt="Appearance and theme customization in Amethyst">
-                <div class="tile-body">
-                  <span class="tile-name">Themes and customization</span>
-                  <p class="tile-desc">7 themes, any accent, square/rounded corners, and hide any icon.</p>
-                </div>
-              </button>
-            </div>
-
-            <div class="bento-strip">
-              <div class="strip-card">
-                <b>Phone remote control</b>
-                <p>Pair over Wi-Fi to read streaming chats, reply, and answer permission asks.</p>
-              </div>
-              <div class="strip-card">
-                <b>Handoff and CLI/MCP</b>
-                <p>Switch agents mid-chat with context, or let chats drive other chats over MCP.</p>
-              </div>
-              <div class="strip-card">
-                <b>Security hardened</b>
-                <p>Permission gates for CLI/MCP callers and no <code>.amethyst/</code> folder in your repos.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="pricing-pane inactive" data-pane="pricing">
-            <div class="price-plans">
-              <div class="plan-col now">
-                <div class="plan-head">
-                  <h2 class="plan-name">Free Beta</h2>
-                  <span class="pill pill-accent">Now</span>
-                </div>
-                <div class="plan-price">
-                  <span class="plan-num">$0</span>
-                </div>
-                <p class="plan-alt"><strong>Everything unlocked</strong></p>
-                <p class="plan-desc">Free for personal and work use while Amethyst is in beta.</p>
-              </div>
-
-              <div class="plan-col">
-                <div class="plan-head">
-                  <h2 class="plan-name">From 1.0</h2>
-                  <span class="pill">Planned</span>
-                </div>
-                <div class="plan-price">
-                  <span class="plan-num">$5</span>
-                  <span class="plan-unit">/ month</span>
-                </div>
-                <div class="yr-line">
-                  <span>$45 / year</span>
-                  <span class="pill pill-accent">Save 3 months</span>
-                </div>
-                <p class="plan-desc">Simple licensing once Amethyst reaches 1.0.</p>
-              </div>
-            </div>
-
-            <div class="price-label">How Amethyst works</div>
-
-            <div class="price-facts">
-              <div class="fact-cell">
-                <b>Everything local</b>
-                <p>Chats, layouts, and project state stay on your PC. Code goes only to the agent you choose.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Local voice typing</b>
-                <p>Built-in live speech-to-text running locally on your machine, with English and Polish support.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Multi-project dock</b>
-                <p>Keep every project one click away while background agents and terminals keep running.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Your own accounts</b>
-                <p>Sign in with the Claude, Antigravity, Codex, Cursor, and Copilot plans or API keys you already use.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Source available</b>
-                <p>Readable TypeScript files ship with the installer so you can inspect the code or build it yourself.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Chats survive restarts</b>
-                <p>Close Amethyst anytime; every chat comes back asleep and picks up right where you left off.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="ue-pane inactive" data-pane="unreal">
-            <div class="plan-col now ue-hero">
-              <div class="plan-head">
-                <h2 class="plan-name">Unreal Engine</h2>
-                <span class="pill pill-accent">Beta</span>
-              </div>
-              <div class="plan-price">
-                <span class="plan-num">Built in</span>
-              </div>
-              <p class="plan-alt"><strong>Turn it on in settings</strong></p>
-              <p class="plan-desc">The editor adjusts to your Unreal project: build, check, automate, and debug without leaving Amethyst.</p>
-            </div>
-
-            <div class="price-label">Unreal support</div>
-
-            <div class="price-facts">
-              <div class="fact-cell">
-                <b>Build</b>
-                <p>Build, rebuild and clean with the engine your project names, with its logs in tabs.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Live C++ checks</b>
-                <p>Errors, warnings, and completion in your Unreal C++ while you type.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Native debugger</b>
-                <p>Breakpoints, stepping, set next statement, and Blueprint frames on Windows DbgEng.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Agent-driven debugging</b>
-                <p>Your coding agents can set breakpoints, step through code, and inspect variables over MCP.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Editor automation and assets</b>
-                <p>Run Unreal console commands, Python scripts, viewport screenshots, and asset tools over MCP.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Engine templates</b>
-                <p>Create new Unreal classes, modules, and plugins from the engine's own templates.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="docs-grid inactive" data-pane="docs">
-            <button type="button" class="tile doc-tile" data-doc="getting-started">
-              <span class="tile-top"><span class="tile-name">Getting started</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Install on Windows, set up workspaces and projects, and sign in to your agents.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="modes-and-shortcuts">
-              <span class="tile-top"><span class="tile-name">Modes and shortcuts</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Editor, Orchestration, Terminals, quick windows, Freeze Log, and keybinds.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="agent-setup-and-accounts">
-              <span class="tile-top"><span class="tile-name">Agent setup and accounts</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Instructions, skills, rules, multi-account Claude switching, and usage limits.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="review-and-rewind">
-              <span class="tile-top"><span class="tile-name">Reviewing edits and rewind</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Review edits per file or per turn, keep or reject changes, and rewind checkpoints.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="agents">
-              <span class="tile-top"><span class="tile-name">Cross-model subagents</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Start Claude, Codex, Antigravity, Cursor, or Copilot as a subagent from any chat.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="orchestration">
-              <span class="tile-top"><span class="tile-name">Orchestration</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Have one chat start, message, wait for, read, and organize other chats in the project.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="cli-and-mcp">
-              <span class="tile-top"><span class="tile-name">CLI and MCP server</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Script Amethyst from the terminal and connect outside agents through <code>amethyst mcp</code>.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="commands">
-              <span class="tile-top"><span class="tile-name">Command and MCP reference</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Complete reference of every <code>amethyst</code> CLI command, flag, and MCP tool.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="worktrees-and-handoff">
-              <span class="tile-top"><span class="tile-name">Worktrees and handoff</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Isolate parallel chats in git worktrees and switch a chat between agents mid-conversation.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="git-and-github">
-              <span class="tile-top"><span class="tile-name">Git, PRs, and issues</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Open diffs, history, branch comparisons, pull requests, and issues from an agent.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="unreal-debugger">
-              <span class="tile-top"><span class="tile-name">Unreal Engine and debugger</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Set up the native Windows debugger and let agents inspect a live Unreal session.</p>
-            </button>
-            <button type="button" class="tile doc-tile" data-doc="support">
-              <span class="tile-top"><span class="tile-name">Support and security</span><span class="pic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg></span></span>
-              <p class="tile-desc">Where to ask questions, report bugs, and disclose security issues privately.</p>
-            </button>
-          </div>
-
-          <div class="ue-pane inactive" data-pane="next">
-            <div class="plan-col now ue-hero">
-              <div class="plan-head">
-                <h2 class="plan-name">Roadmap</h2>
-                <span class="pill pill-accent">Beta</span>
-              </div>
-              <div class="plan-price">
-                <span class="plan-num">Coming next</span>
-              </div>
-              <p class="plan-alt"><strong>Shipped continuously during beta</strong></p>
-              <p class="plan-desc">New platforms, agents, and workflow tools built alongside daily engineering work and community ideas on Discord.</p>
-            </div>
-
-            <div class="price-label">On the way</div>
-
-            <div class="price-facts">
-              <div class="fact-cell">
-                <b>Platforms</b>
-                <p>Linux AppImage (Ubuntu 24.04) first, with macOS support following after.</p>
-              </div>
-              <div class="fact-cell">
-                <b>More coding agents</b>
-                <p>Native chat support for Gemini CLI and Grok alongside the five live agents.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Signed installers</b>
-                <p>Code-signed Windows installers so SmartScreen prompts stay out of your way.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Full plan view</b>
-                <p>Dedicated phases, steps, and live progress tracking across multi-step tasks.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Browser automation</b>
-                <p>Let coding agents inspect pages and drive the built-in browser over MCP.</p>
-              </div>
-              <div class="fact-cell">
-                <b>Voice and workflow polish</b>
-                <p>More local speech languages, deeper git views, and ongoing performance work.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="footbar">
+  <footer class="footer">
+    <div class="footer-in">
       <span>© 2026 Amethyst</span>
-      <span class="foot-spacer"></span>
+      <span class="sp"></span>
       <a href="https://github.com/devdelion-one/Amethyst/blob/main/docs/README.md" target="_blank" rel="noopener">Docs</a>
+      <a href="https://github.com/devdelion-one/Amethyst" target="_blank" rel="noopener">GitHub</a>
       <a id="site-download-link" class="site-dl" href="/download">Download</a>
       <a href="/license">License</a>
       <a id="site-privacy" href="/privacy">Privacy</a>
       <a class="site-discord" href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Discord</a>
-    </footer>
-  </div>
-
-  <dialog class="lightbox" id="lightbox" aria-label="Screenshot preview">
-    <div class="lb-body">
-      <img id="lb-img" alt="">
     </div>
+  </footer>
+
+  
+  <dialog class="lightbox" id="lightbox" aria-label="Screenshot preview">
+    <div class="lb-body"><img id="lb-img" alt=""></div>
     <div class="lb-bar">
       <div class="lb-info">
         <b id="lb-title"></b>
@@ -1248,6 +1660,7 @@
     </div>
   </dialog>
 
+  
   <dialog class="doc-modal" id="doc-modal" aria-label="Documentation">
     <div class="doc-head">
       <b id="doc-title"></b>
@@ -1259,6 +1672,77 @@
     <article class="doc-body" id="doc-body"></article>
   </dialog>
 
+  <script>
+
+    const topbar = document.getElementById('topbar');
+    const toTop = document.getElementById('to-top');
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let headerHidden = false, lastY = window.scrollY, lockUntil = 0;
+
+    function setHeaderHidden(hide) {
+      headerHidden = hide;
+      topbar.classList.toggle('is-hidden', hide);
+      toTop.classList.toggle('show', hide && window.scrollY > 120);
+    }
+    topbar.addEventListener('focusin', () => setHeaderHidden(false));
+    toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' }));
+
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const now = performance.now();
+      if (window.scrollY <= 2) {
+        if (e.deltaY > 0 && !headerHidden) { e.preventDefault(); setHeaderHidden(true); lockUntil = now + 260; return; }
+        if (e.deltaY > 0 && now < lockUntil) { e.preventDefault(); return; }
+        if (e.deltaY < 0 && headerHidden) { setHeaderHidden(false); return; }
+      }
+    }, { passive: false });
+
+    let hdrFrame = 0;
+    window.addEventListener('scroll', () => {
+      if (hdrFrame) return;
+      hdrFrame = requestAnimationFrame(() => {
+        hdrFrame = 0;
+        const y = window.scrollY;
+        if (Math.abs(y - lastY) < 6) { toTop.classList.toggle('show', headerHidden && y > 120); return; }
+        if (y > lastY && y > 48) setHeaderHidden(true);
+        else if (y < lastY) setHeaderHidden(false);
+        lastY = y;
+      });
+    }, { passive: true });
+
+    document.querySelectorAll('[data-showcase]').forEach(group => {
+      const key = group.dataset.showcase;
+      const frame = group.querySelector(`[data-showcase-img="${key}"]`);
+      const img = frame.querySelector('img');
+      const items = group.querySelectorAll('.acc-item');
+      items.forEach(item => {
+        const btn = item.querySelector('.acc-btn');
+        btn.addEventListener('click', () => {
+          items.forEach(i => i.classList.toggle('open', i === item));
+          if (btn.dataset.src) {
+            img.src = btn.dataset.src;
+            frame.dataset.shot = btn.dataset.src;
+            frame.dataset.title = btn.dataset.title || '';
+            frame.dataset.cap = btn.dataset.cap || '';
+          }
+        });
+      });
+    });
+
+    const ueTabs = [...document.querySelectorAll('[data-ue-tab]')];
+    const ueSlides = [...document.querySelectorAll('[data-ue-slide]')];
+    const ueCounter = document.getElementById('ue-counter');
+    let ueIndex = 0;
+    function setUeSlide(next) {
+      ueIndex = (next + ueSlides.length) % ueSlides.length;
+      ueTabs.forEach((tab, i) => tab.setAttribute('aria-selected', String(i === ueIndex)));
+      ueSlides.forEach((slide, i) => slide.classList.toggle('active', i === ueIndex));
+      if (ueCounter) ueCounter.textContent = `${ueIndex + 1} / ${ueSlides.length}`;
+    }
+    ueTabs.forEach((tab, i) => tab.addEventListener('click', () => setUeSlide(i)));
+    document.getElementById('ue-prev')?.addEventListener('click', () => setUeSlide(ueIndex - 1));
+    document.getElementById('ue-next')?.addEventListener('click', () => setUeSlide(ueIndex + 1));
+  </script>
   <script type="module" src="site/site.ts"></script>
 </body>
 </html>

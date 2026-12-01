@@ -1,5 +1,12 @@
 import { discordAsk } from './discord.ts';
 
+try {
+  const saved = localStorage.getItem('amethyst-site-theme');
+  if (saved === 'ink' || saved === 'ink-light' || saved === 'paper') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch {}
+
 discordAsk();
 for (const a of document.querySelectorAll('.site-download')) a.addEventListener('click', () => navigator.sendBeacon('/hit?e=download'));
 
