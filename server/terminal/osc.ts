@@ -14,6 +14,7 @@ export interface Watched {
   quiet: ReturnType<typeof setTimeout> | null;
   marks: boolean;
   tui: boolean;
+  stopped: boolean;
   ended: boolean;
   closed: boolean;
   osc: string;
@@ -112,11 +113,13 @@ export function watchOut(t: Watched, d: string) {
     clearTimeout(t.quiet!);
     if (m[1] === 'C') {
       t.tui = m[2] === '1';
-      mark(t, t.tui ? 'idle' : 'working', '');
+      t.stopped = false;
+      mark(t, t.tui ? 'idle' : 'running', '');
     } else if (m[1] === 'D' && t.tui) {
       t.tui = false;
       if (t.status === 'working') mark(t, 'idle', '');
-    } else if (m[1] === 'D' && t.status === 'working') mark(t, 'done', m[2] && m[2] !== '0' ? `exit ${m[2]}` : lastOut(t.out) || 'finished');
+    } else if (m[1] === 'D' && t.status === 'running' && t.stopped) mark(t, 'idle', '');
+    else if (m[1] === 'D' && (t.status === 'running' || t.status === 'working')) mark(t, 'done', m[2] && m[2] !== '0' ? `exit ${m[2]}` : lastOut(t.out) || 'finished');
   }
   if (t.marks && !t.tui) return;
   const now = Date.now();

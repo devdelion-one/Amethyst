@@ -65,7 +65,7 @@ const edgePic = () => `<div class="deck hr-edge" data-rail="hidden"><div class="
 
 const TERMS = () => [
   { id: 'hr-1079-t1', kind: 'term', program: 'claude', status: 'done', title: 'Fix the build', line: 'The build passes now.', at: secsAgo(120) },
-  { id: 'hr-1079-t2', kind: 'term', program: 'shell', status: 'working', title: 'npm run dev', line: '', at: secsAgo(3) },
+  { id: 'hr-1079-t2', kind: 'term', program: 'shell', status: 'running', title: 'npm run dev', line: '', at: secsAgo(3) },
   { id: 'hr-1079-t3', kind: 'term', program: 'codex', status: 'idle', title: 'Check the login form on mobile and the sign-up page', line: '', at: secsAgo(3600) },
 ] as unknown as Agent[];
 const termHead = () => `<header class="dk-rhead"><span class="grow"></span>${HIDE_BTN}${TERM_NEW}</header>`;

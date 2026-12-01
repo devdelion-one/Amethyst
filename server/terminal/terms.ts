@@ -104,7 +104,7 @@ const ROUTES: Routes = {
     const acc = program === 'claude' && claudeAccount ? claudeAccount(am) : null;
     const args = [...(P.fake ? [P.fake] : []), ...(P.args || []), ...(P.hooks ? hooks.hookArgs(acc, root) : [])];
     const [f, a] = commandOf(file, args);
-    const t: Term = { id, key, program, account: acc?.id, am, P, cwd: root, out: '', pending: '', flush: null, clients: new Set(), status: 'starting', lastIn: 0, quiet: null, marks: false, tui: false, ended: false, closed: false, osc: '', osc7501: '', prompt: '', quick: !!qkey, qkey };
+    const t: Term = { id, key, program, account: acc?.id, am, P, cwd: root, out: '', pending: '', flush: null, clients: new Set(), status: 'starting', lastIn: 0, quiet: null, marks: false, tui: false, stopped: false, ended: false, closed: false, osc: '', osc7501: '', prompt: '', quick: !!qkey, qkey };
     try {
       t.p = pty.spawn(f, a, {
         name: 'xterm-256color',
@@ -138,6 +138,7 @@ const ROUTES: Routes = {
       t.p.write(data.slice(0, 1e6));
       if (!REPORT.test(data)) {
         t.lastIn = Date.now();
+        if (t.status === 'running' && data.includes('\x03')) t.stopped = true;
         if (t.marks && !t.tui && t.status === 'working') {
           t.tui = true;
           clearTimeout(t.quiet!);

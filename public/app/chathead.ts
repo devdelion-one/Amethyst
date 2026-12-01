@@ -37,7 +37,7 @@ rowIcons({
   'chpill:off:history': () => icon('history'), 'chpill:off:signin': () => icon('key'), 'chpill:off:clear': () => icon('clear'), 'chpill:off:swap': () => icon('move'),
   'orch:termBtn': () => gem('term'), 'orch:folderBtn': () => icon('folder'), 'orch:closeBtn': () => ICONS.x,
 });
-const WORD: Record<string, string> = { starting: 'starting', working: 'working', asks: 'Waiting for you', done: 'done', idle: 'idle', ended: 'ended' };
+const WORD: Record<string, string> = { starting: 'starting', working: 'working', running: 'running', asks: 'Waiting for you', done: 'done', idle: 'idle', ended: 'ended' };
 export const ORCH_TIP = 'Move to orchestration\nTakes the chat out of this set. It keeps running in the orchestration list.';
 
 const headTitle = (a: Agent) => (a.kind === 'chat' ? a.title || '' : titleOf(a));
