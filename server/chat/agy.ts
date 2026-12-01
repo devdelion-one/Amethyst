@@ -6,12 +6,13 @@ import { WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
 import * as agyStore from '../base/agystore.ts';
+import { agyLogout } from './agylogout.ts';
 import * as agysteps from './agysteps.ts';
 import * as agysubs from './agysubs.ts';
 import { agyQuota, type AgyLimit } from './agyquota.ts';
 import { fakeAgyHub } from './host.ts';
 import { need, tail, text } from './keyed.ts';
-import type { AgentDef, AgyAccount, AgySeen, AgyTokenEntry, Chat, Kit } from './chat.ts';
+import type { AgentDef, AgyAccount, AgySeen, AgyTokenEntry, Chat, Core } from './chat.ts';
 
 function agyCmd() {
   const installed = path.join(os.homedir(), '.gemini', 'bin', WIN ? 'agy.exe' : 'agy');
@@ -62,7 +63,8 @@ const SKIP_OPTION = { value: SKIP, name: 'Dangerously skip permissions', descrip
 const noModels = (s: any) => Array.isArray(s?.configOptions) && !s.configOptions.find((o: any) => o.id === 'model')?.options?.length;
 const options = (c: Chat, list: any[]) => list?.map((o) => (o.id !== 'mode' ? o : { ...o, options: [...o.options, SANDBOX_OPTION, SKIP_OPTION], ...(c.agySkip ? { currentValue: SKIP } : c.agySandbox ? { currentValue: SANDBOX } : {}) }));
 
-export function antigravityAgent(k: Kit) {
+export function antigravityAgent(k: Core) {
+  let outs = 0;
   function accounts() {
     const a = k.auth().antigravity || {};
     if (a.accounts) return { accounts: a.accounts, use: a.accounts.some((x) => x.id === a.use) ? a.use : undefined };
@@ -86,12 +88,14 @@ export function antigravityAgent(k: Kit) {
     k.saveAuth({ ...a, antigravity: { ...g, own: { ...g.own, ...fn(g.own || {}) } } });
   }
   async function seen(c: Chat, s: any) {
+    const then = outs;
     const tier = s?._meta?.antigravity?.tier?.name, acc = accounts().accounts.find((x) => x.id === c.agyAcc);
     if (typeof tier === 'string' && tier) note(c.agyAcc, () => ({ tier }));
     if (acc ? !GOOGLE.has(acc.method) : way().method) return;
     for (const ms of [0, 1e3, 5e3, 30e3]) {
       if (ms) await sleep(ms, undefined, { ref: false });
       const found = await email(c);
+      if (then !== outs) return;
       if (found) return note(c.agyAcc, (x) => (x.email === found ? {} : { email: found, ...(x.email ? { tokens: 0, tokenLog: [] } : {}) }));
     }
   }
@@ -130,10 +134,9 @@ export function antigravityAgent(k: Kit) {
     }
     return busy;
   }
-  function saveWay(method: string | null, apiKey: unknown) {
-    if (method && !ways.some((w) => w.id === method)) throw new HttpError(400, 'no such way to sign in');
+  function saveWay(method: string, apiKey: unknown) {
+    if (!ways.some((w) => w.id === method)) throw new HttpError(400, 'no such way to sign in');
     const { accounts: list, use } = accounts(), now = list.find((x) => x.id === use);
-    if (!method) return save(list, undefined), switched();
     const key = method === AGY_KEY ? text(apiKey, /^\S{20,200}$/, 'API key') || (now?.method === AGY_KEY ? now.apiKey : undefined) : undefined;
     if (method === AGY_KEY) need(key || process.env.GEMINI_API_KEY, 'API key');
     let acc = list.find((x) => x.method === method && (method !== AGY_KEY || x.apiKey === key));
@@ -144,6 +147,20 @@ export function antigravityAgent(k: Kit) {
     }
     const id = acc.id;
     save([...list.filter((x) => x.id !== id), { ...acc, fresh: true }], id);
+    return switched();
+  }
+  async function signOut() {
+    const { cmd, args } = k.agentOf('antigravity'), clean = env();
+    delete clean.GEMINI_API_KEY;
+    try {
+      await agyLogout(cmd, args, clean);
+    } catch (e) {
+      throw new HttpError(502, `Antigravity CLI couldn't sign out: ${(e as Error).message}.`);
+    }
+    outs++;
+    read = null;
+    const list = accounts().accounts.map((x) => (GOOGLE.has(x.method) ? { id: x.id, method: x.method } : x));
+    k.saveAuth({ ...k.auth(), antigravity: { accounts: list } });
     return switched();
   }
   function use(id: string) {
@@ -221,8 +238,8 @@ export function antigravityAgent(k: Kit) {
     keyNow,
     spareKey: () => 'agy:' + JSON.stringify(way()),
     info,
-    saveKey: (body) => {
-      const busy = saveWay(body.method == null ? null : String(body.method), body.apiKey);
+    saveKey: async (body) => {
+      const busy = body.method == null ? await signOut() : saveWay(String(body.method), body.apiKey);
       return { ...info(), busy };
     },
     login: { cmd: () => `${quoteCommand(agyCmd())} acp --login` },

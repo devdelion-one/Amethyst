@@ -91,7 +91,7 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
       put(
         'ch-signin',
         `${back}<b class="si-title">Connect ${name()}</b>
-        <p>Signed in with ${esc(info?.email || info?.line ||'your Antigravity CLI sign-in')}.${info?.method ? ' <button class="outline" data-si-out>sign out</button>' : ''}</p>
+        <p>${info?.method || info?.email ? 'Signed in with' : 'Uses'} ${esc(info?.email || info?.line || 'your Antigravity CLI sign-in')}.${info?.method ? ' <button class="outline" data-si-out>sign out</button>' : ''}</p>
         ${why ? `<p class="err">${esc(why)}</p>` : ''}
         <div class="si-list">${(info?.ways || []).map(way).join('')}</div>
         <p class="dim si-foot">Antigravity CLI keeps its own sign-in; Amethyst reads only the signed-in email from its log. A key you enter stays on this PC, in your workspace folder, and goes only to ${name()}.</p>`,
@@ -146,8 +146,9 @@ export function createSignIn({ el, tab, name, line, state, ended, end, close, re
       if (ag.signIn.kind !== 'ways' && tab().chat && !ended()) el.querySelector('.si-win')?.remove();
       else await restart();
     } catch (e) {
-      box?.querySelector('.err')?.remove();
-      box?.insertAdjacentHTML('beforeend', `<p class="err">${esc((e as Error).message)}</p>`);
+      if (!box) return setSave((e as Error).message, true);
+      box.querySelector('.err')?.remove();
+      box.insertAdjacentHTML('beforeend', `<p class="err">${esc((e as Error).message)}</p>`);
     }
   }
   async function login(method: string) {
