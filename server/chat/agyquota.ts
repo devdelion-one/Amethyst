@@ -5,7 +5,7 @@ import net from 'net';
 import os from 'os';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export type AgyLimit = { label: string; mins: number; pct: number; resets: number };
+export type AgyLimit = { label: string; mins: number; pct: number; resets: number; models?: string[] };
 
 const CALL = '/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary';
 const WINDOWS: Record<string, number> = { '5h': 300, weekly: 10080 };
@@ -20,6 +20,10 @@ const freePort = () => new Promise<number>((res, rej) => {
   });
 });
 
+function modelsOf(description: unknown) {
+  const list = /:(.+)/s.exec(String(description || ''))?.[1].split(',').map((m) => m.trim()).filter(Boolean);
+  return list?.length ? { models: list } : {};
+}
 function limitsOfSummary(r: any): AgyLimit[] | null {
   const groups = r?.response?.groups;
   if (!Array.isArray(groups)) return null;
@@ -27,33 +31,14 @@ function limitsOfSummary(r: any): AgyLimit[] | null {
     const mins = WINDOWS[b?.window], left = Number(b?.remainingFraction);
     if (!mins || !Number.isFinite(left)) return [];
     const at = b.resetTime ? Date.parse(b.resetTime) : NaN;
-    return [{ label: String(g.displayName || ''), mins, pct: Math.max(0, Math.min(100, Math.round((1 - left) * 100))), resets: Number.isFinite(at) ? Math.floor(at / 1000) : 0 }];
+    return [{ label: String(g.displayName || ''), mins, pct: Math.max(0, Math.min(100, Math.round((1 - left) * 100))), resets: Number.isFinite(at) ? Math.floor(at / 1000) : 0, ...modelsOf(g.description) }];
   }));
 }
 
-let reading: Promise<AgyLimit[] | null> | null = null, updated = 0, updating = false;
-const UPDATE_EVERY = 6 * 3600e3;
+let reading: Promise<AgyLimit[] | null> | null = null;
 
 export function agyQuota(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<AgyLimit[] | null> {
   return (reading ||= ask(cmd, pre, env).finally(() => (reading = null)));
-}
-
-export function maybeUpdateAgy(cmd: string, pre: string[], env: NodeJS.ProcessEnv) {
-  if (updating || Date.now() - updated < UPDATE_EVERY) return;
-  updating = true;
-  const p = spawn(cmd, [...pre, 'update'], { cwd: os.homedir(), env, windowsHide: true, stdio: 'ignore' });
-  const timer = setTimeout(() => killTree(p), 120e3);
-  timer.unref();
-  let settled = false;
-  const done = (ok: boolean) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    updating = false;
-    if (ok) updated = Date.now();
-  };
-  p.once('error', () => done(false));
-  p.once('exit', (code) => done(code === 0));
 }
 
 async function ask(cmd: string, pre: string[], env: NodeJS.ProcessEnv): Promise<AgyLimit[] | null> {

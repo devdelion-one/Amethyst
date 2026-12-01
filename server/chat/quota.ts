@@ -52,7 +52,21 @@ function covers(c: Chat, label: string) {
   const model = (c.agent === 'codex' && c.codexModel) || live.get(c.id)?.model || '';
   return c.agent === 'antigravity' ? words(model).some((w) => words(label).includes(w)) : flat(model).includes(flat(label));
 }
-const fullOf = (c: Chat, list: Limit[]) => list.filter((l) => l.pct >= 100 && covers(c, l.label));
+const bare = (s: string) => flat(s.replace(/\([^)]*\)/g, ''));
+function agyModel(c: Chat): string {
+  const o = k.setNow(c).configs?.find((x: any) => x.category === 'model');
+  return o?.options?.flatMap((x: any) => x.options || x).find((x: any) => x.value === o.currentValue)?.name || (live.get(c.id)?.model || '').split(' · ')[0];
+}
+function listedFor(c: Chat, list: Limit[]) {
+  if (c.agent !== 'antigravity') return null;
+  const model = agyModel(c);
+  for (const key of [flat, bare]) {
+    const mine = key(model), found = mine ? list.filter((l) => l.models?.some((m) => key(m) === mine)) : [];
+    if (found.length) return found;
+  }
+  return null;
+}
+const fullOf = (c: Chat, list: Limit[]) => (listedFor(c, list) || list.filter((l) => covers(c, l.label))).filter((l) => l.pct >= 100);
 const lastReset = (list: Limit[]) => Math.max(0, ...list.map((l) => l.resets * 1000));
 async function readNow(c: Chat, acct: string | null) {
   try {

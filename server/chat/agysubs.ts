@@ -63,7 +63,7 @@ const STALL = Math.max(100, Number(process.env.MIND_AGY_STALL_MS) || 45000);
 const GENERIC = /^Run [\w-]+$/;
 const DENIED = /permission check failed/i;
 const BG_FLOW = /running in (?:the )?background/i;
-const BLOCKED = "Antigravity's subagents can't ask you for permission, so Antigravity refused this. In Auto mode they can read files and run safe commands.";
+const BLOCKED = "Antigravity refused this subagent's action. Subagents can ask you for permission, except before Antigravity CLI 1.5.16 or for sandbox bypasses in Auto mode.";
 const STALLED = "Waiting for sandbox bypass approval. Antigravity subagents can't ask you for permission in Auto mode, so destructive commands with BypassSandbox may hang until stopped.";
 
 const of = (c: AgyChat): AgyState => (c.agy ||= { kids: new Map(), workflows: new Map(), timers: new Map(), busy: new Set(), msgs: new Set(), told: false, tick: null, out: null });

@@ -188,6 +188,7 @@ export interface Limit {
   mins: number;
   pct: number;
   resets: number;
+  models?: string[];
 }
 
 export type Put = (update: any) => unknown;

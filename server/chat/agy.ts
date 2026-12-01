@@ -213,7 +213,7 @@ export function antigravityAgent(k: Kit) {
     protocol: 'acp',
     rewind: 'copy',
     compact: true,
-    asking: ['plan'],
+    asking: ['default', 'plan'],
     plans: [],
     effortId: 'thought_level',
     store: agyStore,
