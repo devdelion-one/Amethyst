@@ -16,4 +16,45 @@ function settle(now: UpdateNow, next: string | null, asked = false, at = Date.no
   return { change: { status: next ? 'available' : 'idle', next, stage: '', error: '', checked: at }, get };
 }
 
-export { settle };
+interface QuitDeps<S> {
+  server: () => S | null;
+  flush: () => void;
+  ask: (s: S) => void;
+  kill: (s: S) => void;
+  installing: () => boolean;
+  install: () => void;
+  exit: () => void;
+}
+
+function quitter<S>({ server, flush, ask, kill, installing, install, exit }: QuitDeps<S>) {
+  let quitting = false, slow: ReturnType<typeof setTimeout> | undefined;
+  const start = () => {
+    install();
+    setTimeout(exit, 5000);
+  };
+  return {
+    quitting: () => quitting,
+    willQuit(e: { preventDefault(): void }) {
+      flush();
+      const s = server();
+      if (!s) {
+        clearTimeout(slow);
+        if (!installing()) return;
+        e.preventDefault();
+        start();
+        return;
+      }
+      e.preventDefault();
+      if (quitting) return;
+      quitting = true;
+      ask(s);
+      slow = setTimeout(() => {
+        kill(s);
+        if (!installing()) return exit();
+        slow = setTimeout(start, 2000);
+      }, 3000);
+    },
+  };
+}
+
+export { quitter, settle };

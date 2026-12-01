@@ -15,6 +15,7 @@ import shellIcons from './icons.ts';
 import notices from './notices.ts';
 import drags from './drag.ts';
 import updates from './update.ts';
+import { quitter } from './update-state.ts';
 import pings from './ping.ts';
 import trays from './tray.ts';
 import type { BrowserWindowConstructorOptions, Rectangle, UtilityProcess, WebContents } from 'electron';
@@ -87,7 +88,6 @@ const user = userKey(() => crypto.randomBytes(32).toString('hex'));
 app.whenReady().then(() => session.defaultSession.webRequest.onBeforeSendHeaders({ urls: userUrls(PORT) }, (d, answer) => answer({ requestHeaders: withUser(d.url, d.requestHeaders, PORT, user.now()) })));
 
 let server: UtilityProcess | null = null;
-let quitting = false;
 async function ensureServer(): Promise<{ forked: number; up: number } | null> {
   const plan = await portPlan({ packaged: app.isPackaged, answers, taken, wait });
   if (plan === 'join') return null;
@@ -125,7 +125,7 @@ Close that program (often a dev server started with npm run dev) or move it to a
       if (!up) failed();
       if (server !== proc) return;
       server = null;
-      if (quitting) app.quit();
+      if (leave.quitting()) app.quit();
       else if (up && wins.size) revive();
     });
   });
@@ -620,7 +620,7 @@ function closeQtermSpare() {
   qtermSpareReady = false;
 }
 function warmQterm() {
-  if (closingAll || quitting || (qtermSpare && !qtermSpare.isDestroyed())) return;
+  if (closingAll || leave.quitting() || (qtermSpare && !qtermSpare.isDestroyed())) return;
   qtermSpareReady = false;
   const w = new BrowserWindow({
     width: 720,
@@ -874,6 +874,20 @@ const tellAll = (channel: string, value: unknown) => {
   for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send(channel, value);
 };
 const updater = updates({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll, closeAll: quitAll, src: SRC, data: DATA });
+const leave = quitter<UtilityProcess>({
+  server: () => server,
+  flush: () => session.defaultSession.flushStorageData(),
+  ask: (s) => s.postMessage('quit'),
+  kill(s) {
+    if (process.platform !== 'win32') return void s.kill();
+    try {
+      execSync(`taskkill /pid ${s.pid} /T /F`, { stdio: 'ignore', windowsHide: true });
+    } catch {}
+  },
+  installing: updater.installing,
+  install: updater.finish,
+  exit: () => app.exit(0),
+});
 const usage = pings({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll });
 const tray = trays({ app, BrowserWindow, ipcMain, Menu, nativeImage, Tray, icon: ICON, quiet: process.argv.includes('--tray'), ours, state, save, isToast: (w) => notes.isToast(w), comesBack: (w) => !owned.gone(w) && !hiddenAway.has(w), isMain: (w) => wins.has(w) && !isExtra(wins.get(w)!), mains: () => [...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x), lastMain: () => (lastMain && !lastMain.isDestroyed() ? lastMain : null), quitAll });
 
@@ -934,27 +948,5 @@ else {
     usage.start();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', (e) => {
-    session.defaultSession.flushStorageData();
-    if (!server) {
-      if (!updater.installing()) return;
-      e.preventDefault();
-      updater.finish();
-      setTimeout(() => app.exit(0), 5000);
-      return;
-    }
-    e.preventDefault();
-    if (quitting) return;
-    quitting = true;
-    const s = server;
-    s.postMessage('quit');
-    setTimeout(() => {
-      if (process.platform === 'win32')
-        try {
-          execSync(`taskkill /pid ${s.pid} /T /F`, { stdio: 'ignore', windowsHide: true });
-        } catch {}
-      else s.kill();
-      app.exit(0);
-    }, 3000);
-  });
+  app.on('will-quit', leave.willQuit);
 }
