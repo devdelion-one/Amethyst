@@ -9,7 +9,7 @@ import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
 import type { Chat, ChatImage, Core } from './chat.ts';
 
 const IMAGE_DIR = '.amethyst/images';
-const MAX_IMAGE = 5 * 1024 * 1024, MAX_IMAGES = 6, MAX_ALL = 12 * 1024 * 1024;
+const MAX_IMAGE = 5 * 1024 * 1024;
 const IMAGE_REL = /^\.amethyst\/images\/[\w\- ]+\.(png|jpe?g|gif|webp)$/i;
 let k: Core;
 const wire = (kit: Core) => void (k = kit);
@@ -30,14 +30,12 @@ function storeImage(cwd: string, im: any): ChatImage {
 }
 function saveImages(c: Chat, images: any): ChatImage[] {
   if (!Array.isArray(images) || !images.length) return [];
-  if (images.length > MAX_IMAGES) throw new HttpError(400, `at most ${MAX_IMAGES} images a message`);
   const out: ChatImage[] = [];
   for (const im of images) {
     const file = typeof im?.path === 'string' && IMAGE_REL.test(im.path) ? imageFile(k.home(c), im.path) : null;
     if (file && fs.existsSync(file)) out.push({ path: im.path, mimeType: (isImage(file, CHAT_IMAGES) ? mimeOf(file) : undefined) as string, data: fs.readFileSync(file).toString('base64') });
     else if (typeof im?.data === 'string') out.push(storeImage(k.home(c), im));
   }
-  if (out.reduce((n, r) => n + (r.data.length * 3) / 4, 0) > MAX_ALL) throw new HttpError(413, 'these images are more than 12 MB together');
   for (const r of out) c.images.add(r.path);
   return out;
 }

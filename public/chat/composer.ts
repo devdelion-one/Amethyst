@@ -1,14 +1,14 @@
 import { is } from '../base/binds.ts';
 import { quoteIn, quoteOut, quoteToken } from '../base/chattext.ts';
 import { agentMark, agentsOn } from '../app/treesel.ts';
-import { IMG_TYPES, MAX_IMAGES, notPicture, readB64 } from '../base/chips.ts';
+import { IMG_TYPES, notPicture, readB64 } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { dirIcon, fileIcon } from '../base/filelook.ts';
 import { isLifted, land, lift, onOutside } from '../base/lift.ts';
 import { attach } from '../base/fmt.ts';
 import { span } from '../base/hitch.ts';
 import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
-import { refuse, tell } from '../base/notify.ts';
+import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { showErr, baseName, folderName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -133,7 +133,6 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     const cmd = !refs.length && !picks.length && /^\/(\w[\w-]*)$/.exec(input.value);
     if (cmd && onCommand?.(cmd[1])) return emptyBox();
     const images = [...new Set(imgsIn(input.value).map((i) => i.rel))].map((path) => ({ path }));
-    if (images.length > MAX_IMAGES) return void tell($('.ch-box'), { title: `at most ${MAX_IMAGES} pictures a message`, line: 'take some out, or send them in two messages', ms: 3000 });
     const was = { value: input.value, refs, picks };
     input.value = '';
     refs = [];

@@ -7,7 +7,6 @@ type CopyBtn = Element & { was?: string; back?: number };
 
 export const IMG_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 export const MAX_IMAGE = 5 * 1024 * 1024;
-export const MAX_IMAGES = 6;
 export const notPicture = (f: File) => {
   const name = f.name ? `“${f.name}”` : 'That file';
   if (!IMG_TYPES.has(f.type)) return { title: `${name} is not a picture`, line: 'Only png, jpeg, gif or webp' };
