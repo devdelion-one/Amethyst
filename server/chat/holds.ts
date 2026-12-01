@@ -9,6 +9,7 @@ const CLAUDE_LIMIT = /^You['’]ve hit your (?:.{1,40} )?limit · .{1,80}$/;
 const OWN_OUTPUT = /^(agent_message_chunk|agent_thought_chunk|tool_call|tool_call_update|plan)$/;
 let k: Core;
 const wire = (kit: Core) => void (k = kit);
+const loading = (c: Chat) => [...c.waiting.values()].some((w) => w.method === 'session/load');
 
 function agyQuotaHeld(c: Chat, u: any) {
   const t = u?.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' ? String(u.content.text || '') : '';
@@ -28,7 +29,7 @@ function limitHeld(c: Chat, u: any) {
   if (u?.sessionUpdate !== 'agent_message_chunk' || u.content?.type !== 'text' || u._meta?.claudeCode?.parentToolUseId || u._meta?.sub) return false;
   const text = String(u.content.text || '').trim();
   if (!CLAUDE_LIMIT.test(text) || c.quiet || c.peek || c.shrinking || c.ended) return false;
-  if ([...c.waiting.values()].some((w) => w.method === 'session/load')) {
+  if (loading(c)) {
     k.emit(c, { type: 'update', update: { sessionUpdate: 'notice', severity: 'error', title: text } });
     return true;
   }
@@ -47,7 +48,7 @@ function heldTurn(c: Chat, ev: any) {
   return { ...ev, stopReason: 'error', text };
 }
 function ownSeen(c: Chat, u: any) {
-  if (c.busy || c.replaying || c.ended || c.quiet || !c.sessionId) return false;
+  if (c.busy || c.replaying || c.ended || c.quiet || !c.sessionId || loading(c)) return false;
   return k.agentOf(c.agent).own?.(c, u) || false;
 }
 function agyOwn(c: Chat, u: any) {
