@@ -29,7 +29,7 @@ import { heldText } from './statusline.ts';
 import './cachewarn.ts';
 import { alias, shellFor } from './shell.ts';
 import * as accts from '../base/accounts.ts';
-import type { ChatEvent } from '../../public/base/types.ts';
+import type { AgentUpdate, ChatConfig } from '../../public/base/types.ts';
 import { appVersion, firstLine, logErr, readJson, TAIL } from '../base/util.ts';
 import { applyFakeAgents } from './host.ts';
 import { WIN } from '../base/paths.ts';
@@ -40,7 +40,7 @@ import { cursorAgent, FORCE } from './cursor.ts';
 import { copilotAgent } from './copilot.ts';
 import { grokAgent, GROK_MODES } from './grok.ts';
 import { antigravityAgent, SANDBOX, SKIP } from './agy.ts';
-import type { AgentDef, Chat, Core, Ctx, Ev, How, Queued, RpcMsg } from './chat.ts';
+import type { AgentDef, Chat, Core, Ctx, Ev, How, Now, Queued, RpcMsg } from './chat.ts';
 
 const PROTOCOL = 1;
 const kit: Core = {
@@ -88,19 +88,20 @@ const AGENTS: Record<string, AgentDef> = {
 const AGENT_IDS = Object.keys(AGENTS);
 const agentOf = (id: string): AgentDef | undefined => AGENTS[id];
 const sessionMeta = (c: Chat) => AGENTS[c.agent].meta?.(c);
-const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { ...c.meta?.antigravity, systemPrompt: { ...c.meta?.antigravity?.systemPrompt, append: agysteps.agySystemAppend(c, shellFor(c)) } } });
+const agyMeta = (c: Chat) => ({ ...c.meta, antigravity: { systemPrompt: { append: agysteps.agySystemAppend(c, shellFor(c)) } } });
 const home = (c: Chat) => c.wt?.root || c.cwd;
 applyFakeAgents(AGENTS);
 
 const chats = new Map<string, Chat>();
 const KEEP = 2 * 60e3;
-type Seen = (c: Chat, ev: Ev) => void;
-type Mark = (c: Chat, u: any) => any;
+type SeenEv = Ev | { type: 'cancel' };
+type Seen = (c: Chat, ev: SeenEv) => void;
+type Mark = (c: Chat, u: AgentUpdate) => AgentUpdate;
 const seen: Seen[] = [];
 const marks: Mark[] = [];
 const onEvent = (fn: Seen) => void seen.push(fn);
 const onUpdate = (fn: Mark) => void marks.push(fn);
-const tellSeen = (c: Chat, ev: Ev) => seen.forEach((fn) => fn(c, ev));
+const tellSeen = (c: Chat, ev: SeenEv) => seen.forEach((fn) => fn(c, ev));
 function withShell(c: Chat, env: NodeJS.ProcessEnv) {
   const s = c.quiet && !spares.isSpare(c) ? null : shellFor(c);
   if (!s) return env;
@@ -266,9 +267,8 @@ const recheck = () => {
 };
 
 
-const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
-function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
-  const ev: Ev = sent;
+const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : ev.type === 'update' && /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
+function emit(c: Chat, ev: Ev, { pass = false } = {}) {
   if (ev.type === 'update' && ev.update?.sessionUpdate === 'agent_message_chunk' && !ev.update.messageId) {
     const prev = c.events.at(-1);
     const id = prev?.type === 'update' && prev.update?.sessionUpdate === 'agent_message_chunk' && prev.update.messageId ? prev.update.messageId : `m-${++c.nextId}`;
@@ -283,9 +283,9 @@ function emit(c: Chat, sent: ChatEvent, { pass = false } = {}) {
   if (!c.quiet) reports.report(c, ev);
   points.see(c, ev);
   ev.at = Date.now();
-  if (c.kept) chatlog.add(c.id, ev, /_chunk$/.test(ev.update?.sessionUpdate) ? null : () => entryNow(c));
-  const last = c.events.at(-1)!;
-  if (chatlog.joins(last, ev)) c.events[c.events.length - 1] = { ...last, update: { ...last.update, content: { ...last.update.content, text: last.update.content.text + ev.update.content.text } } };
+  if (c.kept) chatlog.add(c.id, ev, ev.type === 'update' && /_chunk$/.test(ev.update?.sessionUpdate) ? null : () => entryNow(c));
+  const last = c.events.at(-1);
+  if (chatlog.isText(ev) && chatlog.joins(last, ev)) c.events[c.events.length - 1] = { ...last, update: { ...last.update, content: { ...last.update.content, text: last.update.content.text + ev.update.content.text } } };
   else c.events.push(ev);
   const kind = stateOf(ev);
   if (kind) {
@@ -357,7 +357,7 @@ function onMessage(c: Chat, m: RpcMsg) {
     return;
   }
   if (m.method === 'session/update') {
-    if (c.replaying && !stateOf({ update: m.params?.update })) return;
+    if (c.replaying && !stateOf({ type: 'update', update: m.params?.update })) return;
     const put = (update: any) => !c.ended && emit(c, { type: 'update', update });
     for (const u of a.see ? a.see(c, m.params?.update, put) : [chatlog.slim(m.params?.update)]) updateOut(c, u);
     return;
@@ -518,8 +518,9 @@ const signedOut = (c: Chat, e: any) => e.code === -32000 || !!AGENTS[c.agent].si
 function modeNow(c: Chat) {
   const own = AGENTS[c.agent].mode?.(c);
   if (own !== undefined) return own;
-  const st = (k: string) => c.state.get(k) as any, cfg = (list: any) => list?.find?.((o: any) => o.id === 'mode')?.currentValue;
-  const m = st('current_mode_update')?.update?.currentModeId ?? cfg(st('config_option_update')?.update?.configOptions) ?? st('ready')?.modes?.currentModeId ?? cfg(st('ready')?.configOptions);
+  const cfg = (list?: ChatConfig[]) => list?.find?.((o) => o.id === 'mode')?.currentValue;
+  const set = chatlog.updateOf(c.state.get('current_mode_update')), put = chatlog.updateOf(c.state.get('config_option_update')), ready = chatlog.readyOf(c);
+  const m = (set?.sessionUpdate === 'current_mode_update' ? set.currentModeId : null) ?? cfg(put?.sessionUpdate === 'config_option_update' ? put.configOptions : undefined) ?? ready?.modes?.currentModeId ?? cfg(ready?.configOptions);
   return m ? String(m) : null;
 }
 
@@ -551,7 +552,7 @@ function hydrate(c: Chat) {
     if (ev.type === 'update' && ev.update) {
       ev.update = claudeFix(c, ev.update);
       if (ev.update.sessionUpdate === 'agent_message_chunk' && !ev.update.messageId) {
-        const prev = events[i - 1]?.type === 'update' ? events[i - 1].update : null;
+        const prev = chatlog.updateOf(events[i - 1]);
         ev.update = { ...ev.update, messageId: prev?.sessionUpdate === 'agent_message_chunk' && prev.messageId ? prev.messageId : `m-${i}` };
       }
     }
@@ -562,11 +563,19 @@ function hydrate(c: Chat) {
   c.events = events.slice(-HISTORY);
   if (changed || left.length || c.events.length < events.length) chatlog.write(c.id, [...[...c.state.values()].filter((ev) => !c.events.includes(ev)), ...c.events]);
 }
-function setNow(c: Chat) {
-  const evs = [...c.state.values()], last = (f: (e: Ev) => any) => evs.map(f).filter(Boolean).pop();
-  return { configs: last((e) => e.configOptions || e.update?.configOptions), mode: last((e) => e.modes?.currentModeId || e.update?.currentModeId) };
+function setNow(c: Chat): Now {
+  const now: Now = {};
+  for (const e of c.state.values()) {
+    const u = chatlog.updateOf(e);
+    if (e.type === 'status') {
+      now.configs = e.configOptions || now.configs;
+      now.mode = e.modes?.currentModeId || now.mode;
+    } else if (u?.sessionUpdate === 'config_option_update') now.configs = u.configOptions || now.configs;
+    else if (u?.sessionUpdate === 'current_mode_update') now.mode = u.currentModeId || now.mode;
+  }
+  return now;
 }
-async function setAsBefore(c: Chat, s: any, was: ReturnType<typeof setNow>) {
+async function setAsBefore(c: Chat, s: any, was: Now) {
   const own = AGENTS[c.agent].asBefore;
   if (own) return own(c, s, was);
   for (const o of was.configs || []) {
@@ -709,13 +718,13 @@ function contextOf(c: Chat, ctx: any): Ctx | null {
 const NAMES = Object.fromEntries(Object.entries(AGENTS).map(([k, a]) => [k, a.name]));
 function eventsBefore(events: Ev[], key: string | null) {
   if (!key) return [];
-  const last = events.findLastIndex((e) => e.update?.messageId === key);
+  const last = events.findLastIndex((e) => chatlog.updateOf(e)?.messageId === key);
   if (last < 0) return [];
   const next = events.findIndex((e, i) => i > last && e.type === 'you');
   const kept = (e: Ev) => e.type === 'you' || e.type === 'turn' || e.type === 'switch' || (e.type === 'update' && !stateOf(e) && e.update?.sessionUpdate !== 'usage_update');
   return events.slice(0, next < 0 ? events.length : next).filter(kept).map((e) => ({ ...e }));
 }
-type RewindSnap = { sessionId: string | null | undefined; spoke: boolean; events: Ev[]; points: any[]; lastAi: string | null | undefined; review: any; carry: Chat['carry']; said: string };
+type RewindSnap = { sessionId: string | null | undefined; spoke: boolean; events: Ev[]; points: Chat['points']; lastAi: string | null | undefined; review: Chat['review']; carry: Chat['carry']; said: string };
 const chatRewinds = new Map<string, { id: string; state: RewindSnap }>();
 const snapChat = (c: Chat): RewindSnap => ({ sessionId: c.sessionId, spoke: !!c.spoke, events: [...c.events], points: [...(c.points || [])], lastAi: c.lastAi || null, review: c.review ? structuredClone(c.review) : null, carry: c.carry ? { ...c.carry } : null, said: c.said });
 function saidOf(events: Ev[]) {
@@ -736,9 +745,9 @@ async function rewindInPlace(c0: Chat, messageId: unknown) {
   if (a.rewind === 'none') throw new HttpError(400, `${a.name} cannot rewind a chat here.`);
   const key = typeof messageId === 'string' && messageId ? messageId : null;
   const cut = c.events.findLastIndex((e) => e.type === 'switch');
-  if (cut >= 0 && (!key || c.events.findIndex((e) => e.update?.messageId === key) < cut)) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
+  if (cut >= 0 && (!key || c.events.findIndex((e) => chatlog.updateOf(e)?.messageId === key) < cut)) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
   if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
-  if (key && !c.events.some((e) => e.update?.messageId === key)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
+  if (key && !c.events.some((e) => chatlog.updateOf(e)?.messageId === key)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
   const before = snapChat(c);
   const events = eventsBefore(c.events, key);
   if (a.rewind === 'cut' && key) {
@@ -995,7 +1004,7 @@ function answer(c: Chat, ask: any, optionId: string | null, content?: any) {
     return;
   }
   if (request?.cursor === 'question') {
-    const answers = request.questions.map((q: any) => ({ questionId: q.id, selectedOptionIds: [content?.[q.id]].flat().filter((v) => v != null).map(String) }));
+    const answers = (request.questions || []).map((q) => ({ questionId: q.id, selectedOptionIds: [content?.[q.id]].flat().filter((v) => v != null).map(String) }));
     send(c, { id: ask, result: { outcome: content ? { outcome: 'answered', answers } : { outcome: 'cancelled' } } });
     emit(c, { type: 'answered', ask, optionId: content ? 'answered' : null });
     return;

@@ -9,7 +9,7 @@ import * as copilotStore from '../base/copilotstore.ts';
 import { slim } from './chatlog.ts';
 import { statusNotice } from './statusline.ts';
 import { keyedProvider } from './keyed.ts';
-import type { AgentDef, Chat, Kit } from './chat.ts';
+import type { AgentDef, Chat, Kit, Now } from './chat.ts';
 
 const copilotCmd = () => {
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), roaming = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
@@ -46,15 +46,15 @@ const modes = (c: Chat, m: any) => (Array.isArray(m?.availableModes) ? { ...m, a
 
 export function copilotAgent(k: Kit): AgentDef {
   const key = keyedProvider({ id: 'copilot', name: 'Copilot', field: 'token', envs: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'], word: 'token', min: 20, bodyField: 'token', reject: (t) => (/^ghp_/.test(t) ? "Copilot doesn't take classic tokens (ghp_…): make a fine-grained token with the Copilot Requests permission." : null) }, k);
-  const set = (c: Chat, configId: string, value: string) => k.rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId, value });
-  const ownEffort = (c: Chat) => !!k.setNow(c).configs?.find((o: any) => o.id === 'reasoning_effort')?._meta?.amethyst;
+  const set = (c: Chat, configId: string, value: unknown) => k.rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId, value });
+  const ownEffort = (c: Chat) => !!k.setNow(c).configs?.find((o) => o.id === 'reasoning_effort')?._meta?.amethyst;
   function effort(c: Chat, value: unknown) {
     const v = String(value ?? '').trim().toLowerCase();
     if (v !== 'default' && !EFFORTS.includes(v)) throw new HttpError(400, `Copilot's reasoning effort is one of default, ${EFFORTS.join(', ')}.`);
     c.copilotEffort = v === 'default' ? '' : v;
     c.saved();
     const configs = k.setNow(c).configs || [];
-    k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: configs.map((o: any) => (o.id === 'reasoning_effort' ? effortOption(c) : o)) } });
+    k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: configs.map((o) => (o.id === 'reasoning_effort' ? effortOption(c) : o)) } });
   }
   async function mode(c: Chat, to: string) {
     if (!MODES.has(to)) throw new HttpError(400, 'That Copilot mode is not available.');
@@ -69,11 +69,11 @@ export function copilotAgent(k: Kit): AgentDef {
     if (list) k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: list } });
     k.emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: shown(c, to) } });
   }
-  async function asBefore(c: Chat, s: any, was: { configs: any; mode: any }) {
+  async function asBefore(c: Chat, s: any, was: Now) {
     for (const o of was.configs || []) {
       const now = s?.configOptions?.find((x: any) => x.id === o.id);
       if (!now) continue;
-      let steps: [string, string][] = [];
+      let steps: [string, unknown][] = [];
       if (o.id === 'mode') {
         const all = s.configOptions.find((x: any) => x.id === 'allow_all')?.currentValue === 'on', want = String(o.currentValue);
         if (!MODES.has(want)) continue;
@@ -127,7 +127,7 @@ export function copilotAgent(k: Kit): AgentDef {
     modes,
     modeUpdate: (c, u) => ({ ...u, currentModeId: shown(c, u.currentModeId) }),
     setMode: (c, m, config) => (config?.id !== 'model' && (typeof m === 'string' || config?.id === 'mode') ? mode(c, String(typeof m === 'string' ? m : config.value)) : undefined),
-    setOption: (c, config) => (config.id === 'model' && !k.setNow(c).configs?.some((o: any) => o.id === 'model') ? setModel(c, config) : undefined),
+    setOption: (c, config) => (config.id === 'model' && !k.setNow(c).configs?.some((o) => o.id === 'model') ? setModel(c, config) : undefined),
     ownEffort: (c, value) => (ownEffort(c) ? (effort(c, value), true) : false),
     model: (c) => c.copilotModel,
     asBefore,

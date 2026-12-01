@@ -293,7 +293,7 @@ export type ChatEvent = At &
     | { type: 'answered'; ask: string; optionId: string | null }
     | { type: 'own'; line?: string }
     | { type: 'turn'; stopReason: string; text?: string; signIn?: boolean; own?: boolean; since?: number }
-    | { type: 'end'; why?: string }
+    | { type: 'end'; why?: string; gone?: boolean }
     | { type: 'history'; events: ChatEvent[] }
   );
 

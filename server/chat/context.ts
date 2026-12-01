@@ -45,3 +45,4 @@ async function peekContext(c: Chat) {
 }
 
 export { wire, peekContext };
+export type ContextShape = ReturnType<typeof contextShape>;

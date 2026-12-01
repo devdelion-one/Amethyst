@@ -1,6 +1,7 @@
 import { HttpError } from '../../base/http.ts';
 import { fieldsOf } from '../../../public/base/asks.ts';
 import * as agents from '../agents.ts';
+import { readyOf } from '../chatlog.ts';
 import { answerJob, configJob, modeJob } from '../routes.ts';
 import { byUser, chatOf, codeOf, mayAnswer, quote } from './caller.ts';
 import { heldOption, heldQids, planOpen } from './modes.ts';
@@ -22,12 +23,9 @@ export function askOut(c: Chat | undefined, k: any) {
   return { ask: String(k.id), kind: kindOf(c, k), q: k.q, what: k.what, why: k.why || '', files: k.files || [], options: (k.options || []).map((o: any) => ({ id: o.optionId, name: o.name })) };
 }
 
-const configsOf = (c: Chat): any[] => ([...c.state.values()] as any[]).map((e) => e.configOptions || e.update?.configOptions).filter(Boolean).pop() || [];
-
 export function optionsOf(c: Chat) {
-  const evs = [...c.state.values()] as any[];
-  const configs = configsOf(c);
-  const modes = evs.map((e) => e.modes).filter(Boolean).pop();
+  const configs = agents.setNow(c).configs || [];
+  const modes = readyOf(c)?.modes;
   const modeNow = c.mode();
   const choice = (x: any) => ({ value: String(x.value ?? x.id), name: String(x.name ?? x.value ?? x.id), ...(x.description ? { description: String(x.description) } : {}) });
   const list: { id: string; name: string; category?: string; value: unknown; choices: { value: string; name: string; description?: string }[]; mode: boolean }[] = configs.map((o) => ({ id: String(o.id), name: String(o.name || o.id), ...(o.category ? { category: String(o.category) } : {}), value: o.currentValue, choices: (o.options || []).flatMap((x: any) => x.options || x).map(choice), mode: false }));
@@ -66,12 +64,12 @@ export async function setOption(c: Chat, option: string, value: string, who: Cal
   if (!v) throw new HttpError(400, `${o.name} takes ${o.choices.map((x) => x.value).join(', ')}`);
   if (!mayAnswer(who)) heldOption(c.agent, code, o, v);
   await putOption(c, o, v.value);
-  const later = c.agent === 'copilot' && o.id === 'reasoning_effort' && configsOf(c).find((x: any) => x.id === 'reasoning_effort')?._meta?.amethyst;
+  const later = c.agent === 'copilot' && o.id === 'reasoning_effort' && agents.setNow(c).configs?.find((x) => x.id === 'reasoning_effort')?._meta?.amethyst;
   return { option: o.id, value: v.value, text: `${code}: ${o.name} is ${v.name}.${later ? ' Copilot starts again with it before the next message; the conversation stays.' : ''}` };
 }
 
 export function answerOf(c: Chat, qid: string | null, full: boolean) {
-  const evs = c.events as any[];
+  const evs = c.events;
   const i = qid ? evs.findIndex((e) => e.type === 'you' && e.qid === qid) : evs.findLastIndex((e) => e.type === 'you');
   if (qid && i < 0) {
     if (c.queue.some((m) => m.qid === qid)) return { status: 'queued', all: '' };
@@ -99,11 +97,11 @@ export function answerOf(c: Chat, qid: string | null, full: boolean) {
   const turn = part.find((e) => e.type === 'turn');
   const status = turn ? (turn.stopReason === 'cancelled' ? 'stopped' : turn.stopReason === 'error' ? 'failed' : 'done') : part.some((e) => e.type === 'end') ? 'ended' : i < 0 ? 'none' : 'working';
   const failed = turn?.stopReason === 'error' && turn.text ? `\n\n[it failed: ${turn.text}]` : '';
-  const from = i >= 0 ? evs[i].from : null;
-  return { status, all: text.trim() + failed, qid: i >= 0 ? evs[i].qid : null, asked: i >= 0 ? evs[i].text : '', sentBy: !from ? 'the user' : from === 'cli' || from === 'amethyst' ? from : codeOf(from) };
+  const at = evs[i], you = at?.type === 'you' ? at : null, from = you?.from;
+  return { status, all: text.trim() + failed, qid: you ? you.qid : null, asked: you ? you.text : '', sentBy: !from ? 'the user' : from === 'cli' || from === 'amethyst' ? from : codeOf(from) };
 }
 
-function askerOf(c: Chat, askId: unknown) {
+function askerOf(c: Chat, askId: string | number) {
   const [id, ...rest] = String(askId).split(':');
   return (c.asks.get(askId)?.onAnswer && rest.length && agents.chatFor(id, false)?.agent) || c.agent;
 }

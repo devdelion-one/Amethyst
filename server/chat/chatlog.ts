@@ -2,8 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import { CALM, exists, logErr, readJson, replace, replaceSync } from '../base/util.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
+import type { Chat, Ev } from './chat.ts';
+import type { AgentUpdate } from '../../public/base/types.ts';
 
-type Ev = Record<string, any>;
+type TextUpdate = Extract<AgentUpdate, { sessionUpdate: 'agent_message_chunk' | 'agent_thought_chunk' | 'user_message_chunk' | 'compaction_update' | 'compaction_summary_chunk' | 'notice' }> & { content: { type: 'text'; text: string } };
+type TextEv = Extract<Ev, { type: 'update' }> & { update: TextUpdate };
 const fsp = fs.promises;
 let listFile: string | null = null, dir: string | null = null, timer: ReturnType<typeof setTimeout> | null = null, listing: Promise<unknown> = Promise.resolve(), leaving = false;
 const entries = new Map<string, any>();
@@ -152,10 +155,16 @@ const leave = () => {
 };
 
 const TEXT = /^(agent_message|agent_thought|user_message|compaction_summary)_chunk$/;
-function joins(prev: Ev | undefined, ev: Ev) {
-  const p = prev?.update, u = ev?.update;
-  return TEXT.test(u?.sessionUpdate) && u.content?.type === 'text' && p?.sessionUpdate === u.sessionUpdate && p.content?.type === 'text' && p.messageId === u.messageId;
+const readyOf = (c: Chat) => {
+  const ev = c.state.get('ready');
+  return ev?.type === 'status' ? ev : undefined;
+};
+const updateOf = (ev: Ev | undefined) => (ev?.type === 'update' ? ev.update : undefined);
+function isText(ev: Ev | undefined): ev is TextEv {
+  const u = updateOf(ev);
+  return !!u && TEXT.test(u.sessionUpdate) && 'content' in u && u.content?.type === 'text';
 }
+const joins = (prev: Ev | undefined, ev: TextEv): prev is TextEv => isText(prev) && prev.update.sessionUpdate === ev.update.sessionUpdate && prev.update.messageId === ev.update.messageId;
 function cut(c: any) {
   const im = c?.type === 'content' && c.content?.type === 'image' && typeof c.content.data === 'string' ? c.content : null;
   if (im) {
@@ -185,24 +194,27 @@ function slim(u: any) {
 }
 
 function tidy(all: Ev[]) {
-  const out: Ev[] = [], open = new Map(), queued = new Set();
+  const out: Ev[] = [], open = new Map<string, Ev>(), queued = new Set<string>();
   let running = false, changed = false;
   const ready = all.findLastIndex((e) => e.type === 'status' && e.state === 'ready');
   all.forEach((ev, i) => {
     if (ev.type === 'end' || (ev.type === 'status' && i !== ready)) return void (changed = true);
-    const u = ev.type === 'update' ? slim(ev.update) : ev.update;
-    if (u !== ev.update) {
-      ev = { ...ev, update: u };
-      changed = true;
+    if (ev.type === 'update') {
+      const u = slim(ev.update);
+      if (u !== ev.update) {
+        ev = { ...ev, update: u };
+        changed = true;
+      }
     }
-    if (joins(out.at(-1), ev)) {
-      out.at(-1)!.update.content.text += ev.update.content.text;
+    const last = out.at(-1);
+    if (isText(ev) && joins(last, ev)) {
+      last.update.content.text += ev.update.content.text;
       return void (changed = true);
     }
     if (ev.type === 'ask') open.set(ev.ask, ev);
     else if (ev.type === 'answered') open.delete(ev.ask);
     else if (ev.type === 'queued') queued.add(ev.qid);
-    else if (ev.type === 'unqueued') (ev.qids || []).forEach((q: string) => queued.delete(q));
+    else if (ev.type === 'unqueued') (ev.qids || []).forEach((q) => queued.delete(q));
     else if (ev.type === 'you') {
       queued.delete(ev.qid);
       running = true;
@@ -219,4 +231,4 @@ function tidy(all: Ev[]) {
   return { events: kept, changed: changed || !!lost.size || !!queued.size || running };
 }
 
-export { init, add, read, readSlowly, sizeOf, write, forget, flushSync, leave, slimOld, tidy, joins, slim };
+export { init, add, read, readSlowly, sizeOf, write, forget, flushSync, leave, slimOld, tidy, readyOf, updateOf, isText, joins, slim };

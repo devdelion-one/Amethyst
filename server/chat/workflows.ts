@@ -3,8 +3,9 @@ import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
 import { pathKey as keyOf } from '../base/paths.ts';
 import { readJson } from '../base/util.ts';
+import { updateOf } from './chatlog.ts';
 import { fileSteps, linesFrom, sizeOf } from './subfile.ts';
-import type { AgentUpdate } from '../../public/base/types.ts';
+import type { AgentUpdate, ChatEvent } from '../../public/base/types.ts';
 
 type U = Record<string, any>;
 type End = 'done' | 'failed' | 'stopped';
@@ -145,13 +146,13 @@ function stopAll(c: FlowChat): AgentUpdate[] {
   F.before.clear();
   return [...F.runs].flatMap((r) => drop(F, r, 'stopped'));
 }
-function leftover(events: U[], at = Date.now()) {
+function leftover(events: ChatEvent[], at = Date.now()): ChatEvent[] {
   const open = new Set<string>();
   for (const ev of events) {
-    const u = ev?.type === 'update' ? ev.update : null;
+    const u = updateOf(ev);
     if (!u?._meta?.workflow || !u._meta.sub?.agent) continue;
-    if (u._meta.sub.end) open.delete(u.toolCallId);
-    else open.add(u.toolCallId);
+    if (u._meta.sub.end) open.delete(u.toolCallId!);
+    else open.add(u.toolCallId!);
   }
   return [...open].map((id) => ({ type: 'update', update: endUpdate(id, 'stopped'), at }));
 }

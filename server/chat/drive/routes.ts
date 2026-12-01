@@ -133,7 +133,7 @@ const ROUTES: Routes = {
   'GET /api/chats/read': async (body, q, root, pid) => {
     const x = argsOf(body, q), who = callerOf(x), a = find(x.chat, scopeOf(who, root, pid)), c = chatOf(a), code = codeOf(a.id);
     const r = answerOf(c, x.qid ? String(x.qid) : null, x.full === true || x.full === 'true' || x.full === '1');
-    markRead(who?.id || 'cli', a.id, r.qid, !x.qid);
+    markRead(who?.id || 'cli', a.id, r.qid ?? null, !x.qid);
     const from = Math.max(0, Number(x.from) || 0), piece = r.all.slice(from, from + MAX_TEXT), more = from + MAX_TEXT < r.all.length;
     const head = r.status === 'working' ? `[${code} is still working on it; this is what it has said so far]\n\n` : r.status === 'queued' ? `[${code} hasn't started on it yet: it waits in its queue]` : r.status === 'held' ? `[${code} hasn't got it yet: the user is asked to allow it]` : r.status === 'none' ? `[${code} has no messages yet]` : '';
     const tail = more ? `\n\n[cut at ${from + MAX_TEXT} of ${r.all.length} characters: read on with amethyst chat read ${code} from=${from + MAX_TEXT}]` : '';

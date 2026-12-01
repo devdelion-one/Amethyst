@@ -8,6 +8,8 @@ import { overlaps, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { placeOf } from '../base/gitcli.ts';
 import * as live from '../base/live.ts';
+import { updateOf } from './chatlog.ts';
+import type { ChatEvent } from '../../public/base/types.ts';
 
 interface Meta {
   off: string | null;
@@ -265,8 +267,8 @@ function busy(c: PointChat, on: boolean) {
   else if (!on && span(c)) span(c)!.t1 = now;
 }
 
-function see(c: PointChat, ev: any) {
-  const u = ev?.type === 'update' ? ev.update : null;
+function see(c: PointChat, ev: ChatEvent) {
+  const u = updateOf(ev);
   if (!u) return;
   if (u.sessionUpdate === 'agent_message_chunk' && u.messageId) c.lastAi = u.messageId;
   if (u.sessionUpdate !== 'tool_call' && u.sessionUpdate !== 'tool_call_update') return;
@@ -596,4 +598,4 @@ async function tidyNow(alive: Set<string>) {
 
 const nameOfChat = (id: string): string | null => live.get(id)?.title || null;
 export { init, busy, see, begin, end, cut, plan, apply, unapply, carry, tidy, REVIEW_MODES, storeOf, serial, ready, g, must, z, blobs, write, remember, key, nameOfChat };
-export type { Store, Entry, PointChat, Review, RevFile };
+export type { Store, Entry, Plan, Point, PointChat, Review, RevFile, Seg };

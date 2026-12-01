@@ -1,15 +1,17 @@
 import * as live from '../base/live.ts';
 import { parentPort } from '../base/port.ts';
+import { isText, updateOf } from './chatlog.ts';
 import { firstLine, TAIL } from '../base/util.ts';
 import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
 import { askCard } from '../../public/base/asks.ts';
 import { crystalOf } from '../../public/base/codes.ts';
 import type { Chat, Core, Ev } from './chat.ts';
+import type { ChatConfig } from '../../public/base/types.ts';
 
 let k: Core;
 export const wire = (kit: Core) => void (k = kit);
 const { lastLine } = live;
-function modelOf(configs: any[]) {
+function modelOf(configs: ChatConfig[]) {
   const pick = (cat: string) => {
     const c = (configs || []).find((o) => o.category === cat && o.type === 'select');
     const name = c?.options?.flatMap((o: any) => o.options || o).find((o: any) => o.value === c.currentValue)?.name;
@@ -19,7 +21,7 @@ function modelOf(configs: any[]) {
 }
 export function report(c: Chat, ev: Ev) {
   const t = ev.type;
-  const configs = t === 'status' ? ev.configOptions : ev.update?.sessionUpdate === 'config_option_update' ? ev.update.configOptions : null;
+  const u = updateOf(ev), configs = t === 'status' ? ev.configOptions : u?.sessionUpdate === 'config_option_update' ? u.configOptions : null;
   if (configs) live.set(c.id, { model: modelOf(configs) });
   if (t === 'status') return live.set(c.id, ev.state === 'ready' ? { status: c.busy || c.own ? 'working' : 'idle', line: lastLine(c.said) || 'ready' } : { line: firstLine(ev.text) });
   if (t === 'you') {
@@ -29,19 +31,20 @@ export function report(c: Chat, ev: Ev) {
     return live.set(c.id, { status: 'working', line: firstLine(ev.text), ...(c.named || c.mine ? {} : { title: c.auto }) });
   }
   if (t === 'update') {
-    const u = ev.update || {}, kind = u.sessionUpdate, text = u.content?.type === 'text' ? u.content.text : '';
+    if (!u) return;
+    const kind = u.sessionUpdate, text = isText(ev) ? ev.update.content.text : '';
     if (kind === 'agent_message_chunk' && text) {
       c.said = (c.said + text).slice(-TAIL);
       return live.set(c.id, { line: lastLine(c.said) });
     }
-    if (/^tool_call/.test(kind) && (c.subs ||= subagents()).feed(u)) return live.set(c.id, { subs: subsNow(c.subs) });
-    if (kind === 'tool_call' && u.title) return live.set(c.id, { line: firstLine(u.title) });
+    if ((u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && (c.subs ||= subagents()).feed(u)) return live.set(c.id, { subs: subsNow(c.subs) });
+    if (u.sessionUpdate === 'tool_call' && u.title) return live.set(c.id, { line: firstLine(u.title) });
     if (kind === 'compaction_update' && u.status === 'in_progress') return live.set(c.id, { line: 'compacting the chat…' });
     if (kind === 'user_message_chunk' && text && !c.named && !c.auto && !live.get(c.id)?.title) {
       c.auto = firstLine(text, 80);
       return c.mine ? undefined : live.set(c.id, { title: c.auto });
     }
-    if (kind === 'session_info_update' && u.title && !c.named) {
+    if (u.sessionUpdate === 'session_info_update' && u.title && !c.named) {
       c.named = true;
       c.auto = firstLine(u.title, 80);
       return c.mine ? undefined : live.set(c.id, { title: c.auto });
@@ -107,7 +110,7 @@ export function toolOf(c: Chat, id: string) {
   if (!id) return null;
   let tool = null as Record<string, any> | null;
   for (const ev of c.events) {
-    const u = ev.type === 'update' && ev.update;
+    const u = updateOf(ev);
     if (u && /^tool_call/.test(u.sessionUpdate) && u.toolCallId === id) tool = { ...tool, ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
   }
   return tool;

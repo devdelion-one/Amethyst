@@ -662,3 +662,4 @@ function stopAll(c: AgyChat) {
 }
 
 export { map, poll, waiting, cancel, stopAll };
+export type { AgyState };

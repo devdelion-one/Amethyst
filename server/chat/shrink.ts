@@ -1,10 +1,10 @@
 import { firstLine } from '../base/util.ts';
+import { updateOf } from './chatlog.ts';
 import { heldText } from './statusline.ts';
 import { saveWhole } from './images.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
-import type { Chat, Core, Shrunk } from './chat.ts';
+import type { Chat, Core, Ev, Shrunk } from './chat.ts';
 
-type Ev = Record<string, any>;
 export type Use = { used: number; base: number };
 
 const SHRINK_MIN = 50000;
@@ -15,8 +15,8 @@ export function chatUse(events: Ev[]): Use | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (e.type === 'switch') break;
-    const u = e.type === 'update' && e.update?.sessionUpdate === 'usage_update' ? e.update : null;
-    if (u && typeof u.used === 'number') {
+    const u = updateOf(e);
+    if (u?.sessionUpdate === 'usage_update' && typeof u.used === 'number') {
       used ??= u.used;
       base = u.used;
     }
@@ -46,15 +46,19 @@ export function shrinkSkip(events: Ev[], now = Date.now(), use: Use | null = cha
 
 let k: Core;
 export const wire = (kit: Core) => void (k = kit);
-export const shrinkOn = (c: Chat) => !!(c.state.get('shrinkMode') as any)?.on;
-export const isModel = (c: Chat, config: any) => typeof config?.id === 'string' && (config.id === 'model' || k.setNow(c).configs?.find((o: any) => o.id === config.id)?.category === 'model');
-const modelNow = (c: Chat, config: any) => k.setNow(c).configs?.find((o: any) => o.id === config.id)?.currentValue ?? k.agentOf(c.agent).model?.(c);
-const modelName = (c: Chat, config: any, value: unknown) => String(k.setNow(c).configs?.find((o: any) => o.id === config.id)?.options?.find((o: any) => o.value === value)?.name || value || 'the old model');
+export function shrinkOn(c: Chat) {
+  const ev = c.state.get('shrinkMode');
+  return ev?.type === 'shrinkMode' && !!ev.on;
+}
+export const isModel = (c: Chat, config: any) => typeof config?.id === 'string' && (config.id === 'model' || k.setNow(c).configs?.find((o) => o.id === config.id)?.category === 'model');
+const modelNow = (c: Chat, config: any) => k.setNow(c).configs?.find((o) => o.id === config.id)?.currentValue ?? k.agentOf(c.agent).model?.(c);
+const modelName = (c: Chat, config: any, value: unknown) => String(k.setNow(c).configs?.find((o) => o.id === config.id)?.options?.find((o: any) => o.value === value)?.name || value || 'the old model');
 export const useOf = (c: Chat) => (k.agentOf(c.agent).protocol === 'codex' ? c.codexUse || null : chatUse(c.events));
 export function canCompactNow(c: Chat) {
   const a = k.agentOf(c.agent);
   if (!a.compact || !c.sessionId || c.busy || c.queue.length || c.homing) return false;
-  if (a.protocol !== 'codex' && !(c.state.get('available_commands_update') as any)?.update?.availableCommands?.some((x: any) => x.name === 'compact')) return false;
+  const u = updateOf(c.state.get('available_commands_update'));
+  if (a.protocol !== 'codex' && !(u?.sessionUpdate === 'available_commands_update' && u.availableCommands?.some((x) => x.name === 'compact'))) return false;
   return !shrinkSkip(c.events, Date.now(), useOf(c));
 }
 export function shrinks(c: Chat, config: any) {

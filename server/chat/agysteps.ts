@@ -649,3 +649,4 @@ function agySystemAppend(c: { wt?: AgyWt | null }, shell: Shell): string {
 }
 
 export { mcpServers, mcpTitle, agySystemAppend, fix, see, begin, stopAll, native, clearFeedback };
+export type { StepState };

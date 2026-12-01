@@ -19,7 +19,7 @@ import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
 import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
-import type { ChatEvent, ChatPlace } from '../../public/base/types.ts';
+import type { ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
 
@@ -368,7 +368,7 @@ const ROUTES: Routes = {
     if (c0.busy || (c0.queue.length && !c0.held) || c0.asks.size || c0.homing || c0.rousing) throw new HttpError(409, 'Wait for this turn to end, or stop it, then continue with another agent.');
     const { a } = await canStart(to, auth.amOf(c0));
     if (c0.asleep) hydrate(c0);
-    const said = c0.events.some((e) => e.type === 'you' || e.update?.sessionUpdate === 'user_message_chunk');
+    const said = c0.events.some((e) => e.type === 'you' || chatlog.updateOf(e)?.sessionUpdate === 'user_message_chunk');
     let shrinkState: Shrunk['state'] | undefined, shrinkWhy = '';
     const wantShrink = shrink === true || (shrink !== false && shrinkOn(c0));
     if (said && wantShrink && canCompactNow(c0)) {
@@ -392,7 +392,7 @@ const ROUTES: Routes = {
       Object.assign(c, { ...was, state: was.state });
       nap(c);
       const ready = was.state.get('ready');
-      if (ready) emit(c, { ...ready } as ChatEvent);
+      if (ready) emit(c, { ...ready });
       throw e instanceof HttpError ? e : new HttpError(502, `${a.name} couldn't start: ${whyOf(e)}`);
     }
     quota.clear(c);
@@ -419,10 +419,10 @@ const ROUTES: Routes = {
     const a = AGENTS[c.agent];
     if (a.rewind === 'none') throw new HttpError(400, `${a.name} cannot rewind a chat here.`);
     const cut = c.events.findLastIndex((e) => e.type === 'switch');
-    if (cut >= 0 && typeof messageId === 'string' && messageId && c.events.findIndex((e) => e.update?.messageId === messageId) < cut) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
+    if (cut >= 0 && typeof messageId === 'string' && messageId && c.events.findIndex((e) => chatlog.updateOf(e)?.messageId === messageId) < cut) throw new HttpError(400, 'This message is from before the chat changed agents: go back only to messages after that.');
     if (!c.sessionId) throw new HttpError(409, 'the agent is not ready yet');
     if (a.rewind === 'copy') {
-      if (typeof messageId === 'string' && messageId && !c.events.some((e) => e.update?.messageId === messageId)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
+      if (typeof messageId === 'string' && messageId && !c.events.some((e) => chatlog.updateOf(e)?.messageId === messageId)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
       c.forked ={ session: '', key: typeof messageId === 'string' ? messageId : null, copy: true };
       return { copy: true };
     }

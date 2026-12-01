@@ -34,9 +34,7 @@ export const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
 
 export function claudeAgent(k: Kit): AgentDef {
   function meta(c: Chat) {
-    const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options };
-    options.additionalDirectories = [...new Set([...(c.meta?.claudeCode?.options?.additionalDirectories || []), dataDir(k.home(c))])];
-    if (c.memory) options.settings = { ...c.memory, ...c.meta?.claudeCode?.options?.settings };
+    const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options, additionalDirectories: [dataDir(k.home(c))], ...(c.memory ? { settings: c.memory } : {}) };
     return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
   }
   function see(c: Chat, raw: any) {

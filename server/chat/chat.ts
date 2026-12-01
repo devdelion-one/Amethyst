@@ -1,5 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from 'child_process';
-import type { Review } from './checkpoints.ts';
+import type { Plan, Point, Review, Seg } from './checkpoints.ts';
+import type { StepState } from './agysteps.ts';
+import type { AgyState } from './agysubs.ts';
+import type { ContextShape } from './context.ts';
 import type { CodexSubs } from './subs.ts';
 import type { Turn } from './statusline.ts';
 import type { Use } from './shrink.ts';
@@ -7,14 +10,9 @@ import type { Quota } from './quota.ts';
 import type { subagents } from '../../public/chat/subagents.ts';
 import type { StartFrom } from '../base/worktrees.ts';
 import type { Account } from '../base/accounts.ts';
-import type { ChatEvent } from '../../public/base/types.ts';
+import type { ChatConfig, ChatEvent } from '../../public/base/types.ts';
 
-export interface Ev {
-  type?: string;
-  update?: any;
-  at?: number;
-  [key: string]: any;
-}
+export type Ev = ChatEvent;
 export interface RpcMsg {
   id?: any;
   method?: string;
@@ -26,6 +24,19 @@ export interface Waiter {
   resolve: (v: any) => void;
   reject: (e: Error) => void;
   method: string;
+}
+export interface Asked {
+  onAnswer?: (optionId: string | null, content?: any) => void;
+  user?: boolean;
+  codex?: boolean;
+  method?: string;
+  codexElicit?: boolean;
+  codexPermissions?: Record<string, unknown>;
+  cursor?: 'question' | 'plan';
+  questions?: { id: string }[];
+  form?: unknown;
+  toolCall?: { toolCallId?: string; kind?: string; title?: string };
+  options?: { optionId: string; name: string; kind?: string }[];
 }
 export interface ChatImage {
   path: string;
@@ -62,10 +73,14 @@ export interface CodexModel {
   defaultReasoningEffort?: string;
   supportedReasoningEfforts?: { reasoningEffort: string; description?: string }[];
 }
+export interface ChatMeta {
+  systemPrompt?: string;
+  claudeCode?: { options?: Record<string, unknown> };
+}
 export interface Chat {
   id: string;
-  agy?: any;
-  agySteps?: any;
+  agy?: AgyState;
+  agySteps?: StepState | null;
   own?: { at: number; timer: ReturnType<typeof setTimeout> | null } | null;
   agyQuota?: string;
   limitHit?: string;
@@ -74,8 +89,8 @@ export interface Chat {
   quotaSent?: string;
   held?: boolean;
   nextId: number;
-  waiting: Map<any, Waiter>;
-  asks: Map<any, any>;
+  waiting: Map<number, Waiter>;
+  asks: Map<string | number, Asked>;
   events: Ev[];
   state: Map<string, Ev>;
   clients: Set<(ev: Ev) => void>;
@@ -87,17 +102,17 @@ export interface Chat {
   mine?: string;
   auto?: string;
   images: Set<string>;
-  points: any[];
-  plan?: any;
+  points: Point[];
+  plan?: Plan | null;
   saved(): void;
   mode(): string | null;
   words?: string | null;
   review?: Review | null;
-  seg?: any;
+  seg?: Seg | null;
   agent: string;
   cwd: string;
   sessionId?: string | null;
-  meta?: any;
+  meta?: ChatMeta;
   wt?: Wt | null;
   kept?: boolean;
   quiet?: boolean;
@@ -158,7 +173,7 @@ export interface Chat {
   memory?: Record<string, string> | null;
   shrinking?: { failed: string; said: string; to: any; after?: number } | null;
   peek?: { got: any; said: string } | null;
-  ctxSeen?: { context: any; at: number } | null;
+  ctxSeen?: { context: ContextShape; at: number } | null;
   codexUse?: Use & { thread: string };
 }
 export type AgyTokenEntry = { at: number; total: number; input: number; output: number; cached: number; thinking: number };
@@ -192,6 +207,7 @@ export interface Limit {
   models?: string[];
 }
 
+export type Now = { configs?: (ChatConfig & { _meta?: { amethyst?: boolean } })[]; mode?: string };
 export type Put = (update: any) => unknown;
 export type Info = { line: string; [key: string]: unknown };
 export type Hit = { id: string; snip: string; title?: string; at?: number };
@@ -237,7 +253,7 @@ export interface AgentDef {
   setOption?(c: Chat, config: any): Promise<unknown> | undefined;
   ownEffort?(c: Chat, value: unknown): boolean;
   model?(c: Chat): string | undefined;
-  asBefore?(c: Chat, s: any, was: { configs: any; mode: any }): Promise<any>;
+  asBefore?(c: Chat, s: any, was: Now): Promise<any>;
   see?(c: Chat, raw: any, put: Put): any[];
   own?(c: Chat, u: any): boolean;
   watch?(c: Chat, u: any, id: string): void;
@@ -255,7 +271,7 @@ export interface Kit {
   rpc(c: Chat, method: string, params: any): Promise<any>;
   send(c: Chat, msg: RpcMsg): void;
   emit(c: Chat, ev: ChatEvent, o?: { pass?: boolean }): void;
-  setNow(c: Chat): { configs: any; mode: any };
+  setNow(c: Chat): Now;
   mcpFor(c: Chat): Promise<any[]>;
   toolOf(c: Chat, id: string): any;
   home(c: Chat): string;
@@ -276,7 +292,7 @@ export interface Core extends Kit {
   prompt(c: Chat, msg: Queued): Promise<void>;
   whyOf(e: any): string;
   sessionMeta(c: Chat): any;
-  setAsBefore(c: Chat, s: any, was: { configs: any; mode: any }): Promise<any>;
+  setAsBefore(c: Chat, s: any, was: Now): Promise<any>;
   optionsOf(c: Chat, list: any[]): any[];
   compactCodex(c: Chat): Promise<Shrunk>;
 }

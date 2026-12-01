@@ -4,11 +4,12 @@ import path from 'path';
 import { WRITERS } from '../../public/base/writers.ts';
 import { HttpError } from '../base/http.ts';
 import * as auth from './auth.ts';
+import { readyOf } from './chatlog.ts';
 import { CLAUDE_LIMIT } from './holds.ts';
 import { heldText } from './statusline.ts';
 import { recordAgyUsage } from './agy.ts';
 import { agentOf, answer, canStart, installed, newChat, rpc, setNow, setOption, start, stop, updateOut, whyOf } from './agents.ts';
-import type { AgentDef, Chat, How } from './chat.ts';
+import type { AgentDef, Chat, ChatMeta, Ev, How } from './chat.ts';
 
 const HELPER_TIME = 5 * 60e3, LIST_TIME = 120e3, LIST_KEEP = 10 * 60e3;
 const ONLY_WRITES: Record<string, string> = { cursor: 'ask', antigravity: 'plan' };
@@ -30,12 +31,12 @@ function sweepHelpers() {
     } catch {}
   }
 }
-const modelOption = (c: Chat) => setNow(c).configs?.find((o: any) => o.category === 'model' || o.id === 'model');
-const modelChoices = (o: any): any[] => (o?.options || []).flatMap((x: any) => x.options || [x]);
+const modelOption = (c: Chat) => setNow(c).configs?.find((o) => o.category === 'model' || o.id === 'model');
+const modelChoices = (o: ReturnType<typeof modelOption>): any[] => (o?.options || []).flatMap((x: any) => x.options || [x]);
 async function holdToWriting(c: Chat) {
   const mode = ONLY_WRITES[c.agent];
   if (mode) {
-    if (!(c.state.get('ready') as any)?.modes?.availableModes?.some((m: any) => m.id === mode)) throw new Error(`it has no ${mode} mode to keep it from changing files.`);
+    if (!readyOf(c)?.modes?.availableModes?.some((m) => m.id === mode)) throw new Error(`it has no ${mode} mode to keep it from changing files.`);
     await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
   }
   if (c.agent === 'copilot') await agentOf('copilot')!.setMode!(c, 'default', null);
@@ -43,10 +44,10 @@ async function holdToWriting(c: Chat) {
 async function pickModel(c: Chat, a: AgentDef, agent: string, model: string) {
   const o = modelOption(c);
   if (agent === 'copilot' && !o) return setOption(c, { id: 'model', value: model });
-  if (!modelChoices(o).some((x) => x.value === model)) throw new HttpError(409, `${a.name} does not have the model ${model} any more. Right-click ✦ to pick another.`);
+  if (!o || !modelChoices(o).some((x) => x.value === model)) throw new HttpError(409, `${a.name} does not have the model ${model} any more. Right-click ✦ to pick another.`);
   if (o.currentValue !== model) await setOption(c, { id: o.id, value: model });
 }
-async function aside<T>(agent: string, { meta, timeout, what }: { meta?: Record<string, unknown>; timeout: number; what: string }, run: (c: Chat, a: AgentDef, ended: Promise<never>) => Promise<T>): Promise<T> {
+async function aside<T>(agent: string, { meta, timeout, what }: { meta?: ChatMeta; timeout: number; what: string }, run: (c: Chat, a: AgentDef, ended: Promise<never>) => Promise<T>): Promise<T> {
   const a = helperDef(agent);
   let how: How | null = null;
   if (agent === 'claude') {
@@ -68,7 +69,7 @@ async function aside<T>(agent: string, { meta, timeout, what }: { meta?: Record<
   try {
     await start(c, a, how, null);
     if (!c.sessionId || c.ended) {
-      const e = c.events.findLast((x) => x.type === 'status' && x.state === 'error');
+      const e = c.events.findLast((x): x is Extract<Ev, { type: 'status' }> => x.type === 'status' && x.state === 'error');
       throw Object.assign(new Error(e?.text || c.events.findLast((x) => x.type === 'end')?.why || 'it could not start.'), { code: e?.signIn ? -32000 : 0 });
     }
     return await run(c, a, ended);

@@ -1,4 +1,8 @@
-type Ev = Record<string, any>;
+import { updateOf } from './chatlog.ts';
+import type { Ev } from './chat.ts';
+
+type Tool = Record<string, any>;
+type PlanEntry = { status: string; content: string };
 interface Where {
   root?: string;
   cwd?: string;
@@ -29,7 +33,6 @@ const AGENT_TAIL = 240;
 const USER_KEEP = 1200;
 const PROTECT_TURNS = 2;
 const LINE = 200;
-const TEXTS = /^(user_message|agent_message)_chunk$/;
 const NOISY_KIND = /^(read|search|grep|glob|list)$/i;
 const NOISY_TITLE = /^(read|search|grep|rg|glob|list)\b/i;
 const READ_CMD = /^(grep|rg|select-string|ls|dir|get-childitem|cat|type|get-content|head|tail|find|wc|cut|sort|uniq|pwd|echo|cd|select-object|where-object|foreach-object|measure-object|git\s+(status|log|diff|show|branch)|sed\s+-n)\b/i;
@@ -52,7 +55,7 @@ function isReadOnlyShell(cmd: string) {
   return parts.length > 0 && parts.every((p) => READ_CMD.test(p));
 }
 
-function isNoisyTool(t: Ev) {
+function isNoisyTool(t: Tool) {
   if (t.status === 'failed') return false;
   if (t.kind === 'edit' || t.kind === 'delete' || t.kind === 'move') return false;
   if (typeof t.kind === 'string' && NOISY_KIND.test(t.kind)) return true;
@@ -60,7 +63,7 @@ function isNoisyTool(t: Ev) {
   return !t.kind && NOISY_TITLE.test(String(t.title || ''));
 }
 
-function pathsOf(t: Ev, cwd: string) {
+function pathsOf(t: Tool, cwd: string) {
   const out = new Set<string>();
   const add = (p: unknown) => {
     if (typeof p !== 'string' || !p) return;
@@ -75,7 +78,7 @@ function pathsOf(t: Ev, cwd: string) {
   return [...out];
 }
 
-function toolLine(t: Ev, cwd: string) {
+function toolLine(t: Tool, cwd: string) {
   const files = pathsOf(t, cwd);
   const cmd = t.rawInput?.command;
   const title = one(t.title || t.kind || 'tool');
@@ -90,16 +93,19 @@ function toolLine(t: Ev, cwd: string) {
 }
 
 function planOf(events: Ev[]) {
-  let plan: any[] | null = null;
-  for (const ev of events) if (ev.type === 'update' && ev.update?.sessionUpdate === 'plan' && Array.isArray(ev.update.entries)) plan = ev.update.entries;
+  let plan: PlanEntry[] | null = null;
+  for (const ev of events) {
+    const u = updateOf(ev);
+    if (u?.sessionUpdate === 'plan' && Array.isArray(u.entries)) plan = u.entries;
+  }
   return plan;
 }
 
 function latestSummary(events: Ev[], since: number) {
   let text = '', id: unknown = null, at = 0;
   for (const ev of events) {
-    const u = ev.update;
-    if (ev.type !== 'update' || u?.sessionUpdate !== 'compaction_summary_chunk') continue;
+    const u = updateOf(ev);
+    if (u?.sessionUpdate !== 'compaction_summary_chunk') continue;
     if (u.compactionId !== id) text = '';
     id = u.compactionId;
     at = ev.at || at;
@@ -113,7 +119,7 @@ function latestSummary(events: Ev[], since: number) {
 
 function walk(events: Ev[], since: number, cwd: string, names: Record<string, string>, agent: string, filterNoise = false, imageAt?: (rel: string) => string) {
   const items: Item[] = [];
-  const tools = new Map<string, Ev>();
+  const tools = new Map<string, Tool>();
   const order: { id: string; at: number }[] = [];
   let turns = 0, who = agent;
   const push = (it: Item) => {
@@ -130,19 +136,20 @@ function walk(events: Ev[], since: number, cwd: string, names: Record<string, st
     if ((ev.at || 0) <= since) continue;
     if (ev.type === 'you') {
       turns++;
-      const extra = [ev.images?.length ? ` [images: ${ev.images.map((i: Ev) => (imageAt ? imageAt(i.path) : i.path)).join(', ')}]` : '', ev.ctx?.path ? ` [open file: ${ev.ctx.path}]` : ''].join('');
+      const extra = [ev.images?.length ? ` [images: ${ev.images.map((i) => (imageAt ? imageAt(i.path) : i.path)).join(', ')}]` : '', ev.ctx?.path ? ` [open file: ${ev.ctx.path}]` : ''].join('');
       items.push({ who: 'user', text: String(ev.text || '') + extra });
     } else if (ev.type === 'turn') {
       if (ev.stopReason === 'cancelled') items.push({ who: 'note', text: '(the user stopped that turn)' });
       else if (ev.stopReason === 'error') items.push({ who: 'note', text: `(that turn failed${ev.text ? ': ' + one(ev.text, 160) : ''})` });
     } else if (ev.type === 'update') {
-      const u = ev.update || {};
+      const u = ev.update;
+      if (!u) continue;
       if (u._meta?.sub?.parent || u._meta?.claudeCode?.parentToolUseId) continue;
       if (u.sessionUpdate === 'user_message_chunk' && u.content?.type === 'text') {
         const last = items.at(-1);
         if (!(last?.who === 'user')) turns++;
         push({ who: 'user', text: u.content.text });
-      } else if (TEXTS.test(u.sessionUpdate) && u.content?.type === 'text') {
+      } else if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') {
         push({ who: 'agent', by: names[who] || who, text: u.content.text });
       } else if ((u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && u.toolCallId) {
         const had = tools.get(u.toolCallId);
@@ -292,7 +299,7 @@ export function handoff(events: Ev[], o: Input) {
   if (firstAsk) head.push(`Original ask: ${firstAsk}`);
   if (files.length) head.push(`Files this chat changed:\n${files.slice(0, 80).map((f) => `- ${f}`).join('\n')}${files.length > 80 ? `\n- … and ${files.length - 80} more` : ''}`);
   if (failures.length) head.push(`Unresolved failures:\n${failures.map((f) => `- ${f}`).join('\n')}`);
-  if (plan?.length) head.push(`The last plan:\n${plan.map((e: Ev) => `- [${e.status === 'completed' ? 'x' : e.status === 'in_progress' ? '~' : ' '}] ${one(e.content)}`).join('\n')}`);
+  if (plan?.length) head.push(`The last plan:\n${plan.map((e) => `- [${e.status === 'completed' ? 'x' : e.status === 'in_progress' ? '~' : ' '}] ${one(e.content)}`).join('\n')}`);
   if (earlier) head.push(`Earlier, ${from}'s own summary of the chat up to then:\n${earlier.slice(0, 6000)}`);
 
   const chat = render(now.list);
@@ -312,7 +319,7 @@ export function handoff(events: Ev[], o: Input) {
     files: files.slice(0, 80),
     filesMore: Math.max(0, files.length - 80),
     failures,
-    plan: (plan || []).map((e: Ev) => ({ text: one(e.content), done: e.status === 'completed', now: e.status === 'in_progress' })),
+    plan: (plan || []).map((e) => ({ text: one(e.content), done: e.status === 'completed', now: e.status === 'in_progress' })),
     earlier: earlier ? earlier.slice(0, 6000) : '',
     chat: now.list.map((it) => ({ who: it.who, by: it.by || '', text: it.text.trim() })),
     since: !!since,

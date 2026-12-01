@@ -3,8 +3,9 @@ import path from 'path';
 import { transcriptsDir } from './transcripts.ts';
 import { fileSteps, reportOf } from './subfile.ts';
 import { readJson } from '../base/util.ts';
+import { updateOf } from './chatlog.ts';
 import type { Tail } from './subfile.ts';
-import type { AgentUpdate } from '../../public/base/types.ts';
+import type { AgentUpdate, ChatEvent } from '../../public/base/types.ts';
 
 type U = Record<string, any>;
 type End = 'done' | 'stopped';
@@ -106,13 +107,13 @@ function stopAll(c: EndChat): AgentUpdate[] {
   return out;
 }
 
-function leftover(c: EndChat, events: U[], at = Date.now()) {
+function leftover(c: EndChat, events: ChatEvent[], at = Date.now()): ChatEvent[] {
   const open = new Set<string>(), had = new Set<string>();
   for (const ev of events) {
-    const u = ev?.type === 'update' ? ev.update : null, s = u?._meta?.sub;
-    if (!s || !u.toolCallId) continue;
+    const u = updateOf(ev), s = u?._meta?.sub;
+    if (!s || !u?.toolCallId) continue;
     if (s.parent) had.add(u.toolCallId);
-    if (!s.agent || u._meta.workflow) continue;
+    if (!s.agent || u._meta?.workflow) continue;
     if (s.end) open.delete(u.toolCallId);
     else if (s.bg) open.add(u.toolCallId);
   }
@@ -122,7 +123,7 @@ function leftover(c: EndChat, events: U[], at = Date.now()) {
     sessions = fs.readdirSync(transcriptsDir(c.cwd || ''));
   } catch {}
   const metas = find([dirOf(c), ...sessions.filter((s) => s !== c.sessionId).map((s) => dirOf(c, s))], open);
-  const out: U[] = [];
+  const out: ChatEvent[] = [];
   for (const id of open) {
     const b: Bg = { id, tail: { at: 0, cwd: c.cwd || '' }, meta: metas.get(id) || null };
     const end = b.meta ? ended(b.meta) || 'stopped' : 'stopped', u = close(b, end), when = (u._meta as U).sub.endAt || at;

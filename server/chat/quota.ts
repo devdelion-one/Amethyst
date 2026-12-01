@@ -54,7 +54,7 @@ function covers(c: Chat, label: string) {
 }
 const bare = (s: string) => flat(s.replace(/\([^)]*\)/g, ''));
 function agyModel(c: Chat): string {
-  const o = k.setNow(c).configs?.find((x: any) => x.category === 'model');
+  const o = k.setNow(c).configs?.find((x) => x.category === 'model');
   return o?.options?.flatMap((x: any) => x.options || x).find((x: any) => x.value === o.currentValue)?.name || (live.get(c.id)?.model || '').split(' · ')[0];
 }
 function listedFor(c: Chat, list: Limit[]) {
