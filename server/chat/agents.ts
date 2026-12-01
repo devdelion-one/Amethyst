@@ -488,7 +488,7 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
     await a.authenticate?.(c, init);
     const caps = init?.agentCapabilities || {};
     c.canList = !!caps.sessionCapabilities?.list;
-    c.canSteer = !!init?._meta?.steering?.supported;
+    c.canSteer = a.steer === 'prompt' || !!init?._meta?.steering?.supported;
     const was = c.rousing && setNow(c);
     let s;
     if (resume) {
@@ -827,6 +827,31 @@ function blocksOf(c: Chat, { text, images, ctx }: Queued, carried?: string | nul
   return out;
 }
 
+const youOf = (msg: Queued) => ({ type: 'you' as const, text: msg.text, qid: msg.qid, images: msg.images.map((i) => ({ path: i.path })), ctx: msg.ctx && { path: msg.ctx.path, lines: msg.ctx.lines }, ...(msg.from ? { from: msg.from } : {}) });
+function sendPrompt(c: Chat, prompt: any[]) {
+  const sent = rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt });
+  sent.catch(() => {});
+  (c.prompts ||= []).push(sent);
+}
+async function promptsDone(c: Chat) {
+  const prompts = c.prompts!;
+  for (let i = 0; ; i++) {
+    try {
+      const r = await prompts[i];
+      AGENTS[c.agent].used?.(c, r);
+      if (i < prompts.length - 1) continue;
+      c.prompts = null;
+      return r;
+    } catch (e) {
+      if (i === prompts.length - 1) {
+        c.prompts = null;
+        throw e;
+      }
+      logErr(`agents.steered(${c.agent}:${c.id})`, e);
+    }
+  }
+}
+
 async function prompt(c: Chat, msg: Queued) {
   c.busy = true;
   quota.began(c);
@@ -834,7 +859,7 @@ async function prompt(c: Chat, msg: Queued) {
   const spoke = c.spoke;
   c.spoke = true;
   const carry = c.carry, carried = carry ? images.handoffOf(c, c.agent, { from: carry.from, since: carry.since, write: true }) : null;
-  emit(c, { type: 'you', text: msg.text, qid: msg.qid, images: msg.images.map((i) => ({ path: i.path })), ctx: msg.ctx && { path: msg.ctx.path, lines: msg.ctx.lines }, ...(msg.from ? { from: msg.from } : {}), ...(carried ? { handoff: { from: carried.from, to: c.agent, since: carried.since, turns: carried.turns } } : {}) });
+  emit(c, { ...youOf(msg), ...(carried ? { handoff: { from: carried.from, to: c.agent, since: carried.since, turns: carried.turns } } : {}) });
   let failed = false;
   c.sending = msg;
   try {
@@ -872,13 +897,12 @@ async function prompt(c: Chat, msg: Queued) {
       c.words = msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) || null;
       await points.begin(c);
       c.copilotTurn = {};
-      const sent = rpc(c, 'session/prompt', { sessionId: c.sessionId, prompt: blocksOf(c, msg, carried?.text) });
+      sendPrompt(c, blocksOf(c, msg, carried?.text));
       if (carried) {
         c.carry = null;
         c.saved();
       }
-      const r = await sent;
-      AGENTS[c.agent].used?.(c, r);
+      const r = await promptsDone(c);
       heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
       points.busy(c, false);
       await points.end(c);
@@ -894,6 +918,7 @@ async function prompt(c: Chat, msg: Queued) {
     c.limitHit = '';
   } finally {
     c.busy = false;
+    c.prompts = null;
     c.sending = null;
     c.stopped = false;
     points.busy(c, false);
@@ -917,11 +942,20 @@ async function sendNow(c: Chat, qid: string) {
     return void prompt(c, msg).catch(() => {});
   }
   if (!c.canSteer) throw new HttpError(400, 'This agent cannot take a message while it answers.');
+  if (AGENTS[c.agent].steer === 'prompt') {
+    await points.cut(c);
+    if (c.ended || !c.queue.includes(msg)) return;
+    if (!c.busy) return sendNow(c, qid);
+    if (!c.prompts) return;
+    c.queue = c.queue.filter((m) => m !== msg);
+    sendPrompt(c, blocksOf(c, msg));
+    return emit(c, youOf(msg));
+  }
   c.queue = c.queue.filter((m) => m !== msg);
   try {
     await points.cut(c);
     const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
-    if (r?.outcome === 'injected') emit(c, { type: 'you', text: msg.text, qid: msg.qid, images: msg.images.map((i) => ({ path: i.path })), ctx: msg.ctx && { path: msg.ctx.path, lines: msg.ctx.lines }, ...(msg.from ? { from: msg.from } : {}) });
+    if (r?.outcome === 'injected') emit(c, youOf(msg));
     else if (c.busy) c.queue.unshift(msg);
     else prompt(c, msg).catch(() => {});
   } catch (e: any) {

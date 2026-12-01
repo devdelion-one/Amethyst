@@ -32,7 +32,7 @@ registerPrefList(
 const KEY_DEFAULTS = {
   claude: [{ model: 'opus', effort: 'medium' }, { model: 'opus', effort: 'high' }, { model: 'sonnet', effort: 'medium' }, { model: 'haiku', effort: '' }, { model: '', effort: '' }],
   codex: [{ model: 'luna', effort: 'medium' }, { model: 'luna', effort: 'high' }, { model: 'terra', effort: 'medium' }, { model: 'terra', effort: 'high' }, { model: '', effort: '' }],
-  antigravity: [{ model: 'pro', effort: 'high' }, { model: 'pro', effort: 'low' }, { model: 'flash', effort: 'high' }, { model: 'flash', effort: 'low' }, { model: '', effort: '' }],
+  antigravity: [{ model: 'neon', effort: 'high' }, { model: 'neon', effort: 'medium' }, { model: 'carbon', effort: 'high' }, { model: 'hydrogen', effort: 'high' }, { model: '', effort: '' }],
   cursor: [{ model: 'auto', effort: '' }, { model: 'sonnet', effort: '' }, { model: 'opus', effort: '' }, { model: 'gpt', effort: '' }, { model: '', effort: '' }],
   copilot: [{ model: 'auto', effort: '' }, { model: 'sonnet', effort: 'medium' }, { model: 'opus', effort: 'high' }, { model: 'gpt', effort: 'high' }, { model: '', effort: '' }],
   grok: [{ model: 'grok-4.6', effort: 'high' }, { model: 'grok-4.6', effort: 'xhigh' }, { model: 'grok-4.6', effort: 'medium' }, { model: 'grok-4.5', effort: 'high' }, { model: '', effort: '' }],
@@ -103,7 +103,7 @@ const MODE_SAY: Record<string, string> = {
   'grok:auto': 'A classifier approves safe tool calls and asks you before risky ones.',
   'grok:always-approve': "Grok's --always-approve (--yolo): approves every tool call without asking. Your deny rules and hooks still apply. Use it only where a mistake can be undone.",
 };
-const LV_SAY: Record<string, string> = { low: 'the quickest answers, with the least thinking', medium: 'a balance of speed and thinking', high: 'more thinking, for harder problems', max: 'the most thinking this model can do, and the slowest answers' };
+const LV_SAY: Record<string, string> = { low: 'the quickest answers, with the least thinking', medium: 'a balance of speed and thinking', high: 'more thinking, for harder problems', xhigh: 'even more thinking, for the hardest problems', max: 'the most thinking this model can do, and the slowest answers' };
 const sentence = (x: string | undefined) => (x ? upFirst(x.trim()).replace(/([^.!?])$/, '$1.') : '');
 const lvTip = (o: Opt) => `${o.name}\nSets the effort to ${o.name}${LV_SAY[o.value] ? ': ' + LV_SAY[o.value] : ''}.`;
 const modelAdvice = (agent: string) => {

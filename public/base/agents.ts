@@ -54,7 +54,7 @@ export const AGENTS: Agent[] = [
   {
     id: 'antigravity', tab: 'antigravity', name: 'Antigravity Agent', word: 'Antigravity', line: 'use your Antigravity CLI sign-in', what: 'Antigravity in this project, with its own account and permissions', mark: ['▲', '#7aa7ff'],
     startsOn: true, writer: true, reportsLimits: true, cacheNotice: false, effortSlots: 5,
-    can: ACP, signIn: { kind: 'methods', pill: true },
+    can: { ...ACP, steer: true }, signIn: { kind: 'methods', pill: true },
   },
   {
     id: 'cursor', tab: 'cursor', name: 'Cursor Agent', word: 'Cursor', line: 'use your Cursor CLI sign-in', what: 'Cursor in this project, with its own account and permissions', mark: ['◆', '#a3a3a3'],

@@ -117,6 +117,7 @@ export interface Chat {
   rewinding?: boolean;
   canList?: boolean;
   canSteer?: boolean;
+  prompts?: Promise<any>[] | null;
   key?: string;
   subs?: ReturnType<typeof subagents>;
   cards?: Map<any, any>;
@@ -206,6 +207,7 @@ export interface AgentDef {
   protocol: 'acp' | 'codex';
   rewind: 'none' | 'copy' | 'cut';
   compact: boolean;
+  steer?: 'prompt';
   asking: string[];
   plans: string[];
   effortId?: string;

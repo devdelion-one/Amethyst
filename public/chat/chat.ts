@@ -867,7 +867,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     } else if (ev.type === 'queued') {
       const row = document.createElement('div');
       row.className = 'ch-q';
-      row.innerHTML = `<span class="k">queued</span><span class="tt"></span><button type="button" data-now="${esc(ev.qid)}" title="Send now\nGives this message to Claude right away, while it keeps working. It does not stop what Claude is doing." data-tip-icon="send" aria-label="send it now">send now</button><button type="button" data-unq="${esc(ev.qid)}" title="Take it out of the queue\nRemoves this message from the queue, so it is not sent." aria-label="take it out of the queue">✕</button>`;
+      row.innerHTML = `<span class="k">queued</span><span class="tt"></span><button type="button" data-now="${esc(ev.qid)}" title="Send now\nGives this message to ${esc(tabAgent(tab.type).word)} right away, while it keeps working. It does not stop what ${esc(tabAgent(tab.type).word)} is doing." data-tip-icon="send" aria-label="send it now">send now</button><button type="button" data-unq="${esc(ev.qid)}" title="Take it out of the queue\nRemoves this message from the queue, so it is not sent." aria-label="take it out of the queue">✕</button>`;
       row.querySelector('.tt')!.textContent = (ev.text || '').replace(IMG_MD, (_: string, a: string, b: string) => (a || b).split('/').pop()!) || (ev.images?.length ? `${ev.images.length} image${ev.images.length > 1 ? 's' : ''}` : '');
       $('.ch-queue').append(row);
       queued.set(ev.qid, { text: ev.text || '', images: (ev.images || []).map((i: { path: string }) => i.path).filter(Boolean), row });

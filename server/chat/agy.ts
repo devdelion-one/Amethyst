@@ -230,6 +230,7 @@ export function antigravityAgent(k: Core) {
     protocol: 'acp',
     rewind: 'copy',
     compact: true,
+    steer: 'prompt',
     asking: ['default', 'plan'],
     plans: [],
     effortId: 'thought_level',
