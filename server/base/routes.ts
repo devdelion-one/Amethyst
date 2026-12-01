@@ -25,7 +25,7 @@ type Ignored = Rule;
 
 const IGNORE = new Set(['desktop.ini', 'Thumbs.db', '.DS_Store']);
 const HIDDEN = new Set(['.git', DOT]);
-const MAX_ENTRIES = 10000;
+const MAX_ENTRIES = 500000;
 const META = 'meta.json';
 const SCRATCH = 'scratch.json';
 const SCRATCH_TEXT = 'scratch.md';
