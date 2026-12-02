@@ -1,7 +1,7 @@
 import { is } from '../base/binds.ts';
 import { icon } from '../base/icon.ts';
 import { newHint } from '../base/agentmenu.ts';
-import { bands, buttonMenu, chip, ICONS, keyChip, menuHead, popMenu, topRow } from '../base/controls.ts';
+import { bands, ICONS, keyChip, menuHead, popMenu, topRow } from '../base/controls.ts';
 import { agentPin, api, atWs, isPinned, levelKey, S, wsColor } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { termOn, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
@@ -14,7 +14,7 @@ import { answers } from '../base/answer.ts';
 import { openAway } from '../base/windows.ts';
 import { askEnd, codeOf, crystalOf, groupOf, markOf, onCleared, spark, stillAt, titleOf, workVerb } from '../base/agentlook.ts';
 import { onSize } from '../base/measure.ts';
-import { anchorOf, SPOT_IC } from '../app/fold.ts';
+import { anchorOf } from '../app/fold.ts';
 import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, paintHead } from '../app/chathead.ts';
 import type { HeadCan } from '../app/chathead.ts';
 import { agentRow, headRow, markMenu } from '../base/agentrow.ts';
@@ -52,21 +52,6 @@ export const SHOW_BTN = `<button type="button" class="dk-show" data-dk-show aria
 export const TERM_NEW = `<button class="primary dk-plus" data-dk-new title="New terminal&#10;A terminal with claude, codex, gemini or a shell." aria-label="new"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg></button>`;
 const prefRow = (k: string, attrs: string, ic: string, key = '') => topRow(!!pref(k), `${attrs} title="${esc(PREFS[k].label)}&#10;${esc(PREFS[k].desc || '')}"`, ic, esc(PREFS[k].label), key);
 const railButtons = () => prefRow('rail:hideBtn', 'data-rb="rail:hideBtn"', icon('eyeOff'), keyChip('railKey')) + prefRow('rail:showBtn', 'data-rb="rail:showBtn"', icon('eye'));
-const LAYOUTS: [string, string, string, string][] = [
-  ['stack', 'the others stacked beside it', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="6" height="10" rx="1"/><path d="M10.5 3h3v4.5h-3zM10.5 8.5h3V13h-3z"/></svg>', 'Puts the other chats one above another beside the spotlight.'],
-  ['side', 'the others side by side', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="6" height="10" rx="1"/><path d="M10.5 3H12v10h-1.5zM12.5 3H14v10h-1.5z"/></svg>', 'Puts the other chats in columns beside the spotlight, when there is room.'],
-];
-buttonMenu('.dk-spotb', {
-  name: 'spotlight',
-  icon: () => SPOT_IC,
-  rows: (el) => `<button class="mi" data-bm="spot"${(el as HTMLButtonElement).disabled ? ' disabled' : ''} title="${esc(el.title)}"><i class="tb-ic">${SPOT_IC}</i><span class="mi-n">${el.classList.contains('on') ? 'out of the spotlight' : 'put in the spotlight'}</span>${chip('double-click')}</button>`,
-  band: (el) => {
-    const lay = el.closest<HTMLElement>('.dk-grid')?.dataset.lay || 'stack';
-    return ['layout', LAYOUTS.map(([k, label, ic, tip]) => topRow(lay === k, `data-bm="${k}" title="${esc(label)}&#10;${esc(tip)}"`, ic, label)).join('')];
-  },
-  pick: (b, el) => (b.dataset.bm === 'spot' ? el.click() : el.dispatchEvent(new CustomEvent('spotlay', { detail: b.dataset.bm, bubbles: true }))),
-});
-
 export function createDeck({ kind = 'term', set = '', openTab = null, layouts = null, inTab = null, sendTo = null, pin = null, mark = null, makeTerm }: { kind?: string; set?: string | null; openTab?: ((a: Agent, ed?: string, go?: boolean) => unknown) | null; layouts?: (() => SetLayout[]) | null; inTab?: ((a: Agent) => unknown) | null; sendTo?: ((kind: string, id: string, to: any, go?: boolean) => unknown) | null; pin?: ((p: ReturnType<typeof agentPin>) => unknown) | null; mark?: ((session: string, n: number) => unknown) | null; makeTerm: MakeTerm<CellView> }) {
   const K = KIND[kind], ws = atWs(), key = keyOf(kind, set), lvl = levelKey();
   const saved = store.get(key, {});

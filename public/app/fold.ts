@@ -10,9 +10,7 @@ import { andList } from '../base/words.ts';
 export type FoldItem = { icon: string; label: string; title: string; disabled: boolean; close: boolean; run: () => void };
 type Head = HTMLElement & { _fw?: Element[]; _folded?: HTMLButtonElement[]; _items?: FoldItem[]; _fdMenu?: Element | null };
 
-export const SPOT_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><rect x="3.5" y="4" width="4.5" height="8" rx=".5" fill="currentColor" stroke="none"/></svg>';
 const SEL: Record<string, string> = {
-  spot: '[data-dk-spot]',
   mark: '[data-dk-mark]',
   report: '[data-dk-report]',
   note: '[data-dk-note]',
@@ -22,13 +20,12 @@ const SEL: Record<string, string> = {
   orch: '[data-dk-orch]',
   tab: '[data-dk-tab]',
 };
-const NAME: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
+const NAME: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
 export const foldName = (k: string) => PREFS[NAME[k]]?.item || PREFS[NAME[k]]?.label || k;
-export const foldIcon = (k: string, icon: (name: string) => string) => ({ spot: SPOT_IC, mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), set: icon('move'), orch: gem('orch'), tab: '⤢' } as Record<string, string>)[k];
+export const foldIcon = (k: string, icon: (name: string) => string) => ({ mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), set: icon('move'), orch: gem('orch'), tab: '⤢' } as Record<string, string>)[k];
 const HEAD: Record<string, [string, (icon: (name: string) => string) => string]> = {
   'subagents:chat': ['subagents', (icon) => icon('subs')],
   'edits:head': ['± review', () => '±'],
-  'deck:spotBtn': ['spotlight', () => SPOT_IC],
   'deck:markBtn': ['mark', () => ICONS.mark0],
   'deck:markShow': ['the mark, when its button is hidden', () => ICONS.mark1],
   'deck:reportBtn': ['notify me', () => ICONS.bell],
@@ -126,12 +123,11 @@ function tryFold(hd: Head) {
 }
 
 const tipOf = (x: HTMLElement) => x.title || x.dataset.tip || '';
-const GENERAL: Record<string, string> = { spotlight: 'spotlight', mark: 'mark', pin: 'pin', unpin: 'pin', 'sign-in': 'sign-in', 'signed-in': 'sign-in', clear: 'clear', 'clear this chat': 'clear', 'continue with': 'continue with', 'move to': 'move to' };
+const GENERAL: Record<string, string> = { mark: 'mark', pin: 'pin', unpin: 'pin', 'sign-in': 'sign-in', 'signed-in': 'sign-in', clear: 'clear', 'clear this chat': 'clear', 'continue with': 'continue with', 'move to': 'move to' };
 const labelOf = (x: HTMLElement) => x.dataset.row || x.getAttribute('aria-label') || tipOf(x);
 const CH_IC: Record<string, () => string> = { review: () => ICONS.review, subs: () => icon('subs'), history: () => icon('history'), signin: () => icon('key'), clear: () => icon('clear'), swap: () => icon('agent') };
 function iconOf(x: HTMLButtonElement): string {
   const d = x.dataset;
-  if (d.dkSpot != null) return SPOT_IC;
   if (d.dkMark != null) {
     const m = [...x.classList].find((c) => /^m\d$/.test(c));
     return m ? `<i class="mk-d ${m}">${ICONS['mark' + m.slice(1)]}</i>` : ICONS.mark0;

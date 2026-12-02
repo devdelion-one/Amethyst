@@ -1,4 +1,4 @@
-import { agentHead, spotHtml } from './chathead.ts';
+import { agentHead } from './chathead.ts';
 import type { HeadCan } from './chathead.ts';
 import { foldIcon, foldName, foldOrder, headIcon, headKeys } from './fold.ts';
 import { folderBtn, termBtn } from '../orch/orch.ts';
@@ -73,8 +73,7 @@ const tools = () => chatTools(NAME, { rev: true, subs: '2' });
 const WIN_CAN: HeadCan = { mark: true, pin: true, set: true, tab: true, orch: true, place: 'win' };
 type Draw = { all?: boolean; show?: string[]; status?: string; done?: boolean; free?: boolean };
 export function winHead(o: Draw = {}) {
-  const spot = o.all || o.show?.includes('deck:spotBtn') || pref('deck:spotBtn') ? spotHtml(false, 2, false) : '';
-  return `<header class="dk-ch">${agentHead(sample(o.status), { ...WIN_CAN, all: o.all, show: o.show, free: o.free, spot, tools: tools(), done: o.done })}</header>`;
+  return `<header class="dk-ch">${agentHead(sample(o.status), { ...WIN_CAN, all: o.all, show: o.show, free: o.free, tools: tools(), done: o.done })}</header>`;
 }
 export function ocHead(o: Draw = {}) {
   const want = (k: string) => o.all || o.show?.includes(k) || !!pref(k);
@@ -157,7 +156,7 @@ function headPic() {
 }
 
 const orderKeys = () => headKeys(barOrder('head')).filter((k) => k !== 'deck:markShow' && k !== 'deck:noteShow');
-const FOLD_KEY: Record<string, string> = { spot: 'deck:spotBtn', mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
+const FOLD_KEY: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
 const foldLabel = (k: string) => (k === 'pills' ? 'Agent activity and ± review buttons' : PREFS[FOLD_KEY[k]]?.label || foldName(k));
 const slot = (attr: string, k: string, i: number, name: string, ic: string, hid: boolean) =>
   `<span class="hr-slot" ${attr}="${esc(k)}"><span class="hr-n">${i + 1}</span><button class="hr-ob${hid ? ' off' : ''}" title="${esc(`${name}\nDrag to move it in the header.${hid ? ' It is hidden in a chat window now.' : ''}`)}" aria-label="${esc(name)}">${ic}</button></span>`;

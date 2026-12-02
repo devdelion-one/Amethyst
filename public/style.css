@@ -3637,8 +3637,8 @@ a.up-btn { display: flex; align-items: center; text-decoration: none; }
 .dk-x { position: absolute; top: 5px; right: 7px; width: 20px; min-height: 20px; padding: 0; justify-content: center; background: var(--bg); color: var(--text-dim); opacity: 0; height: 20px; border-radius: var(--r-xs); }
 .dk-row:hover .dk-x, .dk-x:focus-visible { opacity: 1; }
 .dk-x:hover { color: var(--danger); }
-.pin-d .ic, .dk-spotb .ic { width: 14px; height: 14px; }
-.pin-d.on, .dk-spotb.on { color: var(--accent); }
+.pin-d .ic { width: 14px; height: 14px; }
+.pin-d.on { color: var(--accent); }
 .mk-d .ic { width: 14px; height: 14px; }
 .rp-d .ic { width: 14px; height: 14px; }
 .rp-d { color: var(--text-faint); }
