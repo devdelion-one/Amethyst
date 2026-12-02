@@ -10,7 +10,7 @@ import { chipsHtml, subDur, subHead, WATCH } from './subview.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
 import type { Sizes } from '../base/measure.ts';
-import { cmdsWin, ioBox } from './steps.ts';
+import { ioBox } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 
 type LaneLine = Line & { body: HTMLElement; res: HTMLElement };
@@ -38,7 +38,7 @@ type LanesCtx = {
   onShut: (fn: () => void) => void;
 };
 
-const subsChat = () => pref('subagents:on') && pref('subagents:chat');
+const subsChat = () => !!pref('subagents:on');
 const openTip = () => (pref('subagents:open') === 'win' ? "Subagent\nClick to open its chat in this chat's Agent activity window.\n\nRight-click to open it here, in the chat, from now on." : 'Subagent\nClick to open its chat here.\n\nRight-click to open it in a window of its own from now on.');
 
 export function createLanes({ el, bar, form, log, flow, st, line, timeline, tools, toolRow, fits, state, busy, ended, working, subs, runs, chat, openSub, onShut }: LanesCtx) {
@@ -111,9 +111,9 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     if (seeing && (!subsChat() || sideOn())) hideSub();
     subsBtn();
   }
-  for (const k of ['subagents:on', 'subagents:chat', 'subagents:open']) onShut(onPref(k, relane));
+  for (const k of ['subagents:on', 'subagents:open']) onShut(onPref(k, relane));
   function subsBtn() {
-    const b = bar.querySelector<HTMLElement>('.ch-subs')!, sa = subsChat() && subs.all.size, cm = cmdsWin() && runs().all.size;
+    const b = bar.querySelector<HTMLElement>('.ch-subs')!, sa = subsChat() && subs.all.size, cm = runs().all.size;
     b.hidden = !sa && !cm;
     b.classList.toggle('live', subs.running() > 0 || (!!cm && runs().running() > 0));
     b.lastElementChild!.textContent = (sa || '') as string;

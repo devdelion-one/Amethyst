@@ -27,7 +27,6 @@ export function setFold(box: Element, open: boolean) {
   box.classList.toggle('open', open);
 }
 export const liveCmds = () => pref('liveCmds');
-export const cmdsWin = () => pref('subagents:chat');
 type Fill = { text?: string; html?: string; term?: boolean };
 const HOLE = '\u0001';
 const holes = () => {
@@ -162,7 +161,7 @@ export function paintStep(t: Step, { here, fits, pop = false }: { here: ChatCtx;
   const s = live && t.running ? 'run' : st === 'failed' || (live && t.exit) ? 'fail' : st === 'completed' ? 'done' : 'run';
   const cls = `ch-tool st s-${s} k-${d.kind || 'other'}`;
   if (t.row.className !== cls) t.row.className = cls;
-  const popBtn = pop && cmd && cmdsWin() ? `<button type="button" class="ch-pop" data-cmd-pop="${esc(d.toolCallId || '')}" title="Open in Agent activity\nShows this command's whole output in the chat's Agent activity. It stays there after the command ends.">${icon('subWin')}</button>` : '';
+  const popBtn = pop && cmd ? `<button type="button" class="ch-pop" data-cmd-pop="${esc(d.toolCallId || '')}" title="Open in Agent activity\nShows this command's whole output in the chat's Agent activity. It stays there after the command ends.">${icon('subWin')}</button>` : '';
   const shape = `<details><summary class="row"><span class="v">${verb}</span><span class="o">${what}</span>${t.row.diffs!.length === 1 ? diffBtn(t.row, t.row.diffs![0]) : ''}${popBtn}<span class="m"></span></summary>${detail || raw ? `<div class="more">${detail}${raw}</div>` : ''}</details>`;
   if (shape !== t.row.shape || !patchStep(t.row, fills, fits)) buildStep(t.row, shape, fills, fits, d.kind === 'execute');
   t.row.fills = fills;

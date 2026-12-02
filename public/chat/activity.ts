@@ -5,7 +5,6 @@ import { clearedOf, onCleared, setCleared } from '../base/agentlook.ts';
 import { gem } from '../base/kinds.ts';
 import { every } from '../base/life.ts';
 import { page } from '../base/page.ts';
-import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { cdOf, chipsOf, nameOf, runName } from './subagents.ts';
@@ -17,8 +16,7 @@ import { claim, forMe, isSpare, on, send, SOLO, toSpare } from '../base/windows.
 import { modelWords } from '../base/words.ts';
 
 const OWN = !!window.amethyst?.desktop;
-const modeOn = () => pref('subagents:on') && (pref('subagents:chat') || pref('subagents:list'));
-const cmdsOn = () => pref('subagents:chat');
+const modeOn = () => !!pref('subagents:on');
 const FOLD = 'actFold';
 const folded = new Set<string>(store.get(FOLD, []));
 const lab = (k: string, name: string, n: number) => {
@@ -33,7 +31,7 @@ function view(chat: string, pick: string | null = null) {
   const [list, pane, runPane] = el.children as unknown as HTMLElement[];
   let sel: string | null = null, want = pick, tick: (() => void) | null = null;
   const f = followSubs(chat, () => draw(), { cmds: true });
-  const paneDraw = subPane(pane, f, `Its ${cmdsOn() ? 'subagents and commands show' : 'subagents show'} here once it starts one:<br>what it asked each, every step, the result, live.`);
+  const paneDraw = subPane(pane, f, 'Its subagents and commands show here once it starts one:<br>what it asked each, every step, the result, live.');
   const runDraw = cmdPane(runPane, f);
   const lastOut = (r: Run) => {
     const t = f.tools.get(r.id);
@@ -41,9 +39,9 @@ function view(chat: string, pick: string | null = null) {
   };
 
   function draw() {
-    const gone = clearedOf(chat), subsOn = modeOn(), runsOn = cmdsOn();
-    const subs = subsOn ? [...f.m.all.values()] : [], runs = runsOn ? [...f.runs.all.values()] : [];
-    const has = (id: string) => (subsOn && f.m.get(id)) || (runsOn && f.runs.get(id));
+    const gone = clearedOf(chat), subsOn = modeOn();
+    const subs = subsOn ? [...f.m.all.values()] : [], runs = [...f.runs.all.values()];
+    const has = (id: string) => (subsOn && f.m.get(id)) || f.runs.get(id);
     if (want && has(want)) [sel, want] = [want, null];
     const live = (xs: (Sub | Run)[]) => xs.find((x) => x.status === 'running');
     if (sel == null || !has(sel)) sel = (live(subs) || live(runs) || subs.at(-1) || runs.at(-1))?.id ?? null;
@@ -62,11 +60,11 @@ The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mo
     };
     const cleared = gone.size ? `<div class="act-clr"><span>${gone.size} cleared</span><button type="button" data-act-unclear>show</button></div>` : '';
     list.innerHTML = `<div class="act-chat"><i class="act-gem s-${a?.status || 'idle'}">${gem('ai')}</i><span class="act-ct"><span class="dim">${esc(a ? agentName(a.program) + (a.model ? `, ${modelWords(a.model)}` : '') : 'chat')}</span><b>${esc(a?.title || 'a chat')}</b></span></div>` +
-      (runsOn && shownSubs.length ? lab('subs', 'subagents', shownSubs.length) : '') +
-      (shownSubs.length && !(runsOn && folded.has('subs')) ? `<div class="act-subs">${shownSubs.map(row).join('')}</div>${clr(shownSubs, 'subs')}` : '') +
+      (shownSubs.length ? lab('subs', 'subagents', shownSubs.length) : '') +
+      (shownSubs.length && !folded.has('subs') ? `<div class="act-subs">${shownSubs.map(row).join('')}</div>${clr(shownSubs, 'subs')}` : '') +
       (shownRuns.length ? lab('runs', 'commands', shownRuns.length) + (folded.has('runs') ? '' : `<div class="act-subs">${shownRuns.map(runRow).join('')}</div>${clr(shownRuns, 'runs')}`) : '') +
       cleared;
-    const isRun = !!(sel && runsOn && f.runs.get(sel));
+    const isRun = !!(sel && f.runs.get(sel));
     pane.hidden = isRun;
     runPane.hidden = !isRun;
     if (isRun) runDraw(sel);
@@ -87,7 +85,7 @@ The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mo
     if ('actUnclear' in d) return setCleared(chat, []), draw();
     if (d.actSub || d.actRun) return (sel = d.actSub || d.actRun!), draw();
   });
-  const unpref = [...['subagents:on', 'subagents:chat'].map((k) => onPref(k, draw)), onCleared(draw)];
+  const unpref = [onPref('subagents:on', draw), onCleared(draw)];
   draw();
   return {
     el,
@@ -131,7 +129,6 @@ function close(chat: string) {
 export function openActivity(chat: string | null | undefined, sub: string | null = null, cmd: string | null = null) {
   sub ||= cmd;
   if (!chat) return;
-  if (!(modeOn() || cmdsOn())) return void refuse(document.activeElement || document.body, { title: 'Agent activity is off', line: pref('subagents:on') ? 'Show the Agent activity button in the chat header, or subagents in the lists, to open it.' : 'Turn on "Subagents get their own window and list rows" in Settings, Agents, to open it.' });
   if (OWN) return void import('../app/float.ts').then((f) => f.soloOut(`activity-${chat}`, { more: sub ? `&sub=${encodeURIComponent(sub)}` : '', msgs: sub ? [['actsub', { sub }]] : [], warm: ['claimact', { chat, sub }] }));
   const s = shells.get(chat) || shell(chat);
   raiseWin(s.el);
@@ -162,8 +159,3 @@ if (isSpare())
     page.render?.();
     send('raised');
   });
-for (const k of ['subagents:on', 'subagents:chat', 'subagents:list']) onPref(k, () => {
-  if (modeOn() || cmdsOn()) return;
-  if (SOLO.startsWith('activity-')) return window.close();
-  [...shells.keys()].forEach(close);
-});
