@@ -16,6 +16,10 @@ export type SetLayout = { id: string; color?: string; on?: boolean; boxes?: LBox
 export const keyOf = (kind: string, set: string | null = '') => `deck:${kind}:${levelKey()}${amKey}${set ? ':' + set : ''}`;
 
 export const many: (kind?: string) => boolean = () => !atWs();
+export function savedCells(s: { n?: unknown; cells?: unknown[] }) {
+  const n = Number.isInteger(s.n) && (s.n as number) >= 1 ? (s.n as number) : 4;
+  return { n, cells: Array.from({ length: n }, (_, i) => (typeof s.cells?.[i] === 'string' ? (s.cells[i] as string) : null)) };
+}
 const setsKey = (kind: string) => `deck:sets:${kind}:${levelKey()}${amKey}`;
 export function sets(kind: string) {
   const s = many(kind) ? store.get(setsKey(kind), {}) : {};
@@ -29,14 +33,14 @@ export function showSet(kind: string, id: string) {
   if (s.list.some((x) => x.id === id)) saveSets(kind, s.list, id);
 }
 export function addSet(kind: string, show = true) {
-  const s = sets(kind), id = uid(), color = slotted() ? nextColor(kind) : '';
+  const s = sets(kind), id = uid(), color = many() ? nextColor(kind) : '';
   saveSets(kind, [...s.list, { id, ...(color && { color }) }], show ? id : s.on);
   return id;
 }
 export function putInSet(kind: string, id: string, set: string) {
   const s = store.get(keyOf(kind, set), {});
-  let n = Number.isInteger(s.n) && s.n >= 1 ? s.n : 4;
-  const cells = Array.from({ length: n }, (_, i) => (typeof s.cells?.[i] === 'string' ? s.cells[i] : null)), at = cells.indexOf(null);
+  let { n, cells } = savedCells(s);
+  const at = cells.indexOf(null);
   if (at >= 0) cells[at] = id;
   else cells[n++] = id;
   store.set(keyOf(kind, set), { ...s, n, cells });
@@ -68,7 +72,6 @@ export const setColors = (kind: string) => ({ order: setOrder(), same: false, on
 export const setSetColors = (kind: string, patch: Record<string, unknown>) => store.set('setColors', { ...store.get('setColors', {}), [kind]: { ...store.get('setColors', {})[kind], ...patch } });
 export const resetSetColors = (kind: string) => store.set('setColors', { ...store.get('setColors', {}), [kind]: undefined });
 export const setColorsChanged = (kind: string) => setColors(kind).same || setColors(kind).order.join() !== setOrder().join();
-const slotted = () => !atWs();
 export function orderHex(i: number, kind: string): string {
   const { order, same, one } = setColors(kind), n = order.length - 1;
   return same ? one : i && n > 0 ? order[((i - 1) % n) + 1] : order[0];
@@ -84,7 +87,7 @@ export function nextColor(kind: string) {
 export const setTurn = (kind: string, t: number) => store.set('switch:slots:turn', { ...store.get('switch:slots:turn', {}), [kind]: t });
 export function setColor(i: number, kind: string, own = '') {
   if (own) return col(own);
-  if (slotted()) return '';
+  if (many()) return '';
   const c = orderHex(i, kind);
   return c ? col(c) : i ? 'var(--text-dim)' : '';
 }
@@ -138,10 +141,10 @@ export function claim(kind: string, id: string, set: string | null) {
 }
 type InTab = ((a: Agent) => unknown) | null;
 function infoFrom(kind: string, id: string, here: Agent[], inTab: InTab) {
-  const s = store.get(keyOf(kind, id), {}), n = Number.isInteger(s.n) && s.n >= 1 ? s.n : 4;
-  const ids = new Set(here.map((a) => a.id)), held = new Set(s.cells?.slice(0, n)), all = here.filter((a) => !inTab?.(a) || held.has(a.id));
+  const { n, cells } = savedCells(store.get(keyOf(kind, id), {}));
+  const ids = new Set(here.map((a) => a.id)), held = new Set(cells), all = here.filter((a) => !inTab?.(a) || held.has(a.id));
   const count = (st: string) => all.filter((a) => a.status === st).length;
-  return { n, filled: Array.from({ length: n }, (_, i) => !!s.cells?.[i] && ids.has(s.cells[i])), chats: all.length, running: all.filter((a) => a.status !== 'ended').length, asks: count('asks'), done: count('done'), working: count('working'), doneIds: all.filter((a) => a.status === 'done').map((a) => a.id) };
+  return { n, filled: cells.map((c) => !!c && ids.has(c)), chats: all.length, running: all.filter((a) => a.status !== 'ended').length, asks: count('asks'), done: count('done'), working: count('working'), doneIds: all.filter((a) => a.status === 'done').map((a) => a.id) };
 }
 export function setInfo(kind: string, id: string, inTab: InTab = null) {
   const { list } = sets(kind), mine = mineOf(kind);

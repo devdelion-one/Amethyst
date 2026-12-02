@@ -6,22 +6,35 @@ import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { G, gapi, say, repoInfo } from './gitstate.ts';
 import { page } from '../base/page.ts';
+import type { FileDiff } from '../base/types.ts';
 
 export type Commit = { hash: string; short: string; parents: string[]; author: string; email: string; at: number; refs: string[]; subject: string; body: string; pushed: boolean };
 type Changed = { path: string; x: string; from?: string };
 
 
 export const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const inProject = (p: string) => (G.repo ? `${G.repo}/${p}` : p);
+export const inProject = (p: string) => (G.repo ? `${G.repo}/${p}` : p);
+
+export function openFileDiff(f: { path: string; x: string }, d: { oldText?: string | null; newText?: string | null }, label: string, more: Partial<FileDiff> = {}) {
+  const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
+  const open = groups.openDiff || ((x: FileDiff) => x.rel && tabs.openInTab(x.rel));
+  open({ path: label ? `${at.slice(0, cut)}${label}: ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...more });
+}
+
+export async function toChat(label: string, title: string, text: string) {
+  try {
+    say(`${label} → ${await groups.pickToChat({ label, title, text })}`);
+  } catch (e: any) {
+    say(e.message, true);
+  }
+}
 
 export async function openChange(f: Changed, a: string | null, b: string | null, label: string) {
   try {
     const q = `path=${encodeURIComponent(f.path)}${f.from ? '&from=' + encodeURIComponent(f.from) : ''}&a=${a || 'none'}&b=${b || 'disk'}`;
     const d = await gapi('GET', `/api/git/diff?${q}`);
     if (d.binary) return say(`${f.path} isn't text: no diff to show`);
-    const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
-    const open = groups.openDiff || ((x: any) => x.rel && tabs.openInTab(x.rel));
-    open({ path: `${at.slice(0, cut)}${label}: ${at.slice(cut)}`, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText });
+    openFileDiff(f, d, label);
   } catch (e: any) {
     say(e.message, true);
   }
@@ -91,11 +104,7 @@ export function openBranch(ref: string, base?: string | null) {
       if (a === 'pr') return page.newPr(ref.replace(/^(origin|upstream)\//, ''));
       if (a === 'chat') {
         const text = `the branch ${ref}${G.repo ? ` (repository ${G.repo})` : ''}: ${plural(d.commits.length, 'commit')} not in ${d.base}${d.behind ? `, ${d.behind} behind it` : ''}:\n${d.commits.map((c: Commit) => `- ${c.short} ${c.subject}`).join('\n')}\nfiles: ${d.files.map((x: Changed) => x.path).join(', ')}`;
-        try {
-          say(`${ref} → ${await groups.pickToChat({ label: ref, title: `${ref} against ${d.base}`, text })}`);
-        } catch (err: any) {
-          say(err.message, true);
-        }
+        toChat(ref, `${ref} against ${d.base}`, text);
       }
     });
     draw();

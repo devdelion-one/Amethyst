@@ -34,15 +34,18 @@ async function act(action: string, force = false) {
     if (r.editor) {
       store.set('ue:warn', { key: st.key, action });
       showWindow();
-    } else if (r.why) {
-      await load();
-      showWindow();
-    } else if (r.running) showWindow('out');
-    else if (winShown()) setTab('out');
+    } else await started(r);
   } catch (e) {
     showErr(e);
   }
   paint();
+}
+async function started(r: { why?: string; running?: boolean }) {
+  if (r.why) {
+    await load();
+    showWindow();
+  } else if (r.running) showWindow('out');
+  else if (winShown()) setTab('out');
 }
 const cancel = () => call('POST', '/api/ue/cancel', {}).catch(showErr);
 async function openEditor() {
@@ -72,12 +75,10 @@ async function liveCoding(anyway = false) {
       store.set('ue:guardoff', '');
       st.ed = { ...st.ed, guard: r.files || [] };
       showWindow('out');
-    } else if (r.why) {
+    } else {
       if (NOT_LINKED[r.why]) setSave(NOT_LINKED[r.why], true);
-      await load();
-      showWindow();
-    } else if (r.running) showWindow('out');
-    else if (winShown()) setTab('out');
+      await started(r);
+    }
   } catch (e) {
     showErr(e);
   }

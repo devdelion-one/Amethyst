@@ -1,7 +1,7 @@
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { baseName, quietly } from '../base/util.ts';
-import { lex } from './check.ts';
+import { lex, lines } from './check.ts';
 import { bare, receiver } from './members.ts';
 import type { Recv } from './members.ts';
 import { getChoice } from './uestate.ts';
@@ -33,34 +33,33 @@ export async function goToName(word: string, from: string | null) {
 
 type Listed = { name: string; kind: string; owner: string; decl: string; abs: string; line: number; static?: boolean };
 type MemberAsk = { from: Recv['from']; steps?: Recv['steps']; op: string; name?: string };
-const asked = new Map<string, { at: number; r: Promise<{ type: string; list: Listed[]; places: Listed[] } | null> }>();
+function askCache<T>() {
+  const m = new Map<string, { at: number; r: Promise<T | null> }>();
+  return (q: unknown, load: (forget: () => void) => Promise<T | null>) => {
+    const key = `${keyOf()}|${JSON.stringify(q)}`, now = Date.now(), had = m.get(key);
+    if (had && now - had.at < STALE) return had.r;
+    const r: Promise<T | null> = quietly(load(() => m.get(key)?.r === r && m.delete(key)), null);
+    m.set(key, { at: now, r });
+    if (m.size > 200) m.delete(m.keys().next().value!);
+    return r;
+  };
+}
+const asked = askCache<{ type: string; list: Listed[]; places: Listed[] }>();
 
 let indexBusy = false;
 
 function memberAsk(q: MemberAsk) {
-  const key = `${keyOf()}|${JSON.stringify(q)}`, now = Date.now(), had = asked.get(key);
-  if (had && now - had.at < STALE) return had.r;
-  const r: Promise<{ type: string; list: Listed[]; places: Listed[] } | null> = quietly(
+  return asked(q, (forget) =>
     ue('/api/ue/members', q).then((x) => {
       indexBusy = !x?.ready && /^(none|building)$/.test(x?.index?.state || '');
-      if (!x?.ready && asked.get(key)?.r === r) asked.delete(key);
+      if (!x?.ready) forget();
       return x?.ready ? x : null;
     }),
-    null,
   );
-  asked.set(key, { at: now, r });
-  if (asked.size > 200) asked.delete(asked.keys().next().value!);
-  return r;
 }
 
-const lineAt = (text: string, pos: number) => {
-  let n = 1;
-  for (let i = text.indexOf('\n'); i >= 0 && i < pos; i = text.indexOf('\n', i + 1)) n++;
-  return n;
-};
-
 export async function goToMember(word: string, abs: string | null, ctx: { text: string; pos: number; jump(at: number): void }) {
-  const here = norm(abs || ''), line = lineAt(ctx.text, ctx.pos);
+  const here = norm(abs || ''), line = lines(ctx.text)(ctx.pos);
   const away = (x: Listed) => !(norm(x.abs) === here && x.line === line);
   const rc = receiver(ctx.text, ctx.pos);
   if (rc) {
@@ -118,15 +117,10 @@ export function codeName(text: string, at: number, name: string) {
 }
 
 type Card = { kind: string; name: string; owner?: string; decl: string; abs: string; line: number; comment: string };
-const cards = new Map<string, { at: number; r: Promise<Card | null> }>();
+const cards = askCache<Card>();
 
 function aboutAsk(q: Record<string, unknown>) {
-  const key = `${keyOf()}|${JSON.stringify(q)}`, now = Date.now(), had = cards.get(key);
-  if (had && now - had.at < STALE) return had.r;
-  const r: Promise<Card | null> = quietly(ue('/api/ue/about', q).then((x) => (x?.ready ? x.card || null : null)), null);
-  cards.set(key, { at: now, r });
-  if (cards.size > 200) cards.delete(cards.keys().next().value!);
-  return r;
+  return cards(q, () => ue('/api/ue/about', q).then((x) => (x?.ready ? x.card || null : null)));
 }
 
 const KIND: Record<string, string> = { fn: 'function', var: 'property', value: 'value', type: 'type', class: 'class', struct: 'struct', enum: 'enum', union: 'union', macro: 'macro' };

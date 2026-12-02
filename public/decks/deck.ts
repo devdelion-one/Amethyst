@@ -24,7 +24,7 @@ import { folderHost } from '../base/chatfolders.ts';
 import type { Group } from '../base/chatfolders.ts';
 import { onFolders } from '../base/folders.ts';
 import type { Agent } from '../base/stream.ts';
-import { claim, keyOf, listed, mineOf, shareDeck } from './sets.ts';
+import { claim, keyOf, listed, mineOf, savedCells, shareDeck } from './sets.ts';
 import { moveAway, setsMenu } from './move.ts';
 import type { SetLayout } from './sets.ts';
 
@@ -70,10 +70,9 @@ buttonMenu('.dk-spotb', {
 export function createDeck({ kind = 'term', set = '', openTab = null, layouts = null, inTab = null, sendTo = null, pin = null, mark = null, makeTerm }: { kind?: string; set?: string | null; openTab?: ((a: Agent, ed?: string, go?: boolean) => unknown) | null; layouts?: (() => SetLayout[]) | null; inTab?: ((a: Agent) => unknown) | null; sendTo?: ((kind: string, id: string, to: any, go?: boolean) => unknown) | null; pin?: ((p: ReturnType<typeof agentPin>) => unknown) | null; mark?: ((session: string, n: number) => unknown) | null; makeTerm: MakeTerm<CellView> }) {
   const K = KIND[kind], ws = atWs(), key = keyOf(kind, set), lvl = levelKey();
   const saved = store.get(key, {});
-  let n = Number.isInteger(saved.n) && saved.n >= 1 ? saved.n : 4;
+  let { n, cells } = savedCells(saved);
   let sel = saved.sel === -1 ? -1 : Math.min(Math.max(0, saved.sel | 0), n - 1);
   let hot = -1;
-  let cells: (string | null)[] = Array.from({ length: n }, (_, i) => (typeof saved.cells?.[i] === 'string' ? saved.cells[i] : null));
   const views = new Map<number, Cell>();
   let rail = saved.rail === 'hidden' ? 'hidden' : 'show';
   const save = () => (store.set(key, { n, sel, cells, rail }), shareDeck());

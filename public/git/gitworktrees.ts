@@ -1,15 +1,14 @@
 import { icon } from '../base/icon.ts';
 import { ask } from '../base/dialog.ts';
-import * as groups from '../app/frames.ts';
 import { store, track, folderName, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { pref } from '../base/prefs.ts';
 import { agents } from '../base/stream.ts';
 import { tell } from '../base/notify.ts';
 import { plural } from '../base/words.ts';
-import { G, panel, doing, post, say } from './gitstate.ts';
+import { G, panel, doing, post } from './gitstate.ts';
 import type { Wt } from './gitstate.ts';
-import { openBranch } from './gitviews.ts';
+import { openBranch, toChat } from './gitviews.ts';
 
 const wtOf = (p: string): Wt | undefined => G.wts?.list.find((w) => w.path === p);
 const lowPath = (p?: string) => caseKey(String(p || ''));
@@ -35,12 +34,7 @@ async function wtToChat(w?: Wt) {
   if (!w) return;
   const base = G.wts?.base || 'main';
   const text = `worktree ${w.path} (branch ${w.branch || 'none'}): ${plural(w.ahead, 'commit')} not in ${base}, ${plural(w.changes, 'uncommitted file')}${w.exists ? '' : ', its folder is gone'}`;
-  try {
-    const to = await groups.pickToChat({ label: w.branch || (folderName(w.path) || w.path), title: w.path, text });
-    say(`${w.branch || (folderName(w.path) || w.path)} → ${to}`);
-  } catch (e: any) {
-    say(e.message, true);
-  }
+  return toChat(w.branch || folderName(w.path) || w.path, w.path, text);
 }
 async function wtRemove(w: Wt | undefined, btn: HTMLElement) {
   if (!w) return;

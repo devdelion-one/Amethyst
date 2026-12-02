@@ -117,6 +117,57 @@ const fileRow = (path: string, tag: string, cls = 'ok') => {
   return `<div class="nw-rl">${gem('file')}<span class="nw-p"><span class="nw-d">${esc(path.slice(0, cut + 1))}</span><span class="nw-f">${esc(path.slice(cut + 1))}</span></span><span class="nw-k ${cls}">${tag}</span></div>`;
 };
 const stopBox = (title: string, line = '') => `<div class="nw-stop"><b>${esc(title)}</b>${line ? `<span>${esc(line)}</span>` : ''}</div>`;
+const whyBox = (stop: string) => stopBox(stop.replace(/:.*$/, ''), stop.includes(':') ? stop.replace(/^[^:]*:\s*/, '') : '');
+
+async function templates() {
+  try {
+    const meta = await api('POST', '/api/ue/templates', body({}));
+    if (!meta.why) return meta;
+    tell(null, { title: 'Not an Unreal project here', ms: 2500 });
+  } catch (e) {
+    showErr(e);
+  }
+  return null;
+}
+
+function planned(d: ReturnType<typeof shell>, name: HTMLInputElement, res: HTMLElement, req: (dry: boolean) => unknown, draw: (plan: any) => string, done: (r: any) => Promise<unknown>) {
+  let plan: any = null, err = '', seq = 0;
+  const paint = () => {
+    const stop = name.value.trim() ? err || plan?.stop || '' : '';
+    d.btn.disabled = !name.value.trim() || !plan || !!stop;
+    if (!name.value.trim()) return void (res.innerHTML = stopBox('Type a name', 'a C++ name: letters, digits and _'), res.classList.add('idle'));
+    res.classList.remove('idle');
+    if (stop) return void (res.innerHTML = whyBox(stop));
+    if (!plan) return;
+    res.innerHTML = draw(plan);
+  };
+  const dry = async () => {
+    const my = ++seq;
+    if (!name.value.trim()) return paint();
+    try {
+      const r = await api('POST', '/api/ue/new', req(true));
+      if (my !== seq) return;
+      [plan, err] = r.why ? [null, 'Not an Unreal project here'] : [r, ''];
+    } catch (e) {
+      if (my === seq) [plan, err] = [null, (e as Error).message];
+    }
+    if (my === seq) paint();
+  };
+  const dryLater = later(dry, 120);
+  name.addEventListener('input', () => (paint(), dryLater()));
+  d.go(async () => {
+    if (d.btn.disabled) return tell(d.btn, { title: !name.value.trim() ? 'Type a name first' : err || plan?.stop || 'Not ready yet', ms: 2500 });
+    d.btn.disabled = true;
+    try {
+      await done(await api('POST', '/api/ue/new', req(false)));
+    } catch (e) {
+      err = (e as Error).message;
+      paint();
+      showErr(e);
+    }
+  });
+  return { paint, dry };
+}
 
 async function finish(r: { made: string[]; edits: Edit[]; manual?: string; editor?: boolean; sln?: boolean }, label: string, open: string[], at?: { line: number; col: number }) {
   record('files', label, { ops: [...r.made.map((p) => ({ op: 'made', path: p })), ...r.edits.map((e) => ({ op: 'text', path: e.path, before: e.before, after: e.after }))] });
@@ -188,7 +239,7 @@ async function classDialog(dir: string) {
     d.btn.disabled = !plan || !!stop || !name.value.trim() || busy;
     if (!name.value.trim()) return void (res.innerHTML = stopBox('Type a name', `the ${sel?.kind === 'plain' ? 'class is named as you type it' : `prefix ${sel?.cls?.[0] || 'U'} is added for you`}`), res.classList.add('idle'));
     res.classList.remove('idle');
-    if (stop) return void (res.innerHTML = stopBox(stop.replace(/:.*$/, ''), stop.includes(':') ? stop.replace(/^[^:]*:\s*/, '') : ''));
+    if (stop) return void (res.innerHTML = whyBox(stop));
     if (!plan) return;
     res.innerHTML = `<div class="nw-rl">${KIND_IC[sel?.kind || 'object']}<span class="nw-cls">${esc(plan.cls)}${plan.base ? ` <i>: ${esc(plan.base)}</i>` : ''}</span><span class="nw-k api">${esc(plan.api)}</span></div>` + fileRow(plan.header, 'new') + fileRow(plan.source, 'new') + (plan.needs && dep.checked ? fileRow(plan.build, '+ ' + esc(plan.needs), 'ch') : '');
   };
@@ -262,13 +313,8 @@ async function classDialog(dir: string) {
 
 async function moduleDialog(dir: string) {
   const r0 = inProject(dir) || '';
-  let meta: any = null;
-  try {
-    meta = await api('POST', '/api/ue/templates', body({}));
-  } catch (e) {
-    return showErr(e);
-  }
-  if (meta.why) return tell(null, { title: 'Not an Unreal project here', ms: 2500 });
+  const meta = await templates();
+  if (!meta) return;
   const targets: { name: string; type: string }[] = meta.targets || [], plugins: string[] = meta.plugins || [];
   let plugin = pluginOfDir(r0), type = 'Runtime', phase = 'Default';
   const ticked = new Set(targets.map((t) => t.name));
@@ -283,36 +329,17 @@ async function moduleDialog(dir: string) {
   </div>`, "opens the module's .cpp");
   const $ = <T extends HTMLElement>(s: string) => d.box.querySelector<T>(s)!;
   const name = $<HTMLInputElement>('[data-nw-name]'), res = $('[data-nw-res]');
-  let plan: any = null, err = '', seq = 0;
   const editorish = () => /^Editor|UncookedOnly|Developer/.test(type);
   const paintTargets = () => {
     const box = $('[data-nw-targets]');
     $('[data-nw-tlabel]').hidden = box.hidden = !!plugin || !targets.length;
     box.innerHTML = targets.map((t) => `<label class="tick"><input type="checkbox" data-nw-t="${esc(t.name)}"${ticked.has(t.name) ? ' checked' : ''}> ${esc(t.name)}<span class="nw-why">${t.type === 'Editor' ? 'editor' : editorish() ? `${t.type.toLowerCase()}: an ${type} module stays out` : t.type.toLowerCase()}</span></label>`).join('');
   };
-  const paintRes = () => {
-    const stop = name.value.trim() ? err || plan?.stop || '' : '';
-    d.btn.disabled = !name.value.trim() || !plan || !!stop;
-    if (!name.value.trim()) return void (res.innerHTML = stopBox('Type a name', 'a C++ name: letters, digits and _'), res.classList.add('idle'));
-    res.classList.remove('idle');
-    if (stop) return void (res.innerHTML = stopBox(stop.replace(/:.*$/, ''), stop.includes(':') ? stop.replace(/^[^:]*:\s*/, '') : ''));
-    if (!plan) return;
-    res.innerHTML = plan.made.map((p: string) => fileRow(p, 'new')).join('') + fileRow(plan.owner, 'changed', 'ch') + plan.targets.map((p: string) => fileRow(p, 'changed', 'ch')).join('');
-  };
   const req = (dry: boolean) => body({ kind: 'module', dry, name: name.value.trim(), type, phase, plugin, targets: plugin ? [] : [...ticked] });
-  const dry = async () => {
-    const my = ++seq;
-    if (!name.value.trim()) return paintRes();
-    try {
-      const r = await api('POST', '/api/ue/new', req(true));
-      if (my !== seq) return;
-      [plan, err] = r.why ? [null, 'Not an Unreal project here'] : [r, ''];
-    } catch (e) {
-      if (my === seq) [plan, err] = [null, (e as Error).message];
-    }
-    if (my === seq) paintRes();
-  };
-  const dryLater = later(dry, 120);
+  const { paint: paintRes, dry } = planned(d, name, res, req, (plan) => plan.made.map((p: string) => fileRow(p, 'new')).join('') + fileRow(plan.owner, 'changed', 'ch') + plan.targets.map((p: string) => fileRow(p, 'changed', 'ch')).join(''), async (r) => {
+    d.close();
+    await finish(r, `made module ${r.name}`, [r.made[2]]);
+  });
   const pick = (key: string, v: string) => {
     if (key === 'type') {
       type = v;
@@ -344,36 +371,17 @@ async function moduleDialog(dir: string) {
     (e.target as HTMLInputElement).checked ? ticked.add(t) : ticked.delete(t);
     dry();
   });
-  name.addEventListener('input', () => (paintRes(), dryLater()));
-  d.go(async () => {
-    if (d.btn.disabled) return tell(d.btn, { title: !name.value.trim() ? 'Type a name first' : err || plan?.stop || 'Not ready yet', ms: 2500 });
-    d.btn.disabled = true;
-    try {
-      const r = await api('POST', '/api/ue/new', req(false));
-      d.close();
-      await finish(r, `made module ${r.name}`, [r.made[2]]);
-    } catch (e) {
-      err = (e as Error).message;
-      paintRes();
-      showErr(e);
-    }
-  });
   paintTargets();
   paintRes();
   name.focus();
 }
 
 async function pluginDialog() {
-  let meta: any = null;
-  try {
-    meta = await api('POST', '/api/ue/templates', body({}));
-  } catch (e) {
-    return showErr(e);
-  }
-  if (meta.why) return tell(null, { title: 'Not an Unreal project here', ms: 2500 });
+  const meta = await templates();
+  if (!meta) return;
   const list: Template[] = meta.templates || [];
   if (!list.length) return tell(null, { title: "Your engine has no plugin templates", line: 'Engine/Plugins/Editor/PluginBrowser/Templates is empty', ms: 3000 });
-  let t = list[0], plan: any = null, err = '', seq = 0;
+  let t = list[0];
   const d = shell('plugin', `<div class="nw-pd">
     <div class="nw-tl" role="listbox" aria-label="template"><div class="nw-cap">template</div>${list.map((x, k) => `<div class="nw-tpl" role="option" data-nw-t="${k}" title="${esc(`${x.name}\n${x.about}`)}"><span class="nw-tic">${KIND_IC[x.icon] || KIND_IC.module}</span><span class="nw-tn">${esc(x.name)}<small>${esc(x.modules ? `${x.type} module` : 'no code')}</small></span></div>`).join('')}</div>
     <div class="nw-side">
@@ -392,29 +400,12 @@ async function pluginDialog() {
     for (const el of d.box.querySelectorAll<HTMLElement>('[data-nw-t]')) el.classList.toggle('on', list[+el.dataset.nwT!] === t);
     $('[data-nw-about]').innerHTML = `<span class="nw-big">${KIND_IC[t.icon] || KIND_IC.module}</span><div><b>${esc(t.name)}</b><p>${esc(t.about)}</p><code>Templates/${esc(t.id)}</code></div>`;
   };
-  const paintRes = () => {
-    const stop = name.value.trim() ? err || plan?.stop || '' : '';
-    d.btn.disabled = !name.value.trim() || !plan || !!stop;
-    if (!name.value.trim()) return void (res.innerHTML = stopBox('Type a name', 'a C++ name: letters, digits and _'), res.classList.add('idle'));
-    res.classList.remove('idle');
-    if (stop) return void (res.innerHTML = stopBox(stop.replace(/:.*$/, ''), stop.includes(':') ? stop.replace(/^[^:]*:\s*/, '') : ''));
-    if (!plan) return;
-    res.innerHTML = `<div class="nw-rl">${gem('folder')}<span class="nw-p"><span class="nw-f">${esc(plan.dir)}/</span></span><span class="nw-k ok">${plan.made.length} files</span></div><div class="nw-gets">${plan.made.map((p: string) => `<span title="${esc(`${p}\nOne of the files this makes.`)}" data-tip-mono>${gem('file')}${esc(baseName(p))}</span>`).join('')}</div>` + (plan.enable ? fileRow(plan.owner, 'changed', 'ch') : '');
-  };
   const req = (dry: boolean) => body({ kind: 'plugin', dry, name: name.value.trim(), template: t.id, description: desc.value.trim(), enable: en.checked });
-  const dry = async () => {
-    const my = ++seq;
-    if (!name.value.trim()) return paintRes();
-    try {
-      const r = await api('POST', '/api/ue/new', req(true));
-      if (my !== seq) return;
-      [plan, err] = r.why ? [null, 'Not an Unreal project here'] : [r, ''];
-    } catch (e) {
-      if (my === seq) [plan, err] = [null, (e as Error).message];
-    }
-    if (my === seq) paintRes();
-  };
-  const dryLater = later(dry, 120);
+  const { paint: paintRes, dry } = planned(d, name, res, req, (plan) => `<div class="nw-rl">${gem('folder')}<span class="nw-p"><span class="nw-f">${esc(plan.dir)}/</span></span><span class="nw-k ok">${plan.made.length} files</span></div><div class="nw-gets">${plan.made.map((p: string) => `<span title="${esc(`${p}\nOne of the files this makes.`)}" data-tip-mono>${gem('file')}${esc(baseName(p))}</span>`).join('')}</div>` + (plan.enable ? fileRow(plan.owner, 'changed', 'ch') : ''), async (r) => {
+    d.close();
+    await finish(r, `made plugin ${r.name}`, []);
+    page.reveal(r.made[0]);
+  });
   $('.nw-tl').addEventListener('mousedown', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-nw-t]');
     if (!el) return;
@@ -423,22 +414,7 @@ async function pluginDialog() {
     paintT();
     dry();
   });
-  name.addEventListener('input', () => (paintRes(), dryLater()));
   en.addEventListener('change', dry);
-  d.go(async () => {
-    if (d.btn.disabled) return tell(d.btn, { title: !name.value.trim() ? 'Type a name first' : err || plan?.stop || 'Not ready yet', ms: 2500 });
-    d.btn.disabled = true;
-    try {
-      const r = await api('POST', '/api/ue/new', req(false));
-      d.close();
-      await finish(r, `made plugin ${r.name}`, []);
-      page.reveal(r.made[0]);
-    } catch (e) {
-      err = (e as Error).message;
-      paintRes();
-      showErr(e);
-    }
-  });
   paintT();
   paintRes();
   name.focus();

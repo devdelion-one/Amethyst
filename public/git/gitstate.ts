@@ -95,7 +95,7 @@ export const repoInfo = () => G.info as RepoInfo;
 export const files = (): GitFile[] => G.info?.files || [];
 export const stagedMode = () => !!G.info?.staged;
 export const sizeOf = (f: GitFile) => (f.n ? f.n : 1);
-export const total = () => files().reduce((n, f) => n + sizeOf(f), 0) + (G.info?.more || 0);
+export const total = () => (G.info?.repo ? G.info.total : 0);
 export const secretsIn = () => files().reduce((n, f) => n + (f.secret && !f.staged ? 1 : f.secrets?.length || 0), 0);
 export const taken = () => (stagedMode() ? repoInfo().staged : total() - secretsIn());
 export const fullyStaged = () => files().every((f) => f.staged === true || (f.secret && !f.staged) || (f.dir && f.n === f.secrets?.length));

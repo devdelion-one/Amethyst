@@ -2,7 +2,6 @@ import { filesChanged } from '../app/actions.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import * as groups from '../app/frames.ts';
 import { store, track, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
@@ -10,7 +9,7 @@ import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { page } from '../base/page.ts';
 import { G, gitRow, panel, gapi, doing, post, say, draw, okWhileWorking, repoInfo } from './gitstate.ts';
-import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, when } from './gitviews.ts';
+import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, toChat, when } from './gitviews.ts';
 import type { Commit } from './gitviews.ts';
 
 type Changed = { path: string; x: string; from?: string };
@@ -141,13 +140,6 @@ function newestRun(sel: Commit[]) {
   const idx = sel.map((c) => H.list.indexOf(c)).sort((a, b) => a - b);
   return idx.every((v, i) => v === i);
 }
-async function toChat(text: string, label: string) {
-  try {
-    say(`${label} → ${await groups.pickToChat({ label, title: label, text })}`);
-  } catch (e: any) {
-    say(e.message, true);
-  }
-}
 function commitMenu(c: Commit, x: number, y: number) {
   if (!H.sel.has(c.hash)) {
     H.sel.clear();
@@ -224,9 +216,12 @@ function commitMenu(c: Commit, x: number, y: number) {
     }
     if (act === 'bisect') {
       const [newer, older] = [sel[0], sel[sel.length - 1]];
-      return toChat(`find which commit between ${older.short} (“${older.subject}”, works) and ${newer.short} (“${newer.subject}”, broken) broke it: try them with git bisect, then tell me which one and why. What broke: `, `${older.short}..${newer.short}`);
+      return toChat(`${older.short}..${newer.short}`, `${older.short}..${newer.short}`, `find which commit between ${older.short} (“${older.subject}”, works) and ${newer.short} (“${newer.subject}”, broken) broke it: try them with git bisect, then tell me which one and why. What broke: `);
     }
-    if (act === 'chat') return toChat(sel.map((k) => `commit ${k.short} “${k.subject}” by ${k.author}, ${when(k.at)}`).join('\n'), sel.length > 1 ? `${sel.length} commits` : c.short);
+    if (act === 'chat') {
+      const label = sel.length > 1 ? `${sel.length} commits` : c.short;
+      return toChat(label, label, sel.map((k) => `commit ${k.short} “${k.subject}” by ${k.author}, ${when(k.at)}`).join('\n'));
+    }
   });
 }
 

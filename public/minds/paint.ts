@@ -1,6 +1,6 @@
 import { GEMS } from '../base/kinds.ts';
 import { farLook, mix } from '../base/theme.ts';
-import { folder, offset, page, pageOf, trace } from './shapes.ts';
+import { folder, offset, page, pageOf, rgba, trace } from './shapes.ts';
 import type { folderOf } from './shapes.ts';
 
 export interface Pt {
@@ -149,11 +149,6 @@ const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…
 const FACE = '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
 export const FONT = (px: number, bold?: boolean) => `${bold ? '600 ' : ''}${px}px ${FACE}`;
 
-function hexA(hex: string, a: number) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
 export const STACK = { w: 82, h: 55, d: 4.3 };
 const HUB_R = 32;
 const HULL: Record<string, number[][]> = {
@@ -218,7 +213,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     g.font = FONT(px, n.bold);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = hexA(st.C.bg, 0.85);
+    g.fillStyle = rgba(st.C.bg, 0.85);
     g.fillRect(n.x - w / 2, top, w + (after ? g.measureText(after).width + 4 * s : 0), h);
     g.fillStyle = st.C.strong;
     g.fillText(n.text, n.x, top + h / 2 + 1);
@@ -259,7 +254,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     const R = n.R + 6 + u * 40;
     g.beginPath();
     g.arc(n.x, n.y, R, 0, TAU);
-    g.strokeStyle = hexA(st.C.hi, 0.9 * (1 - u));
+    g.strokeStyle = rgba(st.C.hi, 0.9 * (1 - u));
     g.lineWidth = 2.5 / cam.z;
     g.stroke();
   }
@@ -271,7 +266,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     const sx = (x: number) => (x - cam.x) * cam.z + st.W / 2, sy = (y: number) => (y - cam.y) * cam.z + st.H / 2;
     const cs = CELL * cam.z, ca = 0.22 * clamp((cs - 12) / 16, 0, 1);
     if (ca > 0) {
-      const T = Math.ceil(cs * st.dpr), color = hexA(st.C.hi, ca);
+      const T = Math.ceil(cs * st.dpr), color = rgba(st.C.hi, ca);
       if (tile.key !== T + color) {
         tile.key = T + color;
         tile.el.width = tile.el.height = T;
@@ -309,11 +304,11 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     g.beginPath();
     g.arc(n.x, n.y, R, 0, TAU);
     if (on) {
-      g.strokeStyle = hexA(n.color, 0.1);
+      g.strokeStyle = rgba(n.color, 0.1);
       g.lineWidth = band() * 2;
       g.stroke();
     }
-    g.strokeStyle = hexA(n.color, a);
+    g.strokeStyle = rgba(n.color, a);
     g.lineWidth = on ? Math.max(2, 1.5 / cam.z) : Math.max(1, 1 / cam.z);
     g.setLineDash(on ? [] : [6, 6]);
     g.stroke();
@@ -339,7 +334,7 @@ export function painter(st: St, measure: TextMeasure = textMeasurer(st.g)) {
     g.moveTo(a.x, a.y);
     g.lineTo(b.x, b.y);
     if (type === 'core' || type === 'fp') {
-      g.strokeStyle = hexA(b.color, 0.55);
+      g.strokeStyle = rgba(b.color, 0.55);
       g.lineWidth = type === 'core' ? 2.6 : 2.2;
       g.lineCap = 'round';
     } else {

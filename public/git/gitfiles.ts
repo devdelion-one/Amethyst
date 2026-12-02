@@ -3,7 +3,6 @@ import { ask } from '../base/dialog.ts';
 import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { icon } from '../base/icon.ts';
-import * as groups from '../app/frames.ts';
 import * as tabs from '../app/tabs.ts';
 import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
@@ -11,13 +10,13 @@ import { isOff } from '../base/prefs.ts';
 import { crystalOf } from '../base/codes.ts';
 import { nextFrame, onSize } from '../base/measure.ts';
 import { plural } from '../base/words.ts';
+import { inProject, openFileDiff, toChat } from './gitviews.ts';
 import { G, gitRow, panel, files, rows, total, sizeOf, chats, chatCode, okWhileWorking, unfold, stagedMode, fullyStaged, stage, gapi, doing, post, say, pickRepo, refreshGit, repoInfo } from './gitstate.ts';
 import type { GitFile } from './gitstate.ts';
 import { api } from '../base/model.ts';
 import type { DiffParts } from '../base/types.ts';
 import { folderName } from '../base/util.ts';
 
-const inProject = (p: string) => (G.repo ? `${G.repo}/${p}` : p);
 export const rowOf = (p: string) => rows().find((f) => f.path === p);
 
 export async function showDiff(f: GitFile, side?: 'mine' | 'theirs') {
@@ -27,9 +26,7 @@ export async function showDiff(f: GitFile, side?: 'mine' | 'theirs') {
     const d = await gapi('GET', `/api/git/diff?path=${encodeURIComponent(f.path)}${f.from ? '&from=' + encodeURIComponent(f.from) : ''}${side ? '&side=' + side : f.x === 'M' && !G.info?.state ? '&parts=1' : ''}`);
     if (d.binary) return say(`${f.path} isn't text: no diff to show`);
     if (d.eol) return say(`${folderName(f.path)}: only its line endings changed (CRLF and LF), so there is nothing to show`);
-    const open = groups.openDiff || ((x: any) => x.rel && tabs.openInTab(x.rel));
-    const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
-    open({ path: side ? `${at.slice(0, cut)}${side === 'mine' ? 'yours' : 'theirs'}: ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...(d.parts && !isOff('scm:off', 'parts') ? { parts: partsOf(f.path, d) } : {}) });
+    openFileDiff(f, d, side ? (side === 'mine' ? 'yours' : 'theirs') : '', d.parts && !isOff('scm:off', 'parts') ? { parts: partsOf(f.path, d) } : {});
   } catch (e: any) {
     say(e.message, true);
   }
@@ -188,13 +185,9 @@ async function discard(list: GitFile[], what = '') {
   if (!(await okWhileWorking('Discarding'))) return;
   doing('discarding…', post('/api/git/discard', { paths: mine.map((f) => f.path) }), filesChanged);
 }
-async function toChat(f: GitFile) {
-  const i = repoInfo(), text = `a ${i.state || 'merge'} conflict in ${inProject(f.path)} (branch ${i.branch}): resolve it so both sides' changes are kept where they can be, and say what you chose`;
-  try {
-    say(`${folderName(f.path)} → ${await groups.pickToChat({ label: folderName(f.path), title: inProject(f.path), text })}`);
-  } catch (e: any) {
-    say(e.message, true);
-  }
+function conflictToChat(f: GitFile) {
+  const i = repoInfo();
+  return toChat(folderName(f.path), inProject(f.path), `a ${i.state || 'merge'} conflict in ${inProject(f.path)} (branch ${i.branch}): resolve it so both sides' changes are kept where they can be, and say what you chose`);
 }
 function ignore(f: GitFile, kind: string) {
   doing('ignoring…', post('/api/git/ignore', { path: f.path, kind }), (r: any) => {
@@ -242,7 +235,7 @@ function rowMenu(f: GitFile, x: number, y: number) {
     else if (act === 'file') tabs.openInTab(inProject(f.path));
     else if (act === 'copy') copy(inProject(f.path));
     else if (act === 'discard') discard([f]);
-    else if (act === 'chat') toChat(f);
+    else if (act === 'chat') conflictToChat(f);
     else if (act === 'untrack') untrack(f);
     else if (act?.startsWith('ignore-')) ignore(f, act.slice(7));
     else if (act === 'lock' || act === 'unlock') doing(act === 'lock' ? 'locking…' : 'unlocking…', post('/api/git/lock', { path: f.path, do: act }));

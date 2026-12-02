@@ -349,11 +349,10 @@ function isOutput(param: Tok[]) {
   return amp && !isConst;
 }
 
-export function declarations(src: string): { types: [string, number, number?][]; macros: [string, number][]; classes: [string, number, string, number][] } {
-  const all = lex(src), code = all.filter((t) => t.t !== 'pp'), types: [string, number, number?][] = [], macros: [string, number][] = [], classes: [string, number, string, number][] = [];
+export function lines(src: string) {
   const nl: number[] = [];
   for (let i = src.indexOf('\n'); i >= 0; i = src.indexOf('\n', i + 1)) nl.push(i);
-  const lineOf = (p: number) => {
+  return (p: number) => {
     let lo = 0, hi = nl.length;
     while (lo < hi) {
       const m = (lo + hi) >> 1;
@@ -362,6 +361,27 @@ export function declarations(src: string): { types: [string, number, number?][];
     }
     return lo + 1;
   };
+}
+
+export function delegateName(toks: Tok[], i: number, e = toks.length) {
+  const m = toks[i].v;
+  const want = /DERIVED_EVENT/.test(m) ? 2 : /EVENT|RetVal/.test(m) ? 1 : 0;
+  let arg = 0, d = 0;
+  for (let j = i + 2; j < e; j++) {
+    const x = toks[j];
+    if (x.v === '(' || x.v === '<') d++;
+    else if (x.v === ')' || x.v === '>') {
+      if (d === 0) break;
+      d--;
+    } else if (x.v === ',' && d === 0) arg++;
+    else if (arg === want && x.t === 'id' && d === 0) return x;
+  }
+  return null;
+}
+
+export function declarations(src: string): { types: [string, number, number?][]; macros: [string, number][]; classes: [string, number, string, number][] } {
+  const all = lex(src), code = all.filter((t) => t.t !== 'pp'), types: [string, number, number?][] = [], macros: [string, number][] = [], classes: [string, number, string, number][] = [];
+  const lineOf = lines(src);
   for (const t of all) {
     if (t.t !== 'pp' || t.v !== 'define') continue;
     const m = /^([A-Za-z_]\w*)/.exec(t.rest || '');
@@ -436,20 +456,8 @@ export function declarations(src: string): { types: [string, number, number?][];
       const n = fn || last;
       if (n) types.push([n.v, lineOf(n.from)]);
     } else if (/^DECLARE_\w*(DELEGATE|EVENT)\w*$/.test(t.v) && at(i + 1)?.v === '(') {
-      const want = /DERIVED_EVENT/.test(t.v) ? 2 : /EVENT|RetVal/.test(t.v) ? 1 : 0;
-      let arg = 0, d = 0;
-      for (let j = i + 2; j < code.length; j++) {
-        const x = code[j];
-        if (x.v === '(' || x.v === '<') d++;
-        else if (x.v === ')' || x.v === '>') {
-          if (d === 0) break;
-          d--;
-        } else if (x.v === ',' && d === 0) arg++;
-        else if (arg === want && x.t === 'id' && d === 0) {
-          types.push([x.v, lineOf(x.from)]);
-          break;
-        }
-      }
+      const x = delegateName(code, i);
+      if (x) types.push([x.v, lineOf(x.from)]);
     }
   }
   return { types, macros, classes };
@@ -457,7 +465,7 @@ export function declarations(src: string): { types: [string, number, number?][];
 
 export type Rpc = { at: number; to: number; name: string; cls: string; kind: 'server' | 'client' | 'multicast'; reliable: boolean };
 
-function compiled(src: string) {
+export function compiled(src: string) {
   const all = lex(src);
   activity(all);
   return all.filter((t) => t.t !== 'pp' && t.on);

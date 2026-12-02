@@ -4,8 +4,9 @@ import { esc, OUT_MAX } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
-import { plural, runTime } from '../base/words.ts';
-import { briefHtml, chipsOf, nameOf as subName } from './subagents.ts';
+import { plural } from '../base/words.ts';
+import { briefHtml, nameOf as subName } from './subagents.ts';
+import { chipsHtml, subDur, subHead, WATCH } from './subview.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
 import type { Sizes } from '../base/measure.ts';
@@ -58,7 +59,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     const shut = el.classList.contains('shut');
     el.className = `st sa s-${s.status === 'running' ? 'run' : s.status === 'done' ? 'done' : 'fail'}${shut ? ' shut' : ''}`;
     el.querySelector('.o')!.textContent = subName(s);
-    el.querySelector('.m')!.textContent = subTime(s);
+    el.querySelector('.m')!.textContent = subDur(s);
     const t = s.steps.length && tools.get(s.steps.at(-1).id);
     const [nv, no] = s.status === 'running' ? t?.words || ['', 'starting…'] : [s.status === 'done' ? 'result' : s.status, s.result.split('\n').find((l: string) => /\w/.test(l))?.trim() || ''];
     el.querySelector('.nv')!.textContent = nv;
@@ -88,8 +89,6 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     const call = id.includes(':') ? id.slice(0, id.indexOf(':')) : '', at = call ? lastUnder.get(call) || tools.get(call)?.row : null;
     return at?.isConnected && at.parentElement ? at : null;
   }
-  const chipsHtml = (s: any) => chipsOf(s).map((c: string) => `<span class="${c === 'background' ? 'bg' : ''}">${esc(c)}</span>`).join('');
-  const subTime = (s: any) => (s.status === 'failed' || s.status === 'stopped' ? s.status : runTime(Math.max(0, Math.round(((s.end || Date.now()) - s.start) / 1000))));
   function laneMode(el: Line) {
     const side = sideOn(), open = side || subsChat();
     el.querySelector('.sa-ic')!.innerHTML = open ? icon(side ? 'subSide' : pref('subagents:open') === 'win' ? 'subWin' : 'subHere') : '';
@@ -133,7 +132,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     const n = subs.running(), c = runs().behind();
     working()?.show?.();
     subsBtn();
-    if (n && !laneTick) laneTick = every(1000, () => subs.all.forEach((s) => s.status === 'running' && lanes.has(s.id) && (lanes.get(s.id)!.querySelector('.m')!.textContent = subTime(s), seeing?.id === s.id && seeDraw())));
+    if (n && !laneTick) laneTick = every(1000, () => subs.all.forEach((s) => s.status === 'running' && lanes.has(s.id) && (lanes.get(s.id)!.querySelector('.m')!.textContent = subDur(s), seeing?.id === s.id && seeDraw())));
     if (!n) {
       laneTick?.();
       laneTick = null;
@@ -144,8 +143,9 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   onShut(() => laneTick?.());
 
   let seeing: { id: string; view: HTMLElement; top: number } | null = null;
-  const watch = Object.assign(document.createElement('div'), { className: 'ch-watch', hidden: true, title: 'Subagent\nA subagent only answers the main chat. Write there to steer it.', textContent: 'watching: a subagent takes no messages, write in the main chat' });
-  form.before(watch);
+  form.insertAdjacentHTML('beforebegin', WATCH);
+  const watch = form.previousElementSibling as HTMLElement;
+  watch.hidden = true;
   watch.addEventListener('click', () => tell(watch, { title: 'A subagent takes no messages', line: 'Write in the main chat: ← or Esc goes back to it', ms: 2500 }));
   function showSub(id: string) {
     const l = lanes.get(id);
@@ -180,13 +180,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     log.scrollTop = top;
   }
   function seeDraw() {
-    const s = subs.get(seeing!.id), v = seeing!.view;
-    v.querySelector('.sv-name')!.textContent = subName(s);
-    v.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
-    v.querySelector('.sv-time')!.textContent = s.status === 'running' ? `running ${subTime(s)}` : subTime(s);
-    v.querySelector('.sv-time')!.className = `sv-time s-${s.status}`;
-    v.querySelector('.sv-prompt')!.textContent = s.prompt;
-    (v.querySelector('.sv-from') as HTMLElement).hidden = !s.prompt;
+    subHead(seeing!.view, subs.get(seeing!.id));
   }
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !seeing) return;

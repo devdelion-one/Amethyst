@@ -1,4 +1,4 @@
-import { activity, close, items, lex } from './check.ts';
+import { close, compiled, delegateName, items, lex, lines } from './check.ts';
 import type { Tok } from './check.ts';
 
 export type Val = { type: string; arg?: string; ptr?: boolean; qual?: string };
@@ -85,35 +85,7 @@ function valOf(tt: Tok[]): Val | null {
   return v;
 }
 
-function lines(src: string) {
-  const nl: number[] = [];
-  for (let i = src.indexOf('\n'); i >= 0; i = src.indexOf('\n', i + 1)) nl.push(i);
-  return (p: number) => {
-    let lo = 0, hi = nl.length;
-    while (lo < hi) {
-      const m = (lo + hi) >> 1;
-      if (nl[m] < p) lo = m + 1;
-      else hi = m;
-    }
-    return lo + 1;
-  };
-}
-
 const text = (src: string, a: Tok, b: Tok) => src.slice(a.from, b.to).replace(/\s+/g, ' ').slice(0, 240);
-
-function delegateName(toks: Tok[], i: number, e: number) {
-  const m = toks[i].v;
-  const want = /DERIVED_EVENT/.test(m) ? 2 : /EVENT|RetVal/.test(m) ? 1 : 0;
-  let arg = 0, d = 0;
-  for (let j = i + 2; j < e; j++) {
-    const x = toks[j];
-    if (x.v === '(' || x.v === '<') d++;
-    else if (x.v === ')' || x.v === '>') d--;
-    else if (x.v === ',' && d === 0) arg++;
-    else if (arg === want && x.t === 'id' && d === 0) return x;
-  }
-  return null;
-}
 
 function cpp(all: Tok[]) {
   const out: Tok[] = [], stack: { off: boolean; flip: boolean }[] = [];
@@ -137,13 +109,8 @@ function cpp(all: Tok[]) {
   return out;
 }
 
-function uhtView(all: Tok[]) {
-  activity(all);
-  return all.filter((t) => t.t !== 'pp' && t.on);
-}
-
 export function members(src: string, uht = false): Read {
-  const toks = uht ? uhtView(lex(src)) : cpp(lex(src));
+  const toks = uht ? compiled(src) : cpp(lex(src));
   const lineOf = lines(src);
   const n = toks.length;
   const classes: Cls[] = [], aliases: Alias[] = [];
