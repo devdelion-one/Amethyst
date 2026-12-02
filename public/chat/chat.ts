@@ -6,6 +6,7 @@ import { chatHere, shownEl } from '../base/chatat.ts';
 import { composerHtml, createComposer } from './composer.ts';
 import { quotaDraft, quotaStrip } from './quotastrip.ts';
 import { keepModels } from './pickers.ts';
+import { defaultModeOf } from '../base/defaultmode.ts';
 import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { chatHead, chatMenu, signinTip, swapRow } from '../app/chathead.ts';
@@ -538,13 +539,13 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   const lastKey = () => (agentOf(tab) === 'claude' ? pid() : `${agentOf(tab)}:${pid()}`);
   let live: { type: string; can: AgentCan } | null = null;
   const can = (): AgentCan => (live?.type === tab.type ? live.can : tabAgent(tab.type).can);
-  async function setSwitch(key: string, value: string) {
+  async function setSwitch(key: string, value: string, remember = true) {
     if (starter?.extras().some((p) => p.key === key)) return starter.pick(key, value), true;
     if (starter && !ready) {
       const c = configs.find((x) => x.id === key), cat = key === 'mode:' ? 'mode' : c?.category;
       if (c) c.currentValue = value;
       else if (modes) modes.currentModeId = value;
-      if (cat) {
+      if (cat && remember) {
         store.set('switches', { ...store.get('switches', {}), [lastKey()]: { ...store.get('switches', {})[lastKey()], [cat]: value } });
         last = { ...last, [cat]: value };
       }
@@ -563,7 +564,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     if (c && c.currentValue === known) c.currentValue = value;
     showModel();
     const cat = key === 'mode:' ? 'mode' : c?.category;
-    if (cat) store.set('switches', { ...store.get('switches', {}), [lastKey()]: { ...store.get('switches', {})[lastKey()], [cat]: value } });
+    if (cat && remember) store.set('switches', { ...store.get('switches', {}), [lastKey()]: { ...store.get('switches', {})[lastKey()], [cat]: value } });
     return true;
   }
   const canShrink = () => agentOf(tab) !== 'cursor' && (agentOf(tab) === 'codex' || commands.some((c) => c.name === 'compact'));
@@ -579,7 +580,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       const p = want[cat] && switches().find((x) => x.category === cat);
       if (!p || p.value === want[cat] || !p.options.some((o: any) => o.value === want[cat])) continue;
       const echo = cat === 'model' ? waitConfig(3000) : null;
-      if (!(await quietly(setSwitch(p.key, want[cat]), false))) return void echo?.cancel();
+      if (!(await quietly(setSwitch(p.key, want[cat], false), false))) return void echo?.cancel();
       await echo?.p;
     }
     if (tab.chat === chat) composer.render();
@@ -1122,7 +1123,9 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     started({ id, kind: 'chat', program: agent, pid: pid(), title: tab.title || '' }, null, initial);
     keepDraft();
     if (tab.zoom) store.set('chatsize', { ...store.get('chatsize', {}), [id]: tab.zoom });
-    last = resume ? null : store.get('switches', {})[lastKey()] || null;
+    const savedSw = store.get('switches', {})[lastKey()] || null;
+    const defMode = defaultModeOf(agent);
+    last = resume ? null : savedSw?.mode || !defMode ? savedSw : { ...savedSw, mode: defMode };
     if (!initial) saved();
     setBusy(false);
     state(resume ? 'opening the chat…' : `starting ${name}…`, '');

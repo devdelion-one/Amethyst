@@ -7,7 +7,8 @@ import * as subs from './subs.ts';
 import { auth } from './auth.ts';
 import { keyOf } from './spares.ts';
 import { claudeOwn, limitHeld } from './holds.ts';
-import { transcriptsDir, firstAsked, search } from './transcripts.ts';
+import { transcriptsDir, subagentsDir, firstAsked, search } from './transcripts.ts';
+import { sessionUsage } from './subfile.ts';
 import { dataDir } from '../base/datadir.ts';
 import type { AgentDef, Chat, Kit } from './chat.ts';
 
@@ -37,8 +38,28 @@ export function claudeAgent(k: Kit): AgentDef {
     const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options, additionalDirectories: [dataDir(k.home(c))], ...(c.memory ? { settings: c.memory } : {}) };
     return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
   }
+  function opened(c: Chat, _s: any, first: boolean) {
+    if (!first || !c.sessionId || !c.cwd) return;
+    if (c.rousing) {
+      for (let i = c.events.length - 1; i >= 0; i--) {
+        const u = chatlog.updateOf(c.events[i]);
+        if (u?.sessionUpdate === 'usage_update' && typeof u.cost?.amount === 'number') {
+          c.claudeBaseCost = u.cost.amount;
+          return;
+        }
+      }
+      return;
+    }
+    const u = sessionUsage(path.join(transcriptsDir(c.cwd), c.sessionId + '.jsonl'), subagentsDir(c.cwd, c.sessionId));
+    if (!u) return;
+    if (u.cost) c.claudeBaseCost = u.cost.amount;
+    k.emit(c, { type: 'update', update: { sessionUpdate: 'usage_update', used: u.used, size: u.size, ...(u.cost ? { cost: u.cost } : {}) } });
+  }
   function see(c: Chat, raw: any) {
-    const u = claudeFix(c, chatlog.slim(raw));
+    let u = claudeFix(c, chatlog.slim(raw));
+    if (u?.sessionUpdate === 'usage_update' && u.cost && typeof u.cost.amount === 'number' && c.claudeBaseCost) {
+      u = { ...u, cost: { ...u.cost, amount: u.cost.amount + c.claudeBaseCost } };
+    }
     return limitHeld(c, u) ? [] : [u];
   }
   function watch(c: Chat, u: any, id: string) {
@@ -63,6 +84,7 @@ export function claudeAgent(k: Kit): AgentDef {
     how: (am) => auth(am),
     meta,
     spareKey: (how) => (how?.method ? keyOf(how) : null),
+    opened,
     see,
     own: (c, u) => claudeOwn(c, u),
     watch,

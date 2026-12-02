@@ -51,12 +51,13 @@ export function setModelKey(agent: string, i: number, part: string, value: strin
   (keys[i] as Record<string, string>)[part] = value;
   store.set(perAgent('modelKeys', agent), keys);
 }
-export const seenModels = (agent = 'claude'): { model: Opt[]; effort: Opt[] } => store.get(perAgent('models', agent), { model: [], effort: [] });
+export const seenModels = (agent = 'claude'): { model: Opt[]; effort: Opt[]; mode?: Opt[] } => store.get(perAgent('models', agent), { model: [], effort: [] });
 export function keepModels(agent: string, switches: Picker[]) {
   const seen = seenModels(agent);
   const opts = (cat: string) => switches.find((p) => p.category === cat)?.options.map(({ value, name }) => ({ value, name })) || [];
-  const model = opts('model'), effort = opts('thought_level').filter((o) => o.value !== 'default');
+  const model = opts('model'), effort = opts('thought_level').filter((o) => o.value !== 'default'), mode = opts('mode');
   if (model.length) seen.model = model;
+  if (mode.length) seen.mode = agent === 'claude' ? mode.map((o) => ({ ...o, ...(MODE_TEXT[o.value]?.name ? { name: MODE_TEXT[o.value].name! } : {}) })) : mode;
   seen.effort = [...effort, ...seen.effort.filter((x) => !effort.some((o) => o.value === x.value))];
   store.set(perAgent('models', agent), seen);
 }

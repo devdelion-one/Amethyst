@@ -1,19 +1,21 @@
 import { ask } from '../base/dialog.ts';
-import { ICONS, MARK_NOS, markName } from '../base/controls.ts';
+import { bands, ICONS, MARK_NOS, markName, menuHead, popMenu } from '../base/controls.ts';
 import { TOOL_DEF } from '../base/drive.ts';
 import { appSettings, putSettings } from '../base/appsettings.ts';
 import type { Tools } from '../base/drive.ts';
 import { repairLine, setShare } from '../base/accounts.ts';
+import { icon } from '../base/icon.ts';
 import { gem } from '../base/kinds.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { chatOn, isChanged, isOff, keyed, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
+import { chatOn, isChanged, isOff, keyed, pref, PREFS, resetPref, setOff, setPref } from '../base/prefs.ts';
 import { theme as tokens } from '../base/theme.ts';
 import { agentOf } from '../base/agents.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { esc } from '../base/text.ts';
 import { CHATS, setSave, showErr, shortAgent } from '../base/util.ts';
 import { writerLine, writerRowClick, writerRowHtml } from '../base/writer.ts';
+import { defaultModeLabel, defaultModeMap, defaultModeOf, defaultModesFor, setDefaultMode } from '../base/defaultmode.ts';
 import { marksRowHtml } from './setchat.ts';
 import { pinClick, pinHtml, pinInit } from './setpin.ts';
 import { addPart, box, chipAt, dot, HEX, pickHex, rowHtml } from './setstd.ts';
@@ -68,6 +70,51 @@ const agentsRow = (): Row => ({
 });
 
 const ringsRows = (): Row[] => (shown('agent:pinRings') ? [sw('agent:pinRings', 'Pin rings in the agent lists')] : []);
+
+function pickDefaultMode(agent: string, label: string, btn: HTMLElement) {
+  const cur = defaultModeOf(agent);
+  const opts = [{ value: '', name: 'Agent default' }, ...defaultModesFor(agent)];
+  const rows = opts.map((o) => {
+    const on = o.value === cur;
+    const ic = o.value ? icon(o.value) : '';
+    return `<button class="mi pick chk${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}" data-dm="${esc(o.value)}" data-shut>${ic ? `<i class="tb-ic">${ic}</i>` : ''}<span class="mi-n">${esc(o.name)}</span></button>`;
+  }).join('');
+  const r = btn.getBoundingClientRect();
+  const [m] = agentOf(agent)?.mark || ['•'];
+  popMenu(r.left, r.bottom + 6, menuHead(m, `${label} default mode`) + bands({ pick: ['mode', rows] }), (b) => {
+    if (b.dataset.dm == null) return;
+    const v = b.dataset.dm;
+    setDefaultMode(agent, v);
+    setSave(`Default mode: ${label}, ${defaultModeLabel(agent, v)}`);
+    redraw();
+  });
+}
+const defaultModeState = () => {
+  const m = defaultModeMap();
+  const set = CHATS.filter(([k]) => m[k]).map(([k, l]) => `${shortAgent(l)}: ${defaultModeLabel(k, m[k])}`);
+  return set.length ? `${set.join('; ')}.` : 'Every agent starts in its own default mode.';
+};
+const defaultModeRow = (): Row => ({
+  id: 'ag:defaultMode', key: 'agent:defaultMode', sw: 'none', plain: true, noPic: true, at: [at('agent:defaultMode')],
+  own: { label: PREFS['agent:defaultMode'].label, desc: PREFS['agent:defaultMode'].desc, find: 'default mode bypass skip permissions auto plan sandbox accept edits' },
+  state: defaultModeState,
+  list: () => CHATS.filter(([k]) => !isOff('agents:off', k) || defaultModeOf(k)).map(([k, l]): Item => {
+    const [m, c] = agentOf(k)?.mark || ['•', ''];
+    const name = shortAgent(l), cur = defaultModeLabel(k);
+    return {
+      id: k,
+      name,
+      look: `<i style="${c ? 'color:' + c : ''}">${m}</i>`,
+      btn: {
+        label: `${cur} ▾`,
+        tip: `Default mode for ${name}\nUsed when a new ${name} chat starts in a project with no remembered mode.`,
+        run: (btn) => pickDefaultMode(k, name, btn),
+      },
+    };
+  }),
+  reset: () => (resetPref('agent:defaultMode'), setSave('Default mode: reset'), redraw()),
+  changed: () => Object.values(defaultModeMap()).some(Boolean),
+});
 
 const writerRow = (): Row => ({
   id: 'ag:writer', key: 'writer:use', sw: 'none', plain: true, noPic: true, at: [at('writer:use')],
@@ -208,7 +255,7 @@ const accRows = (): Row[] => (accsNow().length && chatOn('claude') ? [{
   }),
 }] : []);
 
-const parts = [agentsRow, ringsRows, writerRow, workRows, cacheRows, noticeRows, moveRows, switchRows, subRows, clearRows, longRows, marksRow, worktreesRow, accRows, toolRows];
+const parts = [agentsRow, ringsRows, defaultModeRow, writerRow, workRows, cacheRows, noticeRows, moveRows, switchRows, subRows, clearRows, longRows, marksRow, worktreesRow, accRows, toolRows];
 addPart({ rows: () => parts.flatMap((f) => f()), example: () => '', home: 'agents' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
@@ -291,7 +338,7 @@ function cliClick(t: Element): boolean {
 export function agentsHtml() {
   return boxOf('ag-use', 'Agents you use', [agentsRow()], 'The agents in every + list, new chat tile and picker. You open them from any + in the app.') +
     cliBoxHtml() +
-    boxOf('ag-new', 'New chat (+)', ringsRows(), 'The + buttons that start a chat: the new agent button in the dashboard and in the chat list, + new in Agents, + chat in the scratch pad, Add to chat and the Quick Agent.', pinHtml()) +
+    boxOf('ag-new', 'New chat (+)', [...ringsRows(), defaultModeRow()], 'The + buttons that start a chat: the new agent button in the dashboard and in the chat list, + new in Agents, + chat in the scratch pad, Add to chat and the Quick Agent.', pinHtml()) +
     boxOf('ag-writer', 'Writing helper (✦)', [writerRow()], "The ✦ button in source control's commit box and in a new pull request.") +
     boxOf('ag-work', 'Working and finished', workRows(), "How a chat shows it is working or done: on chat tabs, agent rows, list headers, the chat's Working line, project tabs and the mode buttons' corner.") +
     boxOf('ag-cache', "Claude's cache", cacheRows(), "A Claude chat keeps its cache for an hour after its last turn. The time at the right of a chat's row in the chat lists counts it.") +

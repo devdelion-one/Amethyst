@@ -158,7 +158,7 @@ export function createRing({ u0, recent, st, line, timeline, busy, partOff, onSh
     r.hidden = partOff('notice');
   }
   function setUsage(u: any) {
-    usage = { used: u.used, size: u.size, cost: u.cost || null };
+    usage = { used: u.used, size: u.size, cost: u.cost || usage?.cost || null };
     if (lastCompact?.waits && u.used) {
       Object.assign(lastCompact, { after: u.used, waits: false });
       drawCompact(lastCompact);

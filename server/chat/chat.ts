@@ -138,6 +138,7 @@ export interface Chat {
   cards?: Map<AskId, AskCard>;
   agySkip?: boolean;
   agySandbox?: boolean;
+  claudeBaseCost?: number;
   cursorForce?: boolean;
   cursorTodos?: Map<string, any>;
   copilotAll?: boolean;

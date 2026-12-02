@@ -44,6 +44,7 @@
       --purple-soft: #b882ff;
       --purple-bg: #222227;
       --purple-line: #34343c;
+      --purple-glow: rgb(124 42 232 / 0.15);
 
       --tag-bg: #232328;
       --tag-border: #36363e;
@@ -88,6 +89,7 @@
       --purple-soft: #5b21b6;
       --purple-bg: #e7e4dc;
       --purple-line: #cbc6ba;
+      --purple-glow: rgb(109 40 217 / 0.09);
 
       --tag-bg: #e7e4dc;
       --tag-border: #ccc7bb;
@@ -132,6 +134,7 @@
       --purple-soft: #581c87;
       --purple-bg: #dfd7c4;
       --purple-line: #c4b9a1;
+      --purple-glow: rgb(107 33 168 / 0.08);
 
       --tag-bg: #dfd7c4;
       --tag-border: #c4b9a1;
@@ -362,53 +365,57 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
+      background:
+        radial-gradient(720px 340px at 50% 10%, var(--purple-glow), transparent 70%),
+        var(--bg);
     }
     .hero-band > .pad {
       width: 100%;
-      padding-top: clamp(20px, 2.4vw, 32px);
-      padding-bottom: clamp(24px, 2.8vw, 36px);
+      padding-top: clamp(32px, 3.6vw, 52px);
+      padding-bottom: clamp(22px, 2.4vw, 32px);
     }
     .hero-split {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: clamp(24px, 3.6vw, 48px);
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      margin-bottom: clamp(22px, 2.6vw, 32px);
+      text-align: center;
+      margin-bottom: clamp(28px, 3.2vw, 40px);
     }
-    .hero-icon-col {
-      display: grid;
-      place-items: center;
-      width: clamp(86px, 8.6vw, 114px);
-      height: clamp(102px, 10vw, 134px);
-      flex: none;
+    .hero-copy {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    .hero-icon-col svg { width: 100%; height: 100%; display: block; }
-    .hero-copy { min-width: 0; }
-    .hero-core-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .hero-core-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
     .hero-h1 {
       margin: 0;
       font-family: var(--display);
-      font-size: clamp(34px, 4vw, 52px);
+      font-size: clamp(44px, 5vw, 66px);
       font-weight: 700;
-      line-height: 1.04;
-      letter-spacing: -0.036em;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
       color: var(--text-strong);
       max-width: 19ch;
+      text-wrap: balance;
     }
     .hero-sub {
-      margin: 12px 0 0;
-      max-width: 56ch;
-      font-size: 15.5px;
+      margin: 16px 0 0;
+      max-width: 60ch;
+      font-size: 16.5px;
       line-height: 1.56;
       color: var(--text-dim);
+      text-wrap: balance;
     }
     .hero-actions {
-      margin-top: 20px;
+      margin-top: 24px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
+      justify-content: center;
+      gap: 16px;
     }
+    .hero-actions .btn-lg { height: 46px; padding: 0 24px; font-size: 15px; }
     .hero-trial-note { font: 500 14px/1.4 var(--font); color: var(--text-dim); }
     .hero-trial-note b { color: var(--purple-bright); font-weight: 700; }
     .site-users {
@@ -425,7 +432,9 @@
     .hero-duo {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
+      gap: 18px;
+      max-width: 1140px;
+      margin: 0 auto;
     }
     .duo-card {
       border: 1px solid var(--line-strong);
@@ -443,7 +452,7 @@
       cursor: pointer;
       display: block;
       width: 100%;
-      aspect-ratio: 16 / 9.5;
+      aspect-ratio: 16 / 8.6;
       overflow: hidden;
       border-bottom: 1px solid var(--line);
     }
@@ -457,7 +466,7 @@
     }
     .duo-shot:hover img { transform: scale(1.018); }
     .duo-foot {
-      padding: 13px 18px;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -897,7 +906,7 @@
 
     @media (max-width: 900px) {
       .nav { display: none; }
-      .hero-split, .hero-duo, .showcase, .lead-split, .trial-hero, .dbg-grid, .ue-tools-grid, .hair-grid-4, .hair-grid-3 { grid-template-columns: 1fr; }
+      .hero-duo, .showcase, .lead-split, .trial-hero, .dbg-grid, .ue-tools-grid, .hair-grid-4, .hair-grid-3 { grid-template-columns: 1fr; }
       .ue-window { height: auto; }
       .dbg-side { border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.09); }
       .ue-tools-left { border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
@@ -951,18 +960,6 @@
     <section class="band hero-band">
       <div class="pad">
         <div class="hero-split">
-          <div class="hero-icon-col" aria-hidden="true">
-            <svg viewBox="0 -14 485 540" shape-rendering="geometricPrecision">
-              <g fill="var(--gem-mid)">
-                <path d="M320.4,18.3 Q313.7,6 302.5,14.4 L137.9,137.3 Q126.7,145.7 137.1,155.1 L218.7,228.1 Q229.1,237.5 242.9,240 L309.8,252.4 Q323.5,254.9 337.3,252.6 L425.7,237.8 Q439.5,235.5 432.7,223.2 Z"/>
-                <path d="M240.8,492.8 Q245.4,506 253.8,494.8 L428.6,261.3 Q437,250.1 423.2,252.4 L337.2,266.8 Q323.4,269.1 309.7,266.6 L236.4,253.1 Q222.7,250.5 212.2,241.2 L136.2,173 Q125.7,163.7 130.4,176.9 Z"/>
-                <path d="M45.2,216.1 Q42.3,209.8 48.2,213.5 L112.6,253.5 Q118.5,257.3 111.5,257.4 L72.1,258.3 Q65.2,258.5 62.2,252.2 Z"/>
-                <path d="M87.6,279.1 Q83.4,273.5 90.4,274.1 L122.2,276.7 Q129.2,277.3 129.2,284.3 L129.2,327.8 Q129.2,334.8 125,329.1 Z"/>
-                <path d="M86.8,316.5 Q85,309.8 89.1,315.4 L118.9,355.4 Q123.1,361 121.2,367.7 L112.8,396.8 Q110.9,403.5 109,396.8 Z"/>
-              </g>
-            </svg>
-          </div>
-
           <div class="hero-copy">
             <div class="hero-core-row">
               <span class="core-tag">Agents</span>

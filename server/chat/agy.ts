@@ -201,7 +201,8 @@ export function antigravityAgent(k: Core) {
       c.hydrated = true;
       k.nap(c);
       try {
-        await k.wake(c).woken;
+        c = k.wake(c);
+        await c.woken;
       } catch (e: any) {
         c.agySkip = wasSkip;
         c.agySandbox = wasSandbox;

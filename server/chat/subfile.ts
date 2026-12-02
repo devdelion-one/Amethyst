@@ -89,7 +89,7 @@ const n0 = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
 const sumOf = (s: Sums) => s[0] + s[1] + s[2] + s[3] + s[4];
 const accOf = (t: Tail): UsageAcc => (t.usage ||= { turns: new Map(), used: 0, model: '', key: '' });
 
-function addUsageLine(acc: UsageAcc, j: any) {
+function addUsageLine(acc: UsageAcc, j: any, mainOnly = false) {
   const m = j?.message, u = m?.usage;
   if (j?.type !== 'assistant' || !u || typeof m.model !== 'string' || !m.model || m.model === '<synthetic>') return;
   const inp = n0(u.input_tokens), cr = n0(u.cache_read_input_tokens), cc = n0(u.cache_creation_input_tokens);
@@ -98,9 +98,39 @@ function addUsageLine(acc: UsageAcc, j: any) {
   const id = String(m.id || j.uuid || acc.turns.size);
   const prev = acc.turns.get(id);
   if (!prev || sumOf(sums) > sumOf(prev.sums)) acc.turns.set(id, { model: m.model, sums });
+  if (mainOnly && j.isSidechain) return;
   const used = inp + cc + cr;
   if (used > 0) acc.used = used;
   acc.model = m.model;
+}
+
+function usageLines(file: string): any[] {
+  let fd: number | null = null;
+  try {
+    const size = fs.statSync(file).size;
+    if (!size) return [];
+    fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(size);
+    const n = fs.readSync(fd, buf, 0, size, 0);
+    const out: any[] = [];
+    let from = 0;
+    while (from < n) {
+      let nl = buf.indexOf(10, from);
+      if (nl < 0) nl = n;
+      const slice = buf.subarray(from, nl);
+      if (slice.includes('"usage"')) {
+        try {
+          out.push(JSON.parse(slice.toString('utf8')));
+        } catch {}
+      }
+      from = nl + 1;
+    }
+    return out;
+  } catch {
+    return [];
+  } finally {
+    if (fd != null) fs.closeSync(fd);
+  }
 }
 
 export function snapshotUsage(acc: UsageAcc | undefined): SubUsage | null {
@@ -132,12 +162,27 @@ export function usageStep(file: string, t: Tail): SubUsage | null {
   return changedUsage(t);
 }
 
-export function usageOf(file: string): SubUsage | null {
-  const { got } = linesFrom(file, 0);
+export function usageOf(file: string, mainOnly = false): SubUsage | null {
+  const got = usageLines(file);
   if (!got.length) return null;
   const acc: UsageAcc = { turns: new Map(), used: 0, model: '', key: '' };
-  for (const j of got) addUsageLine(acc, j);
+  for (const j of got) addUsageLine(acc, j, mainOnly);
   return snapshotUsage(acc);
+}
+
+export function sessionUsage(file: string, subDir: string): SubUsage | null {
+  const main = usageOf(file, true);
+  if (!main) return null;
+  let total = main.cost?.amount ?? 0, priced = !!main.cost;
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(subDir).filter((n) => /^agent-[\w-]+\.jsonl$/.test(n));
+  } catch {}
+  for (const n of names) {
+    const sub = usageOf(path.join(subDir, n));
+    if (sub?.cost) (total += sub.cost.amount), (priced = true);
+  }
+  return { used: main.used, size: main.size, ...(priced ? { cost: { amount: total, currency: 'USD' } } : {}) };
 }
 
 export function fileSteps(file: string, t: Tail, meta: () => Record<string, unknown>): AgentUpdate[] {

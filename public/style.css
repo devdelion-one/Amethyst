@@ -273,7 +273,8 @@ body.rd-moving, body.rd-moving * { cursor: grabbing !important; user-select: non
 .nt-row .pv .near { color: var(--text); }
 .nt-row .when { flex: none; padding-left: var(--s2); color: var(--text-faint); font: var(--fs-xs) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.chat { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.chat { position: relative; display: flex; flex-direction: column; min-height: 0; outline: none; }
+.chat:focus-visible { outline: none; }
 .ch-head { flex: none; display: flex; align-items: center; gap: var(--s2); padding: 6px var(--s3); border-bottom: 0; }
 .ch-head .gem { width: 15px; height: 15px; color: var(--accent); }
 .ch-more { display: none; }
