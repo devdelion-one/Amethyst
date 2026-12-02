@@ -2602,7 +2602,7 @@ button[data-qk].ph > * { visibility: hidden; }
 #tip:has(> .tip-t > .tip-ic) > :not(.tip-t) { margin-left: 30px; }
 #tip .tip-h { color: var(--text-dim); }
 #tip :not(.tip-h) + .tip-h { margin-top: 6px; }
-#tip.mono > :is(.tip-t, .tip-c) { font-family: var(--mono); overflow-wrap: anywhere; }
+#tip.mono > :not(.tip-h, .tip-ks, .tip-msg, [data-words]) { font-family: var(--mono); overflow-wrap: anywhere; }
 #tip .tip-ks { display: grid; grid-template-columns: max-content 1fr; gap: 5px 10px; align-items: center; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
 #tip .tip-t + .tip-ks { margin-top: 6px; padding-top: 0; border-top: 0; }
 #tip .tip-k { display: inline-flex; gap: 3px; justify-self: start; }

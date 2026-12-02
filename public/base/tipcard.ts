@@ -1,5 +1,5 @@
 export type TipKey = { parts: string[]; what: string; id?: string; on?: boolean };
-type TipOpts = { gem?: boolean; icon?: string; keys?: TipKey[] | null; set?: string; setName?: string; gear?: string; msg?: string };
+type TipOpts = { gem?: boolean; icon?: string; keys?: TipKey[] | null; set?: string; setName?: string; gear?: string; msg?: string; code?: number };
 
 export function tipCard(text: string, o: TipOpts = {}): string {
   const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
@@ -20,7 +20,7 @@ export function tipCard(text: string, o: TipOpts = {}): string {
     `<span class="tip-k${x.id ? ' tip-kc' : ''}${x.on ? ' tip-cap' : ''}"${x.id ? ` data-tip-bind="${esc(x.id)}" role="button" aria-label="${esc(`change the key: ${x.parts.join(' ')}`)}"` : ''}>${x.on ? '<span class="tip-rec">press a key…</span>' : (x.parts.length ? x.parts : ['none']).map((p) => `<kbd>${esc(p)}</kbd>`).join('')}</span><span class="tip-d">${esc(x.what)}</span>`;
   return (
     top +
-    lines.map((x) => `<div${/[.!?]$/.test(x.trim()) ? '' : ' class="tip-c"'}>${esc(x)}</div>`).join('') +
+    lines.map((x, i) => `<div${o.code && i >= o.code - 1 ? ' data-words' : ''}>${esc(x)}</div>`).join('') +
     advice.map((x) => `<div class="tip-h">${esc(x)}</div>`).join('') +
     (keys.length ? `<div class="tip-ks">${keys.map(tile).join('')}</div>` : '') +
     (live ? `<div class="tip-msg">${esc(o.msg || '')}</div>` : '')

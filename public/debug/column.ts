@@ -189,7 +189,7 @@ function varRows(list: Var[], depth: number, path: string): string {
   return list.map((v, i) => {
     const id = `${path}/${i}`, isOpen = open.get(id) ?? (depth <= 1 && v.name === 'this' && !path.includes('/'));
     const tw = v.ref ? `<span class="tw" data-d="twist" data-id="${esc(id)}" data-ref="${v.ref}" data-o="${isOpen ? 1 : 0}">${isOpen ? '▾' : '▸'}</span>` : '<span class="tw"></span>';
-    const row = `<div class="vr" data-d="var" data-id="${esc(id)}" data-expr="${esc(v.expr || v.name)}" style="--dp:${depth}"><span class="vn">${tw}<span class="nm2">${esc(v.name)}</span></span><span class="vv${valueCls(v)}${changedVal(id, v.value) ? ' ch' : ''}" title="${esc(v.value)}${v.type ? esc(`\nType: ${v.type}.`) : ''}" data-tip-mono>${esc(shownValue(v))}${v.type && pref('debug:types') ? `<span class="ty2">${esc(typeText(v.type))}</span>` : ''}</span></div>`;
+    const row = `<div class="vr" data-d="var" data-id="${esc(id)}" data-expr="${esc(v.expr || v.name)}" style="--dp:${depth}"><span class="vn">${tw}<span class="nm2">${esc(v.name)}</span></span><span class="vv${valueCls(v)}${changedVal(id, v.value) ? ' ch' : ''}" title="${esc(v.value)}${v.type ? esc(`\nType: ${v.type}.`) : ''}" data-tip-mono="${String(v.value).split('\n').filter((x) => x.trim()).length}">${esc(shownValue(v))}${v.type && pref('debug:types') ? `<span class="ty2">${esc(typeText(v.type))}</span>` : ''}</span></div>`;
     if (!v.ref || !isOpen) return row;
     const k = kids.get(v.ref);
     if (!k) {

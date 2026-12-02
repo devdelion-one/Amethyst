@@ -43,7 +43,7 @@ function list(title: string, rows: { name: string; tokens: number; tip?: string;
   if (!rows.length) return '';
   const shown = rows.slice(0, TOP), rest = rows.slice(TOP);
   const more: typeof rows = rest.length ? [{ name: `${rest.length} more`, tokens: rest.reduce((a, r) => a + r.tokens, 0), tip: `${rest.length} more\n${rest.map((r) => r.name).join('\n')}`, wide: true }] : [];
-  return `<div class="cx-sub">${esc(title)}</div>` + [...shown, ...more].map((r) => `<div class="cx-row cx-file" ${r.tip ? `title="${esc(r.tip)}"${r.wide ? ' data-tip-wide' : ''}${r.mono ? ' data-tip-mono' : ''}` : `title="${esc(r.name)}" data-tip-cut=".cx-name"`}><span class="cx-name">${esc(r.name)}</span><span class="cx-n">${tokens(r.tokens)}</span></div>`).join('');
+  return `<div class="cx-sub">${esc(title)}</div>` + [...shown, ...more].map((r) => `<div class="cx-row cx-file" ${r.tip ? `title="${esc(r.tip)}"${r.wide ? ' data-tip-wide' : ''}${r.mono ? ' data-tip-mono="2"' : ''}` : `title="${esc(r.name)}" data-tip-cut=".cx-name"`}><span class="cx-name">${esc(r.name)}</span><span class="cx-n">${tokens(r.tokens)}</span></div>`).join('');
 }
 
 function body(s: Seen) {

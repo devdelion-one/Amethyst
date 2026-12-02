@@ -95,10 +95,11 @@ function showTip(el: HTMLElement) {
   if (cut != null && (!part || (part.scrollWidth <= part.clientWidth + 1 && part.scrollHeight <= part.clientHeight + 1))) return hideTip();
   if (tipOf !== el) (tipCap = null), (tipMsg = '');
   const keys = gem || out ? null : tipKeys(el), set = gem || out ? '' : el.dataset.tipSet || '';
-  t.innerHTML = tipCard(text, { gem, icon: gem ? '' : tipIcon(el), keys, set, setName: set && (page.settingsName?.(set) || set.split(':')[0]), gear: ICONS.settings, msg: tipMsg });
+  const mono = !gem && !out && el.hasAttribute('data-tip-mono');
+  t.innerHTML = tipCard(text, { gem, icon: gem ? '' : tipIcon(el), keys, set, setName: set && (page.settingsName?.(set) || set.split(':')[0]), gear: ICONS.settings, msg: tipMsg, code: mono ? +el.dataset.tipMono! || 1 : 0 });
   t.classList.toggle('live', !!set || !!keys?.some((k) => k.id));
   t.classList.toggle('of-gem', gem);
-  t.classList.toggle('mono', !gem && !out && el.hasAttribute('data-tip-mono'));
+  t.classList.toggle('mono', mono);
   t.classList.toggle('wide', !gem && !out && el.hasAttribute('data-tip-wide'));
   t.hidden = false;
   raise(t);
