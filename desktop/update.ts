@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
+import { replaceSync } from './files.ts';
 import { settle } from './update-state.ts';
 import { accept, accepted, blocks, last, readRecord, versionOf } from './license-state.ts';
 import type { LicenseRecord, LicenseText } from './license-state.ts';
@@ -156,9 +157,7 @@ export default function updates({ app, ipc, powerMonitor, state, save, tell, clo
     record = r;
     if (unread) return;
     try {
-      fs.mkdirSync(path.dirname(RECORD), { recursive: true });
-      fs.writeFileSync(RECORD + '.tmp', JSON.stringify(record, null, 2));
-      fs.renameSync(RECORD + '.tmp', RECORD);
+      replaceSync(RECORD, JSON.stringify(record, null, 2));
     } catch (e) {
       console.error(`${RECORD} could not be saved: ${(e as Error).message}`);
     }

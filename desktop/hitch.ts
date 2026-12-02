@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { replace } from './files.ts';
 import type { Profiler } from 'inspector';
 import type { FromServer, HitchAnswer, HitchAsk, Probe, ServerPort } from '../server/base/port.ts';
 import type { App, BrowserWindow, Clipboard, IpcMain, PowerMonitor, ProcessMetric, Rectangle, Screen, Shell, WebContents } from 'electron';
@@ -50,9 +51,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipc, powerMonitor
     } finally {
       await h.close();
     }
-    const tmp = file + '.tmp';
-    await fs.promises.writeFile(tmp, half.subarray(half.indexOf(10) + 1));
-    await fs.promises.rename(tmp, file);
+    await replace(file, half.subarray(half.indexOf(10) + 1));
   }
   function take() {
     clearTimeout(timer!);

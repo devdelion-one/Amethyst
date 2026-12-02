@@ -32,6 +32,7 @@
     "files": [
       "boot.ts",
       "main.ts",
+      "files.ts",
       "hitch.ts",
       "update-state.ts",
       "usage-state.ts",
@@ -104,6 +105,7 @@
     }
   },
   "dependencies": {
+    "builder-util-runtime": "9.7.0",
     "electron-updater": "6.8.11"
   }
 }

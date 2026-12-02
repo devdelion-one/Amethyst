@@ -18,7 +18,7 @@ import { WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
 import { HOUR, LEVELS, nextAt, noteOf, readLine, type Fg } from './line.ts';
 
-const MIN_W = 180, MIN_H = 80;
+const MIN_W = 180, MIN_H = 80, FORM_H = 46;
 const lv = (n: { level: string }) => LEVELS.indexOf(n.level) + 1 || 1;
 const btn = $('#fg-btn'), win = $('#forget'), form = $('#fg-form'), input = $<HTMLInputElement>('#fg-text'), list = $('#fg-list'), head = $('#fg-head');
 const mir = $('#fg-form .fg-mir'), pv = $('#fg-form .fg-pv'), hint = $('#fg-form .fg-hint');
@@ -425,7 +425,7 @@ function fit(again = false) {
   win.classList.toggle('sized', !!z);
   Object.assign(win.style, z ? { width: Math.min(Math.max(MIN_W, z.w), innerWidth - 16) + 'px', height: Math.min(Math.max(MIN_H, z.h), innerHeight - 16) + 'px' } : { width: '', height: '' });
   if (!at) {
-    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - dt + 6 + 'px' });
+    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - dt + 6 + (lineOn() || z ? 0 : FORM_H) + 'px' });
     return;
   }
   const r = win.getBoundingClientRect();

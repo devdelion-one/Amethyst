@@ -540,14 +540,12 @@ for (const f of modules) {
 for (const f of Object.keys(SILENT_DEBT)) if (!srcOf.has(f)) problems.push(`SILENT_DEBT names public/${f}, which is not there: take it out`);
 
 const RAW_WRITE = /\bwriteFile(?:Sync)?\(/, NEW_OR_APPEND = /\{ flag: '(?:wx|a)' \}\)/;
-const RAW_WRITE_DEBT: Record<string, number> = {
-  'desktop/hitch.ts': 1, 'desktop/update.ts': 1,
-};
+const RAW_WRITE_DEBT: Record<string, number> = {};
 const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
   'server/base/disk.ts': { n: 1, why: "the user's own files" },
   'server/base/ext.ts': { n: 1, why: "the user's own files" },
   'server/base/util.ts': { n: 2, why: 'replace and replaceSync themselves' },
-  'desktop/main.ts': { n: 1, why: 'its own replaceSync' },
+  'desktop/files.ts': { n: 2, why: 'replace and replaceSync themselves' },
   'server/chat/images.ts': { n: 2, why: 'a handoff written once under a new name' },
   'server/chat/chatlog.ts': { n: 1, why: 'an empty mark' },
   'server/chat/checkpoints.ts': { n: 2, why: "the user's own file put back, and an empty stamp" },

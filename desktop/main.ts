@@ -6,6 +6,7 @@ import { createRequire } from 'module';
 import net from 'net';
 import path from 'path';
 import { execFile, execSync } from 'child_process';
+import { replaceSync } from './files.ts';
 import hitch from './hitch.ts';
 import { ownedWindows, SITE } from './owned.ts';
 import { amIn, amOf, inEvery, kindIn, leftBehind, ownAddr, ownKey, projIn, projOf, soloIn, stays } from './addr.ts';
@@ -44,23 +45,6 @@ const isFile = (p: string) => {
     return fs.statSync(p).isFile();
   } catch {
     return false;
-  }
-};
-const replaceSync = (file: string, text: string) => {
-  const tmp = file + '.tmp';
-  try {
-    fs.writeFileSync(tmp, text);
-    for (let i = 0; ; i++) {
-      try {
-        return fs.renameSync(tmp, file);
-      } catch (e) {
-        if (i >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code || '')) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 * (i + 1));
-      }
-    }
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e;
   }
 };
 const given = (argv: string[]) => argv.slice(app.isPackaged ? 1 : 2);
