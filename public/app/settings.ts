@@ -518,9 +518,9 @@ export function renderSettings() {
   rail.hidden = !showRail;
   swBody.classList.toggle('has-rail', showRail);
   rail.innerHTML = showRail ? rHtml : '';
-  el.scrollTop = top;
   fitLooks(el);
   if (showRail) fitLooks(rail);
+  el.scrollTop = top;
   if (had) refocus(had, caret);
 }
 function caretOf() {
@@ -528,8 +528,8 @@ function caretOf() {
   if (!(a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) || a.selectionStart == null) return null;
   return { start: a.selectionStart, end: a.selectionEnd ?? a.selectionStart, atEnd: a.selectionEnd === a.value.length };
 }
-function refocus(had: string, caret: ReturnType<typeof caretOf>) {
-  const n = el.querySelector(had) as HTMLElement | null;
+function refocus(had: { root: HTMLElement; sel: string }, caret: ReturnType<typeof caretOf>) {
+  const n = had.root.querySelector(had.sel) as HTMLElement | null;
   if (!n) return;
   n.focus({ preventScroll: true });
   if (!caret || !(n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement) || n.selectionStart == null) return;
@@ -538,10 +538,10 @@ function refocus(had: string, caret: ReturnType<typeof caretOf>) {
   else n.setSelectionRange(Math.min(caret.start, len), Math.min(caret.end, len));
 }
 function focusKey() {
-  const a = document.activeElement as HTMLElement | null;
-  if (!a || !el.contains(a) || a === el) return '';
+  const a = document.activeElement as HTMLElement | null, root = [el, rail].find((r) => a && a !== r && r.contains(a));
+  if (!a || !root) return null;
   const attrs = [...a.attributes].filter((x) => x.name.startsWith('data-') && !['data-pref-v', 'data-tip', 'data-bo', 'data-flat'].includes(x.name));
-  return attrs.length ? a.tagName.toLowerCase() + attrs.map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : '';
+  return attrs.length ? { root, sel: a.tagName.toLowerCase() + attrs.map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') } : null;
 }
 export function settingsAudit() {
   const pics = pictured(), out: { key: string; rule: string; part: string; fail: boolean }[] = [];

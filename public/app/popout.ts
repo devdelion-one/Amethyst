@@ -3,7 +3,7 @@ import type { Target } from '../base/links.ts';
 import { undoer } from '../base/undo.ts';
 import { setSave } from '../base/util.ts';
 import { address, freeNumber, send } from '../base/windows.ts';
-import { closing, dropTabs, fileTab, giveAway, movable, showEditor, storeTab, tab, tabById, W } from './tabs.ts';
+import { closing, dropTabs, fileTab, giveAway, lastEd, movable, showEditor, storeTab, tab, tabById } from './tabs.ts';
 
 export async function popOut(id: string, x: number, y: number) {
   if (!movable(id) || !S.pid) return;
@@ -36,7 +36,7 @@ export async function openWindow(x?: number | null, y?: number | null, { w: widt
 }
 undoer('window', {
   there: (d) => !d.ids.length || mode() === 'editor',
-  go: () => showEditor(W!.id),
+  go: () => showEditor(lastEd() || ''),
   async undo(d) {
     const ids = d.ids.filter(movable), gone = d.gone || [], n = (ids.length || gone.length) && (await openWindow());
     if (!n) return false;

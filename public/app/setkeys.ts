@@ -81,7 +81,7 @@ function modelRow(agent: string, i: number): Row {
     id: rid, key: rid, at: [at(id)], sw: 'none', plain: true, noPic: true, wide: true,
     own: { label: labelOf(id) },
     state: () => modelState(agent, i),
-    note: () => (seenModels(agent).model.length ? noteOf(id) : `Amethyst doesn't know ${nameOf(agent)}'s models yet. Open a ${nameOf(agent)} chat once to list them.`),
+    note: () => (seenModels(agent).model.length ? noteOf(id) : `Open ${/^[aeiou]/i.test(nameOf(agent)) ? 'an' : 'a'} ${nameOf(agent)} chat once so Amethyst learns its models.`),
     ctl: () => {
       const k = modelKeys(agent)[i], seen = seenModels(agent);
       return modelSelect(agent, i, 'model', seen.model, k.model) + modelSelect(agent, i, 'effort', seen.effort, k.effort) + keyButton(id);
