@@ -24,7 +24,7 @@ import { col } from '../base/theme.ts';
 import { $, amKey, amTag, baseName, setSave, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, NAMES } from '../base/kinds.ts';
-import { level as tabsLevel, place } from './groups.ts';
+import { loadTabsAndChats, place } from './groups.ts';
 import { renderTree, revealWaiting } from './tree.ts';
 import { followNote, renderLaunch, renderStart } from './launch.ts';
 import { loadArchive } from './archive.ts';
@@ -65,7 +65,7 @@ async function refresh(keep: () => boolean, job: Set<string> | null | undefined)
   if (back === null) return wantMore(job), false;
   if (back) {
     web.level(levelKey());
-    tabsLevel();
+    loadTabsAndChats();
     sent = {};
   }
   if (atLaunch()) return render(), true;
@@ -298,7 +298,7 @@ function toWeb() {
 }
 
 let filesOf: string | null = null, stopFiles: (() => void) | null = null, held: Held | null = null;
-function filesChanged(e: FilesEv) {
+function onFilesEvent(e: FilesEv) {
   if (document.hidden) {
     held ??= { paths: new Set() };
     if (e.type === 'git') held.count = e;
@@ -313,7 +313,7 @@ function filesChanged(e: FilesEv) {
   if (e.all || !e.paths) reload().catch(showErr);
   else if (e.paths.length) reload(e.paths).catch(showErr);
 }
-on('files', (m) => m.lvl === levelKey() && filesChanged({ paths: m.paths }));
+on('files', (m) => m.lvl === levelKey() && onFilesEvent({ paths: m.paths }));
 export function catchUp() {
   const h = held;
   held = null;
@@ -330,7 +330,7 @@ function followFiles() {
   stopFiles = null;
   held = null;
   filesOf = key;
-  if (key) stopFiles = follow({ files: true }, filesChanged, { pid: S.pid, wid: S.wid });
+  if (key) stopFiles = follow({ files: true }, onFilesEvent, { pid: S.pid, wid: S.wid });
 }
 
 function renderHere() {

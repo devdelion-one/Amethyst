@@ -235,7 +235,7 @@ function valid(n: any, seen = new Set<string>()): TabNode | null {
 }
 const blank = () => group([tab('new')]);
 const isBlank = (root: TabNode) => !!root.g && root.tabs.every((t) => t.type === 'new');
-export function level() {
+export function loadTabs() {
   closed = [];
   last.clear();
   for (const c of chats.values()) c.detach();

@@ -41,7 +41,7 @@ import { page } from '../base/page.ts';
 import type { Page } from '../base/page.ts';
 import { renderSettings, settingsAt, settingsName } from './settings.ts';
 import { watchUpdate } from '../install/update.ts';
-import { level as tabsLevel } from './groups.ts';
+import { loadTabsAndChats } from './groups.ts';
 import { chatsFor, openDiff, openReviewFile, openReviewTab, refToChat, showReview } from './frames.ts';
 import { agentPanel } from './tabdrop.ts';
 import { openInWindow } from './popout.ts';
@@ -77,7 +77,7 @@ if (location.search.includes('debug')) window.mind = { S, web, tabs: tabsState, 
 
 showPid();
 web.level(levelKey());
-tabsLevel();
+loadTabsAndChats();
 hereIs(() => ({ w: S.wid, p: S.pid }));
 const takeFiles = async () => openFiles((await DESKTOP!.takeFiles()) || []);
 if (DESKTOP && WIN === 1) DESKTOP.onFiles(takeFiles);

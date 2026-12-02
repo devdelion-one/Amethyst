@@ -37,7 +37,7 @@ export const accountInUse = (am = 1) => inUse(am);
 
 export const shareOf = (a: Account): Share | 'main' => (!a.dir ? 'main' : a.share === 'own' ? 'own' : 'all');
 const numberOf = (a: Account) => (a.dir && /-(\d+)$/.exec(a.dir)?.[1]) || a.id;
-export const tagOf = (a: Account) => `account ${numberOf(a)}`;
+export const accountName = (a: Account) => `account ${numberOf(a)}`;
 const slug = (p: string) => p.replace(/[^a-zA-Z0-9]/g, '-');
 const isShared = (a: Account, n: string) => shareOf(a) !== 'own' || ALWAYS.includes(n);
 
@@ -158,7 +158,7 @@ function mergeInto(src: string, dst: string, tag: string, kept: string[]) {
 }
 
 function putAway(a: Account, from: string, name: string) {
-  const label = `${stamp()} ${tagOf(a)} ${name}`;
+  const label = `${stamp()} ${accountName(a)} ${name}`;
   try {
     archive?.(from, label).catch((e) => logErr(`accounts.archive(${name})`, e));
   } catch (e) {
@@ -168,7 +168,7 @@ function putAway(a: Account, from: string, name: string) {
 
 function swapDir(a: Account, n: string, from: string, to: string, r: Ready) {
   const kept: string[] = [];
-  mergeInto(to, from, tagOf(a), kept);
+  mergeInto(to, from, accountName(a), kept);
   const old = path.join(a.dir!, '.merged', `${stamp()}-${n}`);
   fs.mkdirSync(path.dirname(old), { recursive: true });
   try {
@@ -178,7 +178,7 @@ function swapDir(a: Account, n: string, from: string, to: string, r: Ready) {
     return;
   }
   fs.symlinkSync(from, to, 'junction');
-  mergeInto(old, from, tagOf(a), kept);
+  mergeInto(old, from, accountName(a), kept);
   r.fixed.push(n);
   r.kept.push(...kept);
   putAway(a, old, n);
@@ -234,7 +234,7 @@ function fileItem(a: Account, n: string, from: string, to: string, r: Ready) {
   }
   if (n === 'history.jsonl') mergeJsonl(to, from);
   else if (!sameBytes(to, from)) {
-    const k = freeName(path.dirname(from), n, tagOf(a));
+    const k = freeName(path.dirname(from), n, accountName(a));
     fs.copyFileSync(to, k);
     r.kept.push(k);
   }
@@ -293,7 +293,7 @@ export function memoryBack(a: Account, r: Ready) {
   const own = path.join(a.dir!, 'memory');
   if (!fs.existsSync(own)) return;
   const projects = path.join(configDir(), 'projects');
-  for (const p of fs.readdirSync(own, { withFileTypes: true })) if (p.isDirectory()) mergeInto(path.join(own, p.name), path.join(projects, p.name, 'memory'), tagOf(a), r.kept);
+  for (const p of fs.readdirSync(own, { withFileTypes: true })) if (p.isDirectory()) mergeInto(path.join(own, p.name), path.join(projects, p.name, 'memory'), accountName(a), r.kept);
   const old = path.join(a.dir!, '.merged', `${stamp()}-memory`);
   fs.mkdirSync(path.dirname(old), { recursive: true });
   try {

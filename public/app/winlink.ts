@@ -2,7 +2,7 @@ import { flushNow } from '../editor/editor.ts';
 import { switchLevel, switchWorkspace } from './levels.ts';
 import { floatOpen } from './float.ts';
 import { levelKey, S } from '../base/model.ts';
-import { level as tabsLevel } from './groups.ts';
+import { loadTabsAndChats } from './groups.ts';
 import { openDiff, openReviewFile, openReviewTab } from './frames.ts';
 import { activate, activeGroup, askClose, browsers, goLineIn, openBrowser, openInTab, openView, pageTab, shown, sync, takeBack, takeTabs, urlTab } from './tabs.ts';
 import { newInTab } from './newfile.ts';
@@ -46,7 +46,7 @@ if (WIN > 1) {
   on('here', (m) => m.n === 1 && (!DESKTOP || isSpare()) && follow(String(m.w ?? ''), String(m.p ?? '')));
   let redone = false, askCloseOn = false;
   on('close', (m) => (forMe(m) || toSpare(m)) && ((redone = true), window.close()));
-  on('tabstored', (m) => forMe(m) && (tabsLevel(), sync()));
+  on('tabstored', (m) => forMe(m) && (loadTabsAndChats(), sync()));
   const watchAskClose = () => {
     if (askCloseOn || !DESKTOP?.onAskClose) return;
     askCloseOn = true;
@@ -86,7 +86,7 @@ if (WIN > 1) {
       document.documentElement.classList.remove('xpop', 'xsolo');
       watchAskClose();
       winBar();
-      settle(m).then(() => (tabsLevel(), sync(), render(true), send('raised', { was })));
+      settle(m).then(() => (loadTabsAndChats(), sync(), render(true), send('raised', { was })));
     });
     document.documentElement.classList.add('xpop');
     if (SOLO) document.documentElement.classList.add('xsolo');

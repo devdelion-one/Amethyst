@@ -15,7 +15,7 @@ import { $, amElse, isChatTab } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { busyNow } from '../base/kinds.ts';
 import { POP, send } from '../base/windows.ts';
-import { activate, activeGroup, allEds, allTabs, browsers, busyIn, chats, closeGroup, closeTab, closeTabAsking, commit, diffs, ED, group, groupById, groupOf, groups, keepTab, level as tabsLevel, look, mayEnd, openBrowser, openInTab, orchOn, pages, panes, placeBeside, pull, put, reviews, save, shown, split, sync, tabById, textTabs, TYPES, use, W, writes } from './tabs.ts';
+import { activate, activeGroup, allEds, allTabs, browsers, busyIn, chats, closeGroup, closeTab, closeTabAsking, commit, diffs, ED, group, groupById, groupOf, groups, keepTab, loadTabs, look, mayEnd, openBrowser, openInTab, orchOn, pages, panes, placeBeside, pull, put, reviews, save, shown, split, sync, tabById, textTabs, TYPES, use, W, writes } from './tabs.ts';
 import { dragGap } from '../base/split.ts';
 import type { Layout, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
 import { chatOf, frameHead, frameOf, lastChat, projectChats, termOf, textOf, toPickedChat } from './frames.ts';
@@ -50,8 +50,8 @@ let built = '';
 let host: string | null = null, floater: OpenFile | null = null;
 const bars = new Map<string, string>();
 
-export function level() {
-  tabsLevel();
+export function loadTabsAndChats() {
+  loadTabs();
   for (const e of allEds()) if (e !== W) for (const t of allTabs(e.root)) if (isChatTab(t.type) && t.chat) chatOf(t);
 }
 

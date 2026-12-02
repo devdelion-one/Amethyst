@@ -12,7 +12,7 @@ import { col } from '../base/theme.ts';
 import { onWsAllMenu, peekProjectColor } from './dock.ts';
 import { dockProjects, pjHidden, setDockOrder, setPjHidden } from './pjhide.ts';
 import { setMode } from './modes.ts';
-import { level as tabsLevel } from './groups.ts';
+import { loadTabsAndChats } from './groups.ts';
 import { dropExt, openExternal, openInTab, sync } from './tabs.ts';
 import { $, amKey, setSave, showErr, store, baseName, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
@@ -38,7 +38,7 @@ async function leaveLevel() {
 function arrive() {
   showPid();
   announce();
-  tabsLevel();
+  loadTabsAndChats();
   setCtx('');
   setSolo(null);
   clearSearch();
@@ -189,7 +189,7 @@ export async function showWsEditor(on: boolean) {
   await leaveLevel();
   S.wsEditor = on;
   if (on) store.set('wsEditor' + amKey, S.wid);
-  tabsLevel();
+  loadTabsAndChats();
   await sync();
 }
 

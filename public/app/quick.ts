@@ -59,7 +59,7 @@ export function basicPins(basics: boolean) {
   store.set('quick', all);
   paintQuick();
 }
-export const togglePin = (k: string) => setPinned(pinned().includes(k) ? pinned().filter((x) => x !== k) : [...pinned(), k]);
+export const toggleQuickPin = (k: string) => setPinned(pinned().includes(k) ? pinned().filter((x) => x !== k) : [...pinned(), k]);
 export const quickKinds = () => quickOrder().map((k) => [k, MAKE[k][1], pinned().includes(k), MAKE[k][3]]);
 const drag = (k: string) => (MAKE[k][5] ? `draggable="true" data-drag="new:${MAKE[k][5]}"` : '');
 const pinSay = (k: string) => PREFS['quick:pins'].tips?.[k] || upFirst(MAKE[k][2]) + '.';

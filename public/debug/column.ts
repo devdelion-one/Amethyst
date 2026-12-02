@@ -517,7 +517,7 @@ function onMenu(e: MouseEvent) {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-d="var"], [data-d="frame"], .dbar');
   if (!t) return;
   e.preventDefault();
-  if (t.matches('.dbar')) return barMenu(e);
+  if (t.matches('.dbar')) return openBarMenu(e);
   if (t.dataset.d === 'var') {
     const expr = t.dataset.expr || '', value = t.querySelector('.vv')?.firstChild?.textContent || '';
     const full = (s()?.data || []).length >= 4;
@@ -552,7 +552,7 @@ ${stack}`);
 }
 
 rowIcons({ 'debug:off:over': () => I.over, 'debug:off:into': () => I.into, 'debug:off:out': () => I.out, 'debug:off:stop': () => I.stop, 'debug:off:restart': () => I.again, 'debug:off:more': () => I.more });
-function barMenu(e: MouseEvent) {
+function openBarMenu(e: MouseEvent) {
   const off = (k: string) => isOff('debug:off', k);
   const icons: Record<string, string> = { over: I.over, into: I.into, out: I.out, stop: I.stop, restart: I.again, more: I.more };
   const html = menuHead(I.bug, 'debug bar') + bands({ buttons: PREFS['debug:off'].items!.map(([k, l]) => topRow(!off(k), `data-k="${k}" title="${esc(upFirst(l))}&#10;${esc(PREFS['debug:off'].tips![k])}"`, icons[k], esc(l))).join('') });
@@ -560,7 +560,7 @@ function barMenu(e: MouseEvent) {
     const k = b.dataset.k!, list = (pref('debug:off') as string[]) || [];
     setPref('debug:off', off(k) ? list.filter((x) => x !== k) : [...list, k]);
   });
-  const self = barMenu;
+  const self = openBarMenu;
   keepMenu(() => self(e));
 }
 

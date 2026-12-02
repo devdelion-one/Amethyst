@@ -1,4 +1,4 @@
-import { pinDefault, pinsHtml, quickKinds, togglePin } from './quick.ts';
+import { pinDefault, pinsHtml, quickKinds, toggleQuickPin } from './quick.ts';
 import { MODES, railViews } from './modes.ts';
 import { btnShown, dashPicHtml, inDash, picHtml, railSel } from './slots.ts';
 import type { SlotView } from './slots.ts';
@@ -44,7 +44,7 @@ const pinned = (k: string) => !!quickKinds().find((q) => q[0] === k)?.[2];
 const pinAt = (k: string): At => ({
   key: 'quick:pins', place: 'make', id: k,
   on: () => pinned(k),
-  set: (v) => void (pinned(k) !== v && togglePin(k)),
+  set: (v) => void (pinned(k) !== v && toggleQuickPin(k)),
   def: pinDefault(k),
   tip: () => `${wordsOf('quick:pins', k).label}: ${pinned(k) ? 'pinned\nClick to take it out of the rail.' : 'not pinned\nClick to pin it under new.'}`,
 });

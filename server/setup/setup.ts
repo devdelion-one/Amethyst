@@ -3,7 +3,7 @@ const fsp = fs.promises;
 import os from 'os';
 import path from 'path';
 import { codexDir, copilotDir, grokDir } from '../base/agentdirs.ts';
-import { accountInUse, homeOf, items, shareOf, tagOf } from '../base/accounts.ts';
+import { accountInUse, homeOf, items, shareOf, accountName } from '../base/accounts.ts';
 import type { Routes } from '../base/http.ts';
 import { readJsonAsync, stamp } from '../base/util.ts';
 import { HttpError } from '../base/http.ts';
@@ -251,7 +251,7 @@ const ROUTES: Routes = {
     if (id === 'claude') {
       const acc = accountInUse(am), h = homeOf(acc), list = items(acc);
       const mine = (n: string) => !!list.find((x) => x.name === n)?.shared;
-      account = { id: acc.id, name: acc.dir ? tagOf(acc) : 'main account', dir: h.dir, share: shareOf(acc), shared: { instructions: mine('CLAUDE.md'), rules: mine('rules'), skills: mine('skills'), memory: !h.own } };
+      account = { id: acc.id, name: acc.dir ? accountName(acc) : 'main account', dir: h.dir, share: shareOf(acc), shared: { instructions: mine('CLAUDE.md'), rules: mine('rules'), skills: mine('skills'), memory: !h.own } };
     }
     return { agent: id, project: !!root, skills, instructions, rules, projectRules, hasRules: !!a.rules, ruleScopes, agents, configs, plugins, memory, account };
   },
