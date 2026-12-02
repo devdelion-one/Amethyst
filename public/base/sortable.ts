@@ -102,11 +102,13 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
       });
     const place = (want: HTMLElement[][]) => {
       if (want.every((g, k) => g.length === state[k].length && g.every((t, i) => t === state[k][i]))) return;
+      const still = new Set([...box.childNodes].filter((n) => !(n instanceof Element) || skipped(n) || !n.getClientRects().length));
       flipMove(tiles(), () => {
         want.forEach((g, k) => {
           let cur: Node | null = anchors[k];
           for (const t of g) {
-            const at = cur ? cur.nextSibling : box.firstChild;
+            let at = cur ? cur.nextSibling : box.firstChild;
+            while (at && still.has(at)) at = at.nextSibling;
             if (at !== t) box.insertBefore(t, at);
             cur = t;
           }

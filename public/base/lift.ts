@@ -81,6 +81,7 @@ export const nearCaret = (p: { x: number; y: number; top: number }, w: number, h
 type Inside = Element | string | null | undefined;
 const escs = new Set<unknown>();
 export const escOpen = () => escs.size > 0;
+export const holdEsc = (who: unknown, on: boolean) => void (on ? escs.add(who) : escs.delete(who));
 export function onOutside(inside: Inside[] | (() => Inside[]), close: (e: Event) => unknown, { esc = false, trusted = false } = {}): () => void {
   const press = (e: Event) => {
     if (trusted && !e.isTrusted) return;

@@ -1,4 +1,5 @@
 import { modalOpen } from '../base/dialog.ts';
+import { holdEsc } from '../base/lift.ts';
 import { menuOpen } from '../base/controls.ts';
 import { setCtx } from './actions.ts';
 import { bound, comboOf, defaultOf, dropOld, firstKeys, howOf, is, oldKeys, onTwice, onWrite, resetAll, setBound, setMine, show } from '../base/binds.ts';
@@ -194,6 +195,7 @@ function toggleKeys(open = $('#keys').hidden) {
     renderKeys();
   }
   $('#keys').hidden = !open;
+  holdEsc(toggleKeys, open);
 }
 document.addEventListener('click', (e) => (e.target as HTMLElement).closest?.('[data-keys]') && toggleKeys());
 document.addEventListener('click', (e) => (e.target as HTMLElement).closest?.('[data-go]') && openPalette(false));
