@@ -10,7 +10,7 @@ import { ask } from './dialog.ts';
 import { colorRow, ICONS, MARK_NOS, markName, miRow, popMenu, topRow } from './controls.ts';
 import { tell } from './notify.ts';
 import { api, markNo, S } from './model.ts';
-import { modelWords, runTime } from './words.ts';
+import { modelWords, plural, runTime } from './words.ts';
 import { icon } from './icon.ts';
 
 export const doneInner = (a: { at?: number | null }, down: string) => `${ICONS.check}<b>Finished</b>${a.at ? `<span class="dk-when" data-at="${a.at}">${sinceShort(a.at)}</span>` : ''}<button type="button" class="dk-down" ${down} aria-label="to the end">${icon('down')}</button>`;
@@ -34,7 +34,7 @@ function subsOf(a: Agent): Sub[] {
 function subCount(subs: Sub[]) {
   if (!subs.length) return '';
   const run = subs.filter((s) => s.status === 'running').length, tone = run ? 'run' : subs.some((s) => s.status === 'failed') ? 'bad' : 'ok';
-  return `<i class="dk-cnt ${tone}" title="${subs.length} subagent${subs.length > 1 ? 's' : ''}${run ? `, ${run} running` : ''}">${subs.length}</i>`;
+  return `<i class="dk-cnt ${tone}" title="${plural(subs.length, 'subagent')}${run ? `, ${run} running` : ''}">${subs.length}</i>`;
 }
 function subLine(s: Sub, chat: string, last: boolean) {
   const run = s.status === 'running', now = s.now || 'starting…', time = took(s);

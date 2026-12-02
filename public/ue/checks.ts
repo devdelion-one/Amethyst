@@ -326,7 +326,7 @@ addChecker({
       return options.length ? { from: word.from, options } : null;
     }
     if (!word || word.text.length < 2 || (!ctx.explicit && !/^[A-Z]/.test(word.text))) return null;
-    const [r, own] = await Promise.all([ue('/api/ue/complete', { prefix: word.text }).catch(() => null), selfOptions(upto, word.from, ctx.pos)]);
+    const [r, own] = await Promise.all([quietly(ue('/api/ue/complete', { prefix: word.text }), null), selfOptions(upto, word.from, ctx.pos)]);
     const seen = new Set(own.map((o) => o.label));
     const names = (r?.names || []).filter((n: { name: string }) => !seen.has(n.name)).map((n: { name: string; from: string; kind: string }) => ({ label: n.name, type: n.kind === 'type' ? 'class' : 'constant', detail: n.from }));
     const options = [...own, ...names];

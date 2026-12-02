@@ -1,3 +1,4 @@
+import { plural } from './words.ts';
 export type Op = [string, string | null, string | null];
 type Piece = { kind: 'same' | 'fold' | 'del' | 'add'; text: string; n?: number };
 
@@ -40,7 +41,7 @@ export function hunks(ops: Op[], ctx = 3): Piece[] {
   });
   let skip = 0, n = 0;
   const flush = () => {
-    if (skip) out.push({ kind: 'fold', text: `${skip} unchanged line${skip > 1 ? 's' : ''}` });
+    if (skip) out.push({ kind: 'fold', text: plural(skip, 'unchanged line') });
     skip = 0;
   };
   ops.forEach(([k, a, b], i) => {

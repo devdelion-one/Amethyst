@@ -8,7 +8,7 @@ import { col } from '../base/theme.ts';
 import { DEFAULT } from '../base/kinds.ts';
 import { dirIcon, extOf, fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
 import { fit, rank as rankRows, type Rankable } from '../base/rank.ts';
-import { $, showErr, baseName } from '../base/util.ts';
+import { $, quietly, showErr, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { litOnHover } from '../base/roving.ts';
 import { agents, chatOfSession, onAgents, type Agent } from '../base/stream.ts';
@@ -205,8 +205,7 @@ function askSaid(want: string) {
   if (saidAsking) return;
   saidAsking = true;
   const pid = S.pid;
-  api('GET', `/api/agent/chats/search?q=${encodeURIComponent(want)}`)
-    .then((r) => (r.hits || []) as ChatHit[], () => [] as ChatHit[])
+  quietly(api('GET', `/api/agent/chats/search?q=${encodeURIComponent(want)}`).then((r) => (r.hits || []) as ChatHit[]), [] as ChatHit[])
     .then((found) => {
       saidAsking = false;
       if (box.hidden || pid !== S.pid) return;
@@ -228,8 +227,7 @@ function ask(want: string) {
   if (asking) return;
   asking = true;
   const pid = S.pid;
-  api('GET', `/api/search?lines=1&q=${encodeURIComponent(want)}`)
-    .then((r) => (r.hits || []) as Hit[], () => [] as Hit[])
+  quietly(api('GET', `/api/search?lines=1&q=${encodeURIComponent(want)}`).then((r) => (r.hits || []) as Hit[]), [] as Hit[])
     .then((found) => {
       asking = false;
       if (box.hidden || pid !== S.pid) return;
@@ -339,13 +337,13 @@ export function palette(mode: string, rows: KeyGroup[]) {
     said = [];
     saidQ = '';
     const pid = S.pid;
-    api('GET', '/api/agent/memory').then(({ files, global = [], projectClaude }) => {
+    quietly(api('GET', '/api/agent/memory').then(({ files, global = [], projectClaude }) => {
       if (pid !== S.pid || box.hidden) return;
       memories = files;
       globalRows = global;
       missing = projectClaude === undefined ? [] : [...(projectClaude ? [] : ['project']), ...(global.some((f: Mem) => !f.rule) ? [] : ['global'])];
       find();
-    }, () => {});
+    }));
   }
   box.hidden = false;
   inp.value = mode === 'commands' ? '>' : '';

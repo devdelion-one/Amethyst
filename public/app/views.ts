@@ -21,7 +21,7 @@ import { api, atLaunch, atWs, dirGem, gemOf, levelKey, matches, mode, pjColor, p
 import { load, patch, patchMeta, setLayout } from './load.ts';
 import { deselect, placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
-import { $, amKey, amTag, baseName, setSave, showErr } from '../base/util.ts';
+import { $, amKey, amTag, baseName, quietly, setSave, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, NAMES } from '../base/kinds.ts';
 import { loadTabsAndChats, place } from './groups.ts';
@@ -415,7 +415,7 @@ const WEB: Cb = {
 };
 handle(WEB, mindInUse);
 
-const searchHits = (q: string) => api('GET', '/api/search?q=' + encodeURIComponent(q)).then((r) => new Set<string>(r.paths), () => new Set<string>());
+const searchHits = (q: string) => quietly(api('GET', '/api/search?q=' + encodeURIComponent(q)).then((r) => new Set<string>(r.paths)), new Set<string>());
 let searchTimer = 0, asking = false, wanted = '';
 
 function askSearch(q: string) {

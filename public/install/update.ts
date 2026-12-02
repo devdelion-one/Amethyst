@@ -104,7 +104,7 @@ function getUpdate() {
 
 async function restartToUpdate() {
   const n = [...agents.all.values()].filter((a) => a.status === 'working' || a.status === 'starting').length;
-  const text = n ? `Amethyst restarts. ${n} ${n === 1 ? 'agent is' : 'agents are'} working: they stop and come back asleep, and terminals close.` : 'Amethyst restarts, and terminals close.';
+  const text = n ? `Amethyst restarts. ${plural(n, 'agent')} ${n === 1 ? 'is' : 'are'} working: they stop and come back asleep, and terminals close.` : 'Amethyst restarts, and terminals close.';
   if (await ask({ title: `Restart to update to ${up!.next}?`, text, confirm: true })) UPDATE!.install();
 }
 function seeUpdate() {

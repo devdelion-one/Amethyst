@@ -12,7 +12,7 @@ import { SOLO, WIN } from '../base/windows.ts';
 
 const MAX = 14 * 1024 * 1024;
 const raw = (id: string) => `/api/clips/raw?id=${encodeURIComponent(id)}`;
-const COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>';
+const COPY = icon('copy');
 const TICK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg>';
 const X = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>';
 

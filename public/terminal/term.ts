@@ -6,6 +6,7 @@ import { seenWhenPicked } from '../app/seen.ts';
 import { selHide, selShow } from '../base/quote.ts';
 import { follow as stream } from '../base/stream.ts';
 import { onSelEnd, quietly, showErr } from '../base/util.ts';
+import { copy } from '../base/chips.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import type { Sizes } from '../base/measure.ts';
@@ -153,7 +154,7 @@ export function createTerm(agent: { id?: string | null; program?: string | null;
     if (e.type !== 'keydown') return true;
     const k = e.key.toLowerCase();
     if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'c' && term!.hasSelection()) {
-      navigator.clipboard?.writeText(term!.getSelection());
+      void copy(term!.getSelection());
       term!.clearSelection();
       return false;
     }

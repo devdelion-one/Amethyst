@@ -5,7 +5,7 @@ import { api, atWs, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
-import { placeKey, setSave, showErr, store, baseName } from '../base/util.ts';
+import { placeKey, quietly, setSave, showErr, store, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import { goLineOf } from '../app/tabs.ts';
@@ -153,9 +153,7 @@ let askedEngine = 0;
 export async function loadEngine() {
   if (Date.now() - askedEngine < 10e3) return;
   askedEngine = Date.now();
-  try {
-    D.engine = await api('POST', '/api/debug/engine', {}, '', S.wid);
-  } catch {}
+  D.engine = await quietly(api('POST', '/api/debug/engine', {}, '', S.wid), D.engine);
   page.renderSettings?.();
 }
 export const engineNow = () => D.engine;

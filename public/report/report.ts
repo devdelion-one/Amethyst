@@ -3,7 +3,7 @@ import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { agents, onAgents, whenAgent } from '../base/stream.ts';
-import { setSave, showErr } from '../base/util.ts';
+import { quietly, setSave, showErr } from '../base/util.ts';
 import { noticeCard } from './card.ts';
 import type { Got } from './card.ts';
 import type { ReportRing } from '../base/types.ts';
@@ -41,8 +41,7 @@ export function ringCard(r: ReportRing) {
   n.close = () => (cards.get(r.id) === n && (cards.delete(r.id), holds.delete(r.id)), was());
   const a = agents.all.get(r.id);
   const fallback: Got = { id: r.id, chat: r.code, title: r.title, status: a?.status || 'done', am: r.am, pid: a?.pid || '', report: true, text: r.text || '', asked: '', asks: [] };
-  api('GET', '/api/chats/report?id=' + encodeURIComponent(r.id), undefined, a?.pid)
-    .catch(() => fallback)
+  quietly(api('GET', '/api/chats/report?id=' + encodeURIComponent(r.id), undefined, a?.pid), fallback)
     .then((g: Got) => {
       if (cards.get(r.id) !== n) return;
       const card = noticeCard(g, r.why, r.line, {

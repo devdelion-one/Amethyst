@@ -127,12 +127,9 @@ export function reviewMarks(L: typeof CM, absOf: () => string | null, bar: (text
       return bar('');
     }
     const h = hits[0];
-    let base: string;
-    try {
-      base = ((await editFile(h.chat, h.row.path)).base ?? '').replace(/\r\n?/g, '\n');
-    } catch {
-      return;
-    }
+    const got = await quietly(editFile(h.chat, h.row.path), null);
+    if (!got) return;
+    const base = (got.base ?? '').replace(/\r\n?/g, '\n');
     if (my !== gen || !view) return;
     const others = hits.slice(1).map((x) => agents.all.get(x.chat)?.title || 'another chat');
     bar(others.length ? `${others.join(', ')} changed this file too. The marks start from the oldest copy, so they can include ${others.length > 1 ? 'their' : 'its'} changes.` : '');

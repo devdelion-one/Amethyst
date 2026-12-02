@@ -1,7 +1,8 @@
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { qrSvg } from '../base/qr.ts';
-import { agoLong } from '../base/util.ts';
+import { agoLong, quietly, showErr } from '../base/util.ts';
+import { api } from '../base/model.ts';
 import { esc } from '../base/text.ts';
 import { rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
@@ -16,12 +17,7 @@ const FORGET = 'They have to pair again. Nothing on this PC is deleted.';
 
 let st: State | null = null, asked = false, timer = 0;
 const at = (key: string, o: Partial<At> = {}): At => ({ key, place: 'g-none', on: () => true, ...o });
-const send = (method: string, url: string, body?: unknown) =>
-  fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then(async (r) => {
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || r.statusText);
-    return j as State;
-  });
+const send = (method: string, url: string, body?: unknown): Promise<State> => api(method, url, body, '', '');
 
 function later() {
   clearTimeout(timer);
@@ -30,11 +26,7 @@ function later() {
   timer = window.setTimeout(() => (document.querySelector('[data-hr="g:remote"]') ? void load() : undefined), Math.max(1000, Math.min(until, 15000)));
 }
 async function load() {
-  try {
-    st = await send('GET', '/api/remote/state');
-  } catch {
-    st = null;
-  }
+  st = await quietly(send('GET', '/api/remote/state'), null);
   later();
   page.renderSettings();
 }
@@ -51,6 +43,7 @@ async function act(url: string, body: unknown, from?: Element) {
     later();
   } catch (e) {
     if (from) tell(from as HTMLElement, { title: "Phone remote control didn't change", line: (e as Error).message, ms: 5000 });
+    else showErr(e);
   }
   page.renderSettings();
 }

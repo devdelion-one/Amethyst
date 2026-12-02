@@ -1,6 +1,6 @@
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { baseName } from '../base/util.ts';
+import { baseName, quietly } from '../base/util.ts';
 import { lex } from './check.ts';
 import { bare, receiver } from './members.ts';
 import type { Recv } from './members.ts';
@@ -23,7 +23,7 @@ async function openAt(abs: string, line: number) {
 }
 
 export async function goToName(word: string, from: string | null) {
-  const r = await ue('/api/ue/where', { name: word }).catch(() => null);
+  const r = await quietly(ue('/api/ue/where', { name: word }), null);
   const places: { abs: string; line: number }[] = r?.places || [];
   if (!places.length) return false;
   const here = norm(from || '');
@@ -40,13 +40,13 @@ let indexBusy = false;
 function memberAsk(q: MemberAsk) {
   const key = `${keyOf()}|${JSON.stringify(q)}`, now = Date.now(), had = asked.get(key);
   if (had && now - had.at < STALE) return had.r;
-  const r: Promise<{ type: string; list: Listed[]; places: Listed[] } | null> = ue('/api/ue/members', q).then(
-    (x) => {
+  const r: Promise<{ type: string; list: Listed[]; places: Listed[] } | null> = quietly(
+    ue('/api/ue/members', q).then((x) => {
       indexBusy = !x?.ready && /^(none|building)$/.test(x?.index?.state || '');
       if (!x?.ready && asked.get(key)?.r === r) asked.delete(key);
       return x?.ready ? x : null;
-    },
-    () => null,
+    }),
+    null,
   );
   asked.set(key, { at: now, r });
   if (asked.size > 200) asked.delete(asked.keys().next().value!);
@@ -123,7 +123,7 @@ const cards = new Map<string, { at: number; r: Promise<Card | null> }>();
 function aboutAsk(q: Record<string, unknown>) {
   const key = `${keyOf()}|${JSON.stringify(q)}`, now = Date.now(), had = cards.get(key);
   if (had && now - had.at < STALE) return had.r;
-  const r: Promise<Card | null> = ue('/api/ue/about', q).then((x) => (x?.ready ? x.card || null : null), () => null);
+  const r: Promise<Card | null> = quietly(ue('/api/ue/about', q).then((x) => (x?.ready ? x.card || null : null)), null);
   cards.set(key, { at: now, r });
   if (cards.size > 200) cards.delete(cards.keys().next().value!);
   return r;

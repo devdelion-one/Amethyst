@@ -23,7 +23,7 @@ import type { reviewView } from '../editor/review.ts';
 import type { createTerm } from '../terminal/term.ts';
 import type { createText } from './textfile.ts';
 import type { FileDiff, Layout, Note, OpenFile, Tab, TabGroup, TabNode, TabSplit } from '../base/types.ts';
-import { upFirst } from '../base/words.ts';
+import { plural, upFirst } from '../base/words.ts';
 
 interface TabKind {
   label: string;
@@ -683,7 +683,7 @@ export function takeBack(n: number, keep: string[] = []) {
     set.root = bare ? block : (beside(set.root, set.root, block, 'right') as TabNode);
     if (bare) set.active = groups(block)[0].g;
   }
-  setSave(ids.length ? `Window ${n} closed: ${ids.length} ${ids.length === 1 ? 'tab is' : 'tabs are'} in the editor (set 1)` : `Window ${n} closed`);
+  setSave(ids.length ? `Window ${n} closed: ${plural(ids.length, 'tab')} ${ids.length === 1 ? 'is' : 'are'} in the editor (set 1)` : `Window ${n} closed`);
   save(false);
   if (d) (resave as (d: any) => void)(Object.assign(d, { ids, gone }));
   else record('window', `closed Window ${n}`, { n, ids, gone });

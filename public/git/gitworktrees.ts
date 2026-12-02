@@ -1,3 +1,4 @@
+import { icon } from '../base/icon.ts';
 import { ask } from '../base/dialog.ts';
 import * as groups from '../app/frames.ts';
 import { store, track, folderName, caseKey } from '../base/util.ts';
@@ -24,7 +25,7 @@ const wtRow = (w: Wt) => {
   const st = wtState(w), chat = wtChat(w), off = w.exists && w.changes;
   const who = chat ? chat.title || 'a chat' : 'no chat';
   return `<div class="sc-w" title="${esc(`${w.path}\n${st.long}${w.locked ? ' Another tool locked it.' : ''} Click to see what's on it.`)}" data-tip-mono>
-    <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5.5" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.6-7 2.2-7 3.8"/></svg>
+    ${icon('branch')}
     <span class="nm"><b>${esc(w.branch || (folderName(w.path) || w.path))}</b><span class="dir">${esc(who)}, ${esc((folderName(w.path) || w.path))}</span></span>
     <span class="sc-ws ${st.cls}">${esc(st.short)}</span>
     <button type="button" class="sc-wb" data-gwadd="${esc(w.path)}" title="Add to chat&#10;Adds this worktree to the chat you used last. Then say what to do: merge it, open a PR, or fix a conflict." aria-label="add to chat">＋</button>

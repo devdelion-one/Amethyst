@@ -1,3 +1,4 @@
+import { icon } from '../base/icon.ts';
 import { filesChanged, setMark, togglePin } from './actions.ts';
 import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
@@ -247,9 +248,9 @@ export function paintSwitch() {
     const badge = asks ? `<b class="md-n" data-st="asks">${asks}</b>` : done ? `<b class="md-n" data-st="done">${done}</b>` : '';
     const left = m !== 'editor' && lys.length > 1, live = pref('edWork');
     const working = eds.map((e) => allTabs(e.root).filter((t) => /^(working|starting)$/.test(agents.all.get((t.chat || t.term)!)?.status || '')).length);
-    const wk = (i: number) => (working[i] ? ` ${working[i]} chat${working[i] === 1 ? ' is' : 's are'} working.` : '');
+    const wk = (i: number) => (working[i] ? ` ${plural(working[i], 'chat')} ${working[i] === 1 ? 'is' : 'are'} working.` : '');
     const wkB = (i: number) => (live && working[i] ? workMark() : '');
-    const wkSay = working[0] ? ` ${working[0]} chat${working[0] === 1 ? ' is' : 's are'} working.` : '';
+    const wkSay = working[0] ? ` ${plural(working[0], 'chat')} ${working[0] === 1 ? 'is' : 'are'} working.` : '';
     view('editor', lys[0].id, main('editor', m === 'editor' && lys[0].on, modeGem('editor'), 'Editor', `The explorer and your tabs.${wkSay}`, badge + wkB(0), keys('editor', 'editor', 'next layout'), setColor(0, 'editor', lys[0].color), left && lys[0].on, false, true, lys[0].mark));
     lys.slice(1).forEach((e, j) => {
       const i = j + 1, tip = `Layout ${i + 1}\n${e.empty ? 'An empty layout.' : e.names.length ? `Tabs: ${e.names.join(', ')}.` : 'A new tab.'}${wk(i)}${e.on ? (left ? ' Last used.' : ' On screen.') : ''}\n\n${tip2}`;
@@ -462,7 +463,7 @@ async function closeSet(kind: string, id: string, n: number) {
 function awaySay(kind: string, id: string) {
   const ams = setAway(kind, id), k = ams.length, one = [...new Set(ams)];
   if (!k) return '';
-  return `${k} ${NOUN[kind]}${k === 1 ? ' is' : 's are'} open in ${one.length === 1 ? `Amethyst ${one[0]}` : `Amethysts ${one.sort((x, y) => x - y).join(', ')}`} and stay${k === 1 ? 's' : ''} there. `;
+  return `${plural(k, NOUN[kind])} ${k === 1 ? 'is' : 'are'} open in ${one.length === 1 ? `Amethyst ${one[0]}` : `Amethysts ${one.sort((x, y) => x - y).join(', ')}`} and stay${k === 1 ? 's' : ''} there. `;
 }
 async function closeKeeping(kind: string, id: string, n: number) {
   const list = setAgents(kind, id), what = NOUN[kind], many = (k: number) => plural(k, what), away = awaySay(kind, id);
@@ -550,7 +551,7 @@ onMenu('pointerout', (e) => {
 onMenuClose(() => (unpeek(), (peek = null)));
 
 const CLOSES: Record<string, string> = { editor: 'Its tabs close.', term: 'Its terminals stop.' };
-const READ_ICON = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const READ_ICON = icon('check');
 const X_ICON ='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 function newRowsAt(at: Spot | null) {
   const slotTip = at == null ? 'It opens in the first free cell of the rail.' : 'It opens in the free cell next to where you right-clicked.';

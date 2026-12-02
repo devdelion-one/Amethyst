@@ -1,4 +1,5 @@
 import { setPref } from '../base/prefs.ts';
+import { copy } from '../base/chips.ts';
 import { esc } from '../base/text.ts';
 import { acts, changed, D, fold, frameText, stopped } from './state.ts';
 import { plural } from '../base/words.ts';
@@ -22,7 +23,7 @@ function build(key: string, cls: string, icon: string, title: string, body: stri
     if (k === 'x') return (D.cardShut = key), changed('card');
     if (k === 'go') return acts.go();
     if (k === 'stop') return acts.stop();
-    if (k === 'copy') return navigator.clipboard.writeText(stackText());
+    if (k === 'copy') return copy(stackText());
     if (k === 'ask') return acts.ask(ask);
     if (k === 'undata') return acts.unwatch(D.session?.stop?.change?.name || '');
     if (k === 'noensure') return setPref('debug:ensure', false), acts.go();

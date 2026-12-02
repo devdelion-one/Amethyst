@@ -1,3 +1,4 @@
+import { icon } from '../base/icon.ts';
 import { codeLib, lineNumbers } from '../base/textbox.ts';
 import { chunkMeta } from '../base/reviewmarks.ts';
 import { counts, editFile, editsOf, editsSoon, editTurns, keepBase, keepSome, loadEdits, noteReject, onEdits, rejectAll, rejectSome, rowLabel, rowTip, TIPS, turnFile, writeEdit } from '../base/edits.ts';
@@ -300,7 +301,7 @@ export function reviewView(chat: string, o: Opts) {
     else ensureMounted(b);
   }
   function head(name: string, dir: string, extra: string, acts: string, key: string) {
-    return `<div class="rv-bh"><button type="button" class="rv-chev" data-rv="fold" data-k="${esc(key)}" aria-expanded="true" aria-label="fold this file"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button><span class="rv-nm" data-tip-mono>${esc(name)}</span><span class="rv-dir" data-tip-mono>${esc(dir)}</span>${extra}<span class="grow"></span>${acts}</div><div class="rv-code"></div>`;
+    return `<div class="rv-bh"><button type="button" class="rv-chev" data-rv="fold" data-k="${esc(key)}" aria-expanded="true" aria-label="fold this file">${icon('chev')}</button><span class="rv-nm" data-tip-mono>${esc(name)}</span><span class="rv-dir" data-tip-mono>${esc(dir)}</span>${extra}<span class="grow"></span>${acts}</div><div class="rv-code"></div>`;
   }
 
   function drawReview() {
@@ -369,7 +370,7 @@ export function reviewView(chat: string, o: Opts) {
       .map((t) => {
         const [a, d] = t.files.reduce((s, f) => [s[0] + f.add, s[1] + f.del], [0, 0]);
         const mode = t.mode ? MODE[t.mode] || t.mode : '';
-        return `<section class="rv-turn${openTurns.has(t.n) ? '' : ' shut'}" data-n="${t.n}"><button type="button" class="rv-th" data-rv="turn" data-n="${t.n}" aria-expanded="${openTurns.has(t.n)}"><svg class="ic rv-tchev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg><b>turn ${t.n}</b>${mode ? `<span class="ed-tag${/auto|bypass|skip/i.test(t.mode!) ? ' auto' : ''}">${esc(mode)}</span>` : ''}<span class="rv-tw">${esc(t.words || '')}</span><span class="rv-tt">${when(t.t1)}</span><span class="ed-c">${plural(t.files.length, 'file')} ${counts(a, d)}</span></button><div class="rv-tb"></div></section>`;
+        return `<section class="rv-turn${openTurns.has(t.n) ? '' : ' shut'}" data-n="${t.n}"><button type="button" class="rv-th" data-rv="turn" data-n="${t.n}" aria-expanded="${openTurns.has(t.n)}">${icon('chev', 'rv-tchev')}<b>turn ${t.n}</b>${mode ? `<span class="ed-tag${/auto|bypass|skip/i.test(t.mode!) ? ' auto' : ''}">${esc(mode)}</span>` : ''}<span class="rv-tw">${esc(t.words || '')}</span><span class="rv-tt">${when(t.t1)}</span><span class="ed-c">${plural(t.files.length, 'file')} ${counts(a, d)}</span></button><div class="rv-tb"></div></section>`;
       })
       .join('');
     for (const t of turns) if (openTurns.has(t.n)) fillTurn(t);

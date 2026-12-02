@@ -6,7 +6,7 @@ import { page } from '../base/page.ts';
 import { allLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
 import { notify, tell } from '../base/notify.ts';
 import { chatOn, isOff, onPref, pref, PREFS, registerPrefList, setPref } from '../base/prefs.ts';
-import { $, AM, setSave, store } from '../base/util.ts';
+import { $, AM, quietly, setSave, store } from '../base/util.ts';
 import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
@@ -72,7 +72,7 @@ function row(l: Lim, name = limitName(l)) {
 const planOf = (a: Acct) => (a.plan ? upFirst(a.plan) : 'Claude');
 const nameOf = (a: Acct) => `${planOf(a)}${a.email ? ', ' + a.email.split('@')[0] : ''}`;
 export const userOf = (a: Acct) => (!a.signedIn ? 'sign in…' : a.email ? a.email.split('@')[0] : planOf(a));
-const PLUS = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+const PLUS = icon('plus');
 let menu = false, sel: string | null = null, opening = false;
 const looks = new Map<string, any>(), waking = new Map<string, string>(), held = new Map<string, number>();
 const HOLD = 60e3;
@@ -468,7 +468,7 @@ function draw() {
   Object.assign(m.style, { left: Math.max(8, Math.min(c.left, innerWidth - m.offsetWidth - 8)) + 'px', top: y + 'px' });
 }
 
-const popOn = () => store.get('usage:pop', false);
+const popOn = (): boolean => pref('usage:pop');
 function popSteps() {
   if (WIN !== 1) return;
   const told = store.get('limits.told' + (AM > 1 ? ':' + AM : ''), {});
@@ -490,12 +490,10 @@ function popSteps() {
 
 async function read(age?: number) {
   if (age == null) readAt = Date.now();
-  try {
-    const q = [age != null && `age=${age}`, chatOn('antigravity') && 'agy=1'].filter(Boolean).join('&');
-    reading = await api('GET', '/api/agents/usage' + (q ? '?' + q : ''));
-  } catch {
-    return;
-  }
+  const q = [age != null && `age=${age}`, chatOn('antigravity') && 'agy=1'].filter(Boolean).join('&');
+  const got = await quietly(api('GET', '/api/agents/usage' + (q ? '?' + q : '')), null);
+  if (!got) return;
+  reading = got;
   if (reading.claude.limits) limitsRead('claude', reading.claude.limits, reading.claude.account ?? null);
   limitsRead('codex', reading.codex?.limits || []);
   if (reading.antigravity?.limits) limitsRead('antigravity', reading.antigravity.limits);
@@ -599,7 +597,7 @@ win.addEventListener('click', (e) => {
   if (f && !(e.target as HTMLElement).closest('.uw-sw')) return fold(f.dataset.uwFold!);
   if ((e.target as HTMLElement).closest('[data-uw-close]')) return toggle(false);
   if ((e.target as HTMLElement).closest('[data-uw-dash]')) return toggle(false), page.openDash();
-  if ((e.target as HTMLElement).closest('[data-uw-pop]')) return store.set('usage:pop', !popOn()), draw();
+  if ((e.target as HTMLElement).closest('[data-uw-pop]')) return setPref('usage:pop', !popOn()), draw();
   if ((e.target as HTMLElement).closest('[data-uw-open]')) return signIns.menu(false), showMenu(!menu);
   if (signIns.click(e.target as HTMLElement)) return;
   if ((e.target as HTMLElement).closest('[data-uw-go]')) return act();

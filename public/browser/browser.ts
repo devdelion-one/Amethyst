@@ -1,6 +1,6 @@
-import { MAX_IMAGE } from '../base/chips.ts';
+import { copy, MAX_IMAGE } from '../base/chips.ts';
 import { barMenu, buttonMenu, chip, ICONS, popMenu, rowIcons } from '../base/controls.ts';
-import { EDIT_ICONS, editHead, editMenu, editRowsFor, writeText } from '../base/editmenu.ts';
+import { EDIT_ICONS, editHead, editMenu, editRowsFor } from '../base/editmenu.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import type { EditRow } from '../base/editmenu.ts';
 import { $, fileUrl, setSave, showErr, store, track } from '../base/util.ts';
@@ -262,7 +262,7 @@ export function createBrowser(t: { url?: string; chatTo?: string | null }, { cha
         const p = (e as Event & { params: MenuParams }).params, r = view!.getBoundingClientRect(), f = p.editFlags;
         const image = p.mediaType === 'image' && p.hasImageContents;
         const more: EditRow[] = [
-          ...(p.linkURL ? [{ icon: EDIT_ICONS.link, label: 'copy address', tip: "Copy address\nCopies the link's address.", run: () => writeText(p.linkURL) }] : []),
+          ...(p.linkURL ? [{ icon: EDIT_ICONS.link, label: 'copy address', tip: "Copy address\nCopies the link's address.", run: () => copy(p.linkURL) }] : []),
           ...(image ? [{ icon: EDIT_ICONS.image, label: 'copy image', run: () => view!.copyImageAt(p.x, p.y) }] : []),
         ];
         const rows = editRowsFor({ text: p.selectionText.trim() ? p.selectionText : '', cut: p.isEditable && f.canCut, paste: p.isEditable && f.canPaste, all: p.isEditable && f.canSelectAll }, (what) => view![what]());

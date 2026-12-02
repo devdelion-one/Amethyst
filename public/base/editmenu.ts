@@ -1,6 +1,6 @@
 import { bands, chip, inMenu, menuHead, popMenu } from './controls.ts';
 import { pref } from './prefs.ts';
-import { setSave } from './util.ts';
+import { copy } from './chips.ts';
 import { esc } from './text.ts';
 
 type EditCtx = { target: Element; text: string; editable: boolean };
@@ -64,7 +64,6 @@ function picked(box: HTMLInputElement | HTMLTextAreaElement) {
     return '';
   }
 }
-export const writeText = (text: string) => navigator.clipboard.writeText(text).catch(() => setSave('could not copy', true));
 
 addEventListener('contextmenu', (e) => {
   const edit = window.amethyst?.edit;
@@ -88,6 +87,6 @@ addEventListener('contextmenu', (e) => {
     }
     edit(what);
   };
-  const rows = editRowsFor({ text: text.trim() ? text : '', cut: !own && editable && !secret, paste: own ? !!own.paste : editable, all: own ? !!own.selectAll : editable }, run, own ? () => writeText(text) : undefined);
+  const rows = editRowsFor({ text: text.trim() ? text : '', cut: !own && editable && !secret, paste: own ? !!own.paste : editable, all: own ? !!own.selectAll : editable }, run, own ? () => copy(text) : undefined);
   editMenu(e.clientX, e.clientY, editHead(own?.name || (field ? 'text box' : 'selected text')), [more, ...rows]);
 });

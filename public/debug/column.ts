@@ -2,11 +2,12 @@ import { bound, show } from '../base/binds.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, ICONS, keepMenu, menuHead, popMenu, rowIcons, topRow } from '../base/controls.ts';
 import { GLYPH, glyphExt, icon } from '../base/icon.ts';
+import { copy } from '../base/chips.ts';
 import { gem } from '../base/kinds.ts';
 import { projectOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, pref, PREFS, setPref } from '../base/prefs.ts';
-import { $, showErr, store, baseName, track } from '../base/util.ts';
+import { $, quietly, showErr, store, baseName, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { mrow } from './menu.ts';
@@ -525,8 +526,8 @@ function onMenu(e: MouseEvent) {
     return popMenu(e.clientX, e.clientY, html, (b) => {
       const k = b.dataset.v;
       if (k === 'data') return watchData(t, expr, value);
-      if (k === 'copy') return navigator.clipboard.writeText(value);
-      if (k === 'copyx') return navigator.clipboard.writeText(expr);
+      if (k === 'copy') return copy(value);
+      if (k === 'copyx') return copy(expr);
       if (k === 'watch') return addWatch(expr);
       if (k === 'set') return editValue(t);
     });
@@ -541,8 +542,8 @@ function onMenu(e: MouseEvent) {
   popMenu(e.clientX, e.clientY, html, (b) => {
     const k = b.dataset.f;
     if (k === 'go') return H.openFrame(f);
-    if (k === 'copy') return navigator.clipboard.writeText(frameText(f));
-    if (k === 'stack') return navigator.clipboard.writeText(stack);
+    if (k === 'copy') return copy(frameText(f));
+    if (k === 'stack') return copy(stack);
     if (k === 'ask') return acts.ask(`The program is stopped in the debugger, in ${frameText(f)}.
 
 Stack:
@@ -590,10 +591,10 @@ function moreMenu(t: HTMLElement) {
 }
 
 async function loadThreads() {
-  try {
-    threads = (await call('/api/debug/threads')).threads || [];
-    paint();
-  } catch {}
+  const r = await quietly(call('/api/debug/threads'), null);
+  if (!r) return;
+  threads = r.threads || [];
+  paint();
 }
 
 function threadMenu(t: HTMLElement) {

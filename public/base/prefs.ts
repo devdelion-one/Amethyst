@@ -402,6 +402,8 @@ export const PREFS: Record<string, Pref> = {
     clone: { label: 'New project from git', on: 'Pinned under new in the rail.', off: 'Not pinned. New still makes one.' },
   } },
   'pins:on': { def: false, local: true },
+  'forget:pop': { def: true, local: true },
+  'usage:pop': { def: false, local: true },
   foldAll: { def: true, box: 'show', part: 'files', menu: 'explorer', label: 'Collapse all button', item: 'collapse all', on: "The button is shown in the explorer's head.", off: 'No collapse all button. Each folder still collapses by its arrow.', desc: 'Closes every folder in the explorer. When all are closed, it reads expand all and opens them.', redraw: 'renderTree' },
   focusBtn: { def: true, box: 'show', part: 'files', menu: 'explorer', label: 'Focus button', item: 'focus', on: "The button is shown in the explorer's head.", off: "No focus button. Focus is still in a folder's right-click menu.", desc: 'Shows only the selected folder in the explorer. Click it again to show everything.', redraw: 'renderTree' },
   'explorer:guides': { def: false, box: 'show', part: 'files', menu: ['explorer', 'wsx'], places: ['explorer', 'wsx'], label: 'Lines that show how folders nest', item: 'lines show how folders nest', on: 'Lines are drawn in the explorer and the workspace explorer.', off: 'No lines. Folders still indent.', desc: 'Draws a line down from each open folder, beside its files.' },

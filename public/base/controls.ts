@@ -170,7 +170,7 @@ export const ICONS: Record<string, string> = {
   usage: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 14.5a7.5 7.5 0 1 1 13 0"/><path d="m10 11.5 3.5-4"/><circle cx="10" cy="11.5" r="1.25"/></svg>',
   ring: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity=".35"/><path d="M8 2.5A5.5 5.5 0 1 1 2.5 8"/></svg>',
   chev: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>',
-  chevDown: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>',
+  chevDown: icon('chev'),
   bug: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="6.5" y="6" width="7" height="10.5" rx="3.5"/><path d="M8 6.5a2 2 0 0 1 4 0M10 9.5v7M3.5 9.5l3 1M16.5 9.5l-3 1M3.5 13.5h3M16.5 13.5h-3M4.5 17l2.5-2M15.5 17 13 15M8 3.5l1 1.5M12 3.5l-1 1.5"/></svg>',
   follow: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="8.5" y="2.5" width="6" height="11" rx="1.3"/><path d="M1.5 8h8.5M7.5 5.5 10 8l-2.5 2.5"/></svg>',
   window: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6.5" width="10.5" height="9" rx="1.5"/><path d="M6.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 17.5 5v6.5A1.5 1.5 0 0 1 16 13h-3"/></svg>',

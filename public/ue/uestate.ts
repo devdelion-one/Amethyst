@@ -6,7 +6,7 @@ import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { follow } from '../base/stream.ts';
 import type { Tail } from './tail.ts';
-import { addrPlace, channel, placeKey, showErr, store } from '../base/util.ts';
+import { addrPlace, channel, placeKey, quietly, showErr, store } from '../base/util.ts';
 import { UE_CONFIGS } from './configs.ts';
 
 export const desk = window.amethyst;
@@ -398,7 +398,7 @@ function onFiles(e: { all?: boolean; paths?: string[] }) {
   headersChanged(e.paths);
 }
 function headersChanged(paths: string[] = []) {
-  if (paths.some((p) => /^(Source|Plugins)[\\/].+\.(h|hh|hpp|hxx|inl)$/i.test(p)) && pref('ue:on') && pref('ue:uht') && st.info && !st.info.why) call('POST', '/api/ue/uht', { uproject: st.choice.uproject, engine: st.choice.engine, soon: true }).catch(() => {});
+  if (paths.some((p) => /^(Source|Plugins)[\\/].+\.(h|hh|hpp|hxx|inl)$/i.test(p)) && pref('ue:on') && pref('ue:uht') && st.info && !st.info.why) quietly(call('POST', '/api/ue/uht', { uproject: st.choice.uproject, engine: st.choice.engine, soon: true }));
 }
 onFileSaved((e) => e.pid === st.where?.pid && headersChanged([e.path]));
 export async function lookAgain() {

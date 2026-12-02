@@ -40,7 +40,7 @@ import { every } from '../base/life.ts';
 import { cmdRuns, subagents } from './subagents.ts';
 import type { AgentCan, AgentUpdate, Artifact, AskId, ChatConfig, ChatEvent, ChatModes } from '../base/types.ts';
 import { AGENT_IDS, tabAgent } from '../base/agents.ts';
-import { modelTip, modelWords, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
+import { modelTip, modelWords, plural, runTime, sentTime, timeHtml, tokens } from '../base/words.ts';
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 import type { AskLine } from './cards.ts';
@@ -464,7 +464,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       const s = Math.round((Date.now() - since) / 1000), n = subs.running();
       what.textContent = asks.size ? 'Waiting for you' : 'Generating…';
       when.textContent = runTime(s) + (ring.usage() ? `, ${tokens(ring.usage()!.used)} tokens in the chat` : '');
-      many.textContent = n ? `${n} agent${n > 1 ? 's' : ''} running` : '';
+      many.textContent = n ? `${plural(n, 'agent')} running` : '';
     };
     working!.show = show;
     show();
@@ -589,7 +589,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     b.raw = t;
     b.at = at;
     b.aiBefore = lastAi;
-    const lines = ctx?.lines ? `, ${ctx.lines} line${ctx.lines > 1 ? 's' : ''}` : '';
+    const lines = ctx?.lines ? `, ${plural(ctx.lines, 'line')}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
     b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
@@ -869,7 +869,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       const row = document.createElement('div');
       row.className = 'ch-q';
       row.innerHTML = `<span class="k">queued</span><span class="tt"></span><button type="button" data-now="${esc(ev.qid)}" title="Send now\nGives this message to ${esc(tabAgent(tab.type).word)} right away, while it keeps working. It does not stop what ${esc(tabAgent(tab.type).word)} is doing." data-tip-icon="send" aria-label="send it now">send now</button><button type="button" data-unq="${esc(ev.qid)}" title="Take it out of the queue\nRemoves this message from the queue, so it is not sent." aria-label="take it out of the queue">✕</button>`;
-      row.querySelector('.tt')!.textContent = (ev.text || '').replace(IMG_MD, (_: string, a: string, b: string) => (a || b).split('/').pop()!) || (ev.images?.length ? `${ev.images.length} image${ev.images.length > 1 ? 's' : ''}` : '');
+      row.querySelector('.tt')!.textContent = (ev.text || '').replace(IMG_MD, (_: string, a: string, b: string) => (a || b).split('/').pop()!) || (ev.images?.length ? plural(ev.images.length, 'image') : '');
       $('.ch-queue').append(row);
       queued.set(ev.qid, { text: ev.text || '', images: (ev.images || []).map((i: { path: string }) => i.path).filter(Boolean), row });
       $('.ch-queue').hidden = false;
@@ -1438,11 +1438,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const chat = tab.chat;
     if (!chat) return;
     if (!besideHere()) return page.review?.(chat, rel);
-    let line = 1;
-    try {
-      const f = await editFile(chat, rel);
-      line = firstChange(f.base, f.now);
-    } catch {}
+    const f = await quietly(editFile(chat, rel), null);
+    const line = f ? firstChange(f.base, f.now) : 1;
     page.openReviewFile?.(chat, abs, line, editStrip!.el);
   }
   editStrip.load();

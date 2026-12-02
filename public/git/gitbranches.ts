@@ -8,6 +8,7 @@ import { page } from '../base/page.ts';
 import { openBranch } from './gitviews.ts';
 import { moveCommits } from './githead.ts';
 import { plural } from '../base/words.ts';
+import { quietly } from '../base/util.ts';
 import { files, gitRow, gapi, doing, post, say, okWhileWorking, repoInfo } from './gitstate.ts';
 
 type Branch = { name: string; at: number; upstream: string; ahead: number; behind: number; gone: boolean };
@@ -31,7 +32,7 @@ async function switchTo(name: string) {
   go('switching…', { do: 'switch', name, changes });
 }
 async function newBranch(from?: string) {
-  const start = (await gapi('GET', '/api/git/branch-names').catch(() => null))?.examples?.new || '';
+  const start = (await quietly(gapi('GET', '/api/git/branch-names'), null))?.examples?.new || '';
   const name = await ask({ title: from ? `New branch from ${from}` : 'New branch', text: from ? `It starts at ${from}; your changes come along.` : 'It starts where you are now, and your changes come along.', value: start, placeholder: 'its name, e.g. new-look' });
   if (name) go('making the branch…', { do: 'create', name, from });
 }

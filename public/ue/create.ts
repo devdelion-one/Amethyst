@@ -30,7 +30,7 @@ const KIND_IC: Record<string, string> = {
   mode: svg('<path d="M8 2.2 9.6 6l4 .4-3 2.7.9 4-3.5-2.1-3.5 2.1.9-4-3-2.7 4-.4z"/>'),
   dll: svg('<rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>'),
 };
-const CUBE = svg('<path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z M2.5 5 8 8.2 13.5 5 M8 8.2v6"/>');
+const CUBE = KIND_IC.actor;
 const TITLE: Record<Kind, [string, string]> = { class: ['New Unreal class', ICONS.ueClass], module: ['New Unreal module', ICONS.ueModule], plugin: ['New Unreal plugin', ICONS.uePlugin] };
 const MODULE_TYPES = ['Runtime', 'Editor', 'UncookedOnly', 'Developer'];
 const MODULE_PHASES = ['Default', 'PreDefault', 'PostEngineInit'];

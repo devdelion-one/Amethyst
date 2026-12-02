@@ -1,4 +1,5 @@
 import { chatsOn, listKey, pref, PREFS, setPref } from '../base/prefs.ts';
+import { plural } from '../base/words.ts';
 import { agentMenu, agentShort, pinOf } from '../base/agentmenu.ts';
 import { agentName, amElse, amKey, store, track } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
@@ -100,7 +101,7 @@ function ticks(a: Agent, subs: Sub[]) {
   if (!subs.length) return '';
   const tone = (s: Sub) => (s.status === 'failed' ? 'bad' : s.status === 'running' ? 'run' : s.status === 'done' ? '' : 'stop');
   const bad = subs.filter((s) => s.status === 'failed').length;
-  return `<span class="oc-ticks" data-oc-sub="${esc(subs[0].id)}" data-oc-of="${esc(a.id)}" title="${esc(`${subs.length} subagent${subs.length > 1 ? 's' : ''}${bad ? `, ${bad} failed` : ''}\nOpens Agent activity: every subagent of this chat.`)}">${subs.map((s) => `<i class="${tone(s)}"></i>`).join('')}</span>`;
+  return `<span class="oc-ticks" data-oc-sub="${esc(subs[0].id)}" data-oc-of="${esc(a.id)}" title="${esc(`${plural(subs.length, 'subagent')}${bad ? `, ${bad} failed` : ''}\nOpens Agent activity: every subagent of this chat.`)}">${subs.map((s) => `<i class="${tone(s)}"></i>`).join('')}</span>`;
 }
 const tip = (a: Agent) => (a.title ? ` title="${esc(a.title)}" data-tip-cut=".oc-t"` : '');
 

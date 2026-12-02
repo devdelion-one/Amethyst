@@ -30,7 +30,7 @@ function tidy() {
     if (p.kind === 'term' && ended(a)) return [];
     return [a && titleOf(a) !== p.title ? { ...p, title: titleOf(a) } : p];
   });
-  if (next.length !== S.pins.length || next.some((p, i) => p !== S.pins[i])) savePins(next);
+  if (next.length !== S.pins.length || next.some((p, i) => p !== S.pins[i])) savePins(next, true);
 }
 
 function rowOf(p: Pin, i: number) {

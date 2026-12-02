@@ -5,9 +5,10 @@ import { bound, is, show } from '../base/binds.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
+import { copy } from '../base/chips.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
-import { showErr } from '../base/util.ts';
+import { quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { mrow } from './menu.ts';
 import { acts, bpsIn, call, changed, D, fold, frameNow, isLib, live, onDebug, stopped } from './state.ts';
@@ -342,7 +343,7 @@ async function hoverValue(v: EditorView, pos: number) {
   const word = v.state.sliceDoc(w.from, w.to);
   if (!/^[A-Za-z_]\w*$/.test(word) || /^(if|for|while|return|const|auto|void|int|float|bool|true|false|nullptr|class|struct)$/.test(word)) return null;
   const f = frameNow();
-  const r = await call('/api/debug/eval', { expr: word, context: 'hover', frameId: f?.id }).catch(() => null);
+  const r = await quietly(call('/api/debug/eval', { expr: word, context: 'hover', frameId: f?.id }), null);
   if (!r?.ok || !r.value || r.value === '(no output)') return null;
   return { pos: w.from, end: w.to, above: true, create: () => {
     const dom = document.createElement('div');
@@ -356,7 +357,7 @@ async function hoverValue(v: EditorView, pos: number) {
       if (t.closest('[data-watch]')) return changed(`watch:${word}`);
       const wx = t.closest<HTMLElement>('[data-watchx]');
       if (wx) return changed(`watch:${wx.dataset.watchx}`);
-      if (t.closest('[data-copy]')) return navigator.clipboard.writeText(r.value);
+      if (t.closest('[data-copy]')) return copy(r.value);
       const hr = t.closest<HTMLElement>('.hr[data-ref]');
       if (!hr) return;
       const tw = hr.querySelector('.tw')!;
@@ -374,7 +375,7 @@ async function hoverValue(v: EditorView, pos: number) {
       }
       hr.dataset.open = '1';
       tw.textContent = '▾';
-      const k = await call('/api/debug/vars', { ref: Number(hr.dataset.ref) }).catch(() => ({ vars: [] }));
+      const k = await quietly(call('/api/debug/vars', { ref: Number(hr.dataset.ref) }), { vars: [] });
       const dp = Number(hr.dataset.dp) + 1;
       const html = ((k.vars || []) as { name: string; value: string; type: string; ref: number; expr: string }[]).slice(0, 200).map((x) => row(x.name, x.value, x.type, dp < 4 ? x.ref : 0, dp, x.expr)).join('');
       if (next) next.insertAdjacentHTML('beforebegin', html);

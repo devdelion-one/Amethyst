@@ -7,7 +7,7 @@ import { guideHtml, paintColors } from './fgguide.ts';
 import { api, atLaunch, S } from '../base/model.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
-import { onPref, pref } from '../base/prefs.ts';
+import { onPref, pref, setPref } from '../base/prefs.ts';
 import { dockTop } from '../app/dock.ts';
 import '../base/theme.ts';
 import { $, addrPlace, placeKey, showErr, spanText, store, trySave, uid } from '../base/util.ts';
@@ -40,7 +40,7 @@ let changes = 0;
 let saving = 0;
 let open = store.get('forget:open', false), adding = false, lit = '', pin: { x: number; y: number } | null = null;
 let drawn = '', fresh = '';
-const popOn = () => !!desk?.forgetToast && store.get('forget:pop', true);
+const popOn = () => !!desk?.forgetToast && pref('forget:pop');
 const told = new Set<string>();
 const rang = new Set<string>();
 const LIST: { on: boolean; at: number[] } = { on: true, at: [720] };
@@ -396,8 +396,8 @@ function paint() {
   paintForm();
   const pop = head.querySelector<HTMLElement>('[data-fgpop]')!;
   pop.hidden = !desk?.forgetToast || !pref('forget:popBtn');
-  pop.setAttribute('aria-checked', String(store.get('forget:pop', true)));
-  const popNow = store.get('forget:pop', true);
+  pop.setAttribute('aria-checked', String(pref('forget:pop')));
+  const popNow = pref('forget:pop');
   pop.title = `Corner reminders: ${popNow ? 'on' : 'off'}\nA reminder also shows in the corner of the screen, outside the app. Click to turn it ${popNow ? 'off' : 'on'}.`;
   head.querySelector<HTMLElement>('[data-fginfo]')!.hidden = !pref('forget:info');
   head.querySelector<HTMLElement>('[data-fgset]')!.hidden = !pref('forget:setBtn');
@@ -456,7 +456,7 @@ win.addEventListener('click', (e: MouseEvent) => {
   if (!d) return;
   if ('fgx' in d.dataset) return POP ? window.close() : OUT ? desk.forgetWindow(null) : setOpen(false);
   if ('fginfo' in d.dataset) return desk?.forgetGuide ? desk.forgetGuide(true) : notify(guideHtml(), { ms: 30000 }).classList.add('fgg-note');
-  if ('fgpop' in d.dataset) return store.set('forget:pop', !store.get('forget:pop', true)), paint();
+  if ('fgpop' in d.dataset) return setPref('forget:pop', !pref('forget:pop')), paint();
   if ('fgset' in d.dataset) return POP ? desk.toastAct('settings') : toSettings();
   const r = d.closest<HTMLElement>('[data-fg]'), n = notes.find((x) => x.id === r?.dataset.fg), s = d.dataset;
   if (r && !n) return;
@@ -489,7 +489,7 @@ barMenu('#fg-head', 'forget');
 for (const k of ['forget:popBtn', 'forget:info', 'forget:setBtn', 'forget:addLine']) onPref(k, () => paint());
 const BELL_SLASH = ICONS.bell.replace('</svg>', '<path class="fg-slash" d="M2.5 2.5l11 11"/></svg>');
 export function forgetWinPic(list = ''): string {
-  const addLine = !!pref('forget:addLine'), pop = store.get('forget:pop', true);
+  const addLine = !!pref('forget:addLine'), pop = pref('forget:pop');
   return `<section id="forget" class="hr-fg" aria-label="don't forget">` +
     `<div id="fg-head" class="float-head"><img src="amethyst.svg" alt="" draggable="false"><span>don't forget</span>` +
     `<button data-fgnew aria-label="new don't forget"${addLine ? ' hidden' : ''}>${ICONS.wplus}</button><span class="fg-sp"></span>` +

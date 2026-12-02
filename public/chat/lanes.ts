@@ -4,7 +4,7 @@ import { esc, OUT_MAX } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
-import { runTime } from '../base/words.ts';
+import { plural, runTime } from '../base/words.ts';
 import { briefHtml, chipsOf, nameOf as subName } from './subagents.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
@@ -138,7 +138,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
       laneTick?.();
       laneTick = null;
     }
-    const behind = [n && `${n} agent${n > 1 ? 's' : ''}`, c && `${c} command${c > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+    const behind = [n && plural(n, 'agent'), c && plural(c, 'command')].filter(Boolean).join(' and ');
     if (!busy() && !ended()) state(behind ? `${behind} in the background` : 'ready');
   }
   onShut(() => laneTick?.());

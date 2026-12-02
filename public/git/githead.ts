@@ -1,7 +1,7 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask } from '../base/dialog.ts';
 import { ICONS, popMenu } from '../base/controls.ts';
-import { store } from '../base/util.ts';
+import { quietly, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
@@ -61,10 +61,7 @@ export const NET = {
   skip: () => doing('skipping the commit…', post('/api/git/skip'), filesChanged),
   undiscard: () => doing('putting it back…', post('/api/git/discard/undo'), filesChanged),
   identity: async () => {
-    let now: any = {};
-    try {
-      now = await gapi('GET', '/api/git/identity');
-    } catch {}
+    const now: any = await quietly(gapi('GET', '/api/git/identity'), {});
     const name = await ask({ title: 'Your name in commits', text: 'Git writes it into every commit, with your email. Everyone who sees the history sees it.', value: now.name || now.suggest?.name || '', placeholder: 'e.g. Ana Silva' });
     if (!name) return;
     const email = await ask({ title: 'Your email in commits', text: `GitHub links commits to your account by this address. ${now.suggest ? 'The one filled in keeps your real address private.' : 'GitHub can give you a private one: Settings → Emails.'}`, value: now.email || now.suggest?.email || '', placeholder: 'you@example.com' });

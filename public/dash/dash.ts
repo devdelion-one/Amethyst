@@ -1,5 +1,6 @@
 import { ICONS } from '../base/controls.ts';
 import { api, S } from '../base/model.ts';
+import { quietly } from '../base/util.ts';
 import { tell } from '../base/notify.ts';
 import { THEMES, themeName } from '../base/theme.ts';
 import { esc } from '../base/text.ts';
@@ -155,10 +156,10 @@ export function openDash() {
   paint('');
   listen(true);
   load();
-  api('GET', '/api/workspace').then((w) => {
+  quietly(api('GET', '/api/workspace').then((w) => {
     wsName = String(w?.name || '');
     if (!win.hidden) win.querySelector('[data-dh-scope="workspace"]')!.textContent = wsName ? `workspace: ${wsName}` : 'workspace';
-  }, () => {});
+  }));
 }
 
 win.addEventListener('click', onClick);

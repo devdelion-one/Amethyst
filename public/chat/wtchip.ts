@@ -111,10 +111,8 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
   }
   async function readWt() {
     if (!wt || wt.gone || !pid()) return;
-    try {
-      const r = await api('GET', '/api/git/worktrees', undefined, pid());
-      wtNow = (r.list || []).find((x: WtNow) => caseKey(x.path) === caseKey(wt!.path)) || null;
-    } catch {}
+    const r = await quietly(api('GET', '/api/git/worktrees', undefined, pid()), null);
+    if (r) wtNow = (r.list || []).find((x: WtNow) => caseKey(x.path) === caseKey(wt!.path)) || null;
     renderWt();
   }
   function liveMenu(b: HTMLElement) {

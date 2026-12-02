@@ -29,7 +29,7 @@ import { follow } from '../base/stream.ts';
 import { activeGroup, browserInView, chats, closeActive, nextEditor, nthTab, pickFiles, reopen, shown, split, stepGroup, stepTab } from './tabs.ts';
 import { col } from '../base/theme.ts';
 import { redo, redoIn, undo, undoIn } from '../base/undo.ts';
-import { $, CHATS, inText, isChatTab, pointerNow, showErr } from '../base/util.ts';
+import { $, CHATS, inText, isChatTab, pointerNow, quietly, showErr } from '../base/util.ts';
 import { AGENT_IDS } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { clearSearch, render } from './views.ts';
@@ -462,7 +462,7 @@ onWrite((keys) => {
 const old = firstKeys?.exists === false ? oldKeys() : {};
 if (Object.keys(old).length) {
   setMine(old);
-  api('PUT', '/api/keys', { keys: old }).then(dropOld, showErr);
+  quietly(api('PUT', '/api/keys', { keys: old }).then(dropOld));
 }
-const again = () => loadKeys().then(redraw, () => {});
+const again = () => quietly(loadKeys().then(redraw));
 if (firstKeys) follow({ path: firstKeys.path }, again, { again });

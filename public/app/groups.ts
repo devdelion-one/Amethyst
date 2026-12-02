@@ -14,6 +14,7 @@ import { isOff, onPref, pref, PREFS, setPref } from '../base/prefs.ts';
 import { $, amElse, isChatTab } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { busyNow } from '../base/kinds.ts';
+import { icon } from '../base/icon.ts';
 import { POP, send } from '../base/windows.ts';
 import { activate, activeGroup, allEds, allTabs, browsers, busyIn, chats, closeGroup, closeTab, closeTabAsking, commit, diffs, ED, group, groupById, groupOf, groups, keepTab, loadTabs, look, mayEnd, openBrowser, openInTab, orchOn, pages, panes, placeBeside, pull, put, reviews, save, shown, split, sync, tabById, textTabs, TYPES, use, W, writes } from './tabs.ts';
 import { dragGap } from '../base/split.ts';
@@ -32,7 +33,7 @@ const ICON = {
   row: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/></svg>',
   col: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 8h13"/></svg>',
   x: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
-  plus: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+  plus: icon('plus'),
   others: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h5v7h-5zM9.5 4.5h5v7h-5zM10.75 6.75l2.5 2.5M13.25 6.75l-2.5 2.5"/></svg>',
   toRight: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h6M6 5.5 8.5 8 6 10.5M10.5 5.5l3.5 5M14 5.5l-3.5 5"/></svg>',
 };

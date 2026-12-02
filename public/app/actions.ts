@@ -290,9 +290,11 @@ export function selectDir(dir: string, fromIndex = false, zoom = false, stay = f
 export const setCtx = (loc: string) => (S.ctx = loc);
 export const setSolo = (loc: string | null) => (S.solo = loc);
 
-export function savePins(list: Pin[]) {
+export function savePins(list: Pin[], background = false) {
   S.pins = list;
-  api('PUT', '/api/pins', { pins: list }).catch(showErr);
+  const put = api('PUT', '/api/pins', { pins: list });
+  if (background) quietly(put);
+  else put.catch(showErr);
 }
 export function togglePin(p: { kind: string; path?: string; session?: string; id?: string; program?: string; title?: string }) {
   if (isPinned(p)) savePins(S.pins.filter((x) => !samePin(x, p)));
@@ -315,7 +317,7 @@ export function setMark(session: string, n: number) {
 let changed = 0;
 export const filesChanged = () => {
   clearTimeout(changed);
-  changed = setTimeout(() => page.reload().catch(showErr), 600);
+  changed = setTimeout(() => quietly(page.reload()), 600);
 };
 
 export async function newFolder(where = S.ctx, pos: { x: number; y: number } | null = null) {

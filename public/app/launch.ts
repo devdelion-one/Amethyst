@@ -64,7 +64,7 @@ export function renderStart() {
   const left = (S.roots[0]?.thoughts || []).filter((t) => !t.file).length;
   const el = $('#st-left');
   el.hidden = S.wid !== HOME || !left || !S.projects.some((p) => !p.missing);
-  el.innerHTML = `${left} file${left === 1 ? ' is' : 's are'} still in the workspace folder. <button class="outline" data-movews>move ${left === 1 ? 'it' : 'them'} into a project</button>`;
+  el.innerHTML = `${plural(left, 'file')} ${left === 1 ? 'is' : 'are'} still in the workspace folder. <button class="outline" data-movews>move ${left === 1 ? 'it' : 'them'} into a project</button>`;
 }
 
 let noteText: string | null | undefined, noteFor = '', noteBusy = false;

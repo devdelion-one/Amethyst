@@ -1,7 +1,7 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, setSave, showErr, folderName, shortAgent, caseKey } from '../base/util.ts';
+import { ago, CHATS, quietly, setSave, showErr, folderName, shortAgent, caseKey } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
@@ -556,11 +556,11 @@ addEventListener(
 );
 
 if (!POP && WIN === 1)
-  api('GET', '/api/welcome?status=1', undefined, '', '').then(
-    (r) =>
+  quietly(
+    api('GET', '/api/welcome?status=1', undefined, '', '').then((r) =>
       countReady.then((u) => {
         if (r.welcomed === false) return openWelcome(true);
         if (u && !u.dev && u.on === null && !u.asked) openCount();
       }),
-    () => {},
+    ),
   );

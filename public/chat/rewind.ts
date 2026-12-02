@@ -7,7 +7,7 @@ import { pref } from '../base/prefs.ts';
 import { DECLINED, record, undoer } from '../base/undo.ts';
 import type { Line } from './steps.ts';
 import type { AgentCan } from '../base/types.ts';
-import { andList, upFirst } from '../base/words.ts';
+import { andList, plural, upFirst } from '../base/words.ts';
 
 type Mount = { restart: (resume?: string | null) => Promise<void>; put: (d: string) => void; id: () => string | null | undefined; from: (id: string | null) => string | null; used: () => boolean; tellTarget?: () => HTMLElement; cut: (box: Line, key?: string | null) => { rows: HTMLElement[]; prevAi: string | null }; restore: (rows: HTMLElement[], prevAi: string | null) => void };
 type NewRec = { to: string | null | undefined; session: string | null | undefined; draft: string };
@@ -105,7 +105,7 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus }: Rewi
     } else {
       const warn = [
         unsure
-          ? `${unsure} file${unsure > 1 ? 's are' : ' is'} unticked because other changes may be mixed in (hover the dot on each to see why). Leaving ${unsure > 1 ? 'them' : 'it'} unticked keeps ${unsure > 1 ? 'them' : 'it'} safe; ticking ${unsure > 1 ? 'them' : 'it'} can overwrite later or other-chat edits${hasClash ? ' (a conflicted file restores the whole file to before the turn, losing all later edits in it)' : ''}.${wtTip}`
+          ? `${plural(unsure, 'file')} ${unsure > 1 ? 'are' : 'is'} unticked because other changes may be mixed in (hover the dot on each to see why). Leaving ${unsure > 1 ? 'them' : 'it'} unticked keeps ${unsure > 1 ? 'them' : 'it'} safe; ticking ${unsure > 1 ? 'them' : 'it'} can overwrite later or other-chat edits${hasClash ? ' (a conflicted file restores the whole file to before the turn, losing all later edits in it)' : ''}.${wtTip}`
           : '',
         cantNote,
       ].filter(Boolean).join(' ');
@@ -128,10 +128,10 @@ export function createRewind({ tab, can, name, busy, rewound, put, focus }: Rewi
       put(box.raw || '');
       focus();
       const done = files?.done.length || 0, skipped = files?.skipped || [];
-      if (done || session || fork?.undo) record('rewind', done ? `went back to a message: ${done} file${done > 1 ? 's' : ''} back` : 'went back to a message', { to: tab().chat, box, rows: cut.rows, prevAi: cut.prevAi, key: box.aiBefore || null, text: box.raw || '', undo: files?.undo || null, chat: fork?.undo || null });
+      if (done || session || fork?.undo) record('rewind', done ? `went back to a message: ${plural(done, 'file')} back` : 'went back to a message', { to: tab().chat, box, rows: cut.rows, prevAi: cut.prevAi, key: box.aiBefore || null, text: box.raw || '', undo: files?.undo || null, chat: fork?.undo || null });
       const kept = items.length - picks.length;
-      if (skipped.length) setSave(`${skipped.length} file${skipped.length > 1 ? 's' : ''} stayed as ${skipped.length > 1 ? 'they are' : 'it is'}: a link is on the way, or another repository (${skipped.slice(0, 3).join(', ')})`, true);
-      else if (done) setSave(`${done} file${done > 1 ? 's' : ''} back${kept ? `, ${kept} kept as ${kept > 1 ? 'they are' : 'it is'}` : ''} (ctrl z undoes)`);
+      if (skipped.length) setSave(`${plural(skipped.length, 'file')} stayed as ${skipped.length > 1 ? 'they are' : 'it is'}: a link is on the way, or another repository (${skipped.slice(0, 3).join(', ')})`, true);
+      else if (done) setSave(`${plural(done, 'file')} back${kept ? `, ${kept} kept as ${kept > 1 ? 'they are' : 'it is'}` : ''} (ctrl z undoes)`);
       else if (session || fork?.undo) setSave('went back to a message (ctrl z undoes)');
     } catch (e) {
       showErr(e);
