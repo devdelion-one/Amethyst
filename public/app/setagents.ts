@@ -153,7 +153,7 @@ async function changeWorktrees() {
 const worktreesRow = (): Row => ({
   id: 'ag:wt', key: 'ag:wt', sw: 'none', plain: true, noPic: true, at: [at('ag:wt', { on: () => true })],
   own: { label: 'Worktrees folder', desc: 'It must be outside every project. The worktrees made already stay where they are. On your projects\' drive, paths are shorter and the system drive stays free.', find: 'worktrees folder' },
-  state: () => (archNow().worktrees ? `New chats' worktrees go in ${archNow().worktrees}.` : 'Looking for the worktrees folder.'),
+  state: () => (archNow().worktrees ? "New chats' worktrees go in the folder below." : 'Looking for the worktrees folder.'),
   value: () => archNow().worktrees || '',
   btn: { label: 'Change…', tip: 'Change\nAnother folder for new worktrees. The ones already made stay where they are.', run: () => void changeWorktrees() },
   reset: () => void setWorktrees(''), changed: () => !!archNow().worktrees && archNow().worktrees !== archNow().worktreesDefault,
