@@ -79,7 +79,7 @@ document.addEventListener('auxclick', (e) => {
 
 document.addEventListener('contextmenu', (e) => {
   const el = (e.target as HTMLElement).closest?.('[data-open],[data-dir],[data-pjsel],[data-wssel]') as HTMLElement;
-  if (e.ctrlKey && mode() === 'chat' && el?.dataset.open && (e.target as HTMLElement).closest('#tree')) {
+  if (e.ctrlKey && mode() === 'orch' && el?.dataset.open && (e.target as HTMLElement).closest('#tree')) {
     e.preventDefault();
     return attachToChat(el.dataset.open, el);
   }

@@ -531,7 +531,7 @@ body.out-mod .lk:is(a, code, span):not(.miss), body.out-mod .cm-content.pm-mod .
 .ch-io pre.term { display: flex; flex-direction: column-reverse; max-height: calc(10 * 1.5em + 12px); }
 .ch-io pre.term > .io-txt { display: block; }
 .ch-io.long:not(.open) pre.term { mask-image: linear-gradient(transparent, #000 45%); }
-.ch-io.open pre.term { display: block; }
+.ch-io.open pre.term { display: block; max-height: none; }
 .ch-io pre.term .io-wait { color: var(--text-faint); font-style: italic; }
 .ch-io pre.term .io-cur { display: inline-block; width: 7px; height: 1.15em; margin-left: 1px; vertical-align: -0.2em; background: var(--text-dim); animation: io-blink 1s steps(1) infinite; }
 @keyframes io-blink { 50% { opacity: 0; } }
