@@ -1,6 +1,8 @@
 import { sideShown } from '../app/side.ts';
 import { dashSpot } from '../app/slots.ts';
 import { bound, is, show } from '../base/binds.ts';
+import { every } from '../base/life.ts';
+import { escOpen } from '../base/lift.ts';
 import { menuEl, menuOpen as listOpen } from '../base/controls.ts';
 import { atLaunch, atWs, mode, S } from '../base/model.ts';
 import { nextFrame } from '../base/measure.ts';
@@ -74,7 +76,7 @@ const TIPS: Tip[] = [
 ];
 
 let el: HTMLElement | null = null, ring: HTMLElement | null = null, at = 0, list: Tip[] = [], start = 0;
-let flipped = false, ticked = 0, modeAt = '', seen = new Set<HTMLElement>(), poll = 0;
+let flipped = false, ticked = 0, modeAt = '', seen = new Set<HTMLElement>(), poll = () => {};
 let model: { el: HTMLElement | null; text: string } = { el: null, text: '' };
 let dragWas: { ref: string; spot: number | null } | null = null;
 const TICK = { name: 'tutorial', write: () => (el ? place() : maybeStart(false)) };
@@ -151,8 +153,8 @@ function begin() {
   const dt = s?.drag ? dashTarget() : null;
   const ref = dt?.dataset.ref || '';
   dragWas = ref ? { ref, spot: dashSpot(ref) } : null;
-  clearInterval(poll);
-  if (s?.grow || s?.pill || s?.drag) poll = setInterval(() => nextFrame({ name: 'tutorial check', write: check }), 250);
+  poll();
+  poll = s?.grow || s?.pill || s?.drag ? every(250, () => nextFrame({ name: 'tutorial check', write: check })) : () => {};
   if (s) s.acted = false;
 }
 
@@ -192,7 +194,7 @@ function place() {
 function go(to: number) {
   if (!el || !list.length) return;
   clearTimeout(ticked);
-  clearInterval(poll);
+  poll();
   at = (to + list.length) % list.length;
   begin();
   draw();
@@ -234,7 +236,7 @@ function check() {
 
 function close() {
   clearTimeout(ticked);
-  clearInterval(poll);
+  poll();
   el?.remove();
   ring?.remove();
   el = ring = null;
@@ -265,7 +267,7 @@ addEventListener(
   (e) => {
     if (!el) return;
     if (e.key === 'Escape') {
-      if (popOpen() || S.settingsOpen) return;
+      if (popOpen() || S.settingsOpen || escOpen()) return;
       e.preventDefault();
       e.stopPropagation();
       if (!listOpen()) return close();

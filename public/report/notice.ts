@@ -1,4 +1,5 @@
 import '../base/theme.ts';
+import { onSize } from '../base/measure.ts';
 import { noticeCard } from './card.ts';
 import type { Got, Why } from './card.ts';
 
@@ -28,8 +29,9 @@ const g = await load();
 const card = noticeCard(g, why, line, { close: () => act('close'), go: () => act('go', g.am || am) }, until);
 document.body.append(card);
 document.title = `${g.chat} notice - Amethyst`;
-const fit = () => act('size', Math.ceil(card.getBoundingClientRect().height));
-new ResizeObserver(fit).observe(card);
+const tall = () => Math.ceil(card.getBoundingClientRect().height);
+const fit = () => act('size', tall());
+onSize(card, { name: 'notice', read: tall, write: (n: number) => act('size', n) });
 fit();
 const lit = (on: boolean) => card.classList.toggle('sel', on);
 addEventListener('focus', () => {

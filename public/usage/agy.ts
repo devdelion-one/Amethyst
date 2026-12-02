@@ -1,4 +1,5 @@
 import { api } from '../base/model.ts';
+import { onOutside } from '../base/lift.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
@@ -62,18 +63,18 @@ export function agySignIns({ win, reading, draw, closeClaude, fail }: AgyHost) {
     opening = false;
     return `<span class="uw-sw">${chip}<div class="uw-menu${pop ? ' pop' : ''}" role="listbox" aria-label="antigravity sign-ins"><div class="cpp-head"><b>Sign-ins</b></div><div class="uw-list">${list.length ? list.map(row).join('') : '<div class="uw-pnone">none added yet: Antigravity uses its own CLI sign-in</div>'}</div>${add}${ways}</div></span>`;
   }
+  let offAgy = () => {};
   function agyMenu(open: boolean) {
     if (agyOpen === open) return;
     if (open) closeClaude();
     agyOpen = opening = open;
     agyAsk = null;
-    document[open ? 'addEventListener' : 'removeEventListener']('pointerdown', agyAway, true);
+    offAgy();
+    offAgy = open ? onOutside(['.uw-sw'], () => agyMenu(false), { esc: true }) : () => {};
     document[open ? 'addEventListener' : 'removeEventListener']('keydown', agyKeys as EventListener, true);
     draw();
   }
-  const agyAway = (e: Event) => !(e.target as HTMLElement).closest?.('.uw-sw') && agyMenu(false);
   function agyKeys(e: KeyboardEvent) {
-    if (e.key === 'Escape') return e.stopPropagation(), agyMenu(false);
     if (e.key === 'Enter' && (e.target as HTMLElement).matches?.('[data-uw-agy-key]')) return e.preventDefault(), agyAdd();
   }
   function agyTook(r: any, said: string) {

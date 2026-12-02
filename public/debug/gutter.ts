@@ -8,7 +8,7 @@ import { icon } from '../base/icon.ts';
 import { copy } from '../base/chips.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
-import { quietly, showErr } from '../base/util.ts';
+import { quietly, showErr, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { mrow } from './menu.ts';
 import { acts, bpsIn, call, changed, D, fold, frameNow, isLib, live, onDebug, stopped } from './state.ts';
@@ -234,25 +234,25 @@ function dragIn(v: EditorView, from: number, down: MouseEvent, how: { ghost: str
     Object.assign(ghost.style, { left: `${g.left - box.left}px`, top: `${blk.top + v.documentTop - box.top}px`, width: `${g.width}px`, height: `${blk.height}px` });
     ghost.classList.toggle('home', n === from);
   };
-  const move = (e: MouseEvent) => {
-    if (!dragging && Math.abs(e.clientY - down.clientY) < 4) return;
-    dragging = true;
-    v.dom.classList.add('dbg-drag');
-    src?.classList.add(how.fromCls);
-    showAt(lineAtY(e.clientY));
-  };
-  const up = (e: MouseEvent) => {
-    window.removeEventListener('mousemove', move, true);
-    window.removeEventListener('mouseup', up, true);
-    v.dom.classList.remove('dbg-drag');
-    src?.classList.remove(how.fromCls);
-    ghost?.remove();
-    if (!dragging) return how.click();
-    const to = lineAtY(e.clientY);
-    if (to !== from) how.drop(to);
-  };
-  window.addEventListener('mousemove', move, true);
-  window.addEventListener('mouseup', up, true);
+  track(down as PointerEvent, {
+    esc: () => dragging,
+    move: (e) => {
+      if (!dragging && Math.abs(e.clientY - down.clientY) < 4) return;
+      dragging = true;
+      v.dom.classList.add('dbg-drag');
+      src?.classList.add(how.fromCls);
+      showAt(lineAtY(e.clientY));
+    },
+    end: (ok, e) => {
+      v.dom.classList.remove('dbg-drag');
+      src?.classList.remove(how.fromCls);
+      ghost?.remove();
+      if (!ok) return;
+      if (!dragging) return how.click();
+      const to = lineAtY(e.clientY);
+      if (to !== from) how.drop(to);
+    },
+  });
 }
 
 function dragDot(v: EditorView, K: Kit, abs: string, from: number, down: MouseEvent) {

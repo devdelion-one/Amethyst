@@ -2,7 +2,7 @@ import { atWs, levelKey } from '../base/model.ts';
 import { dropBig, MENU_SEL, moveBig } from '../base/controls.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';
-import { $, amKey, eatClick, store } from '../base/util.ts';
+import { $, amKey, eatClick, store, track } from '../base/util.ts';
 
 export type SlotView = { kind: string; ref: string; html: string; shown: boolean; g?: string; name?: string };
 type Spots = Record<string, number>;
@@ -604,36 +604,21 @@ function drag(e: PointerEvent, src: HTMLElement, ref: string, done: (sf: Surf, c
     ghost.style.top = (same ? ev.clientY - dy : ev.clientY - gh / 2) + 'px';
     light(h);
   };
-  const stop = () => {
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', up);
-    removeEventListener('pointercancel', up);
-    removeEventListener('keydown', key, true);
-    if (!ghost) return false;
-    ghost.remove();
-    src.classList.remove('lift');
-    for (const s of SURFS) s.el().classList.remove('dragging');
-    eatClick();
-    light(null);
-    return true;
-  };
-  const up = (ev: PointerEvent) => {
-    const h = ghost ? cellOf(ev) : null;
-    if (!stop()) return;
-    if (ev.type === 'pointerup' && h) done(h[0], h[1]);
-    else railChanged();
-  };
-  const key = (ev: KeyboardEvent) => {
-    if (ev.key !== 'Escape' || !ghost) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    stop();
-    railChanged();
-  };
-  addEventListener('pointermove', move);
-  addEventListener('pointerup', up);
-  addEventListener('pointercancel', up);
-  addEventListener('keydown', key, true);
+  track(e, {
+    move,
+    esc: () => !!ghost,
+    end: (ok, ev) => {
+      const h = ghost && ok ? cellOf(ev) : null;
+      if (!ghost) return;
+      ghost.remove();
+      src.classList.remove('lift');
+      for (const s of SURFS) s.el().classList.remove('dragging');
+      eatClick();
+      light(null);
+      if (h) done(h[0], h[1]);
+      else railChanged();
+    },
+  });
 }
 
 const target = (sf: Surf, ref: string, c: number) => {

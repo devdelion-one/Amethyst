@@ -1,4 +1,5 @@
 import { ICONS } from '../base/controls.ts';
+import { onOutside } from '../base/lift.ts';
 import { api, S } from '../base/model.ts';
 import { quietly } from '../base/util.ts';
 import { tell } from '../base/notify.ts';
@@ -126,18 +127,10 @@ function pick() {
   paint(body);
   load();
 }
-function away(e: Event) {
-  if ((e.target as HTMLElement).closest?.('#dash-win, #tip') || Date.now() - openedAt < 500) return;
-  close();
-}
-function key(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return;
-  e.preventDefault();
-  e.stopPropagation();
-  close();
-}
+let offOut = () => {};
 function listen(on: boolean) {
-  for (const [type, fn] of [['pointerdown', away], ['keydown', key]] as [string, (e: any) => any][]) (on ? addEventListener : removeEventListener)(type, fn, true);
+  offOut();
+  offOut = on ? onOutside(['#dash-win', '#tip'], (e) => (e.type === 'keydown' || Date.now() - openedAt >= 500) && close(), { esc: true }) : () => {};
 }
 function close() {
   if (win.hidden) return;

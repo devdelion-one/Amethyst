@@ -1,6 +1,6 @@
 import { bound, is, onTwice, show as keyName } from '../base/binds.ts';
 import { ask } from '../base/dialog.ts';
-import { barMenu, holdFocus, ICONS, menuEl, menuQuery, offClasses, onMenuClose, popMenu, rowIcons } from '../base/controls.ts';
+import { barMenu, closeMenu, holdFocus, ICONS, menuEl, menuOpen, menuQuery, offClasses, onMenuClose, popMenu, rowIcons } from '../base/controls.ts';
 import { viewImage } from '../base/images.ts';
 import { chatHere, shownEl } from '../base/chatat.ts';
 import { composerHtml, createComposer } from './composer.ts';
@@ -10,7 +10,7 @@ import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { chatHead, chatMenu, signinTip, swapRow } from '../app/chathead.ts';
 import { artifactsInner } from './artbar.ts';
-import { land, lift } from '../base/lift.ts';
+import { land, lift, onOutside } from '../base/lift.ts';
 import { report, span } from '../base/hitch.ts';
 import { dropFrame, nextFrame } from '../base/measure.ts';
 import { stick } from './stick.ts';
@@ -1246,17 +1246,16 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
 
   const menu = {
     open: false,
+    off: () => {},
     show(on: boolean) {
       menu.open = on;
       $('.ch-menu').hidden = !on;
       if (on) lift($('.ch-menu'), () => { const m = bar.querySelector<HTMLElement>('.ch-more'); return m?.offsetWidth ? m : bar; }, { side: 'down', align: 'end', gap: 4, keep: () => el, away: () => menu.show(false) });
       else land($('.ch-menu'));
       bar.querySelector('.ch-more')!.setAttribute('aria-expanded', String(on));
-      document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', menu.away, true);
+      menu.off();
+      menu.off = on ? onOutside([$('.ch-menu'), bar.querySelector('.ch-more')], (e) => (e.type !== 'keydown' || !menuOpen()) && menu.show(false), { esc: true }) : () => {};
       if (on) $('.ch-menu button:not([hidden])')?.focus();
-    },
-    away(e: Event) {
-      if (!$('.ch-menu').contains(e.target as Node) && !bar.querySelector('.ch-more')!.contains(e.target as Node)) menu.show(false);
     },
   };
   onShut(() => menu.show(false));
@@ -1285,16 +1284,10 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     $('.ch-menu [data-ch="clear"]').insertAdjacentHTML('afterend', swapRow());
   }
   const hostAnchor = () => anchor?.() ?? el.parentElement?.closest('[data-chat-host]')?.querySelector<HTMLElement>('.dk-ch');
-  let swapOn: HTMLElement | null = null, swapShut = { b: null as HTMLElement | null, at: -Infinity }, swapSkip: HTMLElement | null = null;
-  const swapPress = (e: PointerEvent) => {
-    const b = (e.target as Element).closest?.<HTMLElement>('[data-ch="swap"]');
-    swapSkip = b && swapShut.b === b && performance.now() - swapShut.at < 50 ? b : null;
-  };
-  el.addEventListener('pointerdown', swapPress);
-  bar.addEventListener('pointerdown', (e) => !el.contains(bar) && swapPress(e));
+  let swapOn: HTMLElement | null = null;
   async function swapMenu(b: HTMLElement, beside = false) {
-    if (swapSkip === b) return void (swapSkip = null);
-    if (swapping || swapOn === b) return;
+    if (swapOn === b) return closeMenu();
+    if (swapping) return;
     const got = agentPrograms();
     let list: any = got.v;
     if (!list)
@@ -1330,12 +1323,12 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       if (m.dataset.k === 'copy') return hands.copyAll(at());
       if (m.getAttribute('aria-disabled')) return tell(at(), { title: `Can't continue with ${agentName(m.dataset.k)}`, line: m.dataset.why || '', ms: 4000 });
       return swapTo(m.dataset.k!, at());
-    });
+    }, false, undefined, { keep: beside ? null : b });
     const pop = menuEl(), box = $('.ch-menu').getBoundingClientRect();
     if (beside && pop && box.right + 2 + pop.offsetWidth > innerWidth - 8) pop.style.left = Math.max(8, box.left - pop.offsetWidth - 2) + 'px';
     if (!pop || beside) return;
     swapOn = b;
-    onMenuClose(() => ((swapShut = { b, at: performance.now() }), (swapOn = null)), { once: true });
+    onMenuClose(() => (swapOn = null), { once: true });
     holdFocus(() => menuQuery<HTMLElement>('button.mi'));
   }
   async function swapTo(to: string, at: HTMLElement) {

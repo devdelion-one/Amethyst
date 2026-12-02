@@ -1,4 +1,5 @@
 import { ICONS } from '../base/controls.ts';
+import { every } from '../base/life.ts';
 import { crystalOf } from '../base/codes.ts';
 import { gem } from '../base/kinds.ts';
 import { tell } from '../base/notify.ts';
@@ -48,12 +49,12 @@ export function noticeCard(g: Got, why: Why, line: string, hooks: NoticeHooks, u
   if (why === 'cold' && until) {
     const text = el.querySelector<HTMLElement>('.nc-peek span')!;
     let seen = false;
-    const stop = () => (clearInterval(redraw), clearTimeout(end));
-    const redraw = setInterval(() => {
+    const stop = () => (redraw(), clearTimeout(end));
+    const redraw = every(5000, () => {
       if (el.isConnected) seen = true;
       else if (seen) return stop();
       text.textContent = coldLine(until);
-    }, 5000);
+    });
     const end = setTimeout(() => (stop(), hooks.close()), Math.max(0, until - Date.now()));
   }
   const bell = el.querySelector<HTMLButtonElement>('[data-nc-bell]');

@@ -5,6 +5,7 @@ import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { quietly } from '../base/util.ts';
+import { every } from '../base/life.ts';
 import { esc } from '../base/text.ts';
 
 type VoiceState = { os: boolean; ready: boolean; program: boolean; models: Record<string, { have: boolean; mb: number }>; live: { os: boolean; have: boolean; mb: number }; installing: boolean; got: number; total: number; error: string; bytes: number };
@@ -17,7 +18,7 @@ export const micHtml = () => `<button type="button" class="ch-chip ch-mic" data-
 export const MODEL_NAME: Record<string, string> = { base: 'Smaller and faster', small: 'More accurate' };
 
 let state: VoiceState | null = null;
-let poll = 0;
+let poll = () => {};
 const model = () => (pref('voice:model') === 'base' ? 'base' : 'small');
 const lang = () => String(pref('voice:lang') || 'en');
 const liveOn = () => !!pref('voice:live') && !!state?.live?.os;
@@ -36,15 +37,15 @@ function paint() {
   page.renderSettings?.();
 }
 function watch() {
-  clearInterval(poll);
-  poll = setInterval(async () => {
+  poll();
+  const stop = (poll = every(500, async () => {
     const was = state?.installing;
     await loadVoice();
     if (state?.installing) return;
-    clearInterval(poll);
+    stop();
     if (was && state?.error) showAsk(null, 'failed');
     else if (was && state?.ready) closeAsk();
-  }, 500) as unknown as number;
+  }));
 }
 export async function voiceGet() {
   state = await api('POST', '/api/voice/install', { model: model(), live: liveOn(), lang: lang() });
@@ -127,15 +128,7 @@ function showAsk(at: HTMLElement | null, mode: 'ask' | 'failed' = 'ask') {
   at.setAttribute('aria-expanded', 'true');
   askEl.querySelector<HTMLElement>('.vk-b.on, .vk-b')?.focus();
   offAsk();
-  const off = onOutside([askEl, at], () => closeAsk());
-  const esc = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    closeAsk(true);
-  };
-  document.addEventListener('keydown', esc, true);
-  offAsk = () => (off(), document.removeEventListener('keydown', esc, true));
+  offAsk = onOutside([askEl, at], (e) => closeAsk(e.type === 'keydown'), { esc: true });
 }
 function closeAsk(refocus = false) {
   if (!askEl || askEl.hidden) return;

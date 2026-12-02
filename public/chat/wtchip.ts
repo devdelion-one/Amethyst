@@ -1,4 +1,4 @@
-import { menuQuery, menuQueryAll, onMenuClose, popMenu } from '../base/controls.ts';
+import { closeMenu, menuQuery, menuQueryAll, onMenuClose, popMenu } from '../base/controls.ts';
 import { copy } from '../base/chips.ts';
 import { showPath } from '../base/follow.ts';
 import { api, projectOf, S } from '../base/model.ts';
@@ -27,7 +27,7 @@ type WtCtx = {
 
 export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
   let wt: Wt | null = null, wtNow: WtNow | null = null, spoke = false;
-  let main: { base: string | null; changed: number } | null = null, mainRead = 0, menuOpen = false, again = false;
+  let main: { base: string | null; changed: number } | null = null, mainRead = 0, menuOpen = false;
   const strip = el.querySelector<HTMLElement>('.ch-wtstrip');
   const wtOn = () => !!store.get('worktreeOn', {})[pid()];
   const fromOf = (): From => store.get('worktreeFrom', {})[pid()] || {};
@@ -132,18 +132,9 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
   function opened(pk: HTMLElement) {
     menuOpen = true;
     pk.setAttribute('aria-expanded', 'true');
-    const press = (e: Event) => {
-      const t = e.target as Element | null;
-      again = !!t?.closest?.('.wts-pk') && !!strip?.contains(t);
-      if (!again) return;
-      e.stopImmediatePropagation();
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    };
-    document.addEventListener('pointerdown', press, true);
     onMenuClose(() => {
       menuOpen = false;
       strip?.querySelector('.wts-pk')?.setAttribute('aria-expanded', 'false');
-      document.removeEventListener('pointerdown', press, true);
     }, { once: true });
   }
   function fromMenu(pk: HTMLElement) {
@@ -157,7 +148,7 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
       if (k === 'main') setFrom({});
       else if (k === 'carry') setFrom({ carry: true });
       else if (k === 'other') branchMenu(pk);
-    }, true);
+    }, true, undefined, { keep: pk });
     opened(pk);
   }
   async function branchMenu(pk: HTMLElement) {
@@ -169,7 +160,7 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
     const r = pk.getBoundingClientRect();
     const html = `<div class="ml">start from</div><input class="mi-find" placeholder="find a branch" spellcheck="false" autocomplete="off">` +
       names.map((x) => `<button class="mi${x === cur ? ' on' : ''}" data-wb="${esc(x)}">${esc(x)}${b.remote.includes(x) ? `<span class="d">on ${esc(x.slice(0, x.indexOf('/')))}</span>` : ''}</button>`).join('');
-    popMenu(r.left, r.top - 4, html, (m) => m.dataset.wb && setFrom({ from: m.dataset.wb }), true);
+    popMenu(r.left, r.top - 4, html, (m) => m.dataset.wb && setFrom({ from: m.dataset.wb }), true, undefined, { keep: pk });
     opened(pk);
     const find = menuQuery<HTMLInputElement>('.mi-find');
     if (!find) return;
@@ -188,7 +179,7 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
     strip.addEventListener('click', (e) => {
       const t = e.target as Element, pk = t.closest<HTMLElement>('.wts-pk');
       if (t.closest('.wts-x')) return wtClick(btn);
-      if (pk && again) return void (again = false);
+      if (pk && menuOpen) return closeMenu();
       if (pk) return fromMenu(pk);
       if (wt && !wt.gone) liveMenu(strip);
     });

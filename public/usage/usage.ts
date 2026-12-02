@@ -10,6 +10,7 @@ import { $, AM, quietly, setSave, store } from '../base/util.ts';
 import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
+import { onOutside } from '../base/lift.ts';
 import { WIN } from '../base/windows.ts';
 import { repairLine, setShare, shareChips } from '../base/accounts.ts';
 import { plural, tokens, upFirst } from '../base/words.ts';
@@ -639,18 +640,18 @@ win.addEventListener('click', (e) => {
   signIn(null).catch(retry('add the account'));
 });
 
+let offMenu = () => {};
 function showMenu(open: boolean) {
   if (menu === open) return;
   menu = opening = open;
   asking = sel = null;
   looks.clear();
-  document[open ? 'addEventListener' : 'removeEventListener']('pointerdown', outside, true);
+  offMenu();
+  offMenu = open ? onOutside(['.uw-sw'], () => showMenu(false), { esc: true }) : () => {};
   document[open ? 'addEventListener' : 'removeEventListener']('keydown', keys as EventListener, true);
   draw();
 }
-const outside = (e: Event) => !(e.target as HTMLElement).closest?.('.uw-sw') && showMenu(false);
 function keys(e: KeyboardEvent) {
-  if (e.key === 'Escape') return e.stopPropagation(), showMenu(false);
   const step = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[e.key], list = reading.claude.accounts || [];
   if ((!step && e.key !== 'Enter') || !list.length || (e.target as HTMLElement).closest?.('input, textarea, [contenteditable]')) return;
   e.preventDefault();

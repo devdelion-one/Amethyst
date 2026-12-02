@@ -9,7 +9,7 @@ import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { crystalOf } from '../base/codes.ts';
-import { onSize } from '../base/measure.ts';
+import { nextFrame, onSize } from '../base/measure.ts';
 import { plural } from '../base/words.ts';
 import { G, gitRow, panel, files, rows, total, sizeOf, chats, chatCode, okWhileWorking, unfold, stagedMode, fullyStaged, stage, gapi, doing, post, say, pickRepo, refreshGit, repoInfo } from './gitstate.ts';
 import type { GitFile } from './gitstate.ts';
@@ -158,8 +158,8 @@ function focusTake(p: string) {
   [...fileList()!.querySelectorAll<HTMLInputElement>('[data-gtake]')].find((c) => c.dataset.gtake === p)?.focus({ preventScroll: true });
   moving = false;
 }
-let frame = 0;
-const soonFiles = () => windowed() && (frame ||= requestAnimationFrame(() => ((frame = 0), drawFiles())));
+const FILES = { name: 'git files', write: () => drawFiles() };
+const soonFiles = () => windowed() && nextFrame(FILES);
 
 function focusRow(k: number) {
   const el = fileList()!, h = rowHeight(el), y = k * h;

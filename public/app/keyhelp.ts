@@ -4,6 +4,7 @@ import { modeFns } from '../base/model.ts';
 import { dockTop } from './dock.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
+import { onOutside } from '../base/lift.ts';
 
 const GROUPS: [string, [string, string][]][] = [
   ['Go to', [['modeEditor', 'Editor'], ['modeTerm', 'Terminals'], ['modeOrch', 'Orchestration']]],
@@ -29,21 +30,14 @@ function place() {
   box.style.bottom = innerHeight - dockTop() + 6 + 'px';
 }
 
-function away(e: PointerEvent) {
-  if (!(e.target as Element).closest?.('#keyhelp, #btn-keys')) toggle(false);
-}
-function closeKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return;
-  e.preventDefault();
-  e.stopPropagation();
-  toggle(false);
-}
+let offOut = () => {};
 
 function toggle(open: boolean) {
   box.hidden = !open;
   btn!.classList.toggle('on', open);
   btn!.setAttribute('aria-expanded', String(open));
-  for (const [type, fn] of [['pointerdown', away], ['keydown', closeKey]] as [string, (e: any) => any][]) (open ? addEventListener : removeEventListener)(type, fn, true);
+  offOut();
+  offOut = open ? onOutside(['#keyhelp', '#btn-keys'], () => toggle(false), { esc: true }) : () => {};
   (open ? addEventListener : removeEventListener)('resize', place);
   if (!open) return btn!.blur();
   draw();

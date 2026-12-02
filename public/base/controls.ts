@@ -1,5 +1,6 @@
 import type { TopRowRef } from '../app/topbar.ts';
 import { bound, show } from './binds.ts';
+import { every } from './life.ts';
 import { icon } from './icon.ts';
 import { gem, modeGem, workGem } from './kinds.ts';
 import { onOutside, raise } from './lift.ts';
@@ -401,7 +402,7 @@ export function menuButton(btn: HTMLElement, open: (e: MouseEvent) => unknown) {
     open(e);
   });
 }
-export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButtonElement) => unknown, up = false, onRight?: (b: HTMLButtonElement, e: MouseEvent) => unknown, opts?: { onClose?: () => void }) {
+export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButtonElement) => unknown, up = false, onRight?: (b: HTMLButtonElement, e: MouseEvent) => unknown, opts?: { onClose?: () => void; keep?: Element | null }) {
   const m = $('#colormenu');
   const back = m.contains(document.activeElement) && lastBack ? lastBack : (document.activeElement as HTMLElement);
   const was = inPlace && !m.hidden ? [parseFloat(m.style.left), parseFloat(m.style.top)] : null, me = ++pops;
@@ -471,7 +472,7 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
     m.dispatchEvent(new Event('menuclose'));
   };
   shut = close;
-  setTimeout(() => me === pops && !m.hidden && (offOut = onOutside([m], close)), 0);
+  setTimeout(() => me === pops && !m.hidden && (offOut = onOutside([m, opts?.keep], close)), 0);
   m.onclick = (e: MouseEvent) => {
     const b = (e.target as Element).closest('button');
     if (!b) return;
@@ -562,14 +563,14 @@ export function useBtn(b: HTMLElement, from: Element | null | undefined) {
     if (mode) peek(k, id, false);
     else if (!opens(el)) return void (el.classList.remove('peek'), peek(k, id, false));
     let seen = false;
-    const t0 = Date.now(), timer = setInterval(() => {
+    const t0 = Date.now(), stop = every(200, () => {
       const cur = findIn(from, sel), open = mode ? onScreen(cur) : cur?.getAttribute('aria-expanded') === 'true';
       seen ||= open;
       if (open || (!seen && Date.now() - t0 < 1500)) return void cur?.classList.add('peek');
-      clearInterval(timer);
+      stop();
       for (const p of document.querySelectorAll('.peek')) p.classList.remove('peek');
       if (!mode) peek(k, id, false);
-    }, 200);
+    });
   });
 }
 export function gripRuns(id: string, rows: { html: string; grip: boolean }[]): string {

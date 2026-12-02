@@ -1,4 +1,4 @@
-import { nextFrame } from '../base/measure.ts';
+import { nextFrame, onSize } from '../base/measure.ts';
 const PANELS = '[data-edge-panel]';
 
 let seen = new Set<Element>();
@@ -46,7 +46,7 @@ let pending = false;
 const soon = () => (document.hidden ? void (pending = true) : nextFrame(job));
 document.addEventListener('visibilitychange', () => !document.hidden && pending && ((pending = false), nextFrame(job)));
 const sizes = new WeakSet<Element>();
-const size = new ResizeObserver(soon);
+const size = onSize(null, { name: 'edges', live: true, write: soon });
 
 function start() {
   const app = document.getElementById('app');

@@ -78,21 +78,24 @@ export function land(el: HTMLElement) {
 export const isLifted = (el: HTMLElement) => lifted.has(el);
 
 type Inside = Element | string | null | undefined;
-export function onOutside(inside: Inside[] | (() => Inside[]), close: () => unknown, { esc = false, trusted = false } = {}): () => void {
+const escs = new Set<unknown>();
+export const escOpen = () => escs.size > 0;
+export function onOutside(inside: Inside[] | (() => Inside[]), close: (e: Event) => unknown, { esc = false, trusted = false } = {}): () => void {
   const press = (e: Event) => {
     if (trusted && !e.isTrusted) return;
     const t = e.target as Element | null;
     const all = typeof inside === 'function' ? inside() : inside;
-    if (!all.some((x) => x && (typeof x === 'string' ? t?.closest?.(x) : x.contains(t)))) close();
+    if (!all.some((x) => x && (typeof x === 'string' ? t?.closest?.(x) : x.contains(t)))) close(e);
   };
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
-    close();
+    close(e);
   };
   document.addEventListener('pointerdown', press, true);
-  if (esc) document.addEventListener('keydown', key, true);
+  if (esc) document.addEventListener('keydown', key, true), escs.add(key);
   return () => {
+    escs.delete(key);
     document.removeEventListener('pointerdown', press, true);
     document.removeEventListener('keydown', key, true);
   };

@@ -38,6 +38,7 @@ import { KEYS_LEAD, keysHtml, keysInit } from './setkeys.ts';
 import type { Pref } from '../base/prefs.ts';
 import { licenseClick } from '../install/license.ts';
 import { rulesOf, rulesText, upFirst } from '../base/words.ts';
+import { onSize } from '../base/measure.ts';
 
 type Field = Event & { target: HTMLInputElement };
 type RowOpts = { desc?: string; rs?: string; on?: boolean; cls?: string; attrs?: string };
@@ -55,11 +56,11 @@ const tight = () => (swBox.clientWidth || Math.min(1100, innerWidth - 128)) < 10
 const railKey = () => (tight() ? 'settings:rail-narrow' : 'settings:rail');
 const railOn = () => (tight() ? store.get(railKey(), false) === true : store.get(railKey(), true) !== false);
 let wasTight = tight();
-new ResizeObserver(() => {
-  if (tight() === wasTight) return;
-  wasTight = tight();
+onSize(swBox, { name: 'settings.tight', live: true, read: tight, write: (now: boolean) => {
+  if (now === wasTight) return;
+  wasTight = now;
   if (!win.hidden) renderSettings();
-}).observe(swBox);
+} });
 
 const chip = (on: unknown, attrs: string, inner: string, style = '') => `<button class="chip ${on ? 'on' : ''}" ${attrs}${style ? ` style="${esc(style)}"` : ''}>${inner}</button>`;
 const seg = (chips: string) => `<span class="seg">${chips}</span>`;
@@ -186,7 +187,7 @@ onKeyMsg((t) => el.querySelectorAll('.set-kmsg').forEach((x: Element) => (x.text
 lookInit(el);
 codeInit(el);
 el.addEventListener('mouseover', (e: MouseEvent) => stdHover(el, e.target as Element));
-new ResizeObserver(() => fitLooks(el)).observe(el);
+onSize(el, { name: 'settings.looks', live: true, write: () => fitLooks(el) });
 document.fonts?.ready.then(() => fitLooks(el));
 
 

@@ -7,6 +7,7 @@ import { heldKey, watchKeys } from '../base/settle.ts';
 import { agents, onAgents } from '../base/stream.ts';
 import { amElse, sinceShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
+import { onOutside } from '../base/lift.ts';
 import type { Agent } from '../base/stream.ts';
 
 const box = document.createElement('div');
@@ -17,7 +18,7 @@ box.innerHTML = `<div class="ab-h"><b class="ab-pj"></b><span class="ab-n"></spa
 document.body.append(box);
 const list = box.querySelector<HTMLElement>('.ab-list')!;
 const cards = answers((id) => go(id));
-let pid = '', sel = 0, back: HTMLElement | null = null;
+let pid = '', sel = 0, back: HTMLElement | null = null, offOut = () => {};
 
 const keyOf = (a: Agent) => `${a.id} ${a.ask?.id ?? ''}`;
 const waiting = () => [...agents.all.values()].filter((a) => a.pid === pid && a.status === 'asks' && !amElse(a)).sort((x, y) => +!x.ask - +!y.ask || x.at - y.at);
@@ -97,12 +98,14 @@ export function openAskBox(id: string) {
   back = document.activeElement as HTMLElement | null;
   list.replaceChildren();
   box.hidden = false;
+  offOut = onOutside([box, '[data-pjask]'], closeAskBox);
   paint();
   if (!box.hidden) select(0);
 }
 function closeAskBox() {
   if (box.hidden) return;
   box.hidden = true;
+  offOut();
   setAskOpen(null, false);
   if (box.contains(document.activeElement)) (back?.isConnected ? back : document.body).focus?.({ preventScroll: true });
   back = null;
@@ -168,9 +171,5 @@ box.addEventListener('click', (e) => {
   const g = t.closest('[data-ab-go]');
   if (g) go(g.closest<HTMLElement>('.ab-card')!.dataset.abId!);
 });
-document.addEventListener('pointerdown', (e) => {
-  const t = e.target as HTMLElement;
-  if (!box.hidden && !box.contains(t) && !t.closest('[data-pjask]')) closeAskBox();
-}, true);
 addEventListener('resize', () => box.hidden || place());
 onAgents(({ lineOnly }) => lineOnly || paint());

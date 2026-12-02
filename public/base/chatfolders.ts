@@ -1,4 +1,5 @@
 import { page } from './page.ts';
+import { onSize } from './measure.ts';
 import { drawRows } from './agentrow.ts';
 import type { Drawn, Row } from './agentrow.ts';
 import { bands, colorRow, flyFocus, focusInMenu, holdFocus, ICONS, keepMenu, menuHead, menuOpen, menuQuery, onMenuClose, popMenu, subMenu, trayName } from './controls.ts';
@@ -218,16 +219,20 @@ export function folderHost(list: HTMLElement, o: HostOpts) {
   }
 
   let docked: HTMLElement[] = [];
-  const fit = new ResizeObserver(() => stack());
-  function stack() {
+  const sizes = () => [...docked].reverse().map((b) => {
+    const cs = getComputedStyle(b);
+    return { b, h: b.offsetHeight + parseFloat(cs.marginBottom || '0'), top: parseFloat(cs.marginTop || '0') };
+  });
+  const put = (all: ReturnType<typeof sizes>) => {
     let below = 0;
-    for (const b of [...docked].reverse()) {
-      const h = b.offsetHeight + parseFloat(getComputedStyle(b).marginBottom || '0');
+    for (const { b, h, top } of all) {
       b.style.setProperty('--cf-below', below + 'px');
       b.style.setProperty('--cf-h', h + 'px');
-      below += h + parseFloat(getComputedStyle(b).marginTop || '0');
+      below += h + top;
     }
-  }
+  };
+  const stack = () => put(sizes());
+  const fit = onSize(null, { name: 'chat folders dock', live: true, read: sizes, write: put });
   function dockFit() {
     const now = [...list.querySelectorAll<HTMLElement>(':scope > .cf-dock')];
     if (now.length === docked.length && now.every((b, i) => b === docked[i])) return stack();
