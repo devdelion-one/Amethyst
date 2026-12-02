@@ -10,7 +10,7 @@ import { esc } from '../base/text.ts';
 import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './timer.ts';
 import { dockPic, forgetHtml } from './setdock.ts';
 import { phoneHtml, phoneRows } from './setphone.ts';
-import { addPart, box, mark, pic, rowHtml } from './setstd.ts';
+import { addPart, box, draftFields, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 import { andList } from '../base/words.ts';
 
@@ -52,8 +52,8 @@ const closeRows = (): Row[] => (DESKTOP?.trayState ? [
   },
 ] : []);
 
-const draft: Record<string, string> = {};
-const typed = (k: string, sel: string, now: string) => (document.activeElement?.matches(sel) && draft[k] != null ? draft[k] : now);
+const FIELDS = '[data-timer-steps], [data-forget-list]';
+const draft = draftFields(FIELDS, (f) => (f.matches('[data-timer-steps]') ? 'timer' : 'list'));
 const LIST_HOW = 'Write times like 12:00, 9 13:30 18, or every 6h';
 const listUsable = () => !!pref('forget:on') && forgetListHere();
 const listRow = (): Row => ({
@@ -63,7 +63,7 @@ const listRow = (): Row => ({
   state: () => (!pref('forget:on') ? "Don't forget is turned off, so its list can't come up. Turn it on in Layout and bars, Dock." : !forgetListHere() ? 'Open a workspace to set its times: each workspace has its own.' : forgetListOn() ? `Your whole list comes up every day at ${andList(forgetListTimes())}.` : 'Your list never comes up by itself.'),
   alt: () => (!listUsable() ? '' : forgetListOn() ? 'Your list never comes up by itself.' : `Your whole list comes up every day at ${andList(forgetListTimes())}.`),
   note: () => (listUsable() ? "These times are this workspace's." : ''),
-  ctl: () => (listUsable() ? `<input class="hr-in" data-forget-list value="${esc(typed('list', '[data-forget-list]', forgetListText()))}" aria-label="times">` : ''),
+  ctl: () => (listUsable() ? `<input class="hr-in" data-forget-list value="${esc(draft.typed('list', forgetListText()))}" aria-label="times">` : ''),
   reset: resetForgetList, changed: () => listUsable() && forgetListChanged(),
 });
 const LEVELS: [string, string][] = [['normal', 'Normal'], ['soon', 'Soon'], ['urgent', 'Urgent']];
@@ -91,7 +91,7 @@ const timerRow = (): Row => ({
   own: { label: 'Times a click on the timer goes through', desc: `${TIMER_HOW}, then press Enter.` },
   at: [at('g:timer', 'g-timer')],
   state: () => `Each click goes to the next time: ${andList(stepsShown())}, then back to 0:00. It starts 1.5 seconds after your last click.`,
-  ctl: () => `<input class="hr-in" data-timer-steps value="${esc(typed('timer', '[data-timer-steps]', stepsText()))}" aria-label="timer times">`,
+  ctl: () => `<input class="hr-in" data-timer-steps value="${esc(draft.typed('timer', stepsText()))}" aria-label="timer times">`,
   reset: resetSteps, changed: stepsChanged,
 });
 const button = (id: string, label: string, state: string, desc: string, btn: string): Row => ({
@@ -168,12 +168,11 @@ export function genClick(t: Element): boolean {
   return true;
 }
 
-const FIELDS = '[data-timer-steps], [data-forget-list]';
 function applyTimes(f: HTMLInputElement) {
   const timer = f.matches('[data-timer-steps]'), k = timer ? 'timer' : 'list';
-  draft[k] = f.value;
+  draft.keep(k, f.value);
   const ok = timer ? setStepsText(f.value) : setForgetListText(f.value);
-  if (ok) delete draft[k];
+  if (ok) draft.drop(k);
   if (!ok) return tell(f, { title: "That time can't be read", line: `${timer ? TIMER_HOW : LIST_HOW}. Your times stay as they were.`, ms: 4000 });
   setSave(timer ? `Timer times: ${stepsText()}` : `Don't forget list times: ${forgetListText()}`);
   page.renderSettings();
@@ -187,17 +186,7 @@ function paintColors(root: HTMLElement) {
   now.querySelector('.sr-rs')!.replaceWith(next.querySelector('.sr-rs')!);
 }
 export function genInit(root: HTMLElement) {
-  document.addEventListener('focusin', (e: FocusEvent) => {
-    const t = e.target as Element;
-    if (!t.matches?.('[data-timer-steps]')) delete draft.timer;
-    if (!t.matches?.('[data-forget-list]')) delete draft.list;
-  });
-  root.addEventListener('keydown', (e: KeyboardEvent) => {
-    const f = (e.target as Element).closest<HTMLInputElement>(FIELDS);
-    if (!f || e.key !== 'Enter') return;
-    e.preventDefault();
-    applyTimes(f);
-  });
+  draft.listen(root, applyTimes);
   root.addEventListener('change', (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (t.matches(FIELDS)) return void setTimeout(() => applyTimes(t));
@@ -207,7 +196,6 @@ export function genInit(root: HTMLElement) {
   });
   root.addEventListener('input', (e: Event) => {
     const t = e.target as HTMLInputElement;
-    if (t.matches(FIELDS)) draft[t.matches('[data-timer-steps]') ? 'timer' : 'list'] = t.value;
     if (!t.matches('[data-forget-color]')) return;
     setForgetColor(+t.dataset.forgetColor!, t.value);
     paintColors(root);

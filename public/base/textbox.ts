@@ -193,6 +193,20 @@ export async function noteView(parent: HTMLElement, doc: string, more: (L: Lib) 
   return new L.EditorView({ parent, state: L.EditorState.create({ doc, extensions }) });
 }
 
+const decoPlugin = (L: Lib, first: (v: EditorView) => DecorationSet, next: (u: ViewUpdate, was: DecorationSet) => DecorationSet | null, atomic = false) =>
+  L.ViewPlugin.fromClass(
+    class {
+      declare decorations: DecorationSet;
+      constructor(v: EditorView) {
+        this.decorations = first(v);
+      }
+      update(u: ViewUpdate) {
+        this.decorations = next(u, this.decorations) ?? this.decorations;
+      }
+    },
+    atomic ? { decorations: (p) => p.decorations, provide: (p) => L.EditorView.atomicRanges.of((v) => v.plugin(p)?.decorations ?? L.Decoration.none) } : { decorations: (p) => p.decorations },
+  );
+const matched = (L: Lib, deco: InstanceType<Lib['MatchDecorator']>, atomic = false) => decoPlugin(L, (v) => deco.createDeco(v), (u, was) => deco.updateDeco(u, was), atomic);
 export const mdLook = (L: Lib) => {
   const band = L.Decoration.line({ class: 'cm-md-fence' });
   const code = L.Decoration.mark({ class: 'cm-md-code' }), tick = L.Decoration.mark({ class: 'cm-md-tick' });
@@ -221,49 +235,16 @@ export const mdLook = (L: Lib) => {
       });
     return L.Decoration.set(out, true);
   };
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = lines(v);
-      }
-      update(u: ViewUpdate) {
-        if (u.docChanged || u.viewportChanged || L.syntaxTree(u.startState) !== L.syntaxTree(u.state)) this.decorations = lines(u.view);
-      }
-    },
-    { decorations: (p) => p.decorations },
-  );
+  return decoPlugin(L, lines, (u) => (u.docChanged || u.viewportChanged || L.syntaxTree(u.startState) !== L.syntaxTree(u.state) ? lines(u.view) : null));
 };
 
 export const linkDeco = (L: Lib) => {
   const deco = new L.MatchDecorator({ regexp: new RegExp(LINK_RE), decoration: L.Decoration.mark({ class: 'cm-pm-link' }) });
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = deco.createDeco(v);
-      }
-      update(u: ViewUpdate) {
-        this.decorations = deco.updateDeco(u, this.decorations);
-      }
-    },
-    { decorations: (p) => p.decorations },
-  );
+  return matched(L, deco);
 };
 const replaced = (L: Lib, regexp: RegExp, widgetOf: (m: RegExpExecArray) => WidgetType | null) => {
   const deco = new L.MatchDecorator({ regexp: new RegExp(regexp), decoration: (m: any) => ((m = widgetOf(m)) ? L.Decoration.replace({ widget: m }) : null) });
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = deco.createDeco(v);
-      }
-      update(u: ViewUpdate) {
-        this.decorations = deco.updateDeco(u, this.decorations);
-      }
-    },
-    { decorations: (p) => p.decorations, provide: (p) => L.EditorView.atomicRanges.of((v) => v.plugin(p)?.decorations ?? L.Decoration.none) },
-  );
+  return matched(L, deco, true);
 };
 const removeChip = (view: EditorView, el: Element, len: number) => {
   try {
@@ -361,18 +342,7 @@ export const pathChips = (L: Lib, acts?: ChipActs) => {
     }
     return L.Decoration.set(out);
   };
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = build(v);
-      }
-      update(u: ViewUpdate) {
-        if (u.docChanged || u.selectionSet || u.focusChanged || u.viewportChanged) this.decorations = build(u.view);
-      }
-    },
-    { decorations: (p) => p.decorations, provide: (p) => L.EditorView.atomicRanges.of((v) => v.plugin(p)?.decorations ?? L.Decoration.none) },
-  );
+  return decoPlugin(L, build, (u) => (u.docChanged || u.selectionSet || u.focusChanged || u.viewportChanged ? build(u.view) : null), true);
 };
 export const quoteChips = (L: Lib, acts: ChipActs) => {
   class Chip extends L.WidgetType {
@@ -408,18 +378,7 @@ export const quoteChips = (L: Lib, acts: ChipActs) => {
     let n = 0;
     return L.Decoration.set([...v.state.doc.toString().matchAll(QUOTE_RE)].map((m) => L.Decoration.replace({ widget: new Chip(++n, m[1], m[0].length) }).range(m.index, m.index + m[0].length)));
   };
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = build(v);
-      }
-      update(u: ViewUpdate) {
-        if (u.docChanged) this.decorations = build(u.view);
-      }
-    },
-    { decorations: (p) => p.decorations, provide: (p) => L.EditorView.atomicRanges.of((v) => v.plugin(p)?.decorations ?? L.Decoration.none) },
-  );
+  return decoPlugin(L, build, (u) => (u.docChanged ? build(u.view) : null), true);
 };
 export const fileChips = (L: Lib, acts: ChipActs) => {
   class Chip extends L.WidgetType {
@@ -492,18 +451,7 @@ const known = (p: string) => S.thoughts.has(p) || S.dirs.has(p.endsWith('/') ? p
 export const atDeco = (L: Lib) => {
   const mark = L.Decoration.mark({ class: 'cm-pm-link' });
   const deco = new L.MatchDecorator({ regexp: new RegExp(AT_RE), decoration: (m) => (known(m[0].slice(1)) ? mark : null) });
-  return L.ViewPlugin.fromClass(
-    class {
-      declare decorations: DecorationSet;
-      constructor(v: EditorView) {
-        this.decorations = deco.createDeco(v);
-      }
-      update(u: ViewUpdate) {
-        this.decorations = deco.updateDeco(u, this.decorations);
-      }
-    },
-    { decorations: (p) => p.decorations },
-  );
+  return matched(L, deco);
 };
 const atData = [
   {

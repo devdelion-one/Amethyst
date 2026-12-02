@@ -1,13 +1,14 @@
 import { ask } from '../base/dialog.ts';
 import { cleanExt, EXT_DEFAULTS, extColors, setExtColors } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
+import { appSettings, putSettings } from '../base/appsettings.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { setSave, showErr, store } from '../base/util.ts';
 import { AGENT_IDS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
-import { addPart, box, rowHtml } from './setstd.ts';
+import { addPart, box, draftFields, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Pick, Row } from './setstd.ts';
 
 export const GIT_LEAD = 'Where new files go, how the explorer opens and shows names, the archive, this project\'s branch names, what opens outside Amethyst and the settings file.';
@@ -15,20 +16,12 @@ export const GIT_LEAD = 'Where new files go, how the explorer opens and shows na
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const redraw = () => page.renderSettings();
 const at = (key: string, place: string, o: Partial<At> = {}): At => ({ key, place, on: () => true, ...o });
-const draft: Record<string, string> = {};
-const typed = (k: string, sel: string, now: string) => (document.activeElement?.matches(sel) && draft[k] != null ? draft[k] : now);
+const FIELDS = '[data-bn], [data-browser]';
+const draft = draftFields(FIELDS, (f) => (f.matches('[data-browser]') ? 'browser' : 'bn' + f.dataset.bn));
 const field = (k: string, attr: string, now: string, label: string, ph = '', off = false) =>
-  `<input class="hr-in" ${attr} value="${esc(typed(k, `[${attr}]`, now))}" aria-label="${esc(label)}" spellcheck="false"${ph ? ` placeholder="${esc(ph)}"` : ''}${off ? ' disabled' : ''}>`;
+  `<input class="hr-in" ${attr} value="${esc(draft.typed(k, now))}" aria-label="${esc(label)}" spellcheck="false"${ph ? ` placeholder="${esc(ph)}"` : ''}${off ? ' disabled' : ''}>`;
 
-type Arch = { archive?: string; default?: string; browser?: string };
-let arch: Arch | null = null, archAsked = false;
-function archNow() {
-  if (!archAsked) {
-    archAsked = true;
-    api('GET', '/api/settings').then((r: Arch) => ((arch = r), redraw()), showErr);
-  }
-  return arch;
-}
+const archNow = () => appSettings(redraw);
 
 const prefPick = (k: string): Pick => ({ get: () => pref(k), set: (v) => setPref(k, v), def: PREFS[k].def, choices: () => PREFS[k].choices as Choice[], reset: `p:${k}` });
 const pickRow = (k: string): Row => ({ id: k, key: k, plain: true, noPic: true, at: [{ key: k, place: 'f-none' }], pick: prefPick(k), note: () => PREFS[k].desc || '' });
@@ -105,8 +98,8 @@ const extColRow = (): Row => ({
 const ARCH_NOTE = 'Changing it moves everything already archived to the new folder. Nothing is deleted. On the same drive as a project, archiving only moves a thing. On another drive it is copied there, then removed from the project, and copied back when you restore it.';
 async function moveArchive(to: string, near: Element | null) {
   try {
-    arch = { ...arch, ...(await api('PUT', '/api/settings', { archive: to })) };
-    setSave(`Archive folder: ${arch!.archive}`);
+    await putSettings({ archive: to });
+    setSave(`Archive folder: ${archNow()!.archive}`);
   } catch (e) {
     redraw();
     return near?.isConnected ? tell(near, { title: "The archive can't go there", line: (e as Error).message, ms: 5000 }) : showErr(e);
@@ -114,7 +107,7 @@ async function moveArchive(to: string, near: Element | null) {
   redraw();
 }
 async function changeArchive(near: Element) {
-  const now = arch?.archive || '';
+  const now = archNow()?.archive || '';
   const to = DESKTOP
     ? await DESKTOP.pickFolder({ title: 'The archive folder', defaultPath: now })
     : await ask({ title: 'Archive folder', text: 'Where archived things go: an empty folder, or a new one, outside your projects. Everything archived now moves along. Nothing is deleted.', label: 'folder', value: now });
@@ -131,11 +124,11 @@ const archDirRow = (): Row => ({
   id: 'f:archdir', key: 'f:archdir', sw: 'none', plain: true, noPic: true,
   own: { label: 'Archive folder', desc: ARCH_NOTE, find: 'archive folder' },
   at: [at('f:archdir', 'f-none')],
-  state: () => (archNow() ? `Archived things are in ${arch!.archive}.` : 'Looking for the archive folder.'),
+  state: () => (archNow() ? `Archived things are in ${archNow()!.archive}.` : 'Looking for the archive folder.'),
   note: () => ARCH_NOTE,
   value: () => archNow()?.archive || '',
   btn: { label: 'change…', tip: 'Change\nAnother folder for the archive. Everything archived moves along. Nothing is deleted.', run: (el) => void changeArchive(el) },
-  reset: () => void moveArchive('', null), changed: () => !!arch && arch.archive !== arch.default,
+  reset: () => void moveArchive('', null), changed: () => !!archNow() && archNow()!.archive !== archNow()!.default,
 });
 
 type BranchNames = { names: Record<string, string>; saved: Record<string, string>; defaults: Record<string, string>; examples: Record<string, string> };
@@ -157,10 +150,10 @@ async function saveBn(k: string, v: string) {
   let why = '';
   try {
     bn.at = await api('PUT', '/api/git/branch-names', { [k]: v });
-    delete draft['bn' + k];
+    draft.drop('bn' + k);
     setSave(`${BN.find((x) => x[0] === k)![1]}: ${bn.at!.names[k] || 'empty'}`);
   } catch (e) {
-    draft['bn' + k] = v;
+    draft.keep('bn' + k, v);
     why = (e as Error).message;
   }
   redraw();
@@ -181,15 +174,15 @@ const bnRow = ([k, label, old, said, note]: (typeof BN)[number]): Row => ({
 
 const EDGE = 'Web links open in Microsoft Edge (msedge).';
 async function saveBrowser(v: string) {
-  if (v === (arch?.browser || '')) return;
+  if (v === (archNow()?.browser || '')) return;
   try {
-    arch = { ...arch, ...(await api('PUT', '/api/settings', { browser: v })) };
-    delete draft.browser;
+    await putSettings({ browser: v });
+    draft.drop('browser');
     setSave(`Browser for web links: ${v || 'msedge'}`);
   } catch (e) {
-    draft.browser = v;
+    draft.keep('browser', v);
     redraw();
-    return void tell(document.querySelector('#settings [data-browser]'), { title: "That browser isn't found", line: `${(e as Error).message} Web links still open in ${arch?.browser || 'msedge'}.`, ms: 6000 });
+    return void tell(document.querySelector('#settings [data-browser]'), { title: "That browser isn't found", line: `${(e as Error).message} Web links still open in ${archNow()?.browser || 'msedge'}.`, ms: 6000 });
   }
   redraw();
 }
@@ -197,10 +190,10 @@ const browserRow = (): Row => ({
   id: 'f:browser', key: 'f:browser', sw: 'none', plain: true, noPic: true, wide: true,
   own: { label: 'Browser for web links', desc: "Type a program's name, such as chrome, or its full path. A name Windows can't find says so.", find: 'browser for outside links msedge' },
   at: [at('f:browser', 'f-none')],
-  state: () => (archNow()?.browser ? `Web links open in ${arch!.browser}.` : EDGE),
+  state: () => (archNow()?.browser ? `Web links open in ${archNow()!.browser}.` : EDGE),
   note: () => "Type a program's name, such as chrome, or its full path. A name Windows can't find says so.",
-  ctl: () => field('browser', 'data-browser', arch?.browser || '', 'Browser for web links', 'msedge'),
-  reset: () => void saveBrowser(''), changed: () => !!arch?.browser,
+  ctl: () => field('browser', 'data-browser', archNow()?.browser || '', 'Browser for web links', 'msedge'),
+  reset: () => void saveBrowser(''), changed: () => !!archNow()?.browser,
 });
 const button = (id: string, label: string, state: string, desc: string, find: string, btn: Row['btn']): Row => ({
   id, key: id, sw: 'none', plain: true, noPic: true, noReset: true,
@@ -277,7 +270,6 @@ export function gitHtml() {
     box('ffile', 'Settings file', rows(fileRows()), 'Every setting in one file, to move them to another PC.');
 }
 
-const FIELDS = '[data-bn], [data-browser]';
 const busy = new Set<string>();
 async function apply(f: HTMLInputElement) {
   const k = f.matches('[data-browser]') ? 'browser' : f.dataset.bn!;
@@ -290,20 +282,7 @@ async function apply(f: HTMLInputElement) {
   }
 }
 export function gitInit(root: HTMLElement) {
-  document.addEventListener('focusin', (e: FocusEvent) => {
-    const t = e.target as Element;
-    for (const k of Object.keys(draft)) if (!t.matches?.(k === 'browser' ? '[data-browser]' : `[data-bn="${k.slice(2)}"]`)) delete draft[k];
-  });
-  root.addEventListener('keydown', (e: KeyboardEvent) => {
-    const f = (e.target as Element).closest<HTMLInputElement>(FIELDS);
-    if (!f || e.key !== 'Enter') return;
-    e.preventDefault();
-    void apply(f);
-  });
-  root.addEventListener('input', (e: Event) => {
-    const t = e.target as HTMLInputElement;
-    if (t.matches(FIELDS)) draft[t.matches('[data-browser]') ? 'browser' : 'bn' + t.dataset.bn] = t.value;
-  });
+  draft.listen(root, (f) => void apply(f));
   root.addEventListener('change', (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (t.matches(FIELDS)) return void apply(t);

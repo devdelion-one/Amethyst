@@ -1,3 +1,4 @@
+import { modalOpen } from '../base/dialog.ts';
 import { closeMenu, hideMenu, ICONS, menuOpen, rowIcons } from '../base/controls.ts';
 import { markdown } from '../base/markdown.ts';
 import { isOff } from '../base/prefs.ts';
@@ -135,7 +136,7 @@ export function renderLaunch() {
 }
 const laStops = () => [$<HTMLElement>('#launch .la-acts [data-newws]'), ...$<HTMLElement>('#la-grid').querySelectorAll<HTMLElement>('[data-wssel]')];
 document.addEventListener('keydown', (e) => {
-  if (!atLaunch() || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !$('#modal').hidden) return;
+  if (!atLaunch() || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || modalOpen()) return;
   if (e.key === 'Tab' && menuOpen()) closeMenu();
   else if (menuOpen()) return;
   const a = document.activeElement as HTMLElement | null;

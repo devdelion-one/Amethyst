@@ -173,8 +173,36 @@ const chipsOf = (cs: Choice[], cur: string, attr: (v: string) => string) => `<sp
 ${t}`)}">${ic ? `<span class="hr-cic" aria-hidden="true">${ic}</span>` : ''}${esc(label)}</button>`).join('')}</span>`;
 const pickSeg = (r: Row, p: Pick) => chipsOf(p.choices(), p.get(), (v) => `data-hr-pk="${esc(`${r.id}|${v}`)}"`);
 const btnHtml = (b: Btn, attr: string, cls = 'chip') => `<button class="${cls}" ${attr}${b.tip ? ` title="${esc(b.tip)}"` : ''}>${esc(b.label)}</button>`;
-const drafts: Record<string, string> = {};
-const fieldNow = (tok: string, now: string) => (document.activeElement?.matches(`[data-hr-lin="${CSS.escape(tok)}"]`) && drafts[tok] != null ? drafts[tok] : now);
+export function draftFields(sel: string, keyOf: (f: HTMLInputElement) => string) {
+  const d: Record<string, string> = {};
+  const mine = (t: EventTarget | null) => ((t as Element | null)?.matches?.(sel) ? (t as HTMLInputElement) : null);
+  return {
+    typed: (k: string, now: string) => {
+      const f = mine(document.activeElement);
+      return f && keyOf(f) === k && d[k] != null ? d[k] : now;
+    },
+    keep: (k: string, v: string) => void (d[k] = v),
+    drop: (k: string) => void delete d[k],
+    listen(root: Document | HTMLElement, apply: (f: HTMLInputElement) => unknown) {
+      document.addEventListener('focusin', (e: FocusEvent) => {
+        const f = mine(e.target), k = f && keyOf(f);
+        for (const x of Object.keys(d)) if (x !== k) delete d[x];
+      });
+      root.addEventListener('input', (e: Event) => {
+        const f = mine(e.target);
+        if (f) d[keyOf(f)] = f.value;
+      });
+      root.addEventListener('keydown', (e: Event) => {
+        const f = mine(e.target);
+        if (!f || (e as KeyboardEvent).key !== 'Enter') return;
+        e.preventDefault();
+        apply(f);
+      });
+    },
+  };
+}
+const drafts = draftFields('[data-hr-lin]', (f) => f.dataset.hrLin!);
+const fieldNow = drafts.typed;
 function itemHtml(r: Row, it: Item) {
   const tok = esc(`${r.id}|${it.id}`), raw = `${r.id}|${it.id}`;
   const pick = it.pick ? chipsOf(it.pick.choices(), it.pick.get(), (v) => `data-hr-lpk="${tok}" data-v="${esc(v)}"`) : '';
@@ -276,32 +304,19 @@ function listClick(t: Element): boolean {
 function fieldSet(f: HTMLInputElement) {
   const tok = f.dataset.hrLin!, { r, it } = itemOf(tok);
   if (!r || !it?.field || f.value === it.field.get()) return;
-  drafts[tok] = f.value;
+  drafts.keep(tok, f.value);
   const bad = it.field.set(f.value);
   if (bad) return tell(f, { title: bad.title, line: bad.line, ms: 4000 });
-  delete drafts[tok];
+  drafts.drop(tok);
   setSave(`${rowLabel(r)}: ${it.name}, ${it.field.get()}`);
   kit?.redraw();
 }
 let dragging = '';
 const liOf = (e: Event) => (e.target as Element).closest?.<HTMLElement>('#settings .hr-li[data-hr-li]');
-document.addEventListener('input', (e: Event) => {
-  const f = e.target as HTMLInputElement;
-  if (f.matches?.('[data-hr-lin]')) drafts[f.dataset.hrLin!] = f.value;
-});
+drafts.listen(document, fieldSet);
 document.addEventListener('change', (e: Event) => {
   const f = e.target as HTMLInputElement;
   if (f.matches?.('[data-hr-lin]')) fieldSet(f);
-});
-document.addEventListener('keydown', (e: KeyboardEvent) => {
-  const f = e.target as HTMLInputElement;
-  if (e.key !== 'Enter' || !f.matches?.('[data-hr-lin]')) return;
-  e.preventDefault();
-  fieldSet(f);
-});
-document.addEventListener('focusin', (e: FocusEvent) => {
-  const f = e.target as Element;
-  for (const k of Object.keys(drafts)) if (!f.matches?.(`[data-hr-lin="${CSS.escape(k)}"]`)) delete drafts[k];
 });
 document.addEventListener('dragstart', (e: DragEvent) => {
   const li = liOf(e);

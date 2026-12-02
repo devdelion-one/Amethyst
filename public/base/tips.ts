@@ -3,6 +3,7 @@ import { ICONS, MENU_SEL } from './controls.ts';
 import { icon } from './icon.ts';
 import { CAPTURE_NOTE, keyText, pressKey, pressTwice } from './keycap.ts';
 import { raise } from './lift.ts';
+import { resizing } from './measure.ts';
 import { page } from './page.ts';
 import { isSorting } from './sortable.ts';
 import type { Box } from './sortable.ts';
@@ -124,7 +125,7 @@ const leaveTip = () => {
   clearTimeout(tipLeave);
   tipLeave = setTimeout(() => !tipCap && hideTip(), TIP_CROSS);
 };
-const held = () => isSorting() || document.body.classList.contains('resizing-x') || document.body.classList.contains('resizing-y');
+const held = () => isSorting() || resizing();
 document.addEventListener('mouseover', (e) => {
   const at = e.target as HTMLElement;
   if (tipOf && at.closest?.('#tip')) return void clearTimeout(tipLeave);

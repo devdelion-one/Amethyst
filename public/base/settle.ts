@@ -48,16 +48,18 @@ export function heldKey(card: HTMLElement, b: Element) {
   const left = Math.ceil(WAIT - (performance.now() - at));
   if (left <= 0) return false;
   tell(card, { title: 'This question just appeared', line: 'Read it first: 1-9 answers it in a moment', ms: left + 900 });
-  if (!card.classList.contains('ask-wait')) {
-    card.style.setProperty('--wait', left + 'ms');
-    card.classList.add('ask-wait');
-    setTimeout(() => {
-      card.classList.remove('ask-wait');
-      card.classList.add('ask-ready');
-      setTimeout(() => card.classList.remove('ask-ready'), 700);
-    }, left);
-  }
+  if (!card.classList.contains('ask-wait')) playWait(card, left);
   return true;
+}
+
+function playWait(el: HTMLElement, ms: number, timer: (t: ReturnType<typeof setTimeout>) => void = () => {}) {
+  el.style.setProperty('--wait', ms + 'ms');
+  el.classList.add('ask-wait');
+  timer(setTimeout(() => {
+    el.classList.remove('ask-wait');
+    el.classList.add('ask-ready');
+    timer(setTimeout(() => el.classList.remove('ask-ready'), 700));
+  }, ms));
 }
 
 export function holdFor(b: HTMLElement, ms = WAIT) {
@@ -67,14 +69,8 @@ export function holdFor(b: HTMLElement, ms = WAIT) {
     from = performance.now();
     clearTimeout(t);
     b.classList.remove('ask-wait', 'ask-ready');
-    b.style.setProperty('--wait', ms + 'ms');
     void b.offsetWidth;
-    b.classList.add('ask-wait');
-    t = setTimeout(() => {
-      b.classList.remove('ask-wait');
-      b.classList.add('ask-ready');
-      t = setTimeout(() => b.classList.remove('ask-ready'), 700);
-    }, ms);
+    playWait(b, ms, (x) => (t = x));
   };
   start();
   addEventListener('focus', start);

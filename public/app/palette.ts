@@ -57,8 +57,6 @@ const inp = box.querySelector('input')!;
 const list = box.querySelector('ul')!;
 let sheet: KeyGroup[] = [], hits: Row[] = [], at = 0, back: HTMLElement | null = null, memories: Mem[] = [], globalRows: Mem[] = [], missing: string[] = [];
 let q = '', cmd = false, names: Row[] = [], loose: Row[] = [];
-let texts: Hit[] = [], textQ = '', asked = '', asking = false, timer = 0;
-let said: ChatHit[] = [], saidQ = '', saidAsked = '', saidAsking = false, saidTimer = 0;
 const MIN_TEXT = 2, MAX_TEXT_FILES = 30;
 
 function openFile(path: string, side: boolean, line = 0) {
@@ -200,49 +198,33 @@ function textRows(h: Hit): Row[] {
 const wantsText = () => !cmd && q.length >= MIN_TEXT && !!S.pid && !!S.data;
 const wantsSaid = () => !cmd && q.length >= MIN_TEXT && chatsOn();
 
-function askSaid(want: string) {
-  saidAsked = want;
-  if (saidAsking) return;
-  saidAsking = true;
-  const pid = S.pid;
-  quietly(api('GET', `/api/agent/chats/search?q=${encodeURIComponent(want)}`).then((r) => (r.hits || []) as ChatHit[]), [] as ChatHit[])
-    .then((found) => {
-      saidAsking = false;
-      if (box.hidden || pid !== S.pid) return;
-      if (saidAsked !== want) return askSaid(saidAsked);
-      said = found;
-      saidQ = want;
-      if (want === q) compose(true);
-    });
+function searcher<T>(url: string, wants: () => boolean) {
+  const it = { hits: [] as T[], q: '', asked: '', asking: false, timer: 0 };
+  const run = (want: string) => {
+    it.asked = want;
+    if (it.asking) return;
+    it.asking = true;
+    const pid = S.pid;
+    quietly(api('GET', url + encodeURIComponent(want)).then((r) => (r.hits || []) as T[]), [] as T[])
+      .then((found) => {
+        it.asking = false;
+        if (box.hidden || pid !== S.pid) return;
+        if (it.asked !== want) return run(it.asked);
+        it.hits = found;
+        it.q = want;
+        if (want === q) compose(true);
+      });
+  };
+  const ask = () => {
+    clearTimeout(it.timer);
+    if (!wants() || it.q === q || (it.asking && it.asked === q)) return;
+    const want = q;
+    it.timer = window.setTimeout(() => want === q && run(want), 150);
+  };
+  return Object.assign(it, { ask, stop: () => clearTimeout(it.timer), clear: () => ((it.hits = []), (it.q = '')) });
 }
-function askChats() {
-  clearTimeout(saidTimer);
-  if (!wantsSaid() || saidQ === q || (saidAsking && saidAsked === q)) return;
-  const want = q;
-  saidTimer = window.setTimeout(() => want === q && askSaid(want), 150);
-}
-
-function ask(want: string) {
-  asked = want;
-  if (asking) return;
-  asking = true;
-  const pid = S.pid;
-  quietly(api('GET', `/api/search?lines=1&q=${encodeURIComponent(want)}`).then((r) => (r.hits || []) as Hit[]), [] as Hit[])
-    .then((found) => {
-      asking = false;
-      if (box.hidden || pid !== S.pid) return;
-      if (asked !== want) return ask(asked);
-      texts = found;
-      textQ = want;
-      if (want === q) compose(true);
-    });
-}
-function askTexts() {
-  clearTimeout(timer);
-  if (!wantsText() || textQ === q || (asking && asked === q)) return;
-  const want = q;
-  timer = window.setTimeout(() => want === q && ask(want), 150);
-}
+const texts = searcher<Hit>('/api/search?lines=1&q=', wantsText);
+const said = searcher<ChatHit>('/api/agent/chats/search?q=', wantsSaid);
 
 function find(keep = false) {
   const v = inp.value;
@@ -260,18 +242,18 @@ function find(keep = false) {
     names = all.filter((r) => fit(q, r) < 4);
     loose = all.filter((r) => fit(q, r) === 4);
   }
-  askTexts();
-  askChats();
+  texts.ask();
+  said.ask();
   compose(keep);
 }
 function compose(keep: boolean) {
   const was = keep ? hits[at] : null;
   const named = new Set(names.map((r) => r.path).filter(Boolean));
-  const found = wantsText() && textQ === q ? texts.filter((h) => !named.has(h.path)).slice(0, MAX_TEXT_FILES) : [];
+  const found = wantsText() && texts.q === q ? texts.hits.filter((h) => !named.has(h.path)).slice(0, MAX_TEXT_FILES) : [];
   const inText = new Set(found.map((h) => h.path));
   const namedChats = new Set(names.map((r) => r.chat).filter(Boolean));
-  const inChats = wantsSaid() && saidQ === q ? said.filter((h) => !h.chat || !namedChats.has(h.chat)) : [];
-  const waiting = wantsText() && textQ !== q, waitingChats = wantsSaid() && saidQ !== q;
+  const inChats = wantsSaid() && said.q === q ? said.hits.filter((h) => !h.chat || !namedChats.has(h.chat)) : [];
+  const waiting = wantsText() && texts.q !== q, waitingChats = wantsSaid() && said.q !== q;
   const searching = waiting && waitingChats ? 'searching in files and chats…' : waiting ? 'searching in files…' : waitingChats ? 'searching in chats…' : '';
   hits = [...names, ...(found.length ? [note('ph', 'in files')] : []), ...found.flatMap(textRows), ...(inChats.length ? [note('ph', 'in chats')] : []), ...inChats.flatMap(saidRows), ...(searching ? [note('none', searching)] : []), ...loose.filter((r) => !r.path || !inText.has(r.path))];
   const i = was ? hits.findIndex((r) => r === was || (!!was.chat && r.chat === was.chat && r.cls === was.cls)) : -1;
@@ -299,8 +281,8 @@ function step(by: number) {
 const keepFocus = (e: FocusEvent) => !box.hidden && !box.contains(e.target as Node) && inp.focus();
 function close() {
   box.hidden = true;
-  clearTimeout(timer);
-  clearTimeout(saidTimer);
+  texts.stop();
+  said.stop();
   document.removeEventListener('keydown', onKey, true);
   document.removeEventListener('focusin', keepFocus, true);
   back?.focus?.();
@@ -332,10 +314,8 @@ export function palette(mode: string, rows: KeyGroup[]) {
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', keepFocus, true);
     memories = globalRows = missing = [];
-    texts = [];
-    textQ = '';
-    said = [];
-    saidQ = '';
+    texts.clear();
+    said.clear();
     const pid = S.pid;
     quietly(api('GET', '/api/agent/memory').then(({ files, global = [], projectClaude }) => {
       if (pid !== S.pid || box.hidden) return;

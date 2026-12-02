@@ -431,8 +431,8 @@ export function dropEditor(id: string, step = true) {
     if (i < 0) return;
     const revive: Record<string, Revive> = {};
     for (const t of allTabs(e.root)) {
-      const a = isChatTab(t.type) && agents.all.get(t.chat as string);
-      if (a) ended.set(t.id, (revive[t.id] = { session: a.session || undefined, type: t.type, draft: chats.get(t.id)?.draft() || '' }));
+      const r = reviveOf(t);
+      if (r) revive[t.id] = r;
       endTab(t);
     }
     if (i > 0 && step) record('layoutset', `closed layout ${i + 1}`, { at: i, ed: { id: e.id, root: clean(e.root), active: e.active, ...(e.name ? { name: e.name } : {}), ...(e.color ? { color: e.color } : {}), ...(e.mark ? { mark: e.mark } : {}) }, revive });
@@ -574,8 +574,7 @@ export function closeTab(id: string, commitNow = true) {
   const t = tabById(id), g = groupOf(id);
   if (!t) return;
   if (t.type !== 'new' && !isChatTab(t.type) && t.type !== 'term' && keep(t)) closed = [{ t: { ...t }, g: g!.g, i: g!.tabs.indexOf(t) }, ...closed].slice(0, 20);
-  const a = isChatTab(t.type) && agents.all.get(t.chat as string);
-  if (a) ended.set(t.id, { session: a.session || undefined, type: t.type, draft: chats.get(t.id)?.draft() || '' });
+  reviveOf(t);
   endTab(t);
   pull(t);
   return commitNow && commit();
@@ -642,9 +641,14 @@ export function letGoChat(id: string, edIds: string[]) {
 function away(id: string) {
   chats.get(id)?.detach();
   terms.get(id)?.detach();
+  dropViews(id);
+}
+function dropViews(id: string) {
   textTabs.get(id)?.stop();
   browsers.get(id)?.stop();
-  for (const m of [chats, terms, textTabs, browsers, pages, carets, diffs]) m.delete(id);
+  reviews.get(id)?.stop();
+  panes.get(id)?.stop?.();
+  for (const m of [chats, terms, textTabs, browsers, diffs, reviews, panes, carets, pages]) m.delete(id);
 }
 const redone = new Map<number, Record<string, unknown>>();
 export const closing = (n: number, d: Record<string, unknown>) => redone.set(n, d);
@@ -730,19 +734,7 @@ function endTab(t: Tab) {
   if (t.term && openAway(t.term)) x?.detach();
   else if (x) x.stop();
   else if (t.term) api('DELETE', '/api/term?id=' + encodeURIComponent(t.term), {}).catch(showErr);
-  chats.delete(t.id);
-  terms.delete(t.id);
-  textTabs.get(t.id)?.stop();
-  textTabs.delete(t.id);
-  browsers.get(t.id)?.stop();
-  browsers.delete(t.id);
-  diffs.delete(t.id);
-  reviews.get(t.id)?.stop();
-  reviews.delete(t.id);
-  panes.get(t.id)?.stop?.();
-  panes.delete(t.id);
-  carets.delete(t.id);
-  pages.delete(t.id);
+  dropViews(t.id);
 }
 export function closeGroup(g: TabGroup) {
   for (const t of [...g.tabs]) closeTab(t.id, false);
@@ -767,6 +759,13 @@ const treeOf = (n: TabNode): unknown[] => (n.g ? n.tabs.filter(keep).map((t) => 
 const shapeOf = (n: TabNode): unknown[] => (n.g ? [n.on, ...treeOf(n)] : [n.split, ...n.kids!.map(shapeOf)]);
 const last = new Map<string, { snap: Snap; shape: string }>();
 const ended = new Map<string, Revive>();
+function reviveOf(t: Tab) {
+  const a = isChatTab(t.type) && agents.all.get(t.chat as string);
+  if (!a) return null;
+  const r: Revive = { session: a.session || undefined, type: t.type, draft: chats.get(t.id)?.draft() || '' };
+  ended.set(t.id, r);
+  return r;
+}
 function track(step: boolean) {
   for (const e of eds) {
     const snap = { root: clean(e.root), active: e.active }, shape = JSON.stringify([e.active, shapeOf(e.root)]), was = last.get(e.id);

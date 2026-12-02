@@ -1,21 +1,12 @@
-import { api, S } from './model.ts';
+import { S } from './model.ts';
+import { appSettings } from './appsettings.ts';
 import { agents } from './stream.ts';
 import { crystalOf } from './codes.ts';
-import { quietly } from './util.ts';
 import { esc } from './text.ts';
 
 export type Tools = { chats: boolean; asks: boolean; path: boolean; debug: boolean };
-let tools: Tools = { chats: true, asks: false, path: true, debug: true };
-let asked = false;
-
-function toolsNow(): Tools {
-  if (!asked) {
-    asked = true;
-    quietly(api('GET', '/api/settings').then((r) => r?.tools && (tools = r.tools)));
-  }
-  return tools;
-}
-export const setToolsNow = (t: Tools) => void (tools = t);
+export const TOOL_DEF: Tools = { chats: true, asks: false, path: true, debug: true };
+const toolsNow = (): Tools => appSettings()?.tools || TOOL_DEF;
 
 export function chatsHere(self: string | null, word: string) {
   if (!toolsNow().chats) return [];

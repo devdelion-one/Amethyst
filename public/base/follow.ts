@@ -5,7 +5,7 @@ import { viewImage } from './images.ts';
 import { gem } from './kinds.ts';
 import { api, edShown, projectOf, S } from './model.ts';
 import { page } from './page.ts';
-import { onPref, pref } from './prefs.ts';
+import { offClass } from './prefs.ts';
 import { showErr, baseName } from './util.ts';
 import type { Target } from './links.ts';
 
@@ -19,18 +19,10 @@ addEventListener('blur', () => {
   document.body.classList.remove('out-mod');
   retip();
 });
-const marks = () => document.documentElement.classList.toggle('no-lk-marks', !pref('linkMarks'));
-marks();
-onPref('linkMarks', marks);
-const copyBtn = () => document.documentElement.classList.toggle('no-lk-copy', !pref('linkCopy'));
-copyBtn();
-onPref('linkCopy', copyBtn);
-const picBtn = () => document.documentElement.classList.toggle('no-pic-copy', !pref('picCopy'));
-picBtn();
-onPref('picCopy', picBtn);
-const chipX = () => document.documentElement.classList.toggle('no-chip-x', !pref('chipX'));
-chipX();
-onPref('chipX', chipX);
+offClass('linkMarks', 'no-lk-marks');
+offClass('linkCopy', 'no-lk-copy');
+offClass('picCopy', 'no-pic-copy');
+offClass('chipX', 'no-chip-x');
 
 export const outside = (to: string) => api('POST', '/api/open-outside', { target: to }).catch(showErr);
 export const openDefault = (to: string) => api('POST', '/api/open-default', { path: to }).catch(showErr);

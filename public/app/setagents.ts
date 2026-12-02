@@ -1,6 +1,7 @@
 import { ask } from '../base/dialog.ts';
 import { ICONS, MARK_NOS, markName } from '../base/controls.ts';
-import { setToolsNow } from '../base/drive.ts';
+import { TOOL_DEF } from '../base/drive.ts';
+import { appSettings, putSettings } from '../base/appsettings.ts';
 import type { Tools } from '../base/drive.ts';
 import { repairLine, setShare } from '../base/accounts.ts';
 import { gem } from '../base/kinds.ts';
@@ -21,7 +22,6 @@ import { andList, upFirst } from '../base/words.ts';
 
 export const AGENTS_LEAD = 'Which agents you use, what a click on + opens, the writing helper, how working and finished chats show, Claude\'s cache, switching agents, marks, worktrees, Claude accounts and what chats may do with Amethyst\'s tools.';
 
-type Arch = { worktrees?: string; worktreesDefault?: string; tools?: Tools };
 type Acc = { id: string; email?: string; where?: string; share?: 'main' | 'all' | 'own'; fixed?: string[]; kept?: string[]; waits?: string[] };
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
@@ -132,24 +132,17 @@ const marksRow = (): Row => ({
   changed: () => isChanged('marks:names'),
 });
 
-let arch: Arch | null = null, archAsked = false;
-function archNow(): Arch {
-  if (!archAsked) {
-    archAsked = true;
-    api('GET', '/api/settings').then((r: Arch) => ((arch = r), redraw()), showErr);
-  }
-  return arch || {};
-}
+const archNow = () => appSettings(redraw) || {};
 async function putArch(body: Record<string, unknown>, said: () => string) {
   try {
-    arch = { ...arch, ...(await api('PUT', '/api/settings', body)) };
+    await putSettings(body);
     setSave(said());
   } catch (e) {
     showErr(e);
   }
   redraw();
 }
-const setWorktrees = (to: string) => putArch({ worktrees: to }, () => `Worktrees folder: ${arch!.worktrees}`);
+const setWorktrees = (to: string) => putArch({ worktrees: to }, () => `Worktrees folder: ${archNow().worktrees}`);
 async function changeWorktrees() {
   const now = archNow().worktrees || '';
   const to = DESKTOP
@@ -163,10 +156,9 @@ const worktreesRow = (): Row => ({
   state: () => (archNow().worktrees ? `New chats' worktrees go in ${archNow().worktrees}.` : 'Looking for the worktrees folder.'),
   value: () => archNow().worktrees || '',
   btn: { label: 'Change…', tip: 'Change\nAnother folder for new worktrees. The ones already made stay where they are.', run: () => void changeWorktrees() },
-  reset: () => void setWorktrees(''), changed: () => !!arch?.worktrees && arch.worktrees !== arch.worktreesDefault,
+  reset: () => void setWorktrees(''), changed: () => !!archNow().worktrees && archNow().worktrees !== archNow().worktreesDefault,
 });
 
-const TOOL_DEF: Tools = { chats: true, asks: false, path: true, debug: true };
 const TOOLS: [keyof Tools, string, string, string, string, string][] = [
   ['chats', 'Chats can drive other chats', 'chats can drive other chats', "A chat you ask can send work to this project's other chats, wait for them, read their answers and set their model.", "Only you start and drive chats, in Amethyst's own window. @ lists only files.", "Agents outside Amethyst and terminals follow the same switch. An agent's own built-in subagents work either way."],
   ['asks', "Chats can answer other chats' permission asks", "chats answer other chats' permission asks", "Other chats, agents outside Amethyst and terminals can answer a chat's asks, but nothing is allowed on its own and subagents' asks still come to you. When a chat skips permissions, you can let each subagent it starts skip them too.", 'Only you answer when a chat asks to run a command or edit a file.', "This is a big change: with it on, other chats can let a chat run commands without you. Adding a project, Unreal builds, calls and changes in the debugged program, and a repo's hooks no longer ask you first either."],
@@ -174,7 +166,7 @@ const TOOLS: [keyof Tools, string, string, string, string, string][] = [
   ['debug', 'Chats can control the debugger', 'agents can control the debugger', 'A chat you ask can start, step and pause the debugger, set breakpoints and change values. You see each step in the debug column.', 'Chats can only read where it stopped, the stack and the variables.', 'Agents outside Amethyst and terminals follow the same switch. Ending Unreal Editor needs them to say so outright.'],
 ];
 const toolNow = (k: keyof Tools) => (archNow().tools || TOOL_DEF)[k];
-const setTool = (k: keyof Tools, v: boolean, label: string) => putArch({ tools: { [k]: v } }, () => (setToolsNow(arch!.tools!), `${label}: ${arch!.tools![k] ? 'on' : 'off'}`));
+const setTool = (k: keyof Tools, v: boolean, label: string) => putArch({ tools: { [k]: v } }, () => `${label}: ${archNow().tools![k] ? 'on' : 'off'}`);
 const toolRows = (): Row[] => TOOLS.map(([k, label, old, on, off, desc]) => ({
   id: `ag:tool:${k}`, key: `ag:tool:${k}`, sw: 'onoff', plain: true, noPic: true,
   at: [at(`ag:tool:${k}`, { on: () => toolNow(k), set: (v) => void setTool(k, v, label), def: TOOL_DEF[k] })],

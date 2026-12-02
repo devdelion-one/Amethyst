@@ -1,3 +1,4 @@
+import { modalOpen } from '../base/dialog.ts';
 import { menuOpen } from '../base/controls.ts';
 import { setCtx } from './actions.ts';
 import { bound, comboOf, defaultOf, dropOld, firstKeys, howOf, is, oldKeys, onTwice, onWrite, resetAll, setBound, setMine, show } from '../base/binds.ts';
@@ -244,7 +245,7 @@ function openPalette(commands: boolean) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!$('#modal').hidden || !$('#palette').hidden || !$('#fpick').hidden || document.getElementById('ue-new')) return;
+  if (modalOpen() || !$('#palette').hidden || !$('#fpick').hidden || document.getElementById('ue-new')) return;
   if ((is(e, 'files') || is(e, 'commands')) && !document.activeElement?.closest?.('.xterm')) {
     e.preventDefault();
     return openPalette(is(e, 'commands'));

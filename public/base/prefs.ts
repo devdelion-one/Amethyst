@@ -552,9 +552,12 @@ export function peek(key: string, id: string, on: boolean) {
   else p.delete(id);
   if (p.size) PEEK.set(key, p);
   else PEEK.delete(key);
-  const e = PREFS[key];
-  if (e.redraw) (page[e.redraw] as () => void)?.();
-  for (const fn of subs[key] || []) fn(pref(key));
+  fire(key);
+}
+function fire(key: string, v: unknown = pref(key)) {
+  const r = PREFS[key].redraw;
+  if (r) (page[r] as () => void)?.();
+  for (const fn of subs[key] || []) fn(v);
 }
 export function saved(key: string, place?: string): any {
   const e = PREFS[key], v = store.get(key, null);
@@ -580,20 +583,19 @@ export function onPref(key: string, fn: (v: any) => void): () => void {
   return () => (subs[key] = subs[key].filter((f) => f !== fn));
 }
 export const listeners = (key: string): number => subs[key]?.length ?? 0;
+export function offClass(key: string, cls: string) {
+  const paint = () => document.documentElement.classList.toggle(cls, !pref(key));
+  paint();
+  onPref(key, paint);
+}
 export function setPref(key: string, v: unknown) {
   const e = PREFS[key];
   if (!valid(e, v)) return;
   store.set(key, v);
-  if (e.redraw) (page[e.redraw] as () => void)?.();
-  for (const fn of subs[key] || []) fn(v);
+  fire(key, v);
 }
 
-store.watch(/^/, (_raw, key) => {
-  const en = PREFS[key];
-  if (!en) return;
-  if (en.redraw) (page[en.redraw] as () => void)?.();
-  for (const fn of subs[key] || []) fn(pref(key));
-});
+store.watch(/^/, (_raw, key) => PREFS[key] && fire(key));
 
 export const isOff = (key: string, id: string): boolean => pref(key).includes(id);
 export const chatOn = (program: string): boolean => chatsOn().some(([k]) => k === program);
@@ -622,8 +624,6 @@ export function registerPrefList(key: string, list: (from: Element | null) => [s
 }
 
 export function resetPref(key: string) {
-  const e = PREFS[key];
   store.del(key);
-  if (e.redraw) (page[e.redraw] as () => void)?.();
-  for (const fn of subs[key] || []) fn(pref(key));
+  fire(key);
 }

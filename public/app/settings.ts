@@ -1,3 +1,4 @@
+import { modalOpen } from '../base/dialog.ts';
 import { barMenu, rowIcons, resetBarOrder } from '../base/controls.ts';
 import { TOPBAR } from './topbar.ts';
 import { is } from '../base/binds.ts';
@@ -594,7 +595,7 @@ findIn.addEventListener('keydown', (e: KeyboardEvent) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (!S.settingsOpen || capturingKey() || !is(e, 'find') || !$('#modal').hidden || document.activeElement?.closest?.('.xterm')) return;
+  if (!S.settingsOpen || capturingKey() || !is(e, 'find') || modalOpen() || document.activeElement?.closest?.('.xterm')) return;
   e.preventDefault();
   e.stopPropagation();
   findSettings();

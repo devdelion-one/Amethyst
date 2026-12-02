@@ -135,13 +135,17 @@ export async function addProject(body: { id?: string; name: string; path: string
   }
 }
 
-export async function updateProject(id: string, patch: Partial<Project>) {
+async function putList(kind: 'projects' | 'workspaces', list: unknown[], saved: () => unknown = () => {}) {
   try {
-    await api('PUT', '/api/projects', { projects: S.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, '');
-    Object.assign(projectOf(id) || {}, patch);
+    await (kind === 'projects' ? api('PUT', '/api/projects', { projects: list }, '') : api('PUT', '/api/workspaces', { workspaces: list }, '', ''));
+    saved();
   } catch (e) {
     showErr(e);
   }
+}
+
+export async function updateProject(id: string, patch: Partial<Project>) {
+  await putList('projects', S.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)), () => Object.assign(projectOf(id) || {}, patch));
   if (atWs()) await page.reload();
   else page.render();
 }
@@ -150,12 +154,7 @@ export async function removeProject(id: string) {
   const p = projectOf(id);
   if (!p) return;
   if (!(await ask({ title: `remove project`, text: `Take “${p.name}” off the workspace “${S.ws?.name}”? Nothing is deleted: its folder stays at ${p.path}.`, confirm: true }))) return;
-  try {
-    await api('PUT', '/api/projects', { projects: S.projects.filter((x) => x.id !== id) }, '');
-    decks.forget(`${S.wid}|${id}`);
-  } catch (e) {
-    showErr(e);
-  }
+  await putList('projects', S.projects.filter((x) => x.id !== id), () => decks.forget(`${S.wid}|${id}`));
   if (S.pid === id) return page.switchLevel('');
   page.reload();
 }
@@ -163,23 +162,13 @@ export async function removeProject(id: string) {
 export async function pinOrder(ids: string[]) {
   const rank = new Map<string, number>(ids.map((id, i) => [id, i + 1]));
   const next = S.workspaces.map((x) => ({ ...x, pin: rank.get(x.id) || null }));
-  try {
-    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    setWorkspacePins(rank);
-  } catch (e) {
-    showErr(e);
-  }
+  await putList('workspaces', next, () => setWorkspacePins(rank));
   page.reload();
 }
 export async function resetOrder() {
   if (!S.workspaces.some((x) => x.pin)) return;
   const next = S.workspaces.map((x) => ({ ...x, pin: null }));
-  try {
-    await api('PUT', '/api/workspaces', { workspaces: next }, '', '');
-    setWorkspacePins(null);
-  } catch (e) {
-    showErr(e);
-  }
+  await putList('workspaces', next, () => setWorkspacePins(null));
   page.reload();
 }
 
@@ -334,11 +323,7 @@ export function workspaceMenu(id: string, x: number, y: number, again = false) {
   if (!w) return;
   if (!again) wsFly = '';
   const put = async (list: typeof S.workspaces) => {
-    try {
-      await api('PUT', '/api/workspaces', { workspaces: list }, '', '');
-    } catch (e) {
-      showErr(e);
-    }
+    await putList('workspaces', list);
     await reload();
   };
   const own = (w.color as string | null) || null, icon = ICONS.workspaces;
@@ -392,12 +377,7 @@ async function orderProjects(ids: string[]) {
   const rank = new Map<string, number>(ids.map((id, i) => [id, i]));
   const at = (x: Project) => rank.get(x.id) ?? Infinity;
   const next = [...S.projects].sort((a, b) => at(a) - at(b) || 0);
-  try {
-    await api('PUT', '/api/projects', { projects: next }, '');
-    S.projects.sort((a, b) => at(a) - at(b) || 0);
-  } catch (e) {
-    showErr(e);
-  }
+  await putList('projects', next, () => S.projects.sort((a, b) => at(a) - at(b) || 0));
   page.reload();
 }
 $<HTMLElement>('#la-grid').addEventListener('click', (e) => {

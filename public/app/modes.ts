@@ -3,8 +3,9 @@ import { filesChanged, setMark, togglePin } from './actions.ts';
 import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
 import type { TopRowRef } from './topbar.ts';
-import { ask } from '../base/dialog.ts';
-import { barMenu, flyFocus, focusInMenu, ICONS, inMenu, isBig, keepMenu, keyChip, menuHead, onMenu, onMenuClose, setRailBox, setSwatches, topRow } from '../base/controls.ts';
+import { ask, modalOpen } from '../base/dialog.ts';
+import { readAgain } from '../base/appsettings.ts';
+import { barMenu, flyFocus, focusInMenu, ICONS, inMenu, isBig, keepMenu, keyChip, menuHead, menuOpen, onMenu, onMenuClose, setRailBox, setSwatches, topRow } from '../base/controls.ts';
 import { setRailBox as setTipRailBox } from '../base/tips.ts';
 import { modeOrder, railActions, topBarMenu } from './topbar.ts';
 import { createDeck } from '../decks/deck.ts';
@@ -35,7 +36,8 @@ import { refuse, tell } from '../base/notify.ts';
 import { activeGroup, addEditor, allTabs, chatEds, letGoChat, dropEditor, editorLoad, editors, editorsOfAm, eds, findTab, giveAway, markEditor, moveEditor, openInTab, showEditor, useOrch } from './tabs.ts';
 import { newOfType } from './newfile.ts';
 import { col, paleOnFlip } from '../base/theme.ts';
-import { $, AM, amElse, chatTabOf, quietly, setSave, showErr } from '../base/util.ts';
+import { $, AM, chatTabOf, quietly, setSave, showErr } from '../base/util.ts';
+import { orchHas } from './chatlist.ts';
 import { esc } from '../base/text.ts';
 import { imgsIn } from '../base/links.ts';
 import type { Agent } from '../base/stream.ts';
@@ -53,7 +55,7 @@ export const MODES: Record<string, ModeDef> = {
 };
 const NOUN: Record<string, string> = { orch: 'chat', term: 'terminal' };
 function orchInfo(): Info {
-  const all = [...agents.all.values()].filter((a) => a.kind === 'chat' && (a.pid || '') === S.pid && !amElse(a));
+  const all = [...agents.all.values()].filter((a) => orchHas(a, S.pid));
   return { chats: all.length, ...Object.fromEntries(['asks', 'done', 'working'].map((st) => [st, all.filter((a) => a.status === st).length])), doneIds: all.filter((a) => a.status === 'done').map((a) => a.id) };
 }
 function editorInfo() {
@@ -676,6 +678,7 @@ setTipRailBox((el) => {
   return rail ? rail.getBoundingClientRect() : null;
 });
 function showSettings(open: boolean) {
+  if (open && !S.settingsOpen) readAgain();
   S.settingsOpen = open;
   $('#setwin').hidden = !open;
   $('#btn-settings').classList.toggle('on', open);
@@ -687,7 +690,7 @@ addEventListener(
   'keydown',
   (e) => {
     if (e.key !== 'Escape' || !S.settingsOpen || !$('#app').contains(e.target as Node) || document.getElementById('welcome')) return;
-    if (!$('#modal').hidden || !$('#keys').hidden || !$('#palette').hidden || !$('#fpick').hidden) return;
+    if (modalOpen() || menuOpen() || !$('#keys').hidden || !$('#palette').hidden || !$('#fpick').hidden) return;
     e.preventDefault();
     e.stopPropagation();
     closeSettings();
