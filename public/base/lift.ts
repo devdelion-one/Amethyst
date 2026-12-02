@@ -94,11 +94,12 @@ export function onOutside(inside: Inside[] | (() => Inside[]), close: (e: Event)
     e.stopPropagation();
     close(e);
   };
-  document.addEventListener('pointerdown', press, true);
-  if (esc) document.addEventListener('keydown', key, true), escs.add(key);
+  const doc = (typeof inside === 'function' ? inside() : inside).find((x): x is Element => !!x && typeof x !== 'string')?.ownerDocument || document;
+  doc.addEventListener('pointerdown', press, true);
+  if (esc) doc.addEventListener('keydown', key, true), escs.add(key);
   return () => {
     escs.delete(key);
-    document.removeEventListener('pointerdown', press, true);
-    document.removeEventListener('keydown', key, true);
+    doc.removeEventListener('pointerdown', press, true);
+    doc.removeEventListener('keydown', key, true);
   };
 }

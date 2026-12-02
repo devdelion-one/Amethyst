@@ -3,6 +3,7 @@ import { bound, show } from './binds.ts';
 import { every } from './life.ts';
 import { icon } from './icon.ts';
 import { gem, modeGem, workGem } from './kinds.ts';
+import { lift, onLayer, pointIn, room as roomOf } from './layer.ts';
 import { onOutside, raise } from './lift.ts';
 import { tell } from './notify.ts';
 import { page } from './page.ts';
@@ -12,7 +13,7 @@ import { onPrefUndo } from './prefundo.ts';
 import { dragGhost, flipMove, holdClicks, isBo, layoutBox, setSortBox, sortBoxNow, sortable, wallOf } from './sortable.ts';
 import { esc } from './text.ts';
 import { COLORS, col } from './theme.ts';
-import { $, setSave, store, track } from './util.ts';
+import { setSave, store, track } from './util.ts';
 import { upFirst } from './words.ts';
 
 type Swatch = { hex: string; name: string };
@@ -57,7 +58,7 @@ export function setSwatches(icon: string, own: string | null | undefined, mark: 
   return colorRow({ k: 'col', label: 'color', tip: "the icon's color", chip: `<i class="pk-ic sw-ic"${tint(base)}>${icon}</i>`, now: own ? trayName(own) : 'by place', attr: 'sc', cls: 'sw-ic', dfltCls: 'sw-ic', dfltTip: 'By place: the color its place gives. The default.', dfltStyle: place ? `--ly-c:${place}` : '', style: (h) => `--ly-c:${col(h)}`, icon, foot: cfg }, own, fly) +
     colorRow({ k: 'mk', label: 'mark', tip: 'a bookmark on the button', ic: ICONS.mark2, chip: mark ? `<i class="pk-ic sw-mk mk" style="--mk:${col(mark)}">${icon}</i>` : '<i class="pk-ic"><i class="pk-none"></i></i>', now: mark ? trayName(mark) : 'none', attr: 'smk', cls: 'sw-mk mk', dfltCls: 'sw-mk', dfltTip: 'None: no bookmark. The default.', dfltStyle: '', style: (h) => `--mk:${col(h)}`, icon, name: (c) => `${c.name} mark` }, mark, fly);
 }
-export const flyFocus = () => ($('#colormenu .pk-fly .on') || $('#colormenu .pk-fly button')) as HTMLElement | null;
+export const flyFocus = () => (menuEl()?.querySelector('.pk-fly .on') || menuEl()?.querySelector('.pk-fly button')) as HTMLElement | null;
 
 const bigMap = (): Record<string, boolean> => {
   const m = pref('slot:big');
@@ -242,9 +243,9 @@ const SUB_GAP = 2, EDGE = 8;
 export function closeSub(focus = true) {
   clearTimeout(subLeave);
   subLeave = 0;
-  const m = $<HTMLElement>('#colormenu'), f = m.querySelector('.sub-fly');
+  const m = menuEl()!, f = m.querySelector('.sub-fly');
   if (!f) return false;
-  const row = m.querySelector<HTMLElement>('[data-sub].on'), had = f.contains(document.activeElement);
+  const row = m.querySelector<HTMLElement>('[data-sub].on'), had = f.contains(m.ownerDocument.activeElement);
   f.remove();
   subPick = null;
   row?.classList.remove('on');
@@ -254,15 +255,15 @@ export function closeSub(focus = true) {
 }
 function placeSub(row: HTMLElement, f: HTMLElement) {
   f.style.maxHeight = '';
-  const m = $<HTMLElement>('#colormenu'), mr = m.getBoundingClientRect(), rr = row.getBoundingClientRect(), fw = f.offsetWidth, fh = f.offsetHeight;
-  const right = innerWidth - EDGE - (mr.right + SUB_GAP), left = mr.left - SUB_GAP - EDGE;
-  let x: number, y = rr.top + rr.height / 2, room = innerHeight - 2 * EDGE;
+  const m = menuEl()!, mr = m.getBoundingClientRect(), rr = row.getBoundingClientRect(), fw = f.offsetWidth, { w: vw, h: vh } = roomOf(m), fh = f.offsetHeight;
+  const right = vw - EDGE - (mr.right + SUB_GAP), left = mr.left - SUB_GAP - EDGE;
+  let x: number, y = rr.top + rr.height / 2, room = vh - 2 * EDGE;
   if (fw <= right || fw <= left) {
     x = fw <= right ? mr.right + SUB_GAP : mr.left - SUB_GAP - fw;
-    if (y + fh > innerHeight - EDGE) y = Math.max(EDGE, innerHeight - EDGE - fh);
+    if (y + fh > vh - EDGE) y = Math.max(EDGE, vh - EDGE - fh);
   } else {
-    x = right >= left ? Math.max(EDGE, innerWidth - EDGE - fw) : EDGE;
-    const below = innerHeight - EDGE - (rr.bottom + SUB_GAP), above = rr.top - SUB_GAP - EDGE;
+    x = right >= left ? Math.max(EDGE, vw - EDGE - fw) : EDGE;
+    const below = vh - EDGE - (rr.bottom + SUB_GAP), above = rr.top - SUB_GAP - EDGE;
     if (fh <= below || below >= above) (y = rr.bottom + SUB_GAP), (room = below);
     else (room = above), (y = rr.top - SUB_GAP - Math.min(fh, above));
   }
@@ -273,9 +274,9 @@ function placeSub(row: HTMLElement, f: HTMLElement) {
   f.style.top = y - (fixed ? 0 : mr.top) + 'px';
 }
 export function subMenu(row: HTMLElement, html: string, onPick: (b: HTMLButtonElement) => unknown) {
-  const m = $<HTMLElement>('#colormenu');
+  const m = menuEl()!;
   closeSub(false);
-  const f = document.createElement('div');
+  const f = m.ownerDocument.createElement('div');
   f.className = 'pk-fly sub-fly';
   f.setAttribute('role', 'menu');
   f.innerHTML = html;
@@ -292,24 +293,24 @@ export function arrowIntoSub(row: HTMLElement | null | undefined, first = '.sub-
     k.preventDefault();
     k.stopPropagation();
     if (!row.classList.contains('on')) row.click();
-    $<HTMLElement>('#colormenu').querySelector<HTMLElement>(first)?.focus();
+    menuEl()!.querySelector<HTMLElement>(first)?.focus();
   });
 }
 export function placeSubAgain() {
-  const m = $<HTMLElement>('#colormenu'), f = m.querySelector<HTMLElement>('.sub-fly'), row = m.querySelector<HTMLElement>('[data-sub].on');
+  const m = menuEl()!, f = m.querySelector<HTMLElement>('.sub-fly'), row = m.querySelector<HTMLElement>('[data-sub].on');
   if (f && row) placeSub(row, f);
 }
 export const keepMenu = (fn: () => unknown) => (menuAgain = fn);
 export const moveMenu = (id: string, fn: (keys: string[]) => unknown) => (menuMoves[id] = fn);
 export function holdFocus(find: () => HTMLElement | undefined | null) {
-  const m = $<HTMLElement>('#colormenu'), put = () => !m.hidden && !m.contains(document.activeElement) && find()?.focus({ preventScroll: true });
+  const m = menuEl()!, put = () => !m.hidden && !m.contains(m.ownerDocument.activeElement) && find()?.focus({ preventScroll: true });
   put();
   requestAnimationFrame(put);
   setTimeout(put, 150);
 }
 const rowSig = (b: HTMLElement) => JSON.stringify({ ...b.dataset });
 function rowFinder(b: HTMLElement): () => HTMLElement | undefined {
-  const m = $<HTMLElement>('#colormenu'), sig = rowSig(b), at = [...m.querySelectorAll('button')].indexOf(b as HTMLButtonElement);
+  const m = menuEl()!, sig = rowSig(b), at = [...m.querySelectorAll('button')].indexOf(b as HTMLButtonElement);
   return () => {
     const bs = [...m.querySelectorAll<HTMLButtonElement>('button')];
     const got = bs.find((x) => rowSig(x) === sig) || bs[at];
@@ -317,7 +318,7 @@ function rowFinder(b: HTMLElement): () => HTMLElement | undefined {
   };
 }
 function againInPlace(): boolean {
-  if (!menuAgain || $<HTMLElement>('#colormenu').hidden) return false;
+  if (!menuAgain || menuEl()!.hidden) return false;
   inPlace = true;
   try {
     menuAgain();
@@ -327,7 +328,7 @@ function againInPlace(): boolean {
   return true;
 }
 export function redrawMenu() {
-  const m = $<HTMLElement>('#colormenu'), act = document.activeElement as HTMLElement | null;
+  const m = menuEl()!, act = m.ownerDocument.activeElement as HTMLElement | null;
   if (m.hidden || !menuAgain) return;
   const find = act && m.contains(act) && act.matches('button') ? rowFinder(act) : null;
   againInPlace();
@@ -343,7 +344,7 @@ function tick(b: HTMLButtonElement, onPick: (b: HTMLButtonElement) => unknown) {
   holdFocus(find);
 }
 const KEEP = '.mi.chk';
-sortable(document, {
+const MENU_SORT: Parameters<typeof sortable>[1] = {
   item: '#colormenu .tb-ords[data-mv] > .tb-ord[data-ord]',
   grip: '.tb-grip',
   drop: (all: HTMLElement[]) => {
@@ -352,24 +353,27 @@ sortable(document, {
     fn(all.map((r) => r.dataset.ord!));
     againInPlace();
   },
-});
+};
+sortable(document, MENU_SORT);
+onLayer((d) => sortable(d, MENU_SORT));
 let scrolled = 0;
 function placeFly() {
-  const m = $<HTMLElement>('#colormenu'), fly = m.querySelector<HTMLElement>('.pk-fly:not(.sub-fly)');
+  const m = menuEl()!, fly = m.querySelector<HTMLElement>('.pk-fly:not(.sub-fly)'), { w: vw, h: vh } = roomOf(m);
   if (!fly) return;
   if (!m.classList.contains('scroll')) {
     const f = fly.getBoundingClientRect();
-    if (f.right > innerWidth - EDGE) fly.classList.add('left');
-    if (f.bottom > innerHeight - EDGE) fly.style.top = `${fly.offsetTop - (f.bottom - innerHeight + EDGE)}px`;
+    if (f.right > vw - EDGE) fly.classList.add('left');
+    if (f.bottom > vh - EDGE) fly.style.top = `${fly.offsetTop - (f.bottom - vh + EDGE)}px`;
     return;
   }
   const rr = fly.parentElement!.getBoundingClientRect(), fw = fly.offsetWidth, fh = fly.offsetHeight;
-  const x = rr.right + 10 + fw <= innerWidth - EDGE ? rr.right + 10 : Math.max(EDGE, rr.left - 10 - fw);
-  Object.assign(fly.style, { position: 'fixed', left: x + 'px', right: 'auto', top: Math.max(EDGE, Math.min(rr.top - 6, innerHeight - EDGE - fh)) + 'px' });
+  const x = rr.right + 10 + fw <= vw - EDGE ? rr.right + 10 : Math.max(EDGE, rr.left - 10 - fw);
+  Object.assign(fly.style, { position: 'fixed', left: x + 'px', right: 'auto', top: Math.max(EDGE, Math.min(rr.top - 6, vh - EDGE - fh)) + 'px' });
 }
 let menuBy: Element | null = null, menuWas: Element | null = null, opener: Element | null = null, openAt = 0, shut = () => {};
 export const MENU_SEL = '#colormenu';
-export const menuEl = (): HTMLElement | null => document.querySelector<HTMLElement>(MENU_SEL);
+let menuRef: HTMLElement | null = null;
+export const menuEl = (): HTMLElement | null => menuRef?.isConnected ? menuRef : (menuRef = document.querySelector<HTMLElement>(MENU_SEL));
 export const menuOpen = (): boolean => {
   const m = menuEl();
   return !!m && !m.hidden;
@@ -403,8 +407,11 @@ export function menuButton(btn: HTMLElement, open: (e: MouseEvent) => unknown) {
   });
 }
 export function popMenu(x: number, y: number, html: string, onPick: (b: HTMLButtonElement) => unknown, up = false, onRight?: (b: HTMLButtonElement, e: MouseEvent) => unknown, opts?: { onClose?: () => void; keep?: Element | null }) {
-  const m = $('#colormenu');
-  const back = m.contains(document.activeElement) && lastBack ? lastBack : (document.activeElement as HTMLElement);
+  const m = menuEl()!;
+  const fromDoc = lift(m) && m.ownerDocument.hasFocus() ? m.ownerDocument : document, doc = m.ownerDocument;
+  [x, y] = pointIn(m, x, y);
+  const { w: vw, h: vh } = roomOf(m);
+  const back = m.contains(doc.activeElement) && lastBack ? lastBack : (fromDoc.activeElement as HTMLElement);
   const was = inPlace && !m.hidden ? [parseFloat(m.style.left), parseFloat(m.style.top)] : null, me = ++pops;
   lastBack = back;
   if (!inPlace || m.hidden) menuBy = opener && Date.now() - openAt < 1500 ? opener : null;
@@ -433,12 +440,12 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
   m.style.maxHeight = '';
   const flyNow = m.querySelector('.pk-fly') as HTMLElement | null;
   if (flyNow) flyNow.style.display = 'none';
-  if (m.offsetHeight > innerHeight - 2 * EDGE) {
+  if (m.offsetHeight > vh - 2 * EDGE) {
     m.classList.add('scroll');
-    m.style.maxHeight = innerHeight - 2 * EDGE + 'px';
+    m.style.maxHeight = vh - 2 * EDGE + 'px';
   }
   if (flyNow) flyNow.style.display = '';
-  const r = m.getBoundingClientRect(), fitX = (v: number) => Math.max(8, Math.min(v, innerWidth - r.width - 8)), fitY = (v: number) => Math.max(8, Math.min(v, innerHeight - r.height - 8));
+  const r = m.getBoundingClientRect(), fitX = (v: number) => Math.max(8, Math.min(v, vw - r.width - 8)), fitY = (v: number) => Math.max(8, Math.min(v, vh - r.height - 8));
   const rb = railBoxFn(), rr = rb?.rect, railR = !!rb?.right;
   const byRail = !was && !!rr?.width && x >= rr.left - 1 && (railR || x <= rr.right + 1) && y >= rr.top && y <= rr.bottom;
   m.style.left = fitX(was ? was[0] : byRail ? (railR ? rr!.left - 6 - r.width : rr!.right + 6) : x) + 'px';
@@ -460,14 +467,14 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
     e.preventDefault();
     close();
   };
-  endEsc = () => document.removeEventListener('keydown', onEsc, true);
-  document.addEventListener('keydown', onEsc, true);
+  endEsc = () => doc.removeEventListener('keydown', onEsc, true);
+  doc.addEventListener('keydown', onEsc, true);
   const close = () => {
     m.hidden = true;
     endEsc();
     offOut();
     offOut = () => {};
-    if (m.contains(document.activeElement)) back?.focus?.();
+    if (m.contains(doc.activeElement)) back?.focus?.();
     opts?.onClose?.();
     m.dispatchEvent(new Event('menuclose'));
   };
@@ -499,11 +506,11 @@ ${upFirst(t)}${/[.!?]$/.test(t) ? '' : '.'}`;
       else clearTimeout(subLeave), (subLeave = 0);
     }
     const b = t.closest<HTMLElement>('button.mi:not(:disabled)');
-    if (b && b !== document.activeElement && m.contains(document.activeElement)) b.focus({ preventScroll: true });
+    if (b && b !== doc.activeElement && m.contains(doc.activeElement)) b.focus({ preventScroll: true });
   };
   m.onkeydown = (e: KeyboardEvent) => {
-    const at = document.activeElement as HTMLElement | null, fly = at?.closest('.sub-fly');
-    const bs = [...(fly || m).querySelectorAll('button')].filter((b) => fly || !b.closest('.sub-fly')), i = bs.indexOf(document.activeElement as HTMLButtonElement);
+    const at = doc.activeElement as HTMLElement | null, fly = at?.closest('.sub-fly');
+    const bs = [...(fly || m).querySelectorAll('button')].filter((b) => fly || !b.closest('.sub-fly')), i = bs.indexOf(at as HTMLButtonElement);
     if (e.key === 'Escape') closeSub() || close();
     else if (e.key === 'ArrowLeft' && fly) closeSub();
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]?.focus();

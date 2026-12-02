@@ -442,6 +442,7 @@ interface DesktopBridge {
   forgetWindow(at?: (Box & { near?: boolean }) | null | false): Promise<boolean>;
   onForgetPop(fn: (on: boolean) => void): void;
   forgetGuide(on?: boolean | null): Promise<void>;
+  popLayer(o: { area?: { x: number; y: number; width: number; height: number }; show?: boolean; through?: boolean }): Promise<boolean>;
   forgetToast(o: { text?: string; level?: number; id?: string; again?: string; from?: string }): Promise<boolean | undefined>;
   forgetList(list: unknown): Promise<void>;
   toastAct(what: string): void;

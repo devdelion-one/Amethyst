@@ -172,6 +172,39 @@ const ipc: Pick<IpcMain, 'on' | 'handle'> = {
   on: (channel, fn) => ipcMain.on(channel, (e, ...a) => void (sent(e) && fn(e, ...a))),
   handle: (channel, fn) => ipcMain.handle(channel, (e, ...a) => (sent(e) ? fn(e, ...a) : undefined)),
 };
+const LAYER = 'amethyst-layer';
+const layerKids = new Map<number, BrowserWindow>();
+const popLayers = {
+  allow(w: BrowserWindow) {
+    const id = w.webContents.id;
+    w.webContents.on('did-create-window', (k, { frameName }) => {
+      if (frameName !== LAYER) return;
+      k.removeMenu();
+      k.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      k.webContents.on('will-navigate', (e) => e.preventDefault());
+      layerKids.set(id, k);
+      k.on('closed', () => layerKids.get(id) === k && layerKids.delete(id));
+      w.on('closed', () => !k.isDestroyed() && k.destroy());
+    });
+    const options: BrowserWindowConstructorOptions = { parent: w, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, show: false, skipTaskbar: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, webPreferences: { ...SECURE, preload: undefined } };
+    return ({ url, frameName }: { url: string; frameName: string }) => (url === 'about:blank' && frameName === LAYER ? { action: 'allow' as const, overrideBrowserWindowOptions: options } : null);
+  },
+};
+ipc.handle('pop-layer', (e, o: { area?: Rectangle; show?: boolean; through?: boolean }) => {
+  const k = layerKids.get(e.sender.id), p = BrowserWindow.fromWebContents(e.sender);
+  if (!k || k.isDestroyed()) return false;
+  if (o.area) k.setBounds(o.area);
+  if (typeof o.through === 'boolean') k.setIgnoreMouseEvents(o.through, { forward: true });
+  if (o.show === true) {
+    k.show();
+    k.focus();
+  } else if (o.show === false && k.isVisible()) {
+    const had = k.isFocused();
+    k.hide();
+    if (had && p && !p.isDestroyed()) p.focus();
+  }
+  return true;
+});
 const addrOf = (url: string) => {
   const u = new URL(url, BASE);
   u.searchParams.delete('of');
@@ -235,7 +268,8 @@ function projFrom(w: BrowserWindow | null): string {
 function sealed(o: BrowserWindowConstructorOptions) {
   const w = new BrowserWindow({ maximizable: false, frame: false, backgroundColor: ground(), show: false, icon: ICON, ...o, webPreferences: { ...SECURE, ...o.webPreferences } });
   w.removeMenu();
-  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const layer = popLayers.allow(w);
+  w.webContents.setWindowOpenHandler((d) => layer(d) || { action: 'deny' });
   w.webContents.on('will-navigate', (e) => e.preventDefault());
   return w;
 }

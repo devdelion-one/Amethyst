@@ -35,6 +35,10 @@ contextBridge.exposeInMainWorld('amethyst', {
   forgetWindow: (at) => ipcRenderer.invoke('forget-window', at === undefined ? 'ask' : at && { x: +at.x, y: +at.y, width: +at.width, height: +at.height, near: !!at.near }),
   onForgetPop: (fn) => void ipcRenderer.on('forget-pop', (_e, on) => fn(!!on)),
   forgetGuide: (on) => ipcRenderer.invoke('forget-guide', on === null ? null : true),
+  popLayer: (o) => {
+    const a = o?.area, box = a && [a.x, a.y, a.width, a.height].every(Number.isFinite) ? { x: Math.round(a.x), y: Math.round(a.y), width: Math.round(a.width), height: Math.round(a.height) } : undefined;
+    return ipcRenderer.invoke('pop-layer', { area: box, show: typeof o?.show === 'boolean' ? o.show : undefined, through: typeof o?.through === 'boolean' ? o.through : undefined });
+  },
   forgetToast: (o) => ipcRenderer.invoke('forget-toast', { text: String(o?.text ?? ''), level: Number(o?.level) || 1, id: String(o?.id ?? ''), again: String(o?.again ?? ''), from: String(o?.from ?? '') }),
   forgetList: (list) => ipcRenderer.invoke('forget-list', list),
   toastAct: (what) => ipcRenderer.send('forget-toast-act', String(what)),

@@ -1,3 +1,4 @@
+import { onLayer } from './layer.ts';
 import { tell } from './notify.ts';
 import { track } from './util.ts';
 
@@ -13,11 +14,13 @@ export function wallOf(n: Element, isItem: (x: Element) => boolean): Element | n
 export const isBo = (x: Element) => x.hasAttribute('data-bo');
 let noClick = 0;
 export const holdClicks = () => (noClick = Date.now() + 300);
-window.addEventListener('click', (e) => Date.now() < noClick && (e.stopPropagation(), e.preventDefault()), true);
+const eatClick = (e: MouseEvent) => Date.now() < noClick && (e.stopPropagation(), e.preventDefault());
+window.addEventListener('click', eatClick, true);
+onLayer((d) => d.defaultView?.addEventListener('click', eatClick, true));
 export const sorting = (box: Element): boolean => box.classList.contains('sorting');
 export type Box = { left: number; top: number; right: number; bottom: number };
 export const layoutBox = (t: HTMLElement): Box => {
-  const o = t.offsetParent as HTMLElement | null, own = !!o && o !== document.body;
+  const o = t.offsetParent as HTMLElement | null, own = !!o && o !== t.ownerDocument.body;
   const r = own ? o!.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
   const x = r.left + (own ? o!.clientLeft - o!.scrollLeft : 0) + t.offsetLeft, y = r.top + (own ? o!.clientTop - o!.scrollTop : 0) + t.offsetTop;
   return { left: x, top: y, right: x + t.offsetWidth, bottom: y + t.offsetHeight };
@@ -75,12 +78,12 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
     const el = (e.target as Element).closest?.<HTMLElement>(item);
     if (!el || e.button !== 0 || (skip && (e.target as Element).closest(skip)) || (grip && !(e.target as Element).closest(grip))) return;
     if (grip) e.preventDefault();
-    const box = el.parentNode as HTMLElement;
+    const box = el.parentNode as HTMLElement, doc = el.ownerDocument;
     const tiles = () => ([...box.children] as HTMLElement[]).filter((t) => t.matches(item) && !t.matches('.pj-ghost') && t.getClientRects().length);
     const isItem = (x: Element) => x.matches(item) || isBo(x);
     const x0 = e.clientX, y0 = e.clientY, homeAt = tiles().indexOf(el);
     let on = false, ghost: ReturnType<typeof dragGhost> | null = null, shape: Shape = 'row', focused: Element | null = null;
-    const tellAway = away || ((ev: PointerEvent | null) => tell(ev ? document.body : null, { title: `It moves only ${shape === 'grid' ? 'within its own grid' : shape === 'col' ? 'along its own list' : 'along its own bar'}` }));
+    const tellAway = away || ((ev: PointerEvent | null) => tell(ev ? doc.body : null, { title: `It moves only ${shape === 'grid' ? 'within its own grid' : shape === 'col' ? 'along its own list' : 'along its own bar'}` }));
     let anchors: (Element | null)[] = [], state: HTMLElement[][] = [], home: HTMLElement[][] = [];
     const drops = new Map<number, HTMLElement>(), frames: HTMLElement[] = [];
     const groupOf = (t: Element) => {
@@ -91,7 +94,7 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
       want.forEach((g, k) => {
         const d = drops.get(k);
         if (anchors.length > 1 && !g.length) {
-          const z = d || document.createElement('span');
+          const z = d || doc.createElement('span');
           z.className = 'dg-drop';
           drops.set(k, z);
           box.insertBefore(z, anchors[k] ? anchors[k]!.nextSibling : box.firstChild);
@@ -124,8 +127,8 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
     };
     const paintFrames = (hot: number) => {
       anchors.forEach((_, k) => {
-        const f = (frames[k] ||= Object.assign(document.createElement('div'), { className: 'dg-grp' }));
-        if (!f.isConnected) document.body.append(f);
+        const f = (frames[k] ||= Object.assign(doc.createElement('div'), { className: 'dg-grp' }));
+        if (!f.isConnected) doc.body.append(f);
         const b = spanOf(k);
         f.hidden = !b;
         if (!b) return;
@@ -160,7 +163,7 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
         home = state.map((g) => [...g]);
         box.classList.add('sorting');
         sortBox = box;
-        focused = document.activeElement;
+        focused = doc.activeElement;
         ghost = dragGhost(el, box, x0, y0);
         el.classList.add('ph', 'dg-ph');
         if (state.some((g) => !g.length)) flipMove(tiles(), () => fillDrops(state), el);
@@ -204,7 +207,7 @@ export function sortable(root: HTMLElement | Document, { item, skip, grip, group
       const moved = !out && (to !== homeAt || state.some((g, k) => g.length !== home[k].length)), groups = state.map((g) => [...g]);
       ghost!.glide(el, () => {
         el.classList.remove('ph', 'dg-ph');
-        if (focused instanceof HTMLElement && focused.isConnected && (!document.activeElement || document.activeElement === document.body)) focused.focus({ preventScroll: true });
+        if (focused instanceof HTMLElement && focused.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) focused.focus({ preventScroll: true });
         if (moved) drop(all, to, groups);
       });
     };

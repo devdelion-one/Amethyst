@@ -5,6 +5,7 @@ import { holdFor } from './settle.ts';
 import { esc } from './text.ts';
 import { hideTip, hint } from './tips.ts';
 import { $, folderName } from './util.ts';
+import { centreOver, lift } from './layer.ts';
 
 type AskCheck = { id: string; name: string; group?: string; on?: boolean; busy?: string; mark?: string };
 type Choice<V = unknown> = { label: unknown; value: V; main?: boolean };
@@ -39,7 +40,9 @@ interface AskOpts {
 }
 
 const closeWatchers = new Set<() => void>();
-export const modalOpen = (): boolean => !$('#modal').hidden;
+let modalRef: HTMLElement | null = null;
+const modalEl = (): HTMLElement => (modalRef?.isConnected ? modalRef : (modalRef = $('#modal')));
+export const modalOpen = (): boolean => !modalEl().hidden;
 export function onModalClose(fn: () => void): () => void {
   closeWatchers.add(fn);
   return () => void closeWatchers.delete(fn);
@@ -60,14 +63,15 @@ export function ask(o: Plain & Absent<'tick'> & { confirm?: false }): Promise<st
 export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: Omit<AskOpts, 'choices'> & { choices?: readonly Choice[] | null }): Promise<unknown> {
   if (signal?.aborted) return Promise.resolve(choices || tick || menu ? null : confirm ? false : null);
   return new Promise((resolve) => {
-    const m = $('#modal');
+    const m = modalEl();
+    const fromDoc = lift(m) && m.ownerDocument.hasFocus() ? m.ownerDocument : document, doc = m.ownerDocument;
     const inp = m.querySelector('input')!;
     const row = m.querySelector<HTMLElement>('.row')!;
     const part = <T extends HTMLElement = HTMLElement>(sel: string) => m.querySelector<T>(sel)!;
     const above = () => row.previousElementSibling as HTMLElement;
     const plain = row.innerHTML;
     const top = () => Math.max(0, choices?.findIndex((c) => c.main) ?? 0);
-    const back = document.activeElement as HTMLElement;
+    const back = fromDoc.activeElement as HTMLElement;
     const added: Element[] = [];
     let tks: HTMLInputElement[] = [];
     const mb = (): HTMLButtonElement | null => row.querySelector('[data-mn]') || (tks.length && !menu ? row.querySelector('[data-ok]') : null);
@@ -157,7 +161,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     let path: HTMLInputElement | null = null, note: HTMLElement | null = null, own = false;
     const follow = () => {
       if (!own) path!.value = folder!.follow(inp.value.trim());
-      if (document.activeElement !== path) path!.scrollLeft = path!.scrollWidth;
+      if (doc.activeElement !== path) path!.scrollLeft = path!.scrollWidth;
       note!.textContent = folder!.note?.(path!.value.trim()) || '';
     };
     if (folder) {
@@ -210,6 +214,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       para.innerHTML = now;
       para.style.minHeight = h + 'px';
     }
+    centreOver(part('.box'));
     let over = false;
     const opened = performance.now();
     const okBtn = held ? (m.querySelector('[data-ok]') as HTMLElement | null) : null;
@@ -228,7 +233,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       para.style.minHeight = '';
       if (folder) inp.removeEventListener('input', follow);
       hideTip();
-      document.removeEventListener('keydown', onKey, true);
+      doc.removeEventListener('keydown', onKey, true);
       m.removeEventListener('click', onClick);
       m.removeEventListener('wheel', onWheel);
       if (back?.isConnected) back.focus();
@@ -296,9 +301,9 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     const onWheel = (e: WheelEvent) => {
       if (e.target !== m) return;
       m.style.pointerEvents = 'none';
-      let el = document.elementFromPoint(e.clientX, e.clientY);
+      let el = doc.elementFromPoint(e.clientX, e.clientY);
       m.style.pointerEvents = '';
-      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (doc.defaultView || window).innerHeight : 1;
       for (; el; el = el.parentElement) {
         const { overflowY, overflowX } = getComputedStyle(el);
         const y = /auto|scroll/.test(overflowY) && el.scrollHeight > el.clientHeight && e.deltaY;
@@ -306,7 +311,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
         if (y || x) return el.scrollBy(x ? e.deltaX * k : 0, y ? e.deltaY * k : 0);
       }
     };
-    document.addEventListener('keydown', onKey, true);
+    doc.addEventListener('keydown', onKey, true);
     m.addEventListener('click', onClick);
     m.addEventListener('wheel', onWheel, { passive: true });
     setTimeout(() => {

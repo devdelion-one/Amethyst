@@ -136,16 +136,17 @@ let dragOn: { e: PointerEvent; quit: (ev?: Event) => void } | null = null;
 export function track(e: PointerEvent, { move, end, capture = null, esc = null }: { move?: (ev: PointerEvent) => void; end?: (ok: boolean, ev: PointerEvent) => void; capture?: Element | null; esc?: (() => boolean) | null }): () => void {
   if (dragOn && dragOn.e !== e) dragOn.quit();
   const same = (ev: Event & { pointerId?: number }) => e.pointerId == null || ev.pointerId == null || ev.pointerId === e.pointerId;
+  const doc = (e.target as Node | null)?.ownerDocument || document, win = doc.defaultView || window;
   let done = false;
   const stop = (ok: boolean, ev?: Event) => {
     if (done) return;
     done = true;
-    document.removeEventListener('pointermove', onMove);
-    document.removeEventListener('pointerup', onUp);
-    document.removeEventListener('pointercancel', onOff);
-    document.removeEventListener('lostpointercapture', onOff);
-    document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('blur', quit);
+    doc.removeEventListener('pointermove', onMove);
+    doc.removeEventListener('pointerup', onUp);
+    doc.removeEventListener('pointercancel', onOff);
+    doc.removeEventListener('lostpointercapture', onOff);
+    doc.removeEventListener('keydown', onKey, true);
+    win.removeEventListener('blur', quit);
     if (dragOn?.quit === quit) dragOn = null;
     end?.(ok, ev as PointerEvent);
   };
@@ -163,12 +164,12 @@ export function track(e: PointerEvent, { move, end, capture = null, esc = null }
   try {
     capture?.setPointerCapture(e.pointerId);
   } catch {}
-  document.addEventListener('pointermove', onMove);
-  document.addEventListener('pointerup', onUp);
-  document.addEventListener('pointercancel', onOff);
-  document.addEventListener('lostpointercapture', onOff);
-  document.addEventListener('keydown', onKey, true);
-  window.addEventListener('blur', quit);
+  doc.addEventListener('pointermove', onMove);
+  doc.addEventListener('pointerup', onUp);
+  doc.addEventListener('pointercancel', onOff);
+  doc.addEventListener('lostpointercapture', onOff);
+  doc.addEventListener('keydown', onKey, true);
+  win.addEventListener('blur', quit);
   return () => quit();
 }
 export const diffAt = (at: string, x: string, label = '') => {
