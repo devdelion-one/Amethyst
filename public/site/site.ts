@@ -132,3 +132,101 @@ docModal?.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') openDoc(currentDoc - 1);
   else if (e.key === 'ArrowRight') openDoc(currentDoc + 1);
 });
+
+const topbar = $<HTMLElement>('#topbar');
+const toTop = $<HTMLButtonElement>('#to-top');
+if (topbar && toTop) {
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let headerHidden = false;
+  let lastY = window.scrollY;
+  let lockUntil = 0;
+
+  const setHeaderHidden = (hide: boolean) => {
+    headerHidden = hide;
+    topbar.classList.toggle('is-hidden', hide);
+    toTop.classList.toggle('show', hide && window.scrollY > 120);
+  };
+  topbar.addEventListener('focusin', () => setHeaderHidden(false));
+  toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' }));
+
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const now = performance.now();
+      if (window.scrollY <= 2) {
+        if (e.deltaY > 0 && !headerHidden) {
+          e.preventDefault();
+          setHeaderHidden(true);
+          lockUntil = now + 260;
+          return;
+        }
+        if (e.deltaY > 0 && now < lockUntil) {
+          e.preventDefault();
+          return;
+        }
+        if (e.deltaY < 0 && headerHidden) {
+          setHeaderHidden(false);
+          return;
+        }
+      }
+    },
+    { passive: false }
+  );
+
+  let hdrFrame = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (hdrFrame) return;
+      hdrFrame = requestAnimationFrame(() => {
+        hdrFrame = 0;
+        const y = window.scrollY;
+        if (Math.abs(y - lastY) < 6) {
+          toTop.classList.toggle('show', headerHidden && y > 120);
+          return;
+        }
+        if (y > lastY && y > 48) setHeaderHidden(true);
+        else if (y < lastY) setHeaderHidden(false);
+        lastY = y;
+      });
+    },
+    { passive: true }
+  );
+}
+
+for (const group of $$<HTMLElement>('[data-showcase]')) {
+  const key = group.dataset.showcase;
+  const frame = $<HTMLButtonElement>(`[data-showcase-img="${key}"]`, group);
+  const img = frame ? $<HTMLImageElement>('img', frame) : null;
+  const items = $$<HTMLElement>('.acc-item', group);
+  for (const item of items) {
+    const btn = $<HTMLButtonElement>('.acc-btn', item);
+    if (!btn) continue;
+    btn.addEventListener('click', () => {
+      for (const i of items) i.classList.toggle('open', i === item);
+      if (btn.dataset.src && img && frame) {
+        img.src = btn.dataset.src;
+        frame.dataset.shot = btn.dataset.src;
+        frame.dataset.title = btn.dataset.title || '';
+        frame.dataset.cap = btn.dataset.cap || '';
+      }
+    });
+  }
+}
+
+const ueTabs = $$<HTMLButtonElement>('[data-ue-tab]');
+const ueSlides = $$<HTMLElement>('[data-ue-slide]');
+const ueCounter = $('#ue-counter');
+if (ueTabs.length && ueSlides.length) {
+  let ueIndex = 0;
+  const setUeSlide = (next: number) => {
+    ueIndex = (next + ueSlides.length) % ueSlides.length;
+    ueTabs.forEach((tab, i) => tab.setAttribute('aria-selected', String(i === ueIndex)));
+    ueSlides.forEach((slide, i) => slide.classList.toggle('active', i === ueIndex));
+    if (ueCounter) ueCounter.textContent = `${ueIndex + 1} / ${ueSlides.length}`;
+  };
+  ueTabs.forEach((tab, i) => tab.addEventListener('click', () => setUeSlide(i)));
+  $('#ue-prev')?.addEventListener('click', () => setUeSlide(ueIndex - 1));
+  $('#ue-next')?.addEventListener('click', () => setUeSlide(ueIndex + 1));
+}
