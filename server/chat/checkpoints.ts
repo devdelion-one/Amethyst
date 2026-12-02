@@ -7,6 +7,7 @@ import { readJson, replaceSync } from '../base/util.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { placeOf } from '../base/gitcli.ts';
+import { tagOf } from '../base/worktrees.ts';
 import * as live from '../base/live.ts';
 import { updateOf } from './chatlog.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
@@ -136,7 +137,6 @@ function init(o: { home?: () => string; agentOf?: AgentOf }) {
 }
 
 const key = (p: string) => (WIN ? p.toLowerCase() : p);
-const tagOf = (top: string) => crypto.createHash('sha1').update(key(top)).digest('hex').slice(0, 4);
 const stores = new Map<string, Store>();
 let tidying: Promise<unknown> = Promise.resolve();
 async function storeOf(cwd: string) {
