@@ -37,7 +37,8 @@ export function subUsage(host: HTMLElement, s: Sub) {
 }
 export function subHead(host: HTMLElement, s: Sub) {
   host.querySelector('.sv-name')!.textContent = nameOf(s);
-  host.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
+  const ch = host.querySelector<HTMLElement>('.sa-chips')!, chips = chipsHtml(s);
+  if (ch.dataset.h !== chips) ((ch.dataset.h = chips), (ch.innerHTML = chips));
   const tm = host.querySelector('.sv-time')!;
   tm.textContent = s.status === 'running' ? `running ${subDur(s)}` : subDur(s);
   tm.className = `sv-time s-${s.status}`;
@@ -188,7 +189,8 @@ export function cmdPane(host: HTMLElement, f: Follow) {
       fl.start(f.boxOf(id));
     }
     host.querySelector('.sv-name')!.textContent = runName(r);
-    host.querySelector('.sa-chips')!.innerHTML = r.bg ? '<span class="bg">background</span>' : '';
+    const ch = host.querySelector<HTMLElement>('.sa-chips')!, chips = r.bg ? '<span class="bg">background</span>' : '';
+    if (ch.dataset.h !== chips) ((ch.dataset.h = chips), (ch.innerHTML = chips));
     const tm = host.querySelector('.sv-time')!;
     tm.textContent = r.status === 'running' ? `running ${runDur(r)}` : runDur(r);
     tm.className = `sv-time s-${r.status}`;

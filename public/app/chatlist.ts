@@ -125,9 +125,9 @@ export function ocRow(a: Agent, c: RowCtx): Row {
           : c.live
             ? (() => {
                 const lines = run.map((s) => subLine(a, s, t)).join('') + (tight ? '' : finLine(a, subs, t));
-                return lines ? `<div class="oc-subs">${lines}</div>` : '';
+                return lines ? `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${lines}</div>` : '';
               })()
-            : `<div class="oc-subs">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs, t)}</div>`;
+            : `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs, t)}</div>`;
       return `<div class="${cls}" ${open}>${eye}${topic(a)}${tray}</div>`;
     };
   }
@@ -302,6 +302,8 @@ export function createChatList(o: ListOpts) {
     if (fin) return foldFin(fin.dataset.ocFin!), true;
     const sub = t.closest<HTMLElement>('[data-oc-sub]');
     if (sub) return o.sub(sub.dataset.ocOf!, sub.dataset.ocSub!), true;
+    const subsTray = t.closest<HTMLElement>('[data-oc-subs]');
+    if (subsTray) return o.sub(subsTray.dataset.ocSubs!, ''), true;
     const rb = t.closest<HTMLElement>('[data-dk-mark], [data-dk-end]');
     if (rb) {
       const a = agents.all.get((rb.dataset.dkMark || rb.dataset.dkEnd)!);

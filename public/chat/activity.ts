@@ -20,9 +20,8 @@ const OWN = !!window.amethyst?.desktop;
 const modeOn = () => !!pref('subagents:on');
 const FOLD = 'actFold';
 const folded = new Set<string>(store.get(FOLD, []));
-const lab = (k: string, name: string, n: number) => {
-  const shut = folded.has(k);
-  return `<button type="button" class="act-lab${shut ? ' shut' : ''}" data-act-fold="${k}" aria-expanded="${!shut}" title="${shut ? 'Unfold' : 'Fold'}&#10;${shut ? 'Shows' : 'Hides'} the ${name} in this list.">${shut ? ICONS.chev : ICONS.chevDown}<span>${name}</span>${shut ? `<i class="n">${n}</i>` : ''}</button>`;
+const setClass = (el: Element, s: string) => {
+  if (el.className !== s) el.className = s;
 };
 
 function view(chat: string, pick: string | null = null) {
@@ -30,7 +29,28 @@ function view(chat: string, pick: string | null = null) {
   el.className = 'act-view';
   el.innerHTML = '<div class="act-list"></div><div class="act-pane"></div><div class="act-pane" hidden></div>';
   const [list, pane, runPane] = el.children as unknown as HTMLElement[];
-  let sel: string | null = null, want = pick, tick: (() => void) | null = null, raf = 0, lastKey = '';
+  list.innerHTML =
+    `<div class="act-chat"><i class="act-gem s-idle">${gem('ai')}</i><span class="act-ct"><span class="dim"></span><b></b></span></div>` +
+    `<button type="button" class="act-lab" data-act-fold="subs" hidden><span>subagents</span><i class="n" hidden></i></button>` +
+    `<div class="act-subs" data-act-list="subs" hidden></div>` +
+    `<div class="act-clr" data-act-clr="subs" hidden><button type="button" data-act-cleardone="subs"></button></div>` +
+    `<button type="button" class="act-lab" data-act-fold="runs" hidden><span>commands</span><i class="n" hidden></i></button>` +
+    `<div class="act-subs" data-act-list="runs" hidden></div>` +
+    `<div class="act-clr" data-act-clr="runs" hidden><button type="button" data-act-cleardone="runs"></button></div>` +
+    `<div class="act-clr" data-act-cleared hidden><span></span><button type="button" data-act-unclear>show</button></div>`;
+  const gemEl = list.querySelector<HTMLElement>('.act-gem')!;
+  const dimEl = list.querySelector<HTMLElement>('.act-ct .dim')!;
+  const titleEl = list.querySelector<HTMLElement>('.act-ct b')!;
+  const subLab = list.querySelector<HTMLButtonElement>('[data-act-fold="subs"]')!;
+  const subBox = list.querySelector<HTMLElement>('[data-act-list="subs"]')!;
+  const subClr = list.querySelector<HTMLElement>('[data-act-clr="subs"]')!;
+  const runLab = list.querySelector<HTMLButtonElement>('[data-act-fold="runs"]')!;
+  const runBox = list.querySelector<HTMLElement>('[data-act-list="runs"]')!;
+  const runClr = list.querySelector<HTMLElement>('[data-act-clr="runs"]')!;
+  const goneEl = list.querySelector<HTMLElement>('[data-act-cleared]')!;
+  const subRows = new Map<string, HTMLButtonElement>();
+  const runRows = new Map<string, HTMLButtonElement>();
+  let sel: string | null = null, want = pick, tick: (() => void) | null = null, raf = 0;
   const schedule = () => {
     if (document.hidden) return void draw();
     raf ||= requestAnimationFrame(() => ((raf = 0), draw()));
@@ -58,6 +78,56 @@ function view(chat: string, pick: string | null = null) {
     if (any) count('act-tick');
   }
 
+  const runLine = (r: Run) => {
+    const { dir, cmd } = cdOf(r.input.command);
+    return `${dir ? `<i class="dir">${esc(dir)}</i>` : ''}${r.input.description ? esc(cmd || r.title || '') : ''}`;
+  };
+  const makeRow = (attr: string, id: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute(attr, id);
+    b.innerHTML = `<i class="d"></i><span class="a"></span><span class="b"><span class="c"></span><span class="t"></span></span><span class="nw"></span><span class="x" data-act-clear="${esc(id)}" title="Clear&#10;Clears it from this list. It stays in the chat.">${ICONS.wx}</span>`;
+    return b;
+  };
+  const syncLab = (labEl: HTMLButtonElement, k: string, name: string, n: number) => {
+    labEl.hidden = !n;
+    if (!n) return;
+    const shut = folded.has(k), key = shut ? '1' : '0';
+    if (labEl.dataset.shut !== key) {
+      labEl.dataset.shut = key;
+      labEl.classList.toggle('shut', shut);
+      labEl.setAttribute('aria-expanded', String(!shut));
+      labEl.title = `${shut ? 'Unfold' : 'Fold'}\n${shut ? 'Shows' : 'Hides'} the ${name} in this list.`;
+      labEl.querySelector('.ic')?.remove();
+      labEl.insertAdjacentHTML('afterbegin', shut ? ICONS.chev : ICONS.chevDown);
+    }
+    const nEl = labEl.querySelector<HTMLElement>('.n')!;
+    nEl.hidden = !shut;
+    if (shut) setText(nEl, String(n));
+  };
+  const syncClr = (clrEl: HTMLElement, xs: (Sub | Run)[], show: boolean) => {
+    const done = show ? xs.filter((s) => s.status !== 'running').length : 0;
+    clrEl.hidden = done <= 1;
+    if (done <= 1) return;
+    const btn = clrEl.firstElementChild as HTMLButtonElement;
+    setText(btn, `clear ${done} finished`);
+    const tip = `Clear ${done} finished\nClears them from this list. They stay in the chat.`;
+    if (btn.title !== tip) btn.title = tip;
+  };
+  const syncRows = <T extends Sub | Run>(box: HTMLElement, rows: Map<string, HTMLButtonElement>, xs: T[], show: boolean, attr: string, patch: (b: HTMLButtonElement, x: T, i: number) => void) => {
+    box.hidden = !show || !xs.length;
+    if (box.hidden) return;
+    const keep = new Set<string>();
+    xs.forEach((x, i) => {
+      keep.add(x.id);
+      let b = rows.get(x.id);
+      if (!b) rows.set(x.id, (b = makeRow(attr, x.id)));
+      patch(b, x, i);
+      if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+    });
+    for (const [id, b] of rows) if (!keep.has(id)) (b.remove(), rows.delete(id));
+  };
+
   function draw() {
     cancelAnimationFrame(raf);
     raf = 0;
@@ -68,59 +138,38 @@ function view(chat: string, pick: string | null = null) {
     const live = (xs: (Sub | Run)[]) => xs.find((x) => x.status === 'running');
     if (sel == null || !has(sel)) sel = (live(subs) || live(runs) || subs.at(-1) || runs.at(-1))?.id ?? null;
     const a = agents.all.get(chat), shownSubs = subs.filter((s) => !gone.has(s.id)), shownRuns = runs.filter((r) => !gone.has(r.id));
-    const subCls = (s: Sub, i: number) => `sub-row act-sub s-${s.status}${s.id === sel ? ' sel' : ''}${i === shownSubs.length - 1 ? ' end' : ''}`;
-    const runCls = (r: Run, i: number) => `sub-row act-sub act-run s-${r.exit ? 'failed' : r.status}${r.id === sel ? ' sel' : ''}${i === shownRuns.length - 1 ? ' end' : ''}`;
-    const doneSubs = shownSubs.filter((s) => s.status !== 'running').length;
-    const doneRuns = shownRuns.filter((r) => r.status !== 'running').length;
-    const key = [
-      a?.status || 'idle', a?.program || '', a?.model || '', a?.title || '',
-      folded.has('subs') ? 1 : 0, folded.has('runs') ? 1 : 0, gone.size, doneSubs > 1 ? doneSubs : 0, doneRuns > 1 ? doneRuns : 0,
-      shownSubs.map((s) => `${s.id}:${s.status === 'running' ? 1 : 0}`).join(','),
-      shownRuns.map((r) => `${r.id}:${r.status === 'running' ? 1 : 0}`).join(','),
-    ].join('|');
-    if (key === lastKey && list.childElementCount) {
-      const subEls = list.querySelectorAll<HTMLElement>('.act-sub[data-act-sub]');
-      shownSubs.forEach((s, i) => {
-        const b = subEls[i];
-        if (!b) return;
-        const c = subCls(s, i);
-        if (b.className !== c) b.className = c;
-        setText(b.querySelector('.a'), nameOf(s));
-        setText(b.querySelector('.b > span'), chipsOf(s).filter((x) => x !== 'background').join(', '));
-        setText(b.querySelector('.t'), subDur(s));
-        setText(b.querySelector('.nw'), f.words(s));
-      });
-      const runEls = list.querySelectorAll<HTMLElement>('.act-sub[data-act-run]');
-      shownRuns.forEach((r, i) => {
-        const b = runEls[i];
-        if (!b) return;
-        const c = runCls(r, i);
-        if (b.className !== c) b.className = c;
-        setText(b.querySelector('.a'), runName(r));
-        setText(b.querySelector('.t'), `${r.bg && r.status === 'running' ? 'bg ' : ''}${runDur(r)}`);
-        setText(b.querySelector('.nw'), lastOut(r));
-      });
-      count('act-patch');
-    } else {
-      lastKey = key;
-      const x = (s: Sub | Run) => (s.status === 'running' ? '' : `<span class="x" data-act-clear="${esc(s.id)}" title="Clear&#10;Clears it from this list. It stays in the chat.">${ICONS.wx}</span>`);
-      const row = (s: Sub, i: number) => `<button type="button" class="${subCls(s, i)}" data-act-sub="${esc(s.id)}"><i class="d"></i><span class="a">${esc(nameOf(s))}</span><span class="b"><span>${esc(chipsOf(s).filter((c) => c !== 'background').join(', '))}</span><span class="t">${subDur(s)}</span></span><span class="nw">${esc(f.words(s))}</span>${x(s)}</button>`;
-      const runLine = (r: Run) => {
-        const { dir, cmd } = cdOf(r.input.command);
-        return `${dir ? `<i class="dir">${esc(dir)}</i>` : ''}${r.input.description ? esc(cmd || r.title || '') : ''}`;
-      };
-      const runRow = (r: Run, i: number) => `<button type="button" class="${runCls(r, i)}" data-act-run="${esc(r.id)}" title="${esc(r.input.command ? `${r.input.command}
-The whole command. Click to see what it printed.` : r.title || '')}" data-tip-mono><i class="d"></i><span class="a">${esc(runName(r))}</span><span class="b"><span class="c">${runLine(r)}</span><span class="t">${r.bg && r.status === 'running' ? 'bg ' : ''}${runDur(r)}</span></span><span class="nw">${esc(lastOut(r))}</span>${x(r)}</button>`;
-      const clr = (done: number, k: string) =>
-        (done > 1 ? `<div class="act-clr"><button type="button" data-act-cleardone="${k}" title="Clear ${done} finished&#10;Clears them from this list. They stay in the chat.">clear ${done} finished</button></div>` : '');
-      const cleared = gone.size ? `<div class="act-clr"><span>${gone.size} cleared</span><button type="button" data-act-unclear>show</button></div>` : '';
-      list.innerHTML = `<div class="act-chat"><i class="act-gem s-${a?.status || 'idle'}">${gem('ai')}</i><span class="act-ct"><span class="dim">${esc(a ? agentName(a.program) + (a.model ? `, ${modelWords(a.model)}` : '') : 'chat')}</span><b>${esc(a?.title || 'a chat')}</b></span></div>` +
-        (shownSubs.length ? lab('subs', 'subagents', shownSubs.length) : '') +
-        (shownSubs.length && !folded.has('subs') ? `<div class="act-subs">${shownSubs.map(row).join('')}</div>${clr(doneSubs, 'subs')}` : '') +
-        (shownRuns.length ? lab('runs', 'commands', shownRuns.length) + (folded.has('runs') ? '' : `<div class="act-subs">${shownRuns.map(runRow).join('')}</div>${clr(doneRuns, 'runs')}`) : '') +
-        cleared;
-      count('act-rebuild');
-    }
+    setClass(gemEl, `act-gem s-${a?.status || 'idle'}`);
+    setText(dimEl, a ? agentName(a.program) + (a.model ? `, ${modelWords(a.model)}` : '') : 'chat');
+    setText(titleEl, a?.title || 'a chat');
+    const subsOpen = shownSubs.length > 0 && !folded.has('subs');
+    syncLab(subLab, 'subs', 'subagents', shownSubs.length);
+    syncRows(subBox, subRows, shownSubs, subsOpen, 'data-act-sub', (b, s, i) => {
+      setClass(b, `sub-row act-sub s-${s.status}${s.id === sel ? ' sel' : ''}${i === shownSubs.length - 1 ? ' end' : ''}`);
+      setText(b.children[1], nameOf(s));
+      setText(b.children[2].children[0], chipsOf(s).filter((c) => c !== 'background').join(', '));
+      setText(b.children[2].children[1], subDur(s));
+      setText(b.children[3], f.words(s));
+      (b.children[4] as HTMLElement).hidden = s.status === 'running';
+    });
+    syncClr(subClr, shownSubs, subsOpen);
+    const runsOpen = shownRuns.length > 0 && !folded.has('runs');
+    syncLab(runLab, 'runs', 'commands', shownRuns.length);
+    syncRows(runBox, runRows, shownRuns, runsOpen, 'data-act-run', (b, r, i) => {
+      setClass(b, `sub-row act-sub act-run s-${r.exit ? 'failed' : r.status}${r.id === sel ? ' sel' : ''}${i === shownRuns.length - 1 ? ' end' : ''}`);
+      const tip = r.input.command ? `${r.input.command}\nThe whole command. Click to see what it printed.` : r.title || '';
+      if (b.title !== tip) b.title = tip;
+      if (!('tipMono' in b.dataset)) b.dataset.tipMono = '';
+      setText(b.children[1], runName(r));
+      const cEl = b.children[2].children[0] as HTMLElement, html = runLine(r);
+      if (cEl.dataset.h !== html) ((cEl.dataset.h = html), (cEl.innerHTML = html));
+      setText(b.children[2].children[1], `${r.bg && r.status === 'running' ? 'bg ' : ''}${runDur(r)}`);
+      setText(b.children[3], lastOut(r));
+      (b.children[4] as HTMLElement).hidden = r.status === 'running';
+    });
+    syncClr(runClr, shownRuns, runsOpen);
+    count('act-patch');
+    goneEl.hidden = !gone.size;
+    if (gone.size) setText(goneEl.firstElementChild!, `${gone.size} cleared`);
     const isRun = !!(sel && f.runs.get(sel));
     pane.hidden = isRun;
     runPane.hidden = !isRun;

@@ -218,6 +218,9 @@ const placeOf = (addr: string, old = false) => {
   return q.has('win') ? `/app?w=${encodeURIComponent(q.get('w') ?? '')}${old ? '' : `&p=${encodeURIComponent(q.get('p') ?? '')}`}&win=${q.get('win')}${isPop(addr) ? '&pop=1' : ''}${amOf(addr) > 1 ? `&am=${amOf(addr)}` : ''}` : addr;
 };
 const isPop = (addr: string) => isExtra(addr) && new URL(addr, BASE).searchParams.has('pop');
+const isActivity = (addr: string) => isPop(addr) && (new URL(addr, BASE).searchParams.get('solo') || '').startsWith('activity-');
+const activityOwner = (addr: string, from: BrowserWindow | null = null) =>
+  from && !from.isDestroyed() && !isExtra(wins.get(from) || '') ? from : mainOf(amOf(addr));
 const onScreen = (b: Rectangle) => screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 60);
 const savedBox = (b: Rectangle | null | undefined): Rectangle | null => (b?.width && onScreen(b) ? { x: b.x, y: b.y, width: b.width, height: b.height } : null);
 const inArea = (b: Rectangle) => {
@@ -325,10 +328,12 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
   const spare = pop && new URL(addr, BASE).searchParams.has('spare');
   if (pop && !here && from && !from.isDestroyed()) kept = fresh(from);
   const bounds = (pop ? here || kept : kept || here) || (pop ? { width: 720, height: 520 } : { width: 1400, height: 900 });
+  const owner = isActivity(addr) ? activityOwner(addr, from) : null;
   const w = new BrowserWindow({
     ...bounds,
     frame: false,
     backgroundColor: ground(),
+    ...(owner ? { parent: owner } : {}),
     ...(pop ? { maximizable: false, minWidth: 320, minHeight: 200 } : { minWidth: 640, minHeight: 420 }),
     show: false,
     title: 'Amethyst',
@@ -487,6 +492,10 @@ ipc.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: stri
     if (!req && saved?.max) w.maximize();
   } else {
     w.setBounds(savedBox(state.places[`pop:${opts?.kind || 'quick'}`]) || fresh(from));
+    if (String(opts?.kind || '').startsWith('activity-')) {
+      const owner = activityOwner(wins.get(w)!, from);
+      if (owner) w.setParentWindow(owner);
+    }
   }
   w.show();
   const at = w.getBounds();
@@ -838,6 +847,10 @@ ipc.handle('solo-front', (e, kind) => {
   const addr = soloIn(live.map(([, a]) => a), String(kind), projOf(at));
   const w = addr && live.find(([, a]) => a === addr)![0];
   if (!w) return 0;
+  if (String(kind).startsWith('activity-')) {
+    const owner = activityOwner(addr, from);
+    if (owner && w.getParentWindow() !== owner) w.setParentWindow(owner);
+  }
   reveal(w);
   toFront(w);
   return Number(new URL(addr, BASE).searchParams.get('win')) || 0;

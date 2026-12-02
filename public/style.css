@@ -1569,7 +1569,7 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-line:is(:hover, :focus-within) > .oc-slot > .oc-x, .oc-card:is(:hover, :focus-within) .oc-slot > .oc-x { display: grid; }
 .oc-line:is(:hover, :focus-within) > .oc-slot > .dk-when, .oc-card:is(:hover, :focus-within) .oc-slot > .dk-when { visibility: hidden; }
 .oc-card { margin: 5px 0; padding: 7px 8px; border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 62%, var(--chrome)); }
-.oc-card:hover { border-color: var(--line); background: var(--bg); }
+.oc-card:hover:not(:has([data-oc-subs]:hover)) { border-color: var(--line); background: var(--bg); }
 .oc-card.live { border-color: var(--line); background: var(--bg); }
 .oc-card.asks { border-color: color-mix(in srgb, var(--ask) 42%, var(--line)); background: color-mix(in srgb, var(--ask) 7%, var(--bg)); }
 .oc-card.here { border-color: color-mix(in srgb, var(--text-strong) 65%, var(--line)); background: var(--raised); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-strong) 20%, transparent); }
@@ -1597,6 +1597,7 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-card:is(.live, .asks, .here, [data-st="done"]) > .oc-t { color: var(--text-strong); font-weight: 600; }
 .oc-card[data-st="ended"]:not(.here) > .oc-t { color: var(--text-faint); }
 .oc-subs { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 5px 7px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--ground) 32%, var(--bg)); }
+.oc-subs[data-oc-subs] { cursor: pointer; }
 .oc-card.tight .oc-subs { margin-top: 4px; }
 .oc-sub { display: flex; align-items: center; gap: 6px; height: 18px; padding: 0 3px; margin: 0 -3px; border-radius: var(--r-xs); color: var(--text-dim); font-size: var(--fs-xs); cursor: pointer; }
 .oc-sub:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
