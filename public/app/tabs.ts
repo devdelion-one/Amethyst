@@ -103,7 +103,7 @@ export const ED = $<HTMLElement>('#editor');
 
 export let W: Layout | null = null;
 let going: string | null = null;
-export const edAt = () => going ?? W?.id;
+export const edAt = () => going ?? lastEd();
 export let eds: Layout[] = [];
 let O: Layout | null = null, back: string | null = null;
 export const allEds = (): Layout[] => (O ? [...eds, O] : eds);

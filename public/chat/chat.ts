@@ -819,7 +819,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     }, QUIET);
   }
   function onEvent(ev: ChatEvent) {
-    if (ev.type === 'you' || ev.type === 'turn' || ev.type === 'end' || ev.type === 'update') waitFor(ev);
+    if (ev.type === 'you' || ev.type === 'turn' || ev.type === 'end' || (ev.type === 'update' && !/^(available_commands|current_mode|config_option|usage)_update$/.test(ev.update?.sessionUpdate))) waitFor(ev);
     if (ev.type === 'turn' || (ev.type === 'update' && /^tool_call/.test(ev.update?.sessionUpdate) && /completed|failed/.test(ev.update.status || ''))) editStrip?.soon();
     if (ev.type === 'status') {
       if (ev.state === 'ready' && typeof ev.program === 'string' && agentOf(tab) !== ev.program) {

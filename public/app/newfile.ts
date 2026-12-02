@@ -64,7 +64,7 @@ export function newOfType(type: string, g: TabGroup) {
     const t = tab(type);
     put(g, t);
     const c = commit();
-    if (type !== 'new') c.then(() => (chats.get(t.id) || terms.get(t.id) || browsers.get(t.id))?.focus());
+    if (type !== 'new') c.then(() => new Promise(requestAnimationFrame)).then(() => (chats.get(t.id) || terms.get(t.id) || browsers.get(t.id))?.focus());
     return c;
   }
   return openView(type, g);
