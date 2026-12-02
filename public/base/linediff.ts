@@ -19,8 +19,8 @@ export function lineDiff(oldText: string | null | undefined, newText: string | n
     let i = 0, j = 0;
     while (i < n || j < m) {
       if (i < n && j < m && A[i] === B[j]) ops.push(['same', A[i++], B[j++]]);
-      else if (j < m && (i >= n || L[i * w + j + 1] >= L[(i + 1) * w + j])) ops.push(['add', null, B[j++]]);
-      else ops.push(['del', A[i++], null]);
+      else if (i < n && (j >= m || L[(i + 1) * w + j] >= L[i * w + j + 1])) ops.push(['del', A[i++], null]);
+      else ops.push(['add', null, B[j++]]);
     }
   } else ops.push(...A.map((l): Op => ['del', l, null]), ...B.map((l): Op => ['add', null, l]));
   ops.push(...a.slice(a.length - e).map((l): Op => ['same', l, l]));
