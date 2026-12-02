@@ -1,4 +1,5 @@
 import { hideMenu, ICONS, rowIcons } from './controls.ts';
+import { nearCaret } from './lift.ts';
 import { isOff, onPref } from './prefs.ts';
 import { onSelEnd } from './util.ts';
 
@@ -67,10 +68,9 @@ function show(bx: FmtBox) {
   bar.hidden = !on;
   if (!on) return;
   for (const b of bar.children as HTMLCollectionOf<HTMLElement>) b.hidden = isOff('fmt:off', b.dataset.fmt!);
-  const p = bx.at();
-  const h = bar.offsetHeight, w = bar.offsetWidth;
-  bar.style.top = (p.y + 4 + h > innerHeight ? p.top - h - 4 : p.y + 4) + 'px';
-  bar.style.left = Math.max(4, Math.min(p.x, innerWidth - w - 4)) + 'px';
+  const { left, top } = nearCaret(bx.at(), bar.offsetWidth, bar.offsetHeight);
+  bar.style.top = top + 'px';
+  bar.style.left = left + 'px';
 }
 
 function hideFmt() {

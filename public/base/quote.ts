@@ -3,6 +3,7 @@ import { copy } from './chips.ts';
 import { icon } from './icon.ts';
 import { hideMenu, ICONS, popMenu, rowIcons } from './controls.ts';
 import { EDIT_ICONS, editRows } from './editmenu.ts';
+import { nearCaret } from './lift.ts';
 import { page } from './page.ts';
 import { onPref, pref } from './prefs.ts';
 import { agentMenu, launchAgent } from './agentmenu.ts';
@@ -112,9 +113,7 @@ function selPlace() {
     y = r.top;
     fb.dataset.join = sbar!.dataset.join = after ? 'after' : 'before';
   } else {
-    const p = scur!.at();
-    x = p.x;
-    y = p.y + 4 + h > innerHeight ? p.top - h - 4 : p.y + 4;
+    ({ left: x, top: y } = nearCaret(scur!.at(), w, h));
   }
   sbar!.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
   sbar!.style.left = Math.max(4, Math.min(x, innerWidth - w - 4)) + 'px';
