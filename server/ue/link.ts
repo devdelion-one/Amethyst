@@ -3,7 +3,7 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logErr, replaceSync } from '../base/util.ts';
+import { logErr, readSpan, replaceSync } from '../base/util.ts';
 
 interface Node {
   id: number;
@@ -213,23 +213,9 @@ async function execPython(dir: string, code: string, { mode = 'ExecuteFile', ms 
 }
 
 async function readFromOffset(file: string, offset: number) {
-  let fh: fs.promises.FileHandle;
-  try {
-    fh = await fs.promises.open(file, 'r');
-  } catch {
-    return '';
-  }
-  try {
-    const st = await fh.stat();
-    const from = st.size < offset ? 0 : offset;
-    const len = Math.min(st.size - from, MAX_MSG);
-    if (len <= 0) return '';
-    const buf = Buffer.alloc(len);
-    await fh.read(buf, 0, len, from);
-    return buf.toString('utf8');
-  } finally {
-    await fh.close();
-  }
+  let r = await readSpan(file, offset, MAX_MSG);
+  if (r && r.size < offset) r = await readSpan(file, 0, MAX_MSG);
+  return r ? r.buf.toString('utf8') : '';
 }
 
 function sliceSentinels(chunk: string, start: string, end: string) {

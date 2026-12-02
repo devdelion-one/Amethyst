@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { isMainThread, parentPort, Worker, workerData } from 'worker_threads';
 import { declarations } from '../../public/ue/check.ts';
 import { logErr, readJsonAsync, replace } from '../base/util.ts';
+import { filesUnder } from './walk.ts';
 
 const SKIP = new Set(['thirdparty', 'intermediate', 'binaries', 'saved', 'content', 'deriveddatacache', '.git', '.vs', 'node_modules']);
 const HEADER = /\.(h|hpp|hh|hxx|inl)$/i;
@@ -40,21 +41,15 @@ function defines(cs: string) {
   return out;
 }
 
-async function walk(dir: string, heads: string[], builds: string[], depth = 0) {
-  if (depth > 20) return;
-  const list = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => []);
-  for (const e of list) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (!SKIP.has(e.name.toLowerCase())) await walk(full, heads, builds, depth + 1);
-    } else if (HEADER.test(e.name)) heads.push(full);
-    else if (BUILD.test(e.name)) builds.push(full);
-  }
+async function walk(dirs: string[]) {
+  const all: string[] = [];
+  for (const d of dirs) await filesUnder(d, { skip: SKIP, depth: 20, keep: (n) => HEADER.test(n) || BUILD.test(n) }, all);
+  const heads = all.filter((f) => HEADER.test(path.basename(f)));
+  return { heads, builds: all.filter((f) => !HEADER.test(path.basename(f))) };
 }
 
 async function readTree(dirs: string[], progress: (done: number, total: number) => void, base = ''): Promise<List> {
-  const heads: string[] = [], builds: string[] = [];
-  for (const d of dirs) await walk(d, heads, builds);
+  const { heads, builds } = await walk(dirs);
   const out: List = { files: [], types: [], defs: [], macros: [], modules: [], classes: [] };
   const macros = new Set<string>();
   for (const b of builds) {
@@ -196,8 +191,7 @@ async function projectOf(root: string): Promise<Proj> {
 }
 
 async function rescan(p: Proj) {
-  const heads: string[] = [], builds: string[] = [];
-  for (const sub of ['Source', 'Plugins']) await walk(path.join(p.root, sub), heads, builds);
+  const { heads, builds } = await walk(['Source', 'Plugins'].map((sub) => path.join(p.root, sub)));
   const seen = new Set(heads);
   for (const f of [...p.files.keys()]) if (!seen.has(f)) p.files.delete(f);
   let changed = false;

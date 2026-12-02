@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { filesUnder } from './walk.ts';
 
 const MACROS = { UCLASS: 'Class', UINTERFACE: 'Interface', USTRUCT: 'ScriptStruct', UENUM: 'Enum', UFUNCTION: 'Function', UDELEGATE: 'Function', UPROPERTY: 'PropertyMember', UPARAM: 'PropertyArgument' };
 const SKIP = new Set(['intermediate', 'binaries', 'saved', 'content', 'deriveddatacache', '.git', '.vs', 'node_modules']);
@@ -31,16 +32,7 @@ function declared(src: string, into: Own) {
   }
 }
 
-async function csFiles(dir: string, out: string[], depth = 0): Promise<string[]> {
-  if (depth > 8 || out.length > 5000) return out;
-  const list = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => []);
-  for (const e of list) {
-    if (e.isDirectory()) {
-      if (!SKIP.has(e.name.toLowerCase())) await csFiles(path.join(dir, e.name), out, depth + 1);
-    } else if (/\.cs$/i.test(e.name) && !/\.(Build|Target)\.cs$/i.test(e.name)) out.push(path.join(dir, e.name));
-  }
-  return out;
-}
+const csFiles = (dir: string) => filesUnder(dir, { skip: SKIP, depth: 8, cap: 5000, keep: (n) => /\.cs$/i.test(n) && !/\.(Build|Target)\.cs$/i.test(n) });
 
 const engineCache = new Map<string, { stamp: number; tree: Tree; own: Own }>();
 async function engineTables(engine: string) {
@@ -64,7 +56,7 @@ async function projectTables(root: string, again: boolean) {
   if (!again && projectCache.has(root)) return projectCache.get(root)!;
   const own: Own = {};
   for (const sub of ['Source', 'Plugins']) {
-    for (const f of await csFiles(path.join(root, sub), [])) {
+    for (const f of await csFiles(path.join(root, sub))) {
       const src = await fs.promises.readFile(f, 'utf8').catch(() => '');
       if (src.includes('UhtSpecifier')) declared(src, own);
     }

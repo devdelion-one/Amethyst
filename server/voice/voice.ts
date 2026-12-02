@@ -30,17 +30,17 @@ const fetchTo = (src: Source, file: string) =>
     onBytes: (n) => void (progress.got += n),
   });
 
-function findExe(dir: string, exe = EXE): string | null {
+function dirWith(dir: string, is: (name: string) => boolean): string | null {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isFile() && e.name.toLowerCase() === exe.toLowerCase()) return dir;
+    if (e.isFile() && is(e.name)) return dir;
     if (e.isDirectory()) {
-      const f = findExe(p, exe);
+      const f = dirWith(path.join(dir, e.name), is);
       if (f) return f;
     }
   }
   return null;
 }
+const findExe = (dir: string, exe = EXE) => dirWith(dir, (n) => n.toLowerCase() === exe.toLowerCase());
 
 async function getProgram(src: Source, tmp: string) {
   const pkg = path.join(tmp, 'bin.pkg'), out = path.join(tmp, 'bin-out'), stage = path.join(tmp, 'bin');
@@ -95,20 +95,9 @@ async function getLiveProgram(src: Source, tmp: string) {
   }
 }
 
-function findFile(dir: string, name: string): string | null {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.isFile() && e.name === name) return dir;
-    if (e.isDirectory()) {
-      const f = findFile(path.join(dir, e.name), name);
-      if (f) return f;
-    }
-  }
-  return null;
-}
-
 async function getLiveModel(src: Source, tmp: string, lang: string) {
   const out = await unpack(src, tmp, 'live-model'), stage = path.join(tmp, 'live-model');
-  const from = findFile(out, 'tokens.txt');
+  const from = dirWith(out, (n) => n === 'tokens.txt');
   if (!from) throw new HttpError(502, 'The live speech model download has no tokens.txt. Nothing was installed.');
   await copyIf(from, stage, /\.onnx$|^tokens\.txt$/);
   await writeMark(stage, { url: src.url, sha256: src.sha256 });

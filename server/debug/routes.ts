@@ -5,7 +5,7 @@ import * as runs from '../base/runs.ts';
 import type { Routes } from '../base/http.ts';
 import { engineState, install, uninstall } from './engine.ts';
 import { absOf, fold, readBps, relOf } from './store.ts';
-import { placeOf, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.ts';
+import { frameName, sayBps, sayScopes, sayStack, sayState, sayVars } from './say.ts';
 import { allow, changes, whoOf } from './who.ts';
 import { spot } from './find.ts';
 import { alive, bpsOf, breakpoints, evaluate, frameAt, gotoLine, inUse, leave, need, pause, resume, runTo, scopes, sessionAt, sessionOf, setValue, stack, tellAll, threads, vars, wait, watchpoint } from './debug.ts';
@@ -125,7 +125,7 @@ export const ROUTES: Routes = {
     const frameId = b.frameId || (await frameAt(w.root, b.frame));
     const r = await scopes(w.root, { frameId, depth: b.depth ?? (w.outside ? 2 : 0) }, w.outside);
     const f = sessionAt(w.root!)?.frames.find((x) => x.id === r.frameId);
-    return { ...r, text: sayScopes(r.scopes, f ? `${f.bp ? `Blueprint ${f.blueprint}${f.fn ? `: ${f.fn}` : ''}` : f.name.replace(/\+0x[0-9a-f]+$/i, '')}${f.file ? ` (${placeOf(w.root || '', f, true)})` : ''}` : `frame ${r.frameId}`) };
+    return { ...r, text: sayScopes(r.scopes, f ? frameName(w.root || '', f) : `frame ${r.frameId}`) };
   },
   'POST /api/debug/vars': async (body, _, root: string | null) => {
     const w = whoOf(body, root), r = await vars(w.root, body || {});

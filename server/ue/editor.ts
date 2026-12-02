@@ -6,7 +6,7 @@ import * as guard from './guard.ts';
 import { WIN } from '../base/paths.ts';
 import { ps } from '../base/ps.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logErr, unBom } from '../base/util.ts';
+import { logErr, readSpan, unBom } from '../base/util.ts';
 import { editorClosePollMs, fakeEditorOpen, fakeEditorProc, fakePid, fakeRequestClose, hasFakeEditor } from './host.ts';
 
 interface Row {
@@ -98,22 +98,11 @@ function filter(rows: Row[], { category = '', verbosity = '', since = 0, lines =
 }
 
 async function readTail(file: string) {
-  let fh: fs.promises.FileHandle;
-  try {
-    fh = await fs.promises.open(file, 'r');
-  } catch {
-    return null;
-  }
-  try {
-    const st = await fh.stat();
-    const from = Math.max(0, st.size - TAIL), buf = Buffer.alloc(st.size - from);
-    await fh.read(buf, 0, buf.length, from);
-    let text = buf.toString('utf8');
-    if (from > 0) text = text.slice(text.indexOf('\n') + 1);
-    return { text, size: st.size, ino: st.ino, cut: from > 0 };
-  } finally {
-    await fh.close();
-  }
+  const r = await readSpan(file, -TAIL, TAIL);
+  if (!r) return null;
+  let text = r.buf.toString('utf8');
+  if (r.at > 0) text = text.slice(text.indexOf('\n') + 1);
+  return { text, size: r.size, ino: r.ino, cut: r.at > 0 };
 }
 
 async function readRows(p: Proj, q: Parameters<typeof filter>[1] = {}) {
@@ -195,30 +184,25 @@ async function readNew(w: Watch) {
   }
   w.ino = st.ino;
   if (st.size === w.off) return;
-  const fh = await fs.promises.open(w.file, 'r');
-  try {
-    const len = Math.min(st.size - w.off, 8 * 1024 * 1024), buf = Buffer.alloc(len);
-    await fh.read(buf, 0, len, w.off);
-    w.off += len;
-    const all = Buffer.concat([w.rest, buf]), cut = all.lastIndexOf(10);
-    w.rest = cut < 0 ? all : all.subarray(cut + 1);
-    const tail = w.rest.toString('utf8');
-    if (PIE_ON.test(tail)) setEd(w, { playing: true });
-    else if (PIE_OFF.test(tail)) setEd(w, { playing: false });
-    if (cut < 0) return;
-    const rows = parseLines(all.subarray(0, cut).toString('utf8'), w.rows[w.rows.length - 1] || null, w.n);
-    if (!rows.length) return;
-    w.n = rows[rows.length - 1].n + 1;
-    w.rows.push(...rows);
-    if (w.rows.length > KEEP + 2000) w.rows.splice(0, w.rows.length - KEEP);
-    for (const r of rows) {
-      if (PIE_ON.test(r.x)) setEd(w, { playing: true });
-      else if (PIE_OFF.test(r.x)) setEd(w, { playing: false });
-    }
-    send(w, { type: 'elog', rows });
-  } finally {
-    await fh.close();
+  const buf = (await readSpan(w.file, w.off, 8 * 1024 * 1024))?.buf;
+  if (!buf) return;
+  w.off += buf.length;
+  const all = Buffer.concat([w.rest, buf]), cut = all.lastIndexOf(10);
+  w.rest = cut < 0 ? all : all.subarray(cut + 1);
+  const tail = w.rest.toString('utf8');
+  if (PIE_ON.test(tail)) setEd(w, { playing: true });
+  else if (PIE_OFF.test(tail)) setEd(w, { playing: false });
+  if (cut < 0) return;
+  const rows = parseLines(all.subarray(0, cut).toString('utf8'), w.rows[w.rows.length - 1] || null, w.n);
+  if (!rows.length) return;
+  w.n = rows[rows.length - 1].n + 1;
+  w.rows.push(...rows);
+  if (w.rows.length > KEEP + 2000) w.rows.splice(0, w.rows.length - KEEP);
+  for (const r of rows) {
+    if (PIE_ON.test(r.x)) setEd(w, { playing: true });
+    else if (PIE_OFF.test(r.x)) setEd(w, { playing: false });
   }
+  send(w, { type: 'elog', rows });
 }
 
 function setEd(w: Watch, patch: Partial<Ed>) {

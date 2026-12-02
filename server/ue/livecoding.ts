@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { killTree } from '../base/proc.ts';
 import { HttpError } from '../base/http.ts';
-import { isEnoent, logErr } from '../base/util.ts';
+import { isEnoent, logErr, readSpan } from '../base/util.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import * as link from './link.ts';
 import * as lcGuard from './guard.ts';
@@ -70,10 +70,8 @@ async function liveCoding(root: string | null, body: any = {}) {
     try {
       const st = await fs.promises.stat(file);
       if (st.size < off) off = 0;
-      if (st.size > off) {
-        const fh = await fs.promises.open(file, 'r');
-        const buf = Buffer.alloc(st.size - off);
-        await fh.read(buf, 0, buf.length, off).finally(() => fh.close());
+      const buf = st.size > off ? (await readSpan(file, off, st.size - off))?.buf : null;
+      if (buf) {
         const cut = buf.lastIndexOf(10);
         const show = (r: editor.Row) => {
           const lines = r.x.split('\n');

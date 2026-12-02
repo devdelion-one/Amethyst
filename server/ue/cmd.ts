@@ -16,7 +16,7 @@ import * as gate from '../base/runs.ts';
 import { isUser } from '../base/user.ts';
 import { keepOutDir } from '../base/agentfiles.ts';
 import type { Routes } from '../base/http.ts';
-import { askOk, chosenDir, clearFindCache, editorTarget, engines, find, findToRun, refuse } from './engines.ts';
+import { askOk, chosenDir, clearFindCache, editorTarget, engines, find, findToRun, refuse, secsOf } from './engines.ts';
 import type { Found } from './engines.ts';
 import { cancel, counts, keyOf, live, pub, runs, start, waitEnd, waitStart } from './runs.ts';
 import type { Run } from './runs.ts';
@@ -40,6 +40,13 @@ const relTo = (root: string, f: string) => {
   const r = path.relative(root, f);
   return !f || !path.isAbsolute(f) || r.startsWith('..') || path.isAbsolute(r) ? f : r.replace(/\\/g, '/');
 };
+
+async function projectOf(root: string | null, body: any) {
+  const f = await find(root, body || {});
+  if (!f.path || f.why === 'os') refuse(f);
+  return f;
+}
+const msOf = (body: any) => Math.max(1000, Math.min((Number(body?.timeout) || 30) * 1000, 300000));
 
 const HINTS: Record<string, string> = {
   livecoding: 'Live Coding is on in the open Unreal Editor, so the build was refused: close the editor and build again',
@@ -79,7 +86,7 @@ async function cmdRun(root: string | null, body: any, action: string) {
   if (r.editor) throw new HttpError(409, `Unreal Editor is open on ${f.name}, and building ${target} while it runs fails on its locked files: close the editor first, or pass --force to build anyway`);
   const run = runs.get(k)!;
   if (r.running) throw new HttpError(409, `another build is running here: ${sayRun(root, run, false)}`);
-  const done = await waitEnd(run, body.timeout == null ? 300 : Number(body.timeout) || 0);
+  const done = await waitEnd(run, secsOf(body));
   return { text: sayRun(root, run, done), run: pub(run), problems: run.problems };
 }
 
@@ -174,7 +181,7 @@ const CMD_ROUTES: Routes = {
   'POST /api/ue/cmd/build': async (body, _, root: string | null) => cmdRun(root, body || {}, body?.clean ? 'clean' : body?.rebuild ? 'rebuild' : 'build'),
   'POST /api/ue/cmd/generate': async (body, _, root: string | null) => cmdRun(root, body || {}, 'generate'),
   'POST /api/ue/cmd/wait': async (body, _, root: string | null) => {
-    const secs = body?.timeout == null ? 300 : Number(body.timeout) || 0;
+    const secs = secsOf(body);
     const f = root ? await find(root, body || {}) : null, a = f?.path ? asks.pendingIn(path.dirname(f.path)) : null;
     if (a) {
       if (!(await asks.whenEnded(a, secs))) return { text: `${f!.name} still waits for the user's OK in Amethyst; amethyst ue wait waits on` };
@@ -194,8 +201,7 @@ const CMD_ROUTES: Routes = {
   },
   'POST /api/ue/cmd/editor': async (body, _, root: string | null) => {
     if (body?.close) {
-      const f = await find(root, body || {});
-      if (!f.path || f.why === 'os') refuse(f);
+      const f = await projectOf(root, body);
       await gate.mayRun(
         body,
         (who) => ({
@@ -205,7 +211,7 @@ const CMD_ROUTES: Routes = {
         }),
         300,
       );
-      const wait = body?.timeout == null ? 15 : Number(body.timeout) || 0;
+      const wait = secsOf(body, 15);
       const r = await editor.closeEditor(f.path, wait);
       if (!r.open && !r.closed) return { ok: true, open: false, closed: false, text: `Unreal Editor is not open on ${f.name}` };
       if (r.closed) return { ok: true, open: false, closed: true, pid: r.pid, text: `Closed Unreal Editor on ${f.name}` };
@@ -295,7 +301,7 @@ const CMD_ROUTES: Routes = {
     }
     const projName = make.checkProjectName(body?.name);
     const e = await newestEngine(String(body?.engine || '').trim());
-    const secs = body?.timeout == null ? 300 : Number(body.timeout) || 0;
+    const secs = secsOf(body);
     await gate.mayRun(
       body,
       (who) => ({
@@ -325,8 +331,7 @@ const CMD_ROUTES: Routes = {
     return { ...r, path: targetDir, ...(proj && { project: proj, workspace: ws!.name }), text: lines.join('\n') };
   },
   'POST /api/ue/cmd/python': async (body, _, root: string | null) => {
-    const f = await find(root, body || {});
-    if (!f.path || f.why === 'os') refuse(f);
+    const f = await projectOf(root, body);
     const hasCode = body?.code != null && String(body.code).trim() !== '';
     const hasFile = body?.file != null && String(body.file).trim() !== '';
     if (hasCode === hasFile) throw new HttpError(400, 'pass either Python code or --file <path>, not both');
@@ -347,7 +352,7 @@ const CMD_ROUTES: Routes = {
     }
     const evalMode = !!body?.eval;
     const mode: link.ExecMode = evalMode ? 'EvaluateStatement' : 'ExecuteFile';
-    const ms = Math.max(1000, Math.min((Number(body?.timeout) || 30) * 1000, 300000));
+    const ms = msOf(body);
     await gate.mayRun(
       body,
       (who) => ({
@@ -363,11 +368,10 @@ const CMD_ROUTES: Routes = {
     return { ok: r.success, success: r.success, result: r.result, output: r.output, text: formatPyOutput(r, evalMode) };
   },
   'POST /api/ue/cmd/console': async (body, _, root: string | null) => {
-    const f = await find(root, body || {});
-    if (!f.path || f.why === 'os') refuse(f);
+    const f = await projectOf(root, body);
     const command = String(body?.command || '').trim();
     if (!command) throw new HttpError(400, 'console command required');
-    const ms = Math.max(1000, Math.min((Number(body?.timeout) || 30) * 1000, 300000));
+    const ms = msOf(body);
     await gate.mayRun(
       body,
       (who) => ({
@@ -383,8 +387,7 @@ const CMD_ROUTES: Routes = {
     return { ok: r.success, command, lines: r.lines, text: r.lines.length ? r.lines.join('\n') : '(no log output)' };
   },
   'POST /api/ue/cmd/modules': async (body, _, root: string | null) => {
-    const f = await find(root, body || {});
-    if (!f.path || f.why === 'os') refuse(f);
+    const f = await projectOf(root, body);
     const { dir } = await requireLinkedEditor(f);
     const r = await link.execConsole(dir, editor.logFile(f), 'Module List', { ms: 15e3 });
     let modules = parseModuleList(r.lines, dir);
@@ -396,8 +399,7 @@ const CMD_ROUTES: Routes = {
     return { ok: true, modules, count: modules.length, text: [`${plural(modules.length, 'module')}:`, ...lines].join('\n') };
   },
   'POST /api/ue/cmd/screenshot': async (body, _, root: string | null) => {
-    const f = await find(root, body || {});
-    if (!f.path || f.why === 'os') refuse(f);
+    const f = await projectOf(root, body);
     const dir = path.dirname(f.path);
     const wantWindow = !!body?.window;
     const outFile = screenshot.resolveOutPath(root!, dir, body?.out, wantWindow ? 'window' : 'viewport');

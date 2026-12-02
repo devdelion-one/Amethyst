@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { HttpError } from '../base/http.ts';
-import { unBom } from '../base/util.ts';
+import { readSpan, unBom } from '../base/util.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import * as link from './link.ts';
 import * as lcGuard from './guard.ts';
@@ -145,20 +145,9 @@ async function readLog(root: string | null, { which, uproject, engine, category,
     if (rows || category || verbosity || since || lines) return editor.readRows({ root: root!, path: f.path, name: f.name }, { category, verbosity, since: Number(since) || 0, lines: Number(lines) || 0 });
     file = editor.logFile(f);
   } else throw new HttpError(400, 'which log?');
-  let fh;
-  try {
-    fh = await fs.promises.open(file, 'r');
-  } catch {
-    return { path: file, missing: true };
-  }
-  try {
-    const { size, mtimeMs } = await fh.stat();
-    const from = Math.max(0, size - LOG_TAIL), buf = Buffer.alloc(size - from);
-    await fh.read(buf, 0, buf.length, from);
-    return { path: file, text: unBom(buf.toString('utf8')), cut: from > 0, mtime: mtimeMs };
-  } finally {
-    await fh.close();
-  }
+  const r = await readSpan(file, -LOG_TAIL, LOG_TAIL);
+  if (!r) return { path: file, missing: true };
+  return { path: file, text: unBom(r.buf.toString('utf8')), cut: r.at > 0, mtime: r.mtimeMs };
 }
 
 async function debugRoute(body: any, root: string | null) {

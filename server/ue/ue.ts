@@ -23,6 +23,16 @@ import { debugRoute, openEditor, play, readLog } from './launch.ts';
 import * as cmd from './cmd.ts';
 import type { Debugger } from './launch.ts';
 import type { ProjectHooks } from './cmd.ts';
+import type { Engine, Found } from './engines.ts';
+
+type Ready = Found & { engine: Engine };
+const onEngine =
+  (empty: Record<string, unknown>, run: (r: Ready, b: any) => Promise<Record<string, unknown>>, again = false) =>
+  async (b: any, _: unknown, root: string | null) => {
+    const r = await find(root, { uproject: b.uproject, engine: b.engine }, again && !!b.again);
+    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', ...empty };
+    return run(r as Ready, b);
+  };
 
 const init = ({ dataDir, debugger: d, projects: p, findProject: fp }: { dataDir: string; debugger?: Debugger; projects: ProjectHooks; findProject?: assets.FindProject }) => {
   engineList.init(dataDir);
@@ -84,38 +94,16 @@ const ROUTES: Routes = {
   'POST /api/ue/debug': async (body, _, root: string | null) => debugRoute(body, root),
   'POST /api/ue/play': async (body, _, root: string | null) => play(root, body),
   'POST /api/ue/log': async (body, _, root: string | null) => readLog(root, body),
-  'POST /api/ue/specs': async ({ uproject, engine, again }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine }, !!again);
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', engine: '', tables: null, docs: {} };
+  'POST /api/ue/specs': onEngine({ engine: '', tables: null, docs: {} }, async (r, { again }) => {
     const [tables, docs] = await Promise.all([specs(r.engine.dir, path.dirname(r.path), !!again), specDocs(r.engine.dir)]);
     return { why: tables ? null : 'no-uht', engine: r.engine.id, tables, docs };
-  },
-  'POST /api/ue/known': async ({ uproject, engine, file, types, macros, parents }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', ready: false };
-    return { why: null, ...(await names.ask(r.engine.dir, path.dirname(r.path), { file: String(file || ''), types: Array.isArray(types) ? types : [], macros: Array.isArray(macros) ? macros : [], parents: Array.isArray(parents) ? parents : [] })) };
-  },
-  'POST /api/ue/where': async ({ uproject, engine, name, in: inside }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', places: [] };
-    return { why: null, ...(await names.where(r.engine.dir, path.dirname(r.path), String(name || ''), String(inside || ''))) };
-  },
+  }, true),
+  'POST /api/ue/known': onEngine({ ready: false }, async (r, { file, types, macros, parents }) => ({ why: null, ...(await names.ask(r.engine.dir, path.dirname(r.path), { file: String(file || ''), types: Array.isArray(types) ? types : [], macros: Array.isArray(macros) ? macros : [], parents: Array.isArray(parents) ? parents : [] })) })),
+  'POST /api/ue/where': onEngine({ places: [] }, async (r, { name, in: inside }) => ({ why: null, ...(await names.where(r.engine.dir, path.dirname(r.path), String(name || ''), String(inside || ''))) })),
   'POST /api/ue/uht': async (body, _, root: string | null) => headerTool(root, body),
-  'POST /api/ue/members': async ({ uproject, engine, from, steps, op, name }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', list: [], places: [] };
-    return { why: null, ...(await names.membersOf(r.engine.dir, path.dirname(r.path), { from, steps, op: String(op || '.'), name: String(name || '') })) };
-  },
-  'POST /api/ue/about': async ({ uproject, engine, from, steps, op, name }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', card: null };
-    return { why: null, ...(await names.about(r.engine.dir, path.dirname(r.path), { from, steps, op: String(op || '.'), name: String(name || '') })) };
-  },
-  'POST /api/ue/complete': async ({ uproject, engine, prefix }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', names: [] };
-    return { why: null, ...(await names.complete(r.engine.dir, path.dirname(r.path), String(prefix || ''))) };
-  },
+  'POST /api/ue/members': onEngine({ list: [], places: [] }, async (r, { from, steps, op, name }) => ({ why: null, ...(await names.membersOf(r.engine.dir, path.dirname(r.path), { from, steps, op: String(op || '.'), name: String(name || '') })) })),
+  'POST /api/ue/about': onEngine({ card: null }, async (r, { from, steps, op, name }) => ({ why: null, ...(await names.about(r.engine.dir, path.dirname(r.path), { from, steps, op: String(op || '.'), name: String(name || '') })) })),
+  'POST /api/ue/complete': onEngine({ names: [] }, async (r, { prefix }) => ({ why: null, ...(await names.complete(r.engine.dir, path.dirname(r.path), String(prefix || ''))) })),
   'POST /api/ue/parents': async ({ uproject, engine, q, dir }, _, root: string | null) => {
     const r = await find(root, { uproject, engine });
     if (!root || !r.engine || r.why) return { why: r.why || 'none', list: [] };
@@ -139,12 +127,10 @@ const ROUTES: Routes = {
     if (body?.dry || body?.kind === 'plugin') return { why: null, ...made };
     return { why: null, ...made, editor: await editorOpen(r.path).catch(() => false), sln: fs.existsSync(path.join(path.dirname(r.path), r.name + '.sln')) };
   },
-  'POST /api/ue/index': async ({ uproject, engine, rebuild, wait }, _, root: string | null) => {
-    const r = await find(root, { uproject, engine });
-    if (!r.engine || (r.why && r.why !== 'no-targets')) return { why: r.why || 'none', index: null };
+  'POST /api/ue/index': onEngine({ index: null }, async (r, { rebuild, wait }) => {
     if (rebuild) await nameIndex.index(r.engine.dir, true);
     return { why: null, engine: r.engine.id, index: wait ? await nameIndex.settle(r.engine.dir) : await nameIndex.index(r.engine.dir) };
-  },
+  }),
 };
 
 export { ROUTES, follow, stopAll, init };

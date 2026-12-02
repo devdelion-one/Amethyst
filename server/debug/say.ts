@@ -9,9 +9,9 @@ const fnOf = (f: Msg) => String(f.name || '?').replace(/\+0x[0-9a-f]+$/i, '');
 const REASON: Record<string, string> = { breakpoint: 'at a breakpoint', step: 'after a step', pause: 'paused', goto: 'moved', cursor: 'ran to the cursor', entry: 'at the start', 'function breakpoint': 'at a function breakpoint', 'data breakpoint': 'a value changed' };
 const KIND: Record<string, string> = { crash: 'crashed', check: 'check() failed', ensure: 'ensure() failed', break: 'hit a __debugbreak', data: 'a value changed' };
 
-function codeLine(file: string, n: number) {
+export function codeLine(file: string, n: number, max = 200) {
   try {
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/)[n - 1]?.trim().slice(0, 200) || '';
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/)[n - 1]?.trim().slice(0, max) || '';
   } catch {
     return '';
   }
@@ -23,6 +23,8 @@ export const placeOf = (root: string, f: Msg | null | undefined, short = false) 
   if (!f.file) return `${f.module ? f.module + '!' : ''}${fnOf(f)} (no source)`;
   return `${short ? path.basename(f.file) : relOf(root, f.file)}:${f.line}`;
 };
+
+export const frameName = (root: string, f: Msg) => `${f.bp ? placeOf(root, f) : fnOf(f)}${f.file ? ` (${placeOf(root, f, true)})` : ''}`;
 
 export function sayState(root: string, s: Msg | null, bps: Msg[] = []) {
   const nBps = bps.length ? ` ${bps.length} breakpoint${bps.length === 1 ? '' : 's'} set (debug break --list).` : '';

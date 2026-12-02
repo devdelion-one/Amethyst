@@ -195,11 +195,12 @@ async function findToRun(root: string | null, body: { uproject?: string; engine?
   return f.engine && !f.ok && (!f.why || f.why === 'no-targets') ? { ...f, why: 'unconfirmed' } : f;
 }
 
+const secsOf = (body: any, def = 300) => (body?.timeout == null ? def : Number(body.timeout) || 0);
 const labelOf = (e: Engine) => (/^\d/.test(e.id) ? `UE ${e.id}` : e.id && e.id !== 'added' ? e.id : 'Unreal Engine');
 
 async function askRun(root: string | null, body: any, f: Found, title: string, warn?: string): Promise<Found> {
   if (!f.engine || !f.path || (f.why && f.why !== 'unconfirmed' && f.why !== 'no-targets')) return f;
-  const e = f.engine, how = await gate.ask({ title, text: `${gate.whoAsks(body)} asks for it, with ${labelOf(e)}.`, warn: warn || "This runs the project's own code: its build rules and plugins." }, body.timeout == null ? 300 : Number(body.timeout) || 0);
+  const e = f.engine, how = await gate.ask({ title, text: `${gate.whoAsks(body)} asks for it, with ${labelOf(e)}.`, warn: warn || "This runs the project's own code: its build rules and plugins." }, secsOf(body));
   if (how !== 'yes') return { ...f, why: `run-${how}` };
   if (f.why === 'unconfirmed') {
     const project = path.dirname(f.path);
@@ -213,7 +214,7 @@ async function askOk(root: string | null, body: any, f: Found, title: string, wa
   if (!gate.free(body)) return askRun(root, body, f, title, warn);
   if (f.why !== 'unconfirmed' || !asks.watched()) return f;
   const e = f.engine!, label = labelOf(e);
-  const how = await asks.wait({ project: path.dirname(f.path), engine: e.dir, name: f.name, label }, body.timeout == null ? 300 : Number(body.timeout) || 0);
+  const how = await asks.wait({ project: path.dirname(f.path), engine: e.dir, name: f.name, label }, secsOf(body));
   if (how === 'yes') return findToRun(root, body);
   return { ...f, why: how === 'no' ? 'refused' : 'unconfirmed' };
 }
@@ -241,4 +242,4 @@ const refuse = (f: Why): never => {
 };
 
 export type { Engine, Target, Found };
-export { init, bat, isEngine, readAdded, writeAdded, changeOk, allowOk, engines, chosenDir, find, clearFindCache, findToRun, askOk, editorTarget, sayWhy, refuse };
+export { init, bat, isEngine, readAdded, writeAdded, changeOk, allowOk, engines, chosenDir, find, clearFindCache, findToRun, askOk, editorTarget, sayWhy, refuse, secsOf };

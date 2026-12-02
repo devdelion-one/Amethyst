@@ -1,18 +1,10 @@
-import fs from 'fs';
+import { codeLine } from './say.ts';
 import type { Msg, Session, Stop } from './types.ts';
 
 type Kids = (s: Session, ref: number) => Promise<{ name: string; value: string; ref: number }[]>;
 
 const ASSERT = /FDebug::(CheckVerifyFailed|AssertFailed|ProcessFatal|LogAssertFailedMessage)|CheckVerifyFailedImpl|DispatchCheckVerify/;
 const ENSURE = /FDebug::(EnsureFailed|OptionallyLogFormattedEnsureMessageReturningFalse)|EnsureFailed/;
-
-function lineOf(file: string, n: number) {
-  try {
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/)[n - 1]?.trim().slice(0, 300) || '';
-  } catch {
-    return '';
-  }
-}
 
 export async function explain(s: Session, st: Stop, kids: Kids) {
   const names = s.frames.map((f) => f.name);
@@ -32,7 +24,7 @@ export async function explain(s: Session, st: Stop, kids: Kids) {
       st.mine = pick;
     }
   }
-  if (st.where?.source) st.line = lineOf(st.where.file, st.where.line);
+  if (st.where?.source) st.line = codeLine(st.where.file, st.where.line, 300);
   if (st.kind !== 'crash' || !st.where) return;
   const sc = await s.dap.req('scopes', { frameId: st.where.id }, 20e3).catch(() => null);
   const locals = ((sc?.body?.scopes || []) as Msg[]).find((x) => x.name === 'Locals');

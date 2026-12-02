@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { isEnoent, logErr, readJsonAsync, replace } from '../base/util.ts';
+import { filesUnder } from './walk.ts';
 
 interface Entry {
   sig: string;
@@ -59,20 +60,7 @@ function sigOf(file: string, text: string) {
   return hash(bare(text));
 }
 
-async function walk(dir: string, out: string[], depth = 0) {
-  let list: fs.Dirent[];
-  try {
-    list = await fs.promises.readdir(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const e of list) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (!SKIP.has(e.name.toLowerCase()) && depth < 24) await walk(full, out, depth + 1);
-    } else if (kind(e.name)) out.push(full);
-  }
-}
+const walk = (dir: string, out: string[]) => filesUnder(dir, { skip: SKIP, depth: 24, keep: (n) => !!kind(n) }, out);
 
 async function files(projDir: string) {
   const out: string[] = [];

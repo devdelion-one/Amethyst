@@ -50,7 +50,25 @@ export async function readJsonAsync<T = any>(file: string, fallback: NoInfer<T>)
   }
 }
 
-const two = (n: number) => String(n).padStart(2, '0');
+export async function readSpan(file: string, from: number, max: number) {
+  let fh: fs.promises.FileHandle;
+  try {
+    fh = await fsp.open(file, 'r');
+  } catch {
+    return null;
+  }
+  try {
+    const st = await fh.stat();
+    const at = from < 0 ? Math.max(0, st.size + from) : from;
+    const buf = Buffer.alloc(Math.max(0, Math.min(st.size - at, max)));
+    if (buf.length) await fh.read(buf, 0, buf.length, at);
+    return { buf, at, size: st.size, ino: st.ino, mtimeMs: st.mtimeMs };
+  } finally {
+    await fh.close();
+  }
+}
+
+const two =(n: number) => String(n).padStart(2, '0');
 export const stamp = (d = new Date()): string => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
 
 export const firstLine = (s: unknown, n = 140): string => String(s || '').split('\n').map((l) => l.trim()).find(Boolean)?.slice(0, n) || '';
