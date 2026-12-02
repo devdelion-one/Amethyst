@@ -13,6 +13,7 @@ import '../base/theme.ts';
 import { $, addrPlace, placeKey, showErr, spanText, store, trySave, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
+import { onSize } from '../base/measure.ts';
 import { WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
 import { HOUR, LEVELS, nextAt, noteOf, readLine, type Fg } from './line.ts';
@@ -417,14 +418,14 @@ function paint() {
 function fit(again = false) {
   if (win.classList.contains('moving')) return;
   const at = store.get('forget:at', null) || pin, z = store.get('forget:size', null);
-  const key = JSON.stringify([at, z, innerWidth, innerHeight, lineOn(), drawn]);
+  const b = btn.getBoundingClientRect(), dt = dockTop();
+  const key = JSON.stringify([at, z, innerWidth, innerHeight, lineOn(), drawn, b.right, dt]);
   if (key === fitted && !again) return;
   fitted = key;
-  const b = btn.getBoundingClientRect();
   win.classList.toggle('sized', !!z);
   Object.assign(win.style, z ? { width: Math.min(Math.max(MIN_W, z.w), innerWidth - 16) + 'px', height: Math.min(Math.max(MIN_H, z.h), innerHeight - 16) + 'px' } : { width: '', height: '' });
   if (!at) {
-    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - dockTop() + 6 + 'px' });
+    Object.assign(win.style, { left: '', top: '', right: Math.max(8, innerWidth - b.right) + 'px', bottom: innerHeight - dt + 6 + 'px' });
     return;
   }
   const r = win.getBoundingClientRect();
@@ -521,6 +522,7 @@ if (POP) {
 if (!POP && WIN === 1) desk?.onForgetAct?.(listAct);
 if (WIN === 1) {
   addEventListener('resize', () => !win.hidden && !POP && fit());
+if (!POP && btn?.parentElement) onSize([...btn.parentElement.children], { name: 'forget.follow', write: () => !win.hidden && fit() });
   every(10000, () => loaded && paint());
   store.watch('forget:saved', () => loaded && fetchNotes());
   addEventListener('focus', () => {

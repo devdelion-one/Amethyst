@@ -77,6 +77,7 @@ THEMES.slate = {
     float: '0 0 0 1px #52555b, 0 18px 44px rgb(0 0 0 / .45)',
   },
   palette: ['#77be85', '#e1b752', '#67b7d3', '#a495d1', '#ec7380', '#72c5ae', '#e59756', '#dcdde1'],
+  code: { keyword: { color: '#ee848f' }, declaration: { color: '#ee848f' }, modifier: { color: '#ee848f' }, member: { color: '#a99bd3' } },
 };
 THEMES['slate-light'] = {
   label: 'slate light',

@@ -124,7 +124,7 @@ const archDirRow = (): Row => ({
   id: 'f:archdir', key: 'f:archdir', sw: 'none', plain: true, noPic: true,
   own: { label: 'Archive folder', desc: ARCH_NOTE, find: 'archive folder' },
   at: [at('f:archdir', 'f-none')],
-  state: () => (archNow() ? `Archived things are in ${archNow()!.archive}.` : 'Looking for the archive folder.'),
+  state: () => (archNow() ? 'Archived things are in the folder below.' : 'Looking for the archive folder.'),
   note: () => ARCH_NOTE,
   value: () => archNow()?.archive || '',
   btn: { label: 'change…', tip: 'Change\nAnother folder for the archive. Everything archived moves along. Nothing is deleted.', run: (el) => void changeArchive(el) },
