@@ -17,6 +17,11 @@ interface Step {
   status: string;
   at: number;
 }
+export interface SubUsage {
+  used: number;
+  size: number;
+  cost?: { amount: number; currency: string } | null;
+}
 export interface SubMeta {
   agent?: boolean;
   parent?: string;
@@ -34,6 +39,7 @@ export interface SubMeta {
   result?: string;
   handback?: boolean;
   again?: boolean;
+  usage?: SubUsage;
 }
 export interface Sub {
   id: string;
@@ -51,6 +57,7 @@ export interface Sub {
   steps: Step[];
   ran?: string;
   ranFrom?: string;
+  usage?: SubUsage;
 }
 export interface Run {
   id: string;
@@ -76,6 +83,7 @@ export function subagents() {
       if (!s) all.set(u.toolCallId, (s = { id: u.toolCallId, name: '', title: '', type: '', prompt: '', model: '', effort: '', status: 'running', bg: false, start: at, end: 0, result: '', steps: [] }));
       for (const k of KEEP) if (typeof m[k] === 'string' && m[k]) s[k] = m[k];
       if (m.bg) s.bg = true;
+      if (m.usage && typeof m.usage.used === 'number') s.usage = m.usage;
       if (m.again && s.status !== 'running') Object.assign(s, { status: 'running', end: 0 });
       if (m.end && s.status === 'running') end(s, m.end, m.result || '', m.endAt || at);
       else if (m.result) s.result = m.result;

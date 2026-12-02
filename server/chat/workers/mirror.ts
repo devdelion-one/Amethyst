@@ -26,6 +26,9 @@ export function mirror(v: View, ev: U): U[] {
   }
   if (t === 'update') {
     const u = ev.update || {}, kind = u.sessionUpdate;
+    if (kind === 'usage_update' && typeof u.used === 'number') {
+      return [subOf(v, { usage: { used: u.used, size: typeof u.size === 'number' ? u.size : 0, ...(u.cost ? { cost: u.cost } : {}) } })];
+    }
     if (kind === 'agent_message_chunk' && u.content?.type === 'text') {
       v.text += (v.gap && v.text ? '\n\n' : '') + u.content.text;
       v.gap = false;

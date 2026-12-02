@@ -3,7 +3,7 @@ import path from 'path';
 import { claudeDirs, codexDir, copilotDir } from '../base/agentdirs.ts';
 import { readJson, replace } from '../base/util.ts';
 import { caseKey as keyOf } from '../base/paths.ts';
-import type { Sums } from './prices.ts';
+import type { Sums } from '../base/prices.ts';
 
 export const AGENTS = ['Claude Code', 'Codex', 'Copilot'] as const;
 const KEEP = 90 * 864e5;

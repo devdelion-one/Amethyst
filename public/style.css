@@ -621,7 +621,11 @@ body.out-mod .lk:is(a, code, span):not(.miss), body.out-mod .cm-content.pm-mod .
 .sv-time.s-failed { color: var(--danger); }
 .sv-from { margin: var(--s2) 0 var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-lg); background: var(--hover); color: var(--text); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sv-from .k { display: block; margin-bottom: 2px; color: var(--text-dim); font: var(--label-weight) var(--label-size) var(--label-font); letter-spacing: var(--label-track); text-transform: uppercase; white-space: normal; }
-.ch-watch { flex: none; display: flex; align-items: center; height: 34px; margin: 0 var(--s3) var(--s3); padding: 0 var(--s3); border-radius: var(--r-lg); background: color-mix(in srgb, var(--raised) 55%, transparent); color: var(--text-dim); font-size: var(--fs-sm); cursor: not-allowed; }
+.ch-watch { flex: none; display: flex; align-items: center; gap: var(--s2); height: 34px; margin: 0 var(--s3) var(--s3); padding: 0 var(--s3); border-radius: var(--r-lg); background: color-mix(in srgb, var(--raised) 55%, transparent); color: var(--text-dim); font-size: var(--fs-sm); cursor: not-allowed; }
+.ch-watch-say { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-usage { --ch-ring: var(--accent); margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--r-sm); color: var(--text-faint); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.sv-usage[hidden] { display: none; }
+.sv-usage.full { --ch-ring: var(--warn); color: var(--warn); }
 .sa-res .ch-io { grid-template-columns: 56px minmax(0, 1fr); }
 :is(.sa-body, .sa-res):empty, .sa.shut > :is(.sa-body, .sa-res, .sa-brief) { display: none; }
 .sa-brief { margin: 6px 0 2px; padding: var(--s2) var(--s3); border-radius: var(--r-lg); background: var(--hover); color: var(--text); line-height: 1.5; cursor: auto; }

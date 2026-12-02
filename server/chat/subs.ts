@@ -81,6 +81,10 @@ function codexMainItem(S: CodexSubs, item: any): U[] | null {
 function codexKid(S: CodexSubs, m: { method?: string; params?: any }, tool: (item: any, status: string) => U | null): U[] {
   const p = m.params || {}, k = S.kids.get(p.threadId);
   if (!k) return [];
+  if (m.method === 'thread/tokenUsage/updated') {
+    const used = p.tokenUsage?.last?.inputTokens, size = typeof p.tokenUsage?.modelContextWindow === 'number' ? p.tokenUsage.modelContextWindow : 0;
+    return typeof used === 'number' && used > 0 ? [{ sessionUpdate: 'tool_call_update', toolCallId: k.id, _meta: { sub: { agent: true, usage: { used, size } } } }] : [];
+  }
   if (m.method === 'turn/started') return void (k.turn = p.turn?.id || null), [];
   if (m.method === 'turn/completed') {
     const t = p.turn || {}, said = [...(t.items || [])].reverse().find((x: any) => x.type === 'agentMessage' && x.text)?.text;

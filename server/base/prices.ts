@@ -32,3 +32,10 @@ export function costOf(model: string, s: Sums): number | null {
   if (!p) return null;
   return (s[0] * p.input + s[1] * p.cache5m + s[2] * p.cache1h + s[3] * p.cacheRead + s[4] * p.output) / 1e6;
 }
+
+const BIG_CTX = /^claude-(?:opus|sonnet|fable)-(?:4-[6-9]|5)/;
+export function contextOf(model: string, used = 0): number {
+  const m = model.toLowerCase();
+  const base = /\[1m\]/.test(m) || BIG_CTX.test(bare(m)) ? 1_000_000 : 200_000;
+  return used > base ? 1_000_000 : base;
+}

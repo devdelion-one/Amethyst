@@ -2,12 +2,22 @@ import fs from 'fs';
 import path from 'path';
 import { OUT_MAX } from '../../public/base/text.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
+import type { SubUsage } from '../../public/chat/subagents.ts';
+import { contextOf, costOf } from '../base/prices.ts';
+import type { Sums } from '../base/prices.ts';
 
 type U = Record<string, any>;
+export interface UsageAcc {
+  turns: Map<string, { model: string; sums: Sums }>;
+  used: number;
+  model: string;
+  key: string;
+}
 export interface Tail {
   at: number;
   cwd: string;
   skip?: Set<string>;
+  usage?: UsageAcc;
 }
 
 export const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
@@ -75,11 +85,68 @@ function toolInfo(name: string, i: U, cwd: string): { kind: string; title: strin
   return { kind: 'other', title: name || 'Unknown Tool' };
 }
 
+const n0 = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
+const sumOf = (s: Sums) => s[0] + s[1] + s[2] + s[3] + s[4];
+const accOf = (t: Tail): UsageAcc => (t.usage ||= { turns: new Map(), used: 0, model: '', key: '' });
+
+function addUsageLine(acc: UsageAcc, j: any) {
+  const m = j?.message, u = m?.usage;
+  if (j?.type !== 'assistant' || !u || typeof m.model !== 'string' || !m.model || m.model === '<synthetic>') return;
+  const inp = n0(u.input_tokens), cr = n0(u.cache_read_input_tokens), cc = n0(u.cache_creation_input_tokens);
+  const c1 = n0(u.cache_creation?.ephemeral_1h_input_tokens), c5 = Math.max(0, cc - c1), out = n0(u.output_tokens);
+  const sums: Sums = [inp, c5, c1, cr, out];
+  const id = String(m.id || j.uuid || acc.turns.size);
+  const prev = acc.turns.get(id);
+  if (!prev || sumOf(sums) > sumOf(prev.sums)) acc.turns.set(id, { model: m.model, sums });
+  const used = inp + cc + cr;
+  if (used > 0) acc.used = used;
+  acc.model = m.model;
+}
+
+export function snapshotUsage(acc: UsageAcc | undefined): SubUsage | null {
+  if (!acc || !acc.used) return null;
+  let total = 0, priced = false;
+  for (const { model, sums } of acc.turns.values()) {
+    const c = costOf(model, sums);
+    if (c != null) (total += c), (priced = true);
+  }
+  const size = acc.model ? contextOf(acc.model, acc.used) : 0;
+  return { used: acc.used, size, ...(priced ? { cost: { amount: total, currency: 'USD' } } : {}) };
+}
+
+export function changedUsage(t: Tail): SubUsage | null {
+  const acc = t.usage, u = snapshotUsage(acc);
+  if (!u || !acc) return null;
+  const key = `${u.used}:${u.size}:${u.cost ? u.cost.amount.toFixed(4) : ''}`;
+  if (key === acc.key) return null;
+  acc.key = key;
+  return u;
+}
+
+export function usageStep(file: string, t: Tail): SubUsage | null {
+  const { got, at } = linesFrom(file, t.at);
+  t.at = at;
+  if (!got.length) return null;
+  const acc = accOf(t);
+  for (const j of got) addUsageLine(acc, j);
+  return changedUsage(t);
+}
+
+export function usageOf(file: string): SubUsage | null {
+  const { got } = linesFrom(file, 0);
+  if (!got.length) return null;
+  const acc: UsageAcc = { turns: new Map(), used: 0, model: '', key: '' };
+  for (const j of got) addUsageLine(acc, j);
+  return snapshotUsage(acc);
+}
+
 export function fileSteps(file: string, t: Tail, meta: () => Record<string, unknown>): AgentUpdate[] {
   const { got, at } = linesFrom(file, t.at), out: AgentUpdate[] = [];
   t.at = at;
+  const acc = accOf(t);
   for (const j of got) {
     if (j?.type !== 'assistant' && j?.type !== 'user') continue;
+    addUsageLine(acc, j);
     if (typeof j.cwd === 'string') t.cwd = j.cwd;
     for (const b of Array.isArray(j.message?.content) ? j.message.content : []) {
       if (b?.type === 'tool_use' && b.id && b.name === HANDBACK) (t.skip ||= new Set()).add(b.id);

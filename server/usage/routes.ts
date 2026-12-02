@@ -5,10 +5,10 @@ import { HttpError } from '../base/http.ts';
 import { caseKey as keyOf, within as inside } from '../base/paths.ts';
 import { AGENTS, claudeSteps, reader } from './logs.ts';
 import { commitsOf } from './commits.ts';
-import { costOf } from './prices.ts';
+import { costOf } from '../base/prices.ts';
 import type { Routes } from '../base/http.ts';
 import type { Reader } from './logs.ts';
-import type { Sums } from './prices.ts';
+import type { Sums } from '../base/prices.ts';
 
 interface Init {
   dataDir: string;

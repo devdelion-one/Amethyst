@@ -43,8 +43,16 @@ export function claudeAgent(k: Kit): AgentDef {
   }
   function watch(c: Chat, u: any, id: string) {
     const m = u._meta;
-    if (m.claudeCode?.toolName === 'Agent' && u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, (us) => !c.ended && us.forEach((update) => k.emit(c, { type: 'update', update })));
-    if (m.claudeCode?.toolName === 'Agent' && u.status !== 'completed' && u.status !== 'failed') submodel.watch(c, id, (ranOn: string) => !c.ended && k.emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
+    const emitAll = (us: any[]) => !c.ended && us.forEach((update) => k.emit(c, { type: 'update', update }));
+    if (m.claudeCode?.toolName === 'Agent') {
+      const done = u.status === 'completed' || u.status === 'failed';
+      if (u.status === 'completed' && subs.claudeSub(u)._meta?.sub?.bg) subend.watch(c, id, emitAll);
+      else if (done) subend.finishUsage(c, id, emitAll);
+      else {
+        submodel.watch(c, id, (ranOn: string) => !c.ended && k.emit(c, { type: 'update', update: subs.claudeRan(id, ranOn) }));
+        subend.watch(c, id, emitAll, { usageOnly: true });
+      }
+    }
     if (m.claudeCode?.toolName === 'Workflow') workflows.see(c, u, (us) => us.forEach((update) => k.emit(c, { type: 'update', update })));
   }
   return {

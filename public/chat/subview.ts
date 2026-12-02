@@ -9,7 +9,7 @@ import { chipsOf, cmdRuns, nameOf, runName, subagents } from './subagents.ts';
 import type { Run, Sub } from './subagents.ts';
 import { stick } from './stick.ts';
 import { esc, OUT_MAX } from '../base/text.ts';
-import { runTime } from '../base/words.ts';
+import { runTime, tokens } from '../base/words.ts';
 
 export const subDur = (s: { status: string; start: number; end: number }) => {
   if (s.status === 'failed' || s.status === 'stopped') return s.status;
@@ -18,7 +18,23 @@ export const subDur = (s: { status: string; start: number; end: number }) => {
 };
 
 export const chipsHtml = (s: Sub) => chipsOf(s).map((c) => `<span class="${c === 'background' ? 'bg' : ''}">${esc(c as string)}</span>`).join('');
-export const WATCH = '<div class="ch-watch" title="Subagent&#10;A subagent only answers the main chat. Write there to steer it.">watching: a subagent takes no messages, write in the main chat</div>';
+export const WATCH = '<div class="ch-watch" title="Subagent&#10;A subagent only answers the main chat. Write there to steer it."><span class="ch-watch-say">watching: a subagent takes no messages, write in the main chat</span><span class="sv-usage" data-tip-icon="ring" hidden></span></div>';
+export function subUsage(host: HTMLElement, s: Sub) {
+  const u = host.querySelector<HTMLElement>('.sv-usage');
+  if (!u) return;
+  const usage = s.usage;
+  u.hidden = !usage || !usage.used;
+  if (!usage || !usage.used) return;
+  const pct = usage.size ? Math.min(100, Math.round((usage.used / usage.size) * 100)) : 0;
+  const cost = usage.cost ? `${usage.cost.currency === 'USD' ? '$' : usage.cost.currency + ' '}${usage.cost.amount.toFixed(2)}` : '';
+  const text = tokens(Math.round(usage.used)) + (cost ? `, ${cost}` : '');
+  u.style.setProperty('--ch-p', String(pct));
+  u.classList.toggle('full', !!(usage.size && pct >= 80));
+  u.title = usage.size
+    ? `Context: ${tokens(usage.used)} of ${tokens(usage.size)}\nThis subagent fills ${pct}% of what the model can hold at once.${cost ? ` It has cost ${cost} so far.` : ''}`
+    : `Context: ${tokens(usage.used)}${cost ? `\nIt has cost ${cost} so far.` : ''}`;
+  u.innerHTML = `${usage.size ? '<i class="ch-ring"></i>' : ''}<span class="ch-num">${esc(text)}</span>`;
+}
 export function subHead(host: HTMLElement, s: Sub) {
   host.querySelector('.sv-name')!.textContent = nameOf(s);
   host.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
@@ -141,6 +157,7 @@ export function subPane(host: HTMLElement, f: Follow, empty: string) {
       fl.start(host.querySelector<HTMLElement>('.sv-flow')!);
     }
     subHead(host, s);
+    subUsage(host, s);
     const res = host.querySelector<HTMLElement>('.sa-res')!;
     if (s.result && res.dataset.of !== s.result) {
       res.dataset.of = s.result;

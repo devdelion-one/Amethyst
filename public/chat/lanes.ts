@@ -6,7 +6,7 @@ import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
 import { plural } from '../base/words.ts';
 import { briefHtml, nameOf as subName } from './subagents.ts';
-import { chipsHtml, subDur, subHead, WATCH } from './subview.ts';
+import { chipsHtml, subDur, subHead, subUsage, WATCH } from './subview.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
 import type { Sizes } from '../base/measure.ts';
@@ -146,7 +146,10 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
   form.insertAdjacentHTML('beforebegin', WATCH);
   const watch = form.previousElementSibling as HTMLElement;
   watch.hidden = true;
-  watch.addEventListener('click', () => tell(watch, { title: 'A subagent takes no messages', line: 'Write in the main chat: ← or Esc goes back to it', ms: 2500 }));
+  watch.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.sv-usage')) return;
+    tell(watch, { title: 'A subagent takes no messages', line: 'Write in the main chat: ← or Esc goes back to it', ms: 2500 });
+  });
   function showSub(id: string) {
     const l = lanes.get(id);
     if (!l) return;
@@ -180,7 +183,9 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     log.scrollTop = top;
   }
   function seeDraw() {
-    subHead(seeing!.view, subs.get(seeing!.id));
+    const s = subs.get(seeing!.id);
+    subHead(seeing!.view, s);
+    subUsage(watch, s);
   }
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !seeing) return;
@@ -196,6 +201,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
       toolRow(u, el.body);
       lane(hit.sub);
     }
+    if (seeing?.id === hit.sub.id) seeDraw();
     lanesRun();
     return true;
   }
