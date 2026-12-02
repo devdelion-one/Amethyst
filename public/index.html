@@ -856,6 +856,7 @@
       background: var(--surface); color: var(--text);
       box-shadow: 0 32px 96px rgb(0 0 0 / 0.8); overflow: hidden;
     }
+    body:has(dialog[open]) { overflow: hidden; }
     dialog.doc-modal { width: min(80vw, 960px); height: 82vh; }
     dialog.lightbox[open], dialog.doc-modal[open] { display: flex; flex-direction: column; }
     dialog.lightbox::backdrop, dialog.doc-modal::backdrop { background: rgb(0 0 0 / 0.8); }
@@ -878,7 +879,7 @@
       display: inline-grid; place-items: center; flex: none;
     }
     .lb-btn:hover { background: var(--surface-hover); }
-    .doc-body { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3vh, 32px) clamp(22px, 3.2vw, 40px); }
+    .doc-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(20px, 3vh, 32px) clamp(22px, 3.2vw, 40px); }
     .doc-body h1 { margin: 0 0 14px; font-family: var(--display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; color: var(--text-strong); line-height: 1.2; }
     .doc-body h2 { margin: 24px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); font-family: var(--display); font-size: 17px; font-weight: 600; color: var(--text-strong); }
     .doc-body h3 { margin: 18px 0 8px; font-size: 14.5px; font-weight: 600; color: var(--text-strong); }
