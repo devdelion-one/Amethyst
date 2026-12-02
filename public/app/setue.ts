@@ -7,14 +7,13 @@ import { S } from '../base/model.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { addPart, box, rowHtml, wordsOf } from './setstd.ts';
 import type { At, Choice, Item, Row } from './setstd.ts';
-import { andList, plural } from '../base/words.ts';
+import { andList, plural, ueName } from '../base/words.ts';
 
 export const UE_LEAD = 'Unreal Engine projects: the engines, the build button and its window, help while you write C++, and the debugger.';
 
 const DESKTOP = !!window.amethyst?.desktop;
 const at = (key: string, o: Partial<At> = {}): At => ({ key, place: 'ue', ...o });
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const ueName = (id: string) => (/^\d/.test(id) ? 'UE ' + id : 'UE (source)');
 
 const words = (k: string) => wordsOf(k);
 const sw = (k: string, o: Partial<Row> = {}): Row => ({

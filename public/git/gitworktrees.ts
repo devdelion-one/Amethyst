@@ -1,12 +1,12 @@
 import { icon } from '../base/icon.ts';
 import { ask } from '../base/dialog.ts';
-import { store, track, folderName, caseKey } from '../base/util.ts';
+import { store, folderName, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { pref } from '../base/prefs.ts';
 import { agents } from '../base/stream.ts';
 import { tell } from '../base/notify.ts';
 import { plural } from '../base/words.ts';
-import { G, panel, doing, post } from './gitstate.ts';
+import { G, dragHeight, panel, doing, post } from './gitstate.ts';
 import type { Wt } from './gitstate.ts';
 import { openBranch, toChat } from './gitviews.ts';
 
@@ -54,18 +54,7 @@ export const WTS_HTML = `<div class="sc-split" title="Resize&#10;Drag to give th
       <div class="sc-wts"></div>`;
 
 export function wireWts() {
-  panel.querySelector<HTMLElement>('.sc-split')!.addEventListener('pointerdown', (e) => {
-    const list = panel.querySelector<HTMLElement>('.sc-wts')!, y0 = e.clientY, h0 = list.offsetHeight;
-    e.preventDefault();
-    track(e, {
-      capture: e.target as Element,
-      move: (ev) => {
-        const max = Math.max(60, panel.querySelector<HTMLElement>('.sc-repo')!.offsetHeight - 220);
-        list.style.height = Math.round(Math.min(max, Math.max(44, h0 - (ev.clientY - y0)))) + 'px';
-      },
-      end: () => store.set('gitWtH', list.offsetHeight),
-    });
-  });
+  dragHeight('.sc-split', '.sc-wts', { room: 220, most: 60, least: 44, key: 'gitWtH' });
 }
 export function wtClick(t: HTMLElement): boolean {
   const add = t.closest<HTMLElement>('[data-gwadd]');

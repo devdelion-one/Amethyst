@@ -1,7 +1,7 @@
 import { chatsOn, listKey, pref, PREFS, setPref } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { agentMenu, agentShort, pinOf } from '../base/agentmenu.ts';
-import { agentName, amElse, amKey, store, track } from '../base/util.ts';
+import { agentName, amElse, amKey, store, trackResize } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { busyNow, gem, workGem } from '../base/kinds.ts';
@@ -344,8 +344,7 @@ export function snapDrag(e: PointerEvent, { grip, sizes, at, box, label, apply }
     out.classList.toggle('zero', n === 0);
     out.firstChild!.textContent = label(n);
   };
-  document.body.classList.add('resizing-x');
-  return track(e, {
+  return trackResize(e, 'x', {
     capture: grip,
     esc: () => w !== null,
     move(ev) {
@@ -370,7 +369,6 @@ export function snapDrag(e: PointerEvent, { grip, sizes, at, box, label, apply }
     end(ok) {
       for (const m of marks) m.remove();
       grip.classList.remove('on');
-      document.body.classList.remove('resizing-x');
       if (w === null || !ok) return out.remove();
       const to = near(w);
       out.classList.add('settle', 'held');

@@ -4,6 +4,7 @@ import { channel } from '../base/util.ts';
 
 export type DebugCmd = { k: string; arg: unknown; to: string };
 export const debugCmd = channel<DebugCmd>('debug-cmd');
+export const KEY_CMDS: [string, string, unknown?][] = [['debugGo', 'go'], ['debugPause', 'pause'], ['debugStop', 'stop', false], ['debugOver', 'step', 'over'], ['debugInto', 'step', 'into'], ['debugOut', 'step', 'out']];
 
 export type Frame = { id: number; name: string; module: string; file: string; line: number; col: number; lib: boolean; source: boolean; bp?: boolean; blueprint?: string; fn?: string; object?: string };
 type Stop = { reason: string; text: string; threadId: number; hit: number[]; at: number; by: string; where: Frame | null; mine: number; kind: string; change: { name: string; old: string; now: string } | null; exception: { id: string; text: string } | null; nulls: string[]; line: string };

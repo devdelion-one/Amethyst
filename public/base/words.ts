@@ -1,5 +1,6 @@
 export const plural = (n: number | undefined, word: string, many = word + 's'): string => `${n} ${n === 1 ? word : many}`;
 export const andList = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] || '');
+export const ueName = (id: string): string => (/^\d/.test(id) ? 'UE ' + id : 'UE (source)');
 export const upFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const rulesOf = (text: string | null): string[] => (text ?? '').split(/\n|(?<!\\),/).map((n) => n.trim()).filter(Boolean);
 export const rulesText = (rules: string[]): string => rules.map((n) => n.replace(/(?<!\\),/g, '\\,')).join('\n');

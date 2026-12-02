@@ -1,14 +1,12 @@
 import * as groups from '../app/frames.ts';
 import { ask } from '../base/dialog.ts';
 import { popMenu } from '../base/controls.ts';
-import { markdown } from '../base/markdown.ts';
 import { page } from '../base/page.ts';
 import { setSave, showErr, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { ghapi, link } from './ghbase.ts';
+import { ghAct, ghapi, link, md } from './ghbase.ts';
 import { openPr } from './ghpr.ts';
 
-const md = (s: string) => (s.trim() ? markdown(s) : '<p class="dim">no description</p>');
 const when = (at: number) => (agoShort(at) === 'now' ? 'just now' : `${agoShort(at)} ago`);
 const labelHtml = (l: { name: string; color: string }) => `<span class="gh-lab"${/^[0-9a-f]{6}$/i.test(l.color) ? ` style="--lc:#${l.color}"` : ''}>${esc(l.name)}</span>`;
 
@@ -61,16 +59,7 @@ export function openIssue(n: number) {
         el.innerHTML = `<p class="err gv-wait">${esc(e.message)}</p>`;
       }
     };
-    const act = async (word: string, url: string, body: object, after?: () => void) => {
-      try {
-        setSave(word);
-        setSave((await ghapi('POST', url, { n, ...body })).line || '');
-        after?.();
-        await load();
-      } catch (e) {
-        showErr(e);
-      }
-    };
+    const act = ghAct(n, load);
     el.addEventListener('click', async (e) => {
       const t = e.target as HTMLElement;
       const pr = t.closest<HTMLElement>('[data-ghipr]');

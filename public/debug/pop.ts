@@ -4,7 +4,7 @@ import { dragWindow } from '../base/winframe.ts';
 import '../base/theme.ts';
 import { addrPlace, amTag, placeKey } from '../base/util.ts';
 import { paint, setHooks } from './column.ts';
-import { D, debugCmd, followProject, onDebug } from './state.ts';
+import { D, debugCmd, followProject, KEY_CMDS, onDebug } from './state.ts';
 import type { Frame } from './state.ts';
 
 const at = addrPlace();
@@ -30,9 +30,8 @@ if (head) dragWindow(head);
 
 onDebug(() => (document.title = `${D.session?.state === 'stopped' ? '● ' : ''}${amTag}${QT_KINDS.debug.title} - Amethyst`));
 
-const KEYS: [string, string, unknown?][] = [['debugGo', 'go'], ['debugPause', 'pause'], ['debugStop', 'stop', false], ['debugOver', 'step', 'over'], ['debugInto', 'step', 'into'], ['debugOut', 'step', 'out']];
 addEventListener('keydown', (e) => {
-  const hit = KEYS.find(([id]) => bound(id) && is(e, id));
+  const hit = KEY_CMDS.find(([id]) => bound(id) && is(e, id));
   if (!hit) return;
   e.preventDefault();
   send(hit[1], hit[2] ?? null);

@@ -10,7 +10,7 @@ import { isOff, pref, PREFS, setPref } from '../base/prefs.ts';
 import { $, quietly, showErr, store, baseName, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
-import { mrow } from './menu.ts';
+import { ARROW, mrow } from './menu.ts';
 import { acts, call, changed, D, fold, frameText, live, loadFrames, onDebug, running, stopped } from './state.ts';
 import type { Bp, Frame, Var } from './state.ts';
 import { upFirst, plural } from '../base/words.ts';
@@ -29,7 +29,7 @@ export const I = {
   down: svg('<path d="M4 6l4 4 4-4"/>'),
   x: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
   pop: glyphExt(1.4),
-  frame: svg('<path d="M2 5.5h7V2l7 6-7 6v-3.5H2z" fill="currentColor"/>', true),
+  frame: svg(`<path d="${ARROW}" fill="currentColor"/>`, true),
   blueprint: svg('<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.2h11"/><circle cx="5.5" cy="9.6" r="1"/><path d="M8.5 9.6h2.5"/>'),
 };
 

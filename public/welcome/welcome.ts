@@ -19,7 +19,7 @@ import { COUNT, countDetails } from '../app/count-words.ts';
 import { reloadAll } from '../app/views.ts';
 import type { WorkspaceEntry } from '../base/types.ts';
 import { tourDue } from './tutorial.ts';
-import { andList, plural } from '../base/words.ts';
+import { andList, plural, ueName } from '../base/words.ts';
 
 type Agent = { id: string; name: string; version: string | null; cliVersion?: string | null; installCmd?: string | null; installGuide?: string; hint: string };
 type Found = { path: string; agents: string[]; last: number; create?: boolean };
@@ -355,9 +355,8 @@ function go(to: 'main' | 'ws' | 'pj') {
   el.querySelector<HTMLElement>(to === 'main' ? '[data-wl-setup]' : '[data-wl-next]')?.focus();
 }
 
-const engName = (e: Engine) => (/^\d/.test(e.id) ? 'UE ' + e.id : 'UE (source)');
 function unrealRows() {
-  const list = engines === null ? '<div class="wl-dim">Looking…</div>' : engines.length ? engines.map((e) => `<div class="wl-eng"><b>${esc(engName(e))}</b><span>${esc(e.dir)}</span>${e.from === 'added' ? `<button class="wl-x" data-wl-ueremove="${esc(e.dir)}" aria-label="Remove">×</button>` : ''}</div>`).join('') : '<div class="wl-dim">No engine found</div>';
+  const list = engines === null ? '<div class="wl-dim">Looking…</div>' : engines.length ? engines.map((e) => `<div class="wl-eng"><b>${esc(ueName(e.id))}</b><span>${esc(e.dir)}</span>${e.from === 'added' ? `<button class="wl-x" data-wl-ueremove="${esc(e.dir)}" aria-label="Remove">×</button>` : ''}</div>`).join('') : '<div class="wl-dim">No engine found</div>';
   return `<div class="wl-ue"><button class="wl-sw${ueOn ? ' on' : ''}" data-wl-ue role="switch" aria-checked="${ueOn}" aria-label="Unreal Engine 5 Support"></button><span class="tx"><b>Unreal Engine 5 Support</b> <span class="wl-dim">build button, build window, C++ help</span></span></div><div class="wl-engs">${list}<button class="wl-link" data-wl-ueadd title="Add Engine Folder&#10;Adds an Unreal Engine you copied by hand and never registered, so the app can build with it." data-tip-icon="folder">+ Add Engine Folder…</button></div>`;
 }
 

@@ -1,7 +1,7 @@
 import * as groups from '../app/frames.ts';
 import * as tabs from '../app/tabs.ts';
 import { popMenu } from '../base/controls.ts';
-import { showErr, agoShort, baseName } from '../base/util.ts';
+import { showErr, agoShort, baseName, diffAt } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { G, gapi, say, repoInfo } from './gitstate.ts';
@@ -16,9 +16,8 @@ export const when = (at: number) => new Date(at).toLocaleString(undefined, { dat
 export const inProject = (p: string) => (G.repo ? `${G.repo}/${p}` : p);
 
 export function openFileDiff(f: { path: string; x: string }, d: { oldText?: string | null; newText?: string | null }, label: string, more: Partial<FileDiff> = {}) {
-  const at = inProject(f.path), cut = at.lastIndexOf('/') + 1;
   const open = groups.openDiff || ((x: FileDiff) => x.rel && tabs.openInTab(x.rel));
-  open({ path: label ? `${at.slice(0, cut)}${label}: ${at.slice(cut)}` : at, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, ...more });
+  open({ ...diffAt(inProject(f.path), f.x, label), oldText: d.oldText, newText: d.newText, ...more });
 }
 
 export async function toChat(label: string, title: string, text: string) {

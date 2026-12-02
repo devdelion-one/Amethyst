@@ -26,7 +26,7 @@ import { agentName, bigStore, chatProgram, chatTabOf, quietly, showErr, store, u
 import { esc } from '../base/text.ts';
 import { on, POP, send, WIN } from '../base/windows.ts';
 import { editsStrip } from './editstrip.ts';
-import { clearNote, editFile, editsOf, firstChange, noteOf, onEdits, onNote } from '../base/edits.ts';
+import { clearNote, editFile, editsOf, firstChange, noteOf, onEdits, onNote, TIPS } from '../base/edits.ts';
 import { draftOf, keepDraft as putDraft } from '../base/place.ts';
 import { workGem } from '../base/kinds.ts';
 import { limitUpdate } from '../base/limits.ts';
@@ -93,7 +93,8 @@ offClasses('chrow:off', 'ch');
 barMenu('.ch-row', 'chrow');
 barMenu('.ch-artifacts', 'artifacts');
 barMenu('.sv-head', '');
-const EDIT_ACTS: [string, string, string, string][] = [['review', 'review', ICONS.review, 'Every file this chat changed, with the changes marked, in a window of its own.'], ['keep', 'keep all', ICONS.keepAll, 'Leaves every file as it is on disk and clears the marks.'], ['reject', 'reject all…', ICONS.x, 'Writes every file back to how it was before this chat changed it. It asks first.']];
+const tipBody = (t: string) => t.slice(t.indexOf('\n') + 1);
+const EDIT_ACTS: [string, string, string, string][] = [['review', 'review', ICONS.review, tipBody(TIPS.review)], ['keep', 'keep all', ICONS.keepAll, tipBody(TIPS.keepAll)], ['reject', 'reject all…', ICONS.x, tipBody(TIPS.rejectAll)]];
 barMenu('.ch-edits', 'edits', { make: (el) => ({ acts: EDIT_ACTS.map(([k, n, ic, tip]) => `<button class="mi" data-edact="${k}" title="${tip}"><i class="tb-ic">${ic}</i><span class="mi-n">${n}</span></button>`).join(''), onPick: (b) => el.querySelector<HTMLElement>(`[data-ed="${b.dataset.edact}"]`)?.click() }), at: (el) => el.closest<HTMLElement>('[data-chat-host]')?.dataset.chatHost || 'win' });
 const diffAnywhere = (d: Diff) => (POP ? send('opendiff', { d }) : page.openDiff?.(d));
 const eachBox = (fn: (b: ChatBox) => void) => boxes.forEach((b) => b.el.isConnected && fn(b));

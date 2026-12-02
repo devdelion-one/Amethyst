@@ -66,6 +66,8 @@ export const SAID: Record<Exclude<End, 'yes'>, string> = {
   nowindow: "this needs the user's OK in Amethyst's window, and none is open",
 };
 
+export const secsOf = (body: any, def = 300) => (body?.timeout == null ? def : Number(body.timeout) || 0);
+
 export async function mayRun(body: Body, what: (who: string) => What, seconds = 0) {
   if (free(body)) return;
   const w = what(whoAsks(body));

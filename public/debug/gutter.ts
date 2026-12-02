@@ -10,7 +10,7 @@ import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { quietly, showErr, track } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { mrow } from './menu.ts';
+import { ARROW, mrow } from './menu.ts';
 import { acts, bpsIn, call, changed, D, fold, frameNow, isLib, live, onDebug, stopped } from './state.ts';
 import { cardFor } from './stopcards.ts';
 import type { Card } from './stopcards.ts';
@@ -38,7 +38,7 @@ type Kit = {
 
 export const CODE = /\.(c|cc|cpp|cxx|c\+\+|h|hh|hpp|hxx|inl|ipp|tpp)$/i;
 const kits = new WeakMap<object, Kit>();
-const ARROW = '<path d="M2 5.5h7V2l7 6-7 6v-3.5H2z" fill="currentColor" stroke-linejoin="round"/>';
+const SOLID = `<path d="${ARROW}" fill="currentColor" stroke-linejoin="round"/>`;
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
 
 function lookOf(b: Bp): Look {
@@ -88,7 +88,7 @@ function kit(L: L): Kit {
       const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       s.setAttribute('class', `dbg-arr ${this.cls}`);
       s.setAttribute('viewBox', '0 0 18 16');
-      s.innerHTML = this.cls === 'caller' ? '<path d="M2 5.5h7V2l7 6-7 6v-3.5H2z" fill="none" stroke-linejoin="round"/>' : ARROW;
+      s.innerHTML = this.cls === 'caller' ? `<path d="${ARROW}" fill="none" stroke-linejoin="round"/>` : SOLID;
       return s as unknown as HTMLElement;
     }
   }
@@ -268,7 +268,7 @@ function dragDot(v: EditorView, K: Kit, abs: string, from: number, down: MouseEv
 }
 
 function dragArrow(v: EditorView, K: Kit, abs: string, from: number, down: MouseEvent) {
-  dragIn(v, from, down, { ghost: `<svg class="dbg-arr cur" viewBox="0 0 18 16">${ARROW}</svg>`, fromCls: 'dbg-from-arr', click: () => toggle(v, K, abs, from), drop: (to) => acts.goto(abs, to, v.dom) });
+  dragIn(v, from, down, { ghost: `<svg class="dbg-arr cur" viewBox="0 0 18 16">${SOLID}</svg>`, fromCls: 'dbg-from-arr', click: () => toggle(v, K, abs, from), drop: (to) => acts.goto(abs, to, v.dom) });
 }
 
 const toggle = (v: EditorView, K: Kit, abs: string, line: number) => setLine(v, K, abs, line, (b) => (b ? null : { off: false }));

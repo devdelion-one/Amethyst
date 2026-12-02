@@ -5,6 +5,7 @@ import { api, projectOf, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
 import { follow } from '../base/stream.ts';
+import { ueName } from '../base/words.ts';
 import type { Tail } from './tail.ts';
 import { addrPlace, channel, placeKey, quietly, showErr, store } from '../base/util.ts';
 import { UE_CONFIGS } from './configs.ts';
@@ -167,7 +168,7 @@ export function cfg() {
   return { t, config: (st.choice.config && list.includes(st.choice.config) ? st.choice.config : list[0]) || 'Development' };
 }
 export const label = (t: Target | null | undefined, c: string, short = false) => (short ? ({ Development: 'Dev', DebugGame: 'Debug', Shipping: 'Ship' } as Record<string, string>)[c] || c : c) + (t?.type && t.type !== 'Game' ? ' ' + t.type : '');
-export const engineName = (e: Engine | null | undefined) => (e ? (/^\d/.test(e.id) ? `UE ${e.id}` : e.id ? 'UE (source)' : 'engine') : 'no engine');
+export const engineName = (e: Engine | null | undefined) => (e ? (e.id ? ueName(e.id) : 'engine') : 'no engine');
 export const took = (ms: number) => {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;

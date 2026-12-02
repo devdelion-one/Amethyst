@@ -12,7 +12,7 @@ import { goLineOf } from '../app/tabs.ts';
 import { setProjectDot } from '../app/dock.ts';
 import { columnOn, columnShown, I, mbOf, paint, setHooks, setPopped } from './column.ts';
 import { cantStopHere, CODE, debugPart } from './gutter.ts';
-import { acts, call, D, debugCmd, fold, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
+import { acts, call, D, debugCmd, fold, KEY_CMDS, followProject, live, onDebug, rootOf, running, stopped } from './state.ts';
 import type { Frame } from './state.ts';
 import { onPlace } from '../app/places.ts';
 
@@ -266,16 +266,7 @@ onPlace(placeDebug);
 
 if (WIN === 1) {
   debugCmd.on(({ k, arg, to }) => {
-    if (to !== placeKey(S.wid, S.pid)) return;
-    if (k === 'start') start(String(arg || 'editor'));
-    else if (k === 'go') stopped() ? go() : live() ? runsAlready() : start('editor');
-    else if (k === 'pause') pause();
-    else if (k === 'step') step(String(arg));
-    else if (k === 'stop') stop(!!arg);
-    else if (k === 'restart') restart();
-    else if (k === 'install') install();
-    else if (k === 'remove') remove();
-    else if (k === 'open') openFrame(arg as Frame);
+    if (to === placeKey(S.wid, S.pid)) run(k, arg);
   });
   desk?.onQuickPop?.((kinds) => {
     setPopped(kinds.includes('debug'));
@@ -290,19 +281,27 @@ onPref('debug:off', () => paint());
 onPref('debug:fold', () => paint());
 onPref('debug:types', () => paint());
 
+function run(k: string, arg: unknown) {
+  if (k === 'start') start(String(arg || 'editor'));
+  else if (k === 'go') stopped() ? go() : live() ? runsAlready() : start('editor');
+  else if (k === 'pause') pause();
+  else if (k === 'step') step(String(arg));
+  else if (k === 'stop') stop(!!arg);
+  else if (k === 'restart') restart();
+  else if (k === 'install') install();
+  else if (k === 'remove') remove();
+  else if (k === 'open') openFrame(arg as Frame);
+}
+
 const inTerm = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.('.xterm, .term');
 export function debugKey(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || !pref('debug:on') || !S.pid || atWs() || inTerm(e)) return false;
   const k = DEBUG_KEYS.find((id) => is(e, id));
   if (!k) return false;
+  const cmd = KEY_CMDS.find(([id]) => id === k);
   e.preventDefault();
   if (k === 'debugColumn') setPref('debug:col', !columnOn());
-  else if (k === 'debugGo') stopped() ? go() : live() ? runsAlready() : start('editor');
-  else if (k === 'debugPause') pause();
-  else if (k === 'debugStop') stop();
-  else if (k === 'debugOver') step('over');
-  else if (k === 'debugInto') step('into');
-  else if (k === 'debugOut') step('out');
+  else if (cmd) run(cmd[1], cmd[2] ?? null);
   else if (k === 'debugRunTo') tell(here(), { title: 'Run to the cursor works in a code file', line: 'put the cursor on a line of C or C++', ms: 2500 });
   else if (k === 'debugGoto') tell(here(), { title: 'Set next statement works in a code file', line: 'put the cursor on a line of the stopped function', ms: 2500 });
   return true;

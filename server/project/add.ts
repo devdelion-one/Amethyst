@@ -108,7 +108,7 @@ export const ROUTES: Routes = {
     if (st && !st.isDirectory()) throw new HttpError(400, 'that is a file, not a folder');
     if (!st && !b.create) throw new HttpError(404, `folder not found: ${abs} (pass --create to make it)`);
     if (st) await agentfiles.keepOutDir(b, real);
-    const secs = b.timeout == null ? 300 : Number(b.timeout) || 0;
+    const secs = runs.secsOf(b);
     const projName = cleanName(b.name) || path.basename(abs);
     await runs.mayRun(
       b,

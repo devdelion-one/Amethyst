@@ -5,7 +5,7 @@ import { page } from '../base/page.ts';
 import { isOff, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { record, undoer } from '../base/undo.ts';
-import { $, store, track } from '../base/util.ts';
+import { $, store, trackResize } from '../base/util.ts';
 import { sets, setOn, showSet } from '../decks/sets.ts';
 import { refreshGit } from '../git/git.ts';
 import { refreshGithub } from '../github/ghpanel.ts';
@@ -159,8 +159,7 @@ $<HTMLElement>('#side-grip').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const x0 = e.clientX, w0 = $('#side').offsetWidth;
   let want = w0, frame = 0;
-  document.body.classList.add('resizing-x');
-  track(e, {
+  trackResize(e, 'x', {
     capture: e.currentTarget as HTMLElement,
     move(ev) {
       want = w0 + (ev.clientX - x0) * (sideOf() === 'right' ? -1 : 1);
@@ -168,7 +167,6 @@ $<HTMLElement>('#side-grip').addEventListener('pointerdown', (e) => {
     },
     end() {
       if (frame) cancelAnimationFrame(frame), sideW(want);
-      document.body.classList.remove('resizing-x');
       store.set('sideW', $('#side').offsetWidth);
     },
   });

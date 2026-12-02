@@ -1,7 +1,8 @@
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { esc } from '../base/text.ts';
-import { webLink } from '../base/markdown.ts';
+import { markdown, webLink } from '../base/markdown.ts';
+import { setSave, showErr } from '../base/util.ts';
 
 export function ghapi(method: string, url: string, body?: object): Promise<any> {
   const repo = page.gitRepo();
@@ -15,3 +16,14 @@ const REVIEW: Record<string, [string, string]> = { approved: ['✓', 'Review: ap
 export const checkMark = (s: string) => (CHECK[s] ? `<span class="gh-ck ${s}" title="${esc(CHECK[s][1])}">${CHECK[s][0]}</span>` : '<span class="gh-ck"></span>');
 export const reviewMark = (s: string) => (REVIEW[s] ? `<span class="gh-rv ${s}" title="${esc(REVIEW[s][1])}">${REVIEW[s][0]}</span>` : '<span class="gh-rv"></span>');
 export const link = (url: string, label: string) => webLink(url, label);
+export const md = (s: string) => (s.trim() ? markdown(s) : '<p class="dim">no description</p>');
+export const ghAct = (n: number, load: () => Promise<void>) => async (word: string, url: string, body: object, after?: () => void) => {
+  try {
+    setSave(word);
+    setSave((await ghapi('POST', url, { n, ...body })).line || '');
+    after?.();
+    await load();
+  } catch (e) {
+    showErr(e);
+  }
+};

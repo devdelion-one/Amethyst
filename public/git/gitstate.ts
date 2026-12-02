@@ -1,5 +1,5 @@
 import { api, atWs, levelKey } from '../base/model.ts';
-import { $, quietly, store } from '../base/util.ts';
+import { $, quietly, store, track } from '../base/util.ts';
 import { pref } from '../base/prefs.ts';
 import { ask } from '../base/dialog.ts';
 import { miRow } from '../base/controls.ts';
@@ -72,6 +72,20 @@ export const G = {
 };
 
 export const panel = $<HTMLElement>('#scm');
+export function dragHeight(grip: string, sel: string, { room, most, least, key }: { room: number; most: number; least: number; key: string }) {
+  panel.querySelector<HTMLElement>(grip)!.addEventListener('pointerdown', (e) => {
+    const box = panel.querySelector<HTMLElement>(sel)!, y0 = e.clientY, h0 = box.offsetHeight;
+    e.preventDefault();
+    track(e, {
+      capture: e.target as Element,
+      move: (ev) => {
+        const max = Math.max(most, panel.querySelector<HTMLElement>('.sc-repo')!.offsetHeight - room);
+        box.style.height = Math.round(Math.min(max, Math.max(least, h0 - (ev.clientY - y0)))) + 'px';
+      },
+      end: () => store.set(key, box.offsetHeight),
+    });
+  });
+}
 let on = false;
 export const shown = () => on;
 const wantWts = () => on && pref('git:worktrees');

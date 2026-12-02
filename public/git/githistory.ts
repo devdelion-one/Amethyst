@@ -2,13 +2,13 @@ import { filesChanged } from '../app/actions.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, ICONS, menuHead, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
-import { store, track, agoShort } from '../base/util.ts';
+import { store, agoShort } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { copy } from '../base/chips.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
 import { page } from '../base/page.ts';
-import { G, gitRow, panel, gapi, doing, post, say, draw, okWhileWorking, repoInfo } from './gitstate.ts';
+import { G, gitRow, dragHeight, panel, gapi, doing, post, say, draw, okWhileWorking, repoInfo } from './gitstate.ts';
 import { openChange, openCommit, openBranch, fileRows, refChips, reflogMenu, toChat, when } from './gitviews.ts';
 import type { Commit } from './gitviews.ts';
 
@@ -244,18 +244,7 @@ async function refMenu(btn: HTMLElement) {
 let typing = 0;
 let lastClick = { hash: '', at: 0 };
 export function wireHist() {
-  panel.querySelector<HTMLElement>('.sc-hsplit')!.addEventListener('pointerdown', (e) => {
-    const box = panel.querySelector<HTMLElement>('.sc-hist')!, y0 = e.clientY, h0 = box.offsetHeight;
-    e.preventDefault();
-    track(e, {
-      capture: e.target as Element,
-      move: (ev) => {
-        const max = Math.max(120, panel.querySelector<HTMLElement>('.sc-repo')!.offsetHeight - 260);
-        box.style.height = Math.round(Math.min(max, Math.max(80, h0 - (ev.clientY - y0)))) + 'px';
-      },
-      end: () => store.set('git:histH', box.offsetHeight),
-    });
-  });
+  dragHeight('.sc-hsplit', '.sc-hist', { room: 260, most: 120, least: 80, key: 'git:histH' });
   const input = panel.querySelector<HTMLInputElement>('.sc-hq')!;
   input.addEventListener('input', () => {
     clearTimeout(typing);

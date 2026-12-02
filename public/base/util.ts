@@ -171,6 +171,20 @@ export function track(e: PointerEvent, { move, end, capture = null, esc = null }
   window.addEventListener('blur', quit);
   return () => quit();
 }
+export const diffAt = (at: string, x: string, label = '') => {
+  const cut = at.lastIndexOf('/') + 1;
+  return { path: label ? `${at.slice(0, cut)}${label}: ${at.slice(cut)}` : at, rel: x === 'D' ? null : at };
+};
+export function trackResize(e: PointerEvent, axis: 'x' | 'y', o: Parameters<typeof track>[1]): () => void {
+  document.body.classList.add('resizing-' + axis);
+  return track(e, {
+    ...o,
+    end: (ok, ev) => {
+      document.body.classList.remove('resizing-' + axis);
+      o.end?.(ok, ev);
+    },
+  });
+}
 
 let bigDb: Promise<IDBDatabase> | null = null;
 const openBig = () =>

@@ -1,4 +1,4 @@
-import { track, uid } from './util.ts';
+import { trackResize, uid } from './util.ts';
 
 interface Split {
   id?: string;
@@ -50,8 +50,7 @@ export function dragGap(e: PointerEvent, gut: HTMLElement, sp: { split: string; 
     b.style.flexGrow = String(sp.sizes[i]);
   };
   gut.classList.add('drag');
-  document.body.classList.add(row ? 'resizing-x' : 'resizing-y');
-  return track(e, {
+  return trackResize(e, row ? 'x' : 'y', {
     capture: gut,
     move(ev) {
       const px = Math.min(total - min, Math.max(min, from + (row ? ev.clientX : ev.clientY) - start));
@@ -62,7 +61,6 @@ export function dragGap(e: PointerEvent, gut: HTMLElement, sp: { split: string; 
     end() {
       if (frame) cancelAnimationFrame(frame), paint();
       gut.classList.remove('drag');
-      document.body.classList.remove('resizing-x', 'resizing-y');
       done();
     },
   });

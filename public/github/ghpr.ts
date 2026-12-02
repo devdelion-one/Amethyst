@@ -1,14 +1,13 @@
 import * as groups from '../app/frames.ts';
 import { ask } from '../base/dialog.ts';
 import { barMenu, popMenu } from '../base/controls.ts';
-import { markdown } from '../base/markdown.ts';
 import { page } from '../base/page.ts';
 import { onPref } from '../base/prefs.ts';
 import { writerBody, writerName, writerTip, writerUnder } from '../base/writer.ts';
-import { setSave, showErr, agoShort, baseName } from '../base/util.ts';
+import { setSave, showErr, agoShort, baseName, diffAt } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
-import { ghapi, checkMark, reviewMark, link } from './ghbase.ts';
+import { ghAct, ghapi, checkMark, reviewMark, link, md } from './ghbase.ts';
 
 type Pr = any;
 const WAYS: Record<string, [string, string]> = {
@@ -16,7 +15,6 @@ const WAYS: Record<string, [string, string]> = {
   merge: ['merge', 'with a merge commit, every commit kept'],
   rebase: ['rebase and merge', 'each commit put on top, no merge commit'],
 };
-const md = (s: string) => (s.trim() ? markdown(s) : '<p class="dim">no description</p>');
 
 type Waiting = { path: string; line: number; side: 'old' | 'new'; body: string };
 const waiting = new Map<number, Waiting[]>(), redraws = new Map<number, () => void>();
@@ -27,7 +25,7 @@ async function openFile(n: number, f: { path: string; x: string; from?: string }
   try {
     const d = await ghapi('GET', `/api/gh/pr/file?n=${n}&path=${encodeURIComponent(f.path)}${f.from ? '&from=' + encodeURIComponent(f.from) : ''}`);
     if (d.binary) return setSave(`${f.path} isn't text: no diff to show`);
-    const repo = page.gitRepo(), at = repo ? `${repo}/${f.path}` : f.path, cut = at.lastIndexOf('/') + 1;
+    const repo = page.gitRepo(), at = repo ? `${repo}/${f.path}` : f.path;
     const open = p?.state === 'open';
     const list = [
       ...(p?.threads || []).filter((t: any) => t.path === f.path && t.line).map((t: any) => ({ side: t.side, line: t.line, html: threadHtml(t) })),
@@ -38,7 +36,7 @@ async function openFile(n: number, f: { path: string; x: string; from?: string }
       redraws.get(n)?.();
       return waitHtml(body);
     };
-    groups.openDiff({ path: `${at.slice(0, cut)}#${n}: ${at.slice(cut)}`, rel: f.x === 'D' ? null : at, oldText: d.oldText, newText: d.newText, notes: { list, ...(open ? { write, hint: 'click a line number to comment on that line: the comments wait, and go together with your review' } : {}) } });
+    groups.openDiff({ ...diffAt(at, f.x, `#${n}`), oldText: d.oldText, newText: d.newText, notes: { list, ...(open ? { write, hint: 'click a line number to comment on that line: the comments wait, and go together with your review' } : {}) } });
   } catch (e) {
     showErr(e);
   }
@@ -112,17 +110,7 @@ export function openPr(n: number) {
       }
       if (p) draw();
     };
-    const act = async (word: string, url: string, body: object, after?: () => void) => {
-      try {
-        setSave(word);
-        const r = await ghapi('POST', url, { n, ...body });
-        setSave(r.line || '');
-        after?.();
-        await load();
-      } catch (e) {
-        showErr(e);
-      }
-    };
+    const act = ghAct(n, load);
     el.addEventListener('click', async (e) => {
       const t = e.target as HTMLElement;
       const f = t.closest<HTMLElement>('[data-ghfile]');
