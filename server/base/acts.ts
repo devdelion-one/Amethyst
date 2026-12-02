@@ -23,6 +23,8 @@ export interface Act {
   mcpTimeout?: number;
 }
 
+export const usageOf = (a: Act) => `amethyst ${a.name}${a.args.filter((x) => x.pos).map((x) => ` ${x.required ? '<' : '['}${x.name}${x.rest || x.type === 'list' ? '…' : ''}${x.required ? '>' : ']'}`).join('')}${a.args.filter((x) => !x.pos).map((x) => ` [--${x.name}${x.type === 'boolean' ? '' : ` <${x.type === 'list' ? 'a,b' : x.type === 'object' ? 'json' : x.name}>`}]`).join('')}`;
+
 const NAME = /^[a-z][a-z-]* [a-z][a-z-]*$/, TOOL = /^[a-z][a-z_]{1,63}$/, ROUTE = /^(GET|POST|PUT|DELETE) \/api\/\S+$/;
 
 export function checkActs(acts: Act[]): string[] {

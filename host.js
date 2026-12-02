@@ -14,7 +14,7 @@ function stripped(file) {
   const hit = strippedCache.get(file);
   if (hit && hit.mtimeMs === mtimeMs && hit.size === size) return hit.code;
   const src = fs.readFileSync(file, 'utf8');
-  const code = stripTypeScriptTypes ? stripTypeScriptTypes(src) : src;
+  const code = stripTypeScriptTypes(src);
   strippedCache.set(file, { mtimeMs, size, code });
   return code;
 }

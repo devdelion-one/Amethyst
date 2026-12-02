@@ -8,7 +8,7 @@ interface HitchDeps {
   app: App;
   BrowserWindow: typeof BrowserWindow;
   clipboard: Clipboard;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   powerMonitor: PowerMonitor;
   screen: Screen;
   shell: Shell;
@@ -29,7 +29,7 @@ const MAX = 4 * 1024 * 1024;
 const MB = (kb: number) => Math.round(kb / 1024);
 const SPAN = 40000, KEEP = 60000, SNAPS = 20, RECORD = 10000;
 
-export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMonitor, screen, shell, dir, ours, nameOf, version, viewers, server, target }: HitchDeps) {
+export default function hitch({ app, BrowserWindow, clipboard, ipc, powerMonitor, screen, shell, dir, ours, nameOf, version, viewers, server, target }: HitchDeps) {
   const file = path.join(dir, 'hitch.log'), snapDir = path.join(dir, 'snapshots');
   let queue: string[] = [], timer: NodeJS.Timeout | null = null;
   const recent: { t: number; line: string }[] = [], procs: Proc[] = [];
@@ -103,15 +103,14 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
     log('app', `metrics ${why}: ${parts.join(' | ')} | system free ${MB(sys.free)}/${MB(sys.total)}MB`);
   };
 
-  ipcMain.on('hitch-log', (e, lines) => {
-    if (!ours(e.senderFrame?.url || '') || !Array.isArray(lines)) return;
+  ipc.on('hitch-log', (e, lines) => {
+    if (!Array.isArray(lines)) return;
     const who = nameOfWin(BrowserWindow.fromWebContents(e.sender));
     for (const l of lines.slice(0, 50)) log(who, String(l).slice(0, 2000));
   });
-  ipcMain.on('hitch-metrics', (e, why) => ours(e.senderFrame?.url || '') && metrics(String(why).slice(0, 60)));
+  ipc.on('hitch-metrics', (_e, why) => metrics(String(why).slice(0, 60)));
 
-  ipcMain.handle('hitch-tail', (e) => {
-    if (!ours(e.senderFrame?.url || '')) return '';
+  ipc.handle('hitch-tail', () => {
     try {
       const size = fs.statSync(file).size, n = Math.min(size, 512 * 1024), buf = Buffer.alloc(n), fd = fs.openSync(file, 'r');
       try {
@@ -126,7 +125,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
       return '';
     }
   });
-  ipcMain.handle('hitch-folder', (e) => ours(e.senderFrame?.url || '') && fs.existsSync(file) && shell.showItemInFolder(file));
+  ipc.handle('hitch-folder', () => fs.existsSync(file) && shell.showItemInFolder(file));
 
   const asked = new Map<number, (m: HitchAnswer) => void>();
   let askN = 0;
@@ -151,8 +150,7 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
       }
     });
   const dumps = new Map<number, (wc: WebContents, d: any) => void>();
-  ipcMain.on('hitch-dump', (e, d) => {
-    if (!ours(e.senderFrame?.url || '')) return;
+  ipc.on('hitch-dump', (e, d) => {
     const w = dumps.get(d?.id);
     if (w) w(e.sender, d);
   });
@@ -289,8 +287,8 @@ export default function hitch({ app, BrowserWindow, clipboard, ipcMain, powerMon
       recording = false;
     }
   }
-  ipcMain.handle('hitch-snapshot', (e) => (ours(e.senderFrame?.url || '') ? snapshot().catch((err) => ({ error: err.message })) : null));
-  ipcMain.handle('hitch-record', (e) => (ours(e.senderFrame?.url || '') ? record().catch((err) => ({ error: err.message })) : null));
+  ipc.handle('hitch-snapshot', () => snapshot().catch((err) => ({ error: err.message })));
+  ipc.handle('hitch-record', () => record().catch((err) => ({ error: err.message })));
 
   function burst(w: BrowserWindow, kind: string) {
     const s = { n: 0, t0: Date.now(), from: w.getBounds(), timer: null as NodeJS.Timeout | null };

@@ -4,17 +4,17 @@ import { noticePlan } from './notice-state.ts';
 import type { NoticeAm } from './notice-state.ts';
 import type { FromServer } from '../server/base/port.ts';
 import type { ReportRing as Ring } from '../public/base/types.ts';
-import type { BrowserWindow, IpcMain, Notification, Rectangle, Screen, WebContents } from 'electron';
+import type { BrowserWindow, IpcMain, Notification, Rectangle, Screen, WebContents, WebPreferences } from 'electron';
 
 interface NoticeDeps {
   BrowserWindow: typeof BrowserWindow;
   Notification: typeof Notification;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   screen: Screen;
   base: string;
   icon: string;
-  preload: string;
-  ours: (url: string) => boolean;
+  secure: WebPreferences;
+  raise: (w: BrowserWindow) => void;
   state: { places: Record<string, Rectangle | undefined>; ams?: Record<string, { addr: string } | undefined> };
   wins: Map<BrowserWindow, string>;
   spares: Set<BrowserWindow>;
@@ -52,7 +52,7 @@ function hushNow(): Promise<boolean> {
   );
 }
 
-export default function notices({ BrowserWindow, Notification, ipcMain, screen, base, icon, preload, ours, state, wins, spares, isPop, placeOf, keyOf, mainOf, someMain, front, openWindow, inTray, fromTray }: NoticeDeps) {
+export default function notices({ BrowserWindow, Notification, ipc, screen, base, icon, secure, raise, state, wins, spares, isPop, placeOf, keyOf, mainOf, someMain, front, openWindow, inTray, fromTray }: NoticeDeps) {
   const toasts: BrowserWindow[] = [];
   const cards = new Map<BrowserWindow, Card>();
   let noticeMain = false;
@@ -69,16 +69,16 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
   function closeToasts() {
     toasts.slice().forEach((w) => !w.isDestroyed() && w.close());
   }
-  ipcMain.handle('forget-toast', (e, o) => {
-    if (!ours(e.senderFrame?.url || '') || !o || typeof o.text !== 'string') return;
+  ipc.handle('forget-toast', (e, o) => {
+    if (!o || typeof o.text !== 'string') return;
     const q = new URLSearchParams({ t: o.text.slice(0, 200), v: String(Math.min(3, Math.max(1, Math.floor(+o.level) || 1))) });
     if (/^[a-z0-9]{1,24}$/.test(o.id)) q.set('id', o.id), q.set('a', String(o.again || '').slice(0, 12));
     const usage = o.from === 'usage';
     if (usage) q.set('k', 'usage');
     return !!toast(e.sender, TOAST.h, TOAST.ms, q.toString(), usage ? 'usage' : "don't forget");
   });
-  ipcMain.handle('forget-list', (e, list) => {
-    if (!ours(e.senderFrame?.url || '') || !list || typeof list !== 'object') return;
+  ipc.handle('forget-list', (e, list) => {
+    if (!list || typeof list !== 'object') return;
     const id = (x: string) => (/^[a-z0-9]{1,24}$/.test(x) ? x : '');
     const items = (Array.isArray(list.items) ? list.items : []).slice(0, 8).map((i: any) => ({ id: id(i?.id), text: String(i?.text ?? '').slice(0, 200), time: String(i?.time ?? '').slice(0, 8) }));
     const more = Math.max(0, Math.floor(+list.more) || 0);
@@ -99,7 +99,7 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
       focusable: !!o.focusable,
       show: false,
       title,
-      webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
+      webPreferences: { ...secure },
     });
     w.setAlwaysOnTop(true, 'screen-saver');
     w.removeMenu();
@@ -120,18 +120,15 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     w.loadURL(base + (o.page || '/forget-toast.html') + '?' + query);
     return w;
   }
-  ipcMain.on('forget-toast-act', (e, what) => {
+  ipc.on('forget-toast-act', (e, what) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!ours(e.senderFrame?.url || '')) return;
     const key = keyOf(w);
     if (kindIn(key) === 'forget' && what === 'settings') {
       const m = someMain(amIn(key));
       if (!m) return;
       if (inTray()) fromTray();
       m.webContents.send('forget-act', 'settings');
-      if (m.isMinimized()) m.restore();
-      m.show();
-      return m.focus();
+      return raise(m);
     }
     if (!toasts.includes(w!)) return;
     if (what === 'hold') return clearTimeout(cards.get(w!)!.timer);
@@ -143,9 +140,7 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     if (inTray()) fromTray();
     const t = main || front();
     if (!t) return;
-    if (t.isMinimized()) t.restore();
-    t.show();
-    t.focus();
+    raise(t);
   });
 
   let cacheNotice = true;
@@ -208,20 +203,19 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     return true;
   }
   const ringOfWin = (w: BrowserWindow | null) => [...ringWins].find(([, x]) => !!w && x.has(w))?.[0] || '';
-  ipcMain.on('cache-notice', (e, v) => {
-    if (ours(e.senderFrame?.url || '')) cacheNotice = v !== false;
+  ipc.on('cache-notice', (_e, v) => {
+    cacheNotice = v !== false;
   });
-  ipcMain.on('notice-screen', (e, v) => {
-    if (!ours(e.senderFrame?.url || '')) return;
+  ipc.on('notice-screen', (_e, v) => {
     const main = v === 'main';
     if (main === noticeMain) return;
     noticeMain = main;
     if (main) for (const ws of ringWins.values()) [...ws].slice(1).forEach((w) => !w.isDestroyed() && w.close());
     placeToasts();
   });
-  ipcMain.on('ring-act', (e, what, n) => {
+  ipc.on('ring-act', (e, what, n) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!w || !ours(e.senderFrame?.url || '') || !toasts.includes(w)) return;
+    if (!w || !toasts.includes(w)) return;
     const c = cards.get(w)!;
     if (what === 'size') {
       const a = dispFor(c).workArea, h = Math.max(40, Math.min(Math.round(+n) || c.h, a.height - 24));
@@ -236,8 +230,8 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     if (what === 'go' && id) goToChat(id, ringAm.get(w) || Math.max(1, Math.floor(+n) || 1));
     if (what === 'go' || what === 'close') w.close();
   });
-  ipcMain.on('report-seen', (e, id) => {
-    if (!ours(e.senderFrame?.url || '') || !RING_ID.test(String(id))) return;
+  ipc.on('report-seen', (_e, id) => {
+    if (!RING_ID.test(String(id))) return;
     unring(String(id));
   });
   function ringNative(r: Ring) {
@@ -272,14 +266,12 @@ export default function notices({ BrowserWindow, Notification, ipcMain, screen, 
     w ||= someMain();
     if (!w) w = openWindow('/app');
     const t = w;
-    if (t.isMinimized()) t.restore();
-    t.show();
-    t.focus();
+    raise(t);
     if (t.webContents.isLoading()) t.webContents.once('did-stop-loading', () => !t.isDestroyed() && t.webContents.send('report-go', id));
     else t.webContents.send('report-go', id);
   }
-  ipcMain.on('report-open', (e, id, am) => {
-    if (!ours(e.senderFrame?.url || '') || !RING_ID.test(String(id))) return;
+  ipc.on('report-open', (_e, id, am) => {
+    if (!RING_ID.test(String(id))) return;
     goToChat(String(id), Math.max(1, Math.floor(+am) || 1));
   });
 

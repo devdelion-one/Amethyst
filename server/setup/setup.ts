@@ -2,7 +2,7 @@ import fs from 'fs';
 const fsp = fs.promises;
 import os from 'os';
 import path from 'path';
-import { codexDir, copilotDir, grokDir } from '../base/agentdirs.ts';
+import { codexDir, copilotDir, geminiDir, grokDir } from '../base/agentdirs.ts';
 import { accountInUse, homeOf, items, shareOf, accountName } from '../base/accounts.ts';
 import type { Routes } from '../base/http.ts';
 import { readJsonAsync, stamp } from '../base/util.ts';
@@ -27,8 +27,6 @@ interface SetupAgent {
 
 let archiveAt = (sub: string) => path.join(os.tmpdir(), 'amethyst-archive', sub), moveAcross: MoveAcross | null = null;
 const init = (o: { archiveAt: (sub: string) => string; moveAcross: MoveAcross }) => ({ archiveAt, moveAcross } = o);
-
-const geminiDir = () => process.env.GEMINI_HOME || path.join(os.homedir(), '.gemini');
 
 const claudeOf = (am: number): SetupAgent => {
   const h = homeOf(accountInUse(am));

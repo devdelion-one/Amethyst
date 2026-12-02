@@ -22,7 +22,7 @@ import type { TrayState } from './tray.ts';
 import type { PingState } from './ping.ts';
 import type { UpdateState } from './update.ts';
 import type { FromServer, ServerPort } from '../server/base/port.ts';
-import type { BrowserWindowConstructorOptions, Rectangle, UtilityProcess, WebContents } from 'electron';
+import type { BrowserWindowConstructorOptions, IpcMain, Rectangle, UtilityProcess, WebContents } from 'electron';
 
 const SRC = app.isPackaged ? path.join(process.resourcesPath, 'app-src') : path.join(import.meta.dirname, '..');
 const { QT_KINDS } = createRequire(import.meta.url)(path.join(SRC, 'public', 'base', 'qtkinds.ts')) as typeof import('../public/base/qtkinds.ts');
@@ -32,7 +32,7 @@ if (app.isPackaged) app.setAppUserModelId('dev.enthr.amethyst');
 const PORT = Number(process.env.PORT) || 4777;
 const BASE = `http://localhost:${PORT}`;
 const ICON = path.join(import.meta.dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
-const PRELOAD = path.join(import.meta.dirname, 'preload.js');
+const SECURE = { preload: path.join(import.meta.dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
 const APPDATA = process.env.APPDATA || app.getPath('appData');
 const DATA = process.env.MIND_DESKTOP_DATA || path.join(APPDATA, fs.existsSync(path.join(APPDATA, 'Amethyst', 'desktop', 'windows.json')) || !fs.existsSync(path.join(APPDATA, 'ProjectMind', 'desktop')) ? 'Amethyst' : 'ProjectMind', 'desktop');
 const STATE = path.join(DATA, 'windows.json');
@@ -183,6 +183,11 @@ const ours = (url: string) => {
     return false;
   }
 };
+const sent = (e: { senderFrame?: { url: string } | null }) => ours(e.senderFrame?.url || '');
+const ipc: Pick<IpcMain, 'on' | 'handle'> = {
+  on: (channel, fn) => ipcMain.on(channel, (e, ...a) => void (sent(e) && fn(e, ...a))),
+  handle: (channel, fn) => ipcMain.handle(channel, (e, ...a) => (sent(e) ? fn(e, ...a) : undefined)),
+};
 const addrOf = (url: string) => {
   const u = new URL(url, BASE);
   u.searchParams.delete('of');
@@ -197,6 +202,13 @@ const placeOf = (addr: string, old = false) => {
 };
 const isPop = (addr: string) => isExtra(addr) && new URL(addr, BASE).searchParams.has('pop');
 const onScreen = (b: Rectangle) => screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 60);
+const savedBox = (b: Rectangle | null | undefined): Rectangle | null => (b?.width && onScreen(b) ? { x: b.x, y: b.y, width: b.width, height: b.height } : null);
+const inArea = (b: Rectangle) => {
+  const a = screen.getDisplayMatching(b).workArea;
+  return { ...b, x: Math.max(a.x, Math.min(b.x, a.x + a.width - b.width)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - b.height)) };
+};
+const raise = (w: BrowserWindow) => (w.isMinimized() && w.restore(), w.show(), w.focus());
+const toFront = (w: BrowserWindow) => (w.isMinimized() && w.restore(), keepInView(w), w.show(), w.moveTop(), w.focus());
 
 const wins = new Map<BrowserWindow, string>();
 
@@ -217,7 +229,7 @@ function placeExtra(w: BrowserWindow, addr: string) {
     clearTimeout(hiddenAway.get(w));
     hiddenAway.delete(w);
     if ([...away.values()].includes(w)) return void hitchLog(logName(w), `stays hidden at ${here}: minimized to the dock`);
-    const to = isPop(addr) && lastPlace(placeOf(addr));
+    const to = isPop(addr) && savedBox(state.places[placeOf(addr)]);
     if (to) w.setBounds(to);
     w.showInactive();
     hitchLog(logName(w), `shown again: its project ${here} is shown${to ? `, at the last ${placeOf(addr).slice(4)} place ${to.width}x${to.height}@${to.x},${to.y}` : ''}`);
@@ -226,10 +238,6 @@ function placeExtra(w: BrowserWindow, addr: string) {
     w.hide();
     hitchLog(logName(w), `hidden: the main window shows ${here}`);
   }
-}
-function lastPlace(key: string): Rectangle | null {
-  const s = state.places[key];
-  return s?.width && onScreen(s) ? { x: s.x, y: s.y, width: s.width, height: s.height } : null;
 }
 const owned = ownedWindows<BrowserWindow>({ here: (am) => atNow.get(am), away: (k, w) => away.get(k) === w, after: PARK_AFTER, tell: () => tellOwned() });
 const addrProj = (a: string) => (isExtra(a) ? projOf(a) : (atNow.get(amOf(a)) ?? projOf(a)));
@@ -240,21 +248,17 @@ function projFrom(w: BrowserWindow | null): string {
   const m = someMain();
   return m ? addrProj(wins.get(m)!) : '1||';
 }
-function newOwned(kind: string, proj: string, page: string, o: BrowserWindowConstructorOptions, still = false) {
-  const w = new BrowserWindow({
-    maximizable: false,
-    frame: false,
-    backgroundColor: ground(),
-    show: false,
-    icon: ICON,
-    ...o,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, ...o.webPreferences },
-  });
-  owned.add(w, ownKey(kind, proj));
+function sealed(o: BrowserWindowConstructorOptions) {
+  const w = new BrowserWindow({ maximizable: false, frame: false, backgroundColor: ground(), show: false, icon: ICON, ...o, webPreferences: { ...SECURE, ...o.webPreferences } });
   w.removeMenu();
-  w.once('ready-to-show', () => owned.ready(w, still));
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e) => e.preventDefault());
+  return w;
+}
+function newOwned(kind: string, proj: string, page: string, o: BrowserWindowConstructorOptions, still = false) {
+  const w = sealed(o);
+  owned.add(w, ownKey(kind, proj));
+  w.once('ready-to-show', () => owned.ready(w, still));
   w.loadURL(BASE + ownAddr(page, proj));
   return w;
 }
@@ -285,6 +289,7 @@ function keepAm(n: number, addr: string) {
   state.amNext = Math.max(state.amNext || 2, n + 1);
 }
 const amLeaving = new Set<number>();
+const placeFor = (addr: string) => state.places[placeOf(addr)] || state.places[placeOf(addr, true)];
 const mainOf = (n: number) => [...wins].find(([w, a]) => !w.isDestroyed() && !isExtra(a) && amOf(a) === n)?.[0] || null;
 
 const fresh = (from: BrowserWindow) => {
@@ -297,8 +302,8 @@ const fresh = (from: BrowserWindow) => {
   };
 };
 function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = null, from: BrowserWindow | null = null) {
-  const place = state.places[placeOf(addr)] || state.places[placeOf(addr, true)], pop = isPop(addr), here = at && onScreen(at) ? at : null;
-  let kept = place && place.width && onScreen(place) ? { x: place.x, y: place.y, width: place.width, height: place.height } : null;
+  const place = placeFor(addr), pop = isPop(addr), here = at && onScreen(at) ? at : null;
+  let kept = savedBox(place);
   const spare = pop && new URL(addr, BASE).searchParams.has('spare');
   if (pop && !here && from && !from.isDestroyed()) kept = fresh(from);
   const bounds = (pop ? here || kept : kept || here) || (pop ? { width: 720, height: 520 } : { width: 1400, height: 900 });
@@ -310,7 +315,7 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     show: false,
     title: 'Amethyst',
     icon: ICON,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true, backgroundThrottling: !spare },
+    webPreferences: { ...SECURE, webviewTag: true, backgroundThrottling: !spare },
   });
   w.removeMenu();
   wins.set(w, addr);
@@ -403,10 +408,7 @@ function openWindow(addr = '/app', url = BASE + addr, at: Rectangle | null = nul
     holds.delete(w);
     if (w === lastGoing) {
       lastGoing = null;
-      closingAll = true;
-      for (const x of wins.keys()) if (!x.isDestroyed()) x.close();
-      closeQtermSpare();
-      notes.closeToasts();
+      closeAll();
     }
     if (wins.size && !closingAll) remember();
     if (!anyMain()) (owned.leave(null), closeQtermSpare());
@@ -429,9 +431,9 @@ function closeLeft(w: BrowserWindow, addr: string, at: string) {
 }
 let lastGoing: BrowserWindow | false | null = null;
 const closeOk = new Map<BrowserWindow, NodeJS.Timeout | true | 'asking'>();
-ipcMain.on('close-window', (e, answer) => {
+ipc.on('close-window', (e, answer) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !closeOk.has(w) || closeOk.get(w) === true) return;
+  if (!w || !closeOk.has(w) || closeOk.get(w) === true) return;
   clearTimeout(closeOk.get(w) as NodeJS.Timeout);
   if (answer === 'asking') return void closeOk.set(w, 'asking');
   if (answer !== true) return void closeOk.delete(w);
@@ -441,20 +443,20 @@ ipcMain.on('close-window', (e, answer) => {
 const shuts = new Set<BrowserWindow>(), holds = new Set<BrowserWindow>();
 ipcMain.on('hold-close', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  const hold = !!(ours(e.senderFrame?.url || '') && w && shuts.has(w));
+  const hold = !!(sent(e) && w && shuts.has(w));
   if (hold) holds.add(w!);
   e.returnValue = hold;
 });
-ipcMain.handle('close-held', (e) => {
+ipc.handle('close-held', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !shuts.has(w)) return false;
+  if (!w || !shuts.has(w)) return false;
   w.close();
   return true;
 });
-ipcMain.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
+ipc.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Rectangle | null }) => {
   const from = BrowserWindow.fromWebContents(e.sender), a = from && wins.get(from);
   const w = a && [...spares].find((x) => !x.isDestroyed() && amOf(wins.get(x)!) === amOf(a));
-  if (!ours(e.senderFrame?.url || '') || !from || !w) return false;
+  if (!from || !w) return false;
   spares.delete(w);
   if (opts?.addr && opts.addr.startsWith('/app')) wins.set(w, addrOf(opts.addr));
   w.webContents.setBackgroundThrottling(true);
@@ -462,15 +464,11 @@ ipcMain.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: 
     w.setMaximizable(true);
     w.setMinimumSize(640, 420);
     const req = opts.bounds && onScreen(opts.bounds) ? opts.bounds : null;
-    const saved = state.places[placeOf(wins.get(w)!)] || state.places[placeOf(wins.get(w)!, true)];
-    const kept = saved?.width && onScreen(saved) ? { x: saved.x, y: saved.y, width: saved.width, height: saved.height } : null;
-    w.setBounds(req || kept || fresh(from));
+    const saved = placeFor(wins.get(w)!);
+    w.setBounds(req || savedBox(saved) || fresh(from));
     if (!req && saved?.max) w.maximize();
   } else {
-    const kind = opts?.kind || 'quick';
-    const saved = state.places[`pop:${kind}`];
-    const kept = saved?.width && onScreen(saved) ? { x: saved.x, y: saved.y, width: saved.width, height: saved.height } : null;
-    w.setBounds(kept || fresh(from));
+    w.setBounds(savedBox(state.places[`pop:${opts?.kind || 'quick'}`]) || fresh(from));
   }
   w.show();
   const at = w.getBounds();
@@ -478,9 +476,9 @@ ipcMain.handle('claim-spare', (e, opts?: { pop?: boolean; kind?: string; addr?: 
   remember();
   return true;
 });
-ipcMain.handle('at-project', (e, wid, pid) => {
+ipc.handle('at-project', (e, wid, pid) => {
   const from = BrowserWindow.fromWebContents(e.sender), a = from && wins.get(from);
-  if (!ours(e.senderFrame?.url || '') || !a || isExtra(a)) return;
+  if (!a || isExtra(a)) return;
   const n = amOf(a), here = `${n}|${wid ?? ''}|${pid ?? ''}`;
   atNow.set(n, here);
   for (const [w, b] of wins) if (amOf(b) === n) placeExtra(w, b);
@@ -494,9 +492,9 @@ ipcMain.handle('at-project', (e, wid, pid) => {
   }
   remember();
 });
-ipcMain.handle('window-alive', (e, n) => {
+ipc.handle('window-alive', (e, n) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
-  if (!ours(e.senderFrame?.url || '') || !at) return false;
+  if (!at) return false;
   return [...wins].some(([w, a]) => !w.isDestroyed() && w !== from && projOf(a) === projOf(at) && Number(new URL(a, BASE).searchParams.get('win')) === Number(n));
 });
 function featureBounds(features = '') {
@@ -508,15 +506,14 @@ function featureBounds(features = '') {
 const pending = filesIn(process.argv, process.cwd());
 function giveFiles(paths: string[]) {
   pending.push(...paths);
-  const w = lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([, a]) => !isExtra(a))?.[0];
+  const w = front();
   if (!w) return;
   if (w.isMinimized()) w.restore();
   w.focus();
   w.webContents.send('files');
 }
 
-ipcMain.handle('pick-folder', async (e, { title, defaultPath } = {}) => {
-  if (!ours(e.senderFrame?.url || '')) return null;
+ipc.handle('pick-folder', async (e, { title, defaultPath } = {}) => {
   let at = defaultPath || '';
   while (at && !fs.existsSync(at)) at = path.dirname(at) === at ? '' : path.dirname(at);
   const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender)!, {
@@ -527,18 +524,17 @@ ipcMain.handle('pick-folder', async (e, { title, defaultPath } = {}) => {
   return r.canceled ? null : r.filePaths[0] || null;
 });
 
-ipcMain.handle('pick-files', async (e) => {
-  if (!ours(e.senderFrame?.url || '')) return [];
+ipc.handle('pick-files', async (e) => {
   const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender)!, { title: 'Open a file', properties: ['openFile', 'multiSelections'] });
   return r.canceled ? [] : r.filePaths;
 });
 
 const EDITS: Record<string, (wc: WebContents) => void> = { cut: (wc) => wc.cut(), copy: (wc) => wc.copy(), paste: (wc) => wc.paste(), selectAll: (wc) => wc.selectAll() };
-ipcMain.on('edit', (e, what) => {
-  if (ours(e.senderFrame?.url || '') && Object.hasOwn(EDITS, what)) EDITS[what](e.sender);
+ipc.on('edit', (e, what) => {
+  if (Object.hasOwn(EDITS, what)) EDITS[what](e.sender);
 });
-ipcMain.handle('clipboard-files', (e) => {
-  if (!ours(e.senderFrame?.url || '') || process.platform !== 'win32') return [];
+ipc.handle('clipboard-files', () => {
+  if (process.platform !== 'win32') return [];
   return new Promise((done) => {
     execFile('powershell', ['-NoProfile', '-Command', 'Get-Clipboard -Format FileDropList | % FullName'], { windowsHide: true, timeout: 5000 }, (err, out) => {
       done(err ? [] : String(out).split(/\r?\n/).filter((x) => x.trim()));
@@ -546,42 +542,37 @@ ipcMain.handle('clipboard-files', (e) => {
   });
 });
 
-ipcMain.handle('capture-page', async (e, id) => {
-  const wc = ours(e.senderFrame?.url || '') && webContents.fromId(+id);
+ipc.handle('capture-page', async (e, id) => {
+  const wc = webContents.fromId(+id);
   if (!wc || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return null;
   return (await wc.capturePage()).toPNG();
 });
 
-ipcMain.handle('take-files', (e) => (ours(e.senderFrame?.url || '') ? pending.splice(0) : []));
+ipc.handle('take-files', () => pending.splice(0));
 
-ipcMain.handle('default-apps', (e) => {
-  if (ours(e.senderFrame?.url || '')) return shell.openExternal('ms-settings:defaultapps?registeredAppUser=Amethyst');
-});
+ipc.handle('default-apps', () => shell.openExternal('ms-settings:defaultapps?registeredAppUser=Amethyst'));
 
-ipcMain.handle('new-amethyst', (e) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('new-amethyst', () => {
   const n = Math.max(state.amNext || 2, ...[...wins.values()].map((a) => amOf(a) + 1));
   state.amNext = n + 1;
   openWindow(`/app?w=&am=${n}`);
 });
-ipcMain.handle('amethysts', (e) => {
-  if (!ours(e.senderFrame?.url || '')) return [];
+ipc.handle('amethysts', () => {
   const ns = [...new Set([1, ...Object.keys(state.ams || {}).map(Number), ...[...wins.values()].filter((a) => !isExtra(a)).map(amOf)])].sort((x, y) => x - y);
   return ns.map((n) => {
     const w = mainOf(n), q = new URL(w ? wins.get(w)! : state.ams?.[n]?.addr || '/app', BASE).searchParams;
     return { n, open: !!w, w: q.get('w') || '', p: q.get('p') || '' };
   });
 });
-ipcMain.handle('open-amethyst', (e, n) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('open-amethyst', (_e, n) => {
   const w = mainOf(n), kept = state.ams?.[n];
-  if (w) return void (w.isMinimized() && w.restore(), w.show(), w.focus());
+  if (w) return void raise(w);
   if (n > 1 && !kept) return;
   const wc = openWindow(kept?.addr || '/app').webContents;
   wc.once('did-stop-loading', () => (kept?.extras || []).forEach((a) => openWindow(a)));
 });
-ipcMain.handle('forget-amethyst', (e, n) => {
-  if (!ours(e.senderFrame?.url || '') || !(n > 1) || mainOf(n)) return false;
+ipc.handle('forget-amethyst', (_e, n) => {
+  if (!(n > 1) || mainOf(n)) return false;
   const { [n]: gone, ...rest } = state.ams || {};
   state.ams = rest;
   save();
@@ -590,18 +581,14 @@ ipcMain.handle('forget-amethyst', (e, n) => {
 
 const anyMain = () => [...wins.values()].some((a) => !isExtra(a));
 function openForget(at: Rectangle | null, proj: string, still = false) {
-  if (at) {
-    const a = screen.getDisplayMatching(at).workArea;
-    at = { ...at, x: Math.max(a.x, Math.min(at.x, a.x + a.width - at.width)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - at.height)) };
-  }
+  if (at) at = inArea(at);
   const open = owned.at('forget', proj);
   if (open) {
     if (at) open.setBounds(at);
     reveal(open);
     return open.focus();
   }
-  const kept = state.forget;
-  const b = at ? at : kept?.width && onScreen(kept) ? { x: kept.x, y: kept.y, width: kept.width, height: kept.height } : { width: 240, height: 160 };
+  const b = at || savedBox(state.forget) || { width: 240, height: 160 };
   const w = newOwned('forget', proj, '/forget.html', { ...b, minWidth: 180, minHeight: 80, skipTaskbar: true, title: "don't forget", webPreferences: { backgroundThrottling: false } }, still);
   const keep = () => {
     state.forget = w.getBounds();
@@ -612,24 +599,22 @@ function openForget(at: Rectangle | null, proj: string, still = false) {
   keep();
   tellOwned();
 }
-ipcMain.handle('forget-window', (e, at) => {
-  if (!ours(e.senderFrame?.url || '')) return false;
+ipc.handle('forget-window', (e, at) => {
   const proj = projFrom(BrowserWindow.fromWebContents(e.sender)), open = owned.at('forget', proj);
   if (at && typeof at === 'object' && [at.x, at.y, at.width, at.height].every(Number.isFinite))
-    openForget(at.near && (open || (state.forget?.width && onScreen(state.forget))) ? null : { x: at.x, y: at.y, width: at.width, height: at.height }, proj);
+    openForget(at.near && (open || savedBox(state.forget)) ? null : { x: at.x, y: at.y, width: at.width, height: at.height }, proj);
   else if (at === null && open) open.close();
   return !!owned.at('forget', proj) && at !== null;
 });
 
-const front = () => (lastMain && !lastMain.isDestroyed() ? lastMain : [...wins].find(([x, a]) => !isExtra(a) && !x.isDestroyed())?.[0]) || null;
+const liveLast = () => (lastMain && !lastMain.isDestroyed() ? lastMain : null);
+const mains = () => [...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x);
+const front = () => liveLast() || mains()[0] || null;
 const someMain = (am = 1) => mainOf(am) || front();
-const notes = notices({ BrowserWindow, Notification, ipcMain, screen, base: BASE, icon: ICON, preload: PRELOAD, ours, state, wins, spares, isPop, placeOf, keyOf: (w) => owned.keyOf(w), mainOf, someMain, front, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
+const notes = notices({ BrowserWindow, Notification, ipc, screen, base: BASE, icon: ICON, secure: SECURE, raise, state, wins, spares, isPop, placeOf, keyOf: (w) => owned.keyOf(w), mainOf, someMain, front, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
 
 const QUICK = Object.keys(QT_KINDS);
-const qtKept = (k: string): Rectangle | null => {
-  const b = state.qt?.[k];
-  return b?.width && onScreen(b) ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
-};
+const qtKept = (k: string) => savedBox(state.qt?.[k]);
 let qtermSpare: BrowserWindow | null = null, qtermSpareReady = false;
 function closeQtermSpare() {
   if (qtermSpare && !qtermSpare.isDestroyed()) qtermSpare.close();
@@ -639,23 +624,8 @@ function closeQtermSpare() {
 function warmQterm() {
   if (closingAll || leave.quitting() || (qtermSpare && !qtermSpare.isDestroyed())) return;
   qtermSpareReady = false;
-  const w = new BrowserWindow({
-    width: 720,
-    height: 420,
-    minWidth: 320,
-    minHeight: 160,
-    maximizable: false,
-    frame: false,
-    backgroundColor: ground(),
-    show: false,
-    icon: ICON,
-    title: `${QT_KINDS.term.title} - Amethyst`,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
-  });
+  const w = sealed({ width: 720, height: 420, minWidth: 320, minHeight: 160, title: `${QT_KINDS.term.title} - Amethyst`, webPreferences: { backgroundThrottling: false } });
   qtermSpare = w;
-  w.removeMenu();
-  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  w.webContents.on('will-navigate', (e) => e.preventDefault());
   w.webContents.once('did-finish-load', () => {
     if (qtermSpare === w && !w.isDestroyed()) qtermSpareReady = true;
   });
@@ -665,10 +635,7 @@ function warmQterm() {
   w.loadURL(BASE + '/qterm.html?spare=1');
 }
 function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | null, proj: string, still = false) {
-  if (at) {
-    const a = screen.getDisplayMatching(at).workArea;
-    at = { ...at, x: Math.max(a.x, Math.min(at.x, a.x + a.width - at.width)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - at.height)) };
-  }
+  if (at) at = inArea(at);
   const open = owned.at(kind, proj);
   if (open) {
     const was = owned.unhide(open);
@@ -707,8 +674,8 @@ function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | nul
   w.on('moved', keep);
   tellOwned();
 }
-ipcMain.handle('quick-window', (e, kind, at) => {
-  if (!ours(e.senderFrame?.url || '') || !QUICK.includes(kind)) return [];
+ipc.handle('quick-window', (e, kind, at) => {
+  if (!QUICK.includes(kind)) return [];
   const from = BrowserWindow.fromWebContents(e.sender), proj = projFrom(from), open = owned.at(kind, proj);
   if (at && typeof at === 'object' && [at.x, at.y, at.width, at.height].every(Number.isFinite)) openQuick(kind, at, from, proj);
   else if (at === 'show') openQuick(kind, null, from, proj);
@@ -722,9 +689,9 @@ function openHitch(from: BrowserWindow | null, proj: string, still = false) {
     reveal(open);
     return open.focus();
   }
-  const kept = state.hitch;
-  const here = kept?.width && onScreen(kept) && (!from || screen.getDisplayMatching(kept).id === screen.getDisplayMatching(from.getBounds()).id);
-  const b = here ? { x: kept.x, y: kept.y, width: kept.width, height: kept.height } : from ? fresh(from) : { width: 720, height: 420 };
+  const kept = savedBox(state.hitch);
+  const here = kept && (!from || screen.getDisplayMatching(kept).id === screen.getDisplayMatching(from.getBounds()).id);
+  const b = here ? kept : from ? fresh(from) : { width: 720, height: 420 };
   const w = newOwned('hitch', proj, '/hitch.html', { ...b, minWidth: 320, minHeight: 160, skipTaskbar: true, title: 'freeze log - Amethyst' }, still);
   const keep = () => {
     state.hitch = w.getBounds();
@@ -734,8 +701,7 @@ function openHitch(from: BrowserWindow | null, proj: string, still = false) {
   w.on('moved', keep);
   tellOwned();
 }
-ipcMain.handle('hitch-window', (e, on) => {
-  if (!ours(e.senderFrame?.url || '')) return false;
+ipc.handle('hitch-window', (e, on) => {
   const from = BrowserWindow.fromWebContents(e.sender), proj = projFrom(from);
   if (on === true) openHitch(from, proj);
   else if (on === null) owned.at('hitch', proj)?.close();
@@ -753,8 +719,7 @@ function openGuide(proj: string, still = false) {
   const at = b ? { x: Math.max(a!.x, Math.round(b.x + (b.width - width) / 2)), y: Math.max(a!.y, Math.round(b.y + (b.height - height) / 2)) } : {};
   newOwned('fgguide', proj, '/forget-guide.html', { ...at, width, height, minWidth: 240, minHeight: 160, skipTaskbar: true, title: "don't forget: how to write it" }, still);
 }
-ipcMain.handle('forget-guide', (e, on) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('forget-guide', (e, on) => {
   const proj = projFrom(BrowserWindow.fromWebContents(e.sender));
   if (on === true) openGuide(proj);
   else if (on === null) owned.at('fgguide', proj)?.close();
@@ -781,7 +746,8 @@ function logName(w: BrowserWindow | null | undefined) {
   return `${spares.has(w) ? 'spare' : kindOf(w) || 'window'} ${q.get('win')} of ${projOf(a)}`;
 }
 
-const hitchLog = hitch({ app, BrowserWindow, clipboard, ipcMain, powerMonitor, screen, shell, dir: DATA, ours, version: app.getVersion(), nameOf: (w) => logName(w), viewers: () => owned.winsOf('hitch'), server: () => server, target: front });
+const hitchLog = hitch({ app, BrowserWindow, clipboard, ipc, powerMonitor,
+ screen, shell, dir: DATA, ours, version: app.getVersion(), nameOf: (w) => logName(w), viewers: () => owned.winsOf('hitch'), server: () => server, target: front });
 
 const down = new Map<BrowserWindow, BrowserWindow[]>();
 function downWith(m: BrowserWindow) {
@@ -814,8 +780,7 @@ function reveal(w: BrowserWindow | null | undefined) {
   w!.show();
   tellAway();
 }
-ipcMain.handle('window-away', (e) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('window-away', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender), k = awayKey(w);
   if (!k || away.has(k)) return;
   away.set(k, w!);
@@ -824,64 +789,58 @@ ipcMain.handle('window-away', (e) => {
   tellAway();
 });
 const FRONT = "Add-Type -Name W -Namespace AmFront -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h, int c); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h);'";
-ipcMain.handle('focus-pid', (e, pid) => {
+ipc.handle('focus-pid', (_e, pid) => {
   const n = Math.floor(Number(pid));
-  if (!ours(e.senderFrame?.url || '') || !(n > 0) || process.platform !== 'win32') return false;
+  if (!(n > 0) || process.platform !== 'win32') return false;
   const ps = `$p = Get-Process -Id ${n} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { ${FRONT}; if ([AmFront.W]::IsIconic($p.MainWindowHandle)) { [void][AmFront.W]::ShowWindowAsync($p.MainWindowHandle, 9) }; [void][AmFront.W]::SetForegroundWindow($p.MainWindowHandle) }`;
   return new Promise((res) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 10000 }, (err) => res(!err)));
 });
-ipcMain.handle('flash-frame', (e) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('flash-frame', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (w && !w.isDestroyed() && !w.isFocused()) w.flashFrame(true);
 });
-ipcMain.handle('window-back', (e, kind, focus) => {
-  if (!ours(e.senderFrame?.url || '')) return;
+ipc.handle('window-back', (e, kind, focus) => {
   const from = BrowserWindow.fromWebContents(e.sender), w = kind ? away.get(ownKey(String(kind), projFrom(from))) : from;
   if (!kind && from && (spares.has(from) || hiddenAway.has(from))) return void hitchLog(logName(from), `asked to show itself, refused: ${spares.has(from) ? 'it is a spare' : `its project is not shown (${atNow.get(amOf(wins.get(from) || '')) ?? 'none'} is)`}`);
   if (w && !w.isDestroyed() && (!w.isVisible() || focus)) hitchLog(logName(w), `shown on request${kind ? ` (${kind})` : ''}${focus ? ', focused' : ''}`);
   reveal(w);
-  if (focus && w && !w.isDestroyed()) (w.isMinimized() && w.restore(), keepInView(w), w.show(), w.moveTop(), w.focus());
+  if (focus && w && !w.isDestroyed()) toFront(w);
 });
-ipcMain.handle('quick-of', (e) => {
+ipc.handle('quick-of', (e) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
-  if (!ours(e.senderFrame?.url || '') || !at) return 0;
+  if (!at) return 0;
   const hit = [...wins].find(([w, a]) => w !== from && !w.isDestroyed() && !spares.has(w) && placeOf(a) === 'pop:quick' && projOf(a) === projOf(at));
   hitchLog(logName(from), `quick window of ${projOf(at)}: ${hit ? logName(hit[0]) + (hit[0].isVisible() ? ', on screen' : ', hidden') : 'none'}`);
   return hit ? Number(new URL(hit[1], BASE).searchParams.get('win')) || 0 : 0;
 });
-ipcMain.handle('solo-front', (e, kind) => {
+ipc.handle('solo-front', (e, kind) => {
   const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
-  if (!ours(e.senderFrame?.url || '') || !at || !kind) return 0;
+  if (!at || !kind) return 0;
   const live = [...wins].filter(([w]) => !w.isDestroyed() && !spares.has(w));
   const addr = soloIn(live.map(([, a]) => a), String(kind), projOf(at));
   const w = addr && live.find(([, a]) => a === addr)![0];
   if (!w) return 0;
   reveal(w);
-  if (w.isMinimized()) w.restore();
-  keepInView(w);
-  w.show();
-  w.moveTop();
-  w.focus();
+  toFront(w);
   return Number(new URL(addr, BASE).searchParams.get('win')) || 0;
 });
-ipcMain.handle('away-list', (e) => (ours(e.senderFrame?.url || '') ? awayFor(wins.get(BrowserWindow.fromWebContents(e.sender)!)) : []));
+ipc.handle('away-list', (e) => awayFor(wins.get(BrowserWindow.fromWebContents(e.sender)!)));
 
 function ground() {
   return /^#[0-9a-f]{6}$/i.test(state.ground || '') ? state.ground : '#000000';
 }
-ipcMain.on('ground', (e, color) => {
-  if (!ours(e.senderFrame?.url || '') || !/^#[0-9a-f]{6}$/i.test(String(color)) || color === state.ground) return;
+ipc.on('ground', (_e, color) => {
+  if (!/^#[0-9a-f]{6}$/i.test(String(color)) || color === state.ground) return;
   state.ground = color;
   save();
   for (const w of BrowserWindow.getAllWindows()) if (!dragger.isHint(w) && !notes.isToast(w)) w.setBackgroundColor(color);
 });
 
-const dragger = drags({ BrowserWindow, ipcMain, screen, ours, kindOf, isExtra: (w) => !!wins.get(w) && isExtra(wins.get(w)!), anyMain, onScreen, fresh, log: (who, line) => hitchLog(who, line) });
+const dragger = drags({ BrowserWindow, ipc, screen, kindOf, isExtra: (w) => !!wins.get(w) && isExtra(wins.get(w)!), anyMain, onScreen, fresh, log: (who, line) => hitchLog(who, line) });
 const { tellSize, keepInView } = dragger;
-ipcMain.handle('window-os', (e, what) => {
+ipc.handle('window-os', (e, what) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!ours(e.senderFrame?.url || '') || !w || !wins.has(w) || isPop(wins.get(w)!)) return false;
+  if (!w || !wins.has(w) || isPop(wins.get(w)!)) return false;
   if (what === 'ask') return true;
   if (what === 'min') w.minimize();
   else if (what === 'max') w.isMaximized() ? w.unmaximize() : w.maximize();
@@ -890,7 +849,7 @@ ipcMain.handle('window-os', (e, what) => {
 const tellAll = (channel: string, value: unknown) => {
   for (const w of wins.keys()) if (!w.isDestroyed()) w.webContents.send(channel, value);
 };
-const updater = updates({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll, closeAll: quitAll, src: SRC, data: DATA });
+const updater = updates({ app, ipc, powerMonitor, state, save, tell: tellAll, closeAll: quitAll, src: SRC, data: DATA });
 const leave = quitter<UtilityProcess>({
   server: () => server,
   flush: () => session.defaultSession.flushStorageData(),
@@ -905,16 +864,19 @@ const leave = quitter<UtilityProcess>({
   install: updater.finish,
   exit: () => app.exit(0),
 });
-const usage = pings({ app, ipcMain, powerMonitor, ours, state, save, tell: tellAll });
-const tray = trays({ app, BrowserWindow, ipcMain, Menu, nativeImage, Tray, icon: ICON, quiet: process.argv.includes('--tray'), ours, state, save, isToast: (w) => notes.isToast(w), comesBack: (w) => !owned.gone(w) && !hiddenAway.has(w), isMain: (w) => wins.has(w) && !isExtra(wins.get(w)!), mains: () => [...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x), lastMain: () => (lastMain && !lastMain.isDestroyed() ? lastMain : null), quitAll });
+const usage = pings({ app, ipc, powerMonitor, state, save, tell: tellAll });
+const tray = trays({ app, BrowserWindow, ipc, Menu, nativeImage, Tray, icon: ICON, quiet: process.argv.includes('--tray'), state, save, isToast: (w) => notes.isToast(w), comesBack: (w) => !owned.gone(w) && !hiddenAway.has(w), isMain: (w) => wins.has(w) && !isExtra(wins.get(w)!), mains, lastMain: liveLast, quitAll });
 
-function quitAll() {
-  remember();
-  writeState();
+function closeAll() {
   closingAll = true;
   for (const w of wins.keys()) if (!w.isDestroyed()) w.close();
   closeQtermSpare();
   notes.closeToasts();
+}
+function quitAll() {
+  remember();
+  writeState();
+  closeAll();
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -927,9 +889,7 @@ else {
       if (back) return;
       const m = front();
       if (!m) return openWindow('/app');
-      if (m.isMinimized()) m.restore();
-      m.show();
-      m.focus();
+      raise(m);
     });
   });
   app.whenReady().then(async () => {

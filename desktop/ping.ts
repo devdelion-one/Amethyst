@@ -5,9 +5,8 @@ import type { App, IpcMain, PowerMonitor } from 'electron';
 export type PingState = { usage?: Usage };
 interface PingDeps {
   app: App;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   powerMonitor: PowerMonitor;
-  ours: (url: string) => boolean;
   state: PingState;
   save: () => void;
   tell: (channel: string, value: unknown) => void;
@@ -15,7 +14,7 @@ interface PingDeps {
 
 const PING = 'https://amethyst.run/ping';
 
-export default function pings({ app, ipcMain, powerMonitor, ours, state, save, tell }: PingDeps) {
+export default function pings({ app, ipc, powerMonitor, state, save, tell }: PingDeps) {
   let pinging = false;
   const usageNow = () => {
     const u: Usage = state.usage || {};
@@ -52,7 +51,7 @@ export default function pings({ app, ipcMain, powerMonitor, ours, state, save, t
       return usageNow();
     },
   };
-  for (const [name, fn] of Object.entries(usageAsks)) ipcMain.handle('usage-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
+  for (const [name, fn] of Object.entries(usageAsks)) ipc.handle('usage-' + name, (_e, a) => fn(a));
 
   return {
     start() {

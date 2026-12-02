@@ -3,9 +3,8 @@ import type { BrowserWindow, IpcMain, Point, Rectangle, Screen } from 'electron'
 
 interface DragDeps {
   BrowserWindow: typeof BrowserWindow;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   screen: Screen;
-  ours: (url: string) => boolean;
   kindOf: (w: BrowserWindow | null | undefined) => string;
   isExtra: (w: BrowserWindow) => boolean;
   anyMain: () => boolean;
@@ -16,7 +15,7 @@ interface DragDeps {
 
 const VIOLET = '#b994ec';
 
-export default function drags({ BrowserWindow, ipcMain, screen, ours, kindOf, isExtra, anyMain, onScreen, fresh, log }: DragDeps) {
+export default function drags({ BrowserWindow, ipc, screen, kindOf, isExtra, anyMain, onScreen, fresh, log }: DragDeps) {
   function sizeFor(w: BrowserWindow, k: number) {
     const b = w.getBounds();
     return sizeBox(screen.getDisplayMatching(b).workArea, b, k, w.getMinimumSize());
@@ -33,20 +32,20 @@ export default function drags({ BrowserWindow, ipcMain, screen, ours, kindOf, is
     if (!k) ownSize.set(w, w.getBounds());
     w.webContents.send('size', k);
   };
-  ipcMain.handle('size-now', (e) => {
+  ipc.handle('size-now', (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    return ours(e.senderFrame?.url || '') && w && sizable(w) ? sizeNow(w) : 0;
+    return w && sizable(w) ? sizeNow(w) : 0;
   });
-  ipcMain.handle('window-size', (e, k) => {
+  ipc.handle('window-size', (e, k) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!ours(e.senderFrame?.url || '') || !w || !sizable(w) || ![1, 2, 4].includes(k)) return;
+    if (!w || !sizable(w) || ![1, 2, 4].includes(k)) return;
     w.setBounds(sizeFor(w, k));
     w.emit('resized');
   });
   const unzoomed = new WeakMap<BrowserWindow, Rectangle>();
-  ipcMain.handle('window-zoom', (e) => {
+  ipc.handle('window-zoom', (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!ours(e.senderFrame?.url || '') || !w || !kindOf(w)) return;
+    if (!w || !kindOf(w)) return;
     const back = unzoomed.get(w) || ownSize.get(w);
     unzoomed.delete(w);
     if (sizeNow(w) === 1) w.setBounds(back && onScreen(back) ? back : fresh(w));
@@ -118,9 +117,9 @@ export default function drags({ BrowserWindow, ipcMain, screen, ours, kindOf, is
     log(g.kind, `drag: ${Date.now() - g.t0} ms, ${g.got} moves received, ${g.done} applied, slowest setBounds ${g.slow.toFixed(1)} ms, snap frame ${g.shown ? 'shown' : 'not shown'}`);
     return g;
   }
-  ipcMain.on('window-drag', (e, phase, color) => {
+  ipc.on('window-drag', (e, phase, color) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!ours(e.senderFrame?.url || '') || !w || !kindOf(w)) return;
+    if (!w || !kindOf(w)) return;
     if (phase === 'start') {
       endDrag();
       ensureHint();

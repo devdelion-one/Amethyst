@@ -12,9 +12,8 @@ const require = createRequire(import.meta.url);
 export type UpdateState = { update?: Partial<Pick<UpdateNow, 'look' | 'auto' | 'checked' | 'started'>> };
 interface UpdateDeps {
   app: App;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   powerMonitor: PowerMonitor;
-  ours: (url: string) => boolean;
   state: UpdateState;
   save: () => void;
   tell: (channel: string, value: unknown) => void;
@@ -29,7 +28,7 @@ const OFTEN = 10 * 60 * 1000, MINUTE = 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const whyFailed = (e: any) => (/\b404\b/.test(e?.message) ? 'no release found' : /\b40[13]\b|rate limit/i.test(e?.message) ? 'GitHub said no for now, try again later' : /sha512|checksum/i.test(e?.message) ? 'the file came damaged' : 'couldn’t reach the update server');
 
-export default function updates({ app, ipcMain, powerMonitor, ours, state, save, tell, closeAll, src, data }: UpdateDeps) {
+export default function updates({ app, ipc, powerMonitor, state, save, tell, closeAll, src, data }: UpdateDeps) {
   const update: UpdateNow = { status: app.isPackaged ? 'idle' : 'dev', version: app.getVersion(), next: null, percent: 0, done: 0, total: 0, speed: 0, stage: '', error: '', notes: NOTES, checked: state.update?.checked || 0, look: state.update?.look !== false, auto: !!state.update?.auto, started: state.update?.started && state.update.started !== app.getVersion() ? state.update.started : '', license: '', looking: false };
   let updater: AppUpdater | null = null, looking = false, looked = 0, wanted = false, stopDownload: CancellationToken | null = null, installing = false, sent = 0, noonTimer: NodeJS.Timeout | null = null;
 
@@ -133,7 +132,7 @@ export default function updates({ app, ipcMain, powerMonitor, ours, state, save,
       if (update.auto) download();
     },
   };
-  for (const [name, fn] of Object.entries(asks)) ipcMain.handle('update-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
+  for (const [name, fn] of Object.entries(asks)) ipc.handle('update-' + name, (_e, a) => fn(a));
 
   const LICENSE_AT = app.isPackaged ? path.join(src, 'LICENSE') : path.join(src, 'public-repo', 'LICENSE');
   const RECORD = path.join(path.dirname(data), 'license.json');
@@ -193,7 +192,7 @@ export default function updates({ app, ipcMain, powerMonitor, ours, state, save,
       return licenseNow();
     },
   };
-  for (const [name, fn] of Object.entries(licenseAsks)) ipcMain.handle('license-' + name, (e, a) => (ours(e.senderFrame?.url || '') ? fn(a) : null));
+  for (const [name, fn] of Object.entries(licenseAsks)) ipc.handle('license-' + name, (_e, a) => fn(a));
 
   return {
     readLicense,

@@ -1,5 +1,6 @@
 import path from 'path';
 import { WIN as win } from '../base/paths.ts';
+import { usageOf } from '../base/acts.ts';
 import { acts, caller, Failed, run, where } from './call.ts';
 import type { Act, Arg } from './call.ts';
 
@@ -9,8 +10,6 @@ const fail = (s: string, code = 1) => {
   process.stderr.write(s.endsWith('\n') ? s : s + '\n');
   process.exitCode = code;
 };
-
-const usageOf = (a: Act) => `amethyst ${a.name}${a.args.filter((x) => x.pos).map((x) => ` ${x.required ? '<' : '['}${x.name}${x.rest || x.type === 'list' ? '…' : ''}${x.required ? '>' : ']'}`).join('')}${a.args.filter((x) => !x.pos).map((x) => ` [--${x.name}${x.type === 'boolean' ? '' : ` <${x.type === 'list' ? 'a,b' : x.type === 'object' ? 'json' : x.name}>`}]`).join('')}`;
 
 function helpOf(list: Act[], feature?: string) {
   const mine = feature ? list.filter((a) => a.name.split(' ')[0] === feature) : list;

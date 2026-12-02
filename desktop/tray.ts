@@ -4,13 +4,12 @@ export type TrayState = { tray?: { on?: boolean; login?: boolean; told?: boolean
 interface TrayDeps {
   app: App;
   BrowserWindow: typeof BrowserWindow;
-  ipcMain: IpcMain;
+  ipc: Pick<IpcMain, 'on' | 'handle'>;
   Menu: typeof Menu;
   nativeImage: typeof nativeImage;
   Tray: typeof Tray;
   icon: string;
   quiet: boolean;
-  ours: (url: string) => boolean;
   state: TrayState;
   save: () => void;
   isToast: (w: BrowserWindow) => boolean;
@@ -21,7 +20,7 @@ interface TrayDeps {
   quitAll: () => void;
 }
 
-export default function trays({ app, BrowserWindow, ipcMain, Menu, nativeImage, Tray, icon, quiet, ours, state, save, isToast, comesBack, isMain, mains, lastMain, quitAll }: TrayDeps) {
+export default function trays({ app, BrowserWindow, ipc, Menu, nativeImage, Tray, icon, quiet, state, save, isToast, comesBack, isMain, mains, lastMain, quitAll }: TrayDeps) {
   const prefs = () => ({ on: true, login: true, told: false, ...state.tray });
   let tray: Tray | null = null;
   let hidden: BrowserWindow[] = [];
@@ -52,9 +51,8 @@ export default function trays({ app, BrowserWindow, ipcMain, Menu, nativeImage, 
     if (m) (m.isMinimized() && m.restore(), m.focus());
   }
   const login = () => app.isPackaged && app.setLoginItemSettings({ openAtLogin: prefs().login, name: 'Amethyst', args: ['--tray'] });
-  ipcMain.handle('tray-state', (e) => (ours(e.senderFrame?.url || '') ? { on: prefs().on, login: prefs().login } : null));
-  ipcMain.handle('tray-set', (e, c) => {
-    if (!ours(e.senderFrame?.url || '')) return null;
+  ipc.handle('tray-state', () => ({ on: prefs().on, login: prefs().login }));
+  ipc.handle('tray-set', (_e, c) => {
     state.tray = { ...prefs(), ...(c && 'on' in c ? { on: !!c.on } : {}), ...(c && 'login' in c ? { login: !!c.login } : {}) };
     save();
     login();
