@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { agyHome } from '../base/agystore.ts';
 import { configDir } from '../base/agentdirs.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey as artKey, WIN } from '../base/paths.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import type { Artifact } from '../../public/base/types.ts';
 import { clean } from './tails.ts';
@@ -188,7 +188,6 @@ const PLAN = /[\\/]brain[\\/][^\\/]+[\\/]plan\.md$/i;
 const DOC_EXT = /\.md$/i;
 const IMG_EXT = /\.(?:png|jpe?g|webp|gif|svg)$/i;
 const IMG_PATH = /(?:\/?[A-Za-z]:[\\/][^\s"'`<>|]+|\/(?:[^\s"'`<>|]+\/)+[^\s"'`<>|]+)\.(?:png|jpe?g|webp|gif|svg)\b/gi;
-const artKey = (p: string) => (WIN ? p.toLowerCase() : p);
 const kindOf = (p: string): 'doc' | 'image' => (IMG_EXT.test(p) ? 'image' : 'doc');
 function inBrain(sid: string, p: string) {
   const m = native(p).match(/[\\/]brain[\\/]([^\\/]+)[\\/](.+)$/i);
@@ -313,7 +312,7 @@ const contentText = (u: U) => {
 };
 const inside = (root: string, file: string) => {
   const a = path.resolve(root) + path.sep, b = path.resolve(file);
-  return WIN ? b.toLowerCase().startsWith(a.toLowerCase()) : b.startsWith(a);
+  return artKey(b).startsWith(artKey(a));
 };
 function stepFile(sid: string, raw: string) {
   const m = raw.match(STEP_OUT);

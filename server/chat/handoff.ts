@@ -1,3 +1,4 @@
+import { caseKey } from '../base/paths.ts';
 import { updateOf } from './chatlog.ts';
 import type { Ev } from './chat.ts';
 
@@ -69,7 +70,7 @@ function pathsOf(t: Tool, cwd: string) {
     if (typeof p !== 'string' || !p) return;
     let q = slash(p);
     const base = slash(cwd).replace(/\/$/, '');
-    if (base && q.toLowerCase().startsWith(base.toLowerCase() + '/')) q = q.slice(base.length + 1);
+    if (base && caseKey(q).startsWith(caseKey(base) + '/')) q = q.slice(base.length + 1);
     out.add(q);
   };
   for (const l of t.locations || []) add(l?.path);

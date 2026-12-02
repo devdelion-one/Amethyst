@@ -11,7 +11,7 @@ import { agents } from '../base/stream.ts';
 import { record, resave, undoer } from '../base/undo.ts';
 import { sortOf } from '../base/files.ts';
 import { AGENTS } from '../base/agents.ts';
-import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, showErr, store, uid, baseName, shortAgent } from '../base/util.ts';
+import { $, amElse, amKey, chatProgram, fileUrl, isChatTab, parentOf, setSave, showErr, store, uid, baseName, shortAgent, caseKey } from '../base/util.ts';
 import { beside, without } from '../base/split.ts';
 import { busyNow, gem, workCorner, workGem } from '../base/kinds.ts';
 import { askEnd, crystalOf, stillAt, titleOf } from '../base/agentlook.ts';
@@ -483,8 +483,8 @@ export function unfoldTo(path: string) {
   page.renderTree();
 }
 export const urlTab = (url: string) => {
-  const file = /^file:/i.test(url), lo = url.toLowerCase();
-  return findTab((t) => t.type === 'browser' && (t.url === url || (file && t.url?.toLowerCase() === lo)));
+  const file = /^file:/i.test(url), lo = caseKey(url);
+  return findTab((t) => t.type === 'browser' && (t.url === url || (file && !!t.url && caseKey(t.url) === lo)));
 };
 export const pageTab = (path: string) => {
   const url = pageUrl(path);
@@ -505,7 +505,7 @@ export function openInTab(path: string, { beside = false, side = false, into = n
   put(g, Object.assign(url ? { ...tab('browser'), url } : fileTab(th), preview ? { preview: true } : {}), old >= 0 ? old : null);
   return commit();
 }
-const sameFile = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const sameFile = (a: string, b: string) => caseKey(a) === caseKey(b);
 const extTab = (abs: string) => findTab((t) => t.type === 'ext' && sameFile(t.abs!, abs));
 export async function openExternal(abs: string, { into = null, at = null, preview = false }: { into?: Where | null; at?: number | null; preview?: boolean } = {}) {
   if (!W) return;

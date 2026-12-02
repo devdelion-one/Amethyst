@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { caseKey } from '../base/paths.ts';
 import type { ChatEvent } from '../../public/base/types.ts';
 
 const EVERY = 500;
@@ -106,7 +107,7 @@ function named(c: TailChat, id: string, text: unknown) {
   const x = c.tails?.cmds.get(id), m = typeof text === 'string' && text.match(NAMED);
   if (!x || !m) return false;
   const file = path.resolve(m[1]);
-  if (!file.toLowerCase().startsWith(root().toLowerCase() + path.sep)) return false;
+  if (!caseKey(file).startsWith(caseKey(root()) + path.sep)) return false;
   if (x.file !== file) Object.assign(x, { file, size: -1 });
   x.bg = true;
   return true;

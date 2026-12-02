@@ -2,12 +2,13 @@ import path from 'path';
 import { configDir } from '../base/agentdirs.ts';
 import { items } from '../base/accounts.ts';
 import type { Account } from '../base/accounts.ts';
+import { caseKey } from '../base/paths.ts';
 
 type MemoryKind = 'global' | 'global-rule' | 'project' | 'project-local' | 'project-rule' | 'folder' | 'auto' | 'other';
 type MemoryFile = { path: string; tokens: number; kind: MemoryKind; name?: string; real: string; shared: boolean };
 
 const norm = (p: string) => path.resolve(p).replace(/[\\/]+$/, '');
-const key = (p: string) => (process.platform === 'win32' ? norm(p).toLowerCase() : norm(p));
+const key = (p: string) => caseKey(norm(p));
 const inside = (p: string, dir: string) => {
   const r = path.relative(key(dir), key(p));
   return r && !r.startsWith('..') && !path.isAbsolute(r) ? path.relative(norm(dir), norm(p)).split(/[\\/]/) : null;

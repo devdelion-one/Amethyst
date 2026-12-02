@@ -14,7 +14,7 @@ import { dockProjects, pjHidden, setDockOrder, setPjHidden } from './pjhide.ts';
 import { setMode } from './modes.ts';
 import { loadTabsAndChats } from './groups.ts';
 import { dropExt, openExternal, openInTab, sync } from './tabs.ts';
-import { $, amKey, setSave, showErr, store, baseName, joinPath } from '../base/util.ts';
+import { $, amKey, setSave, showErr, store, baseName, joinPath, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { refuse } from '../base/notify.ts';
@@ -27,7 +27,7 @@ import { plural } from '../base/words.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const under = (parent: string, name: string) => joinPath(parent, name.replace(/[\\/:*?"<>|]/g, ' ').trim());
-const dirKey = (p: string) => String(p || '').trim().replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
+const dirKey = (p: string) => caseKey(String(p || '').trim().replace(/[\\/]+/g, '/').replace(/\/$/, ''));
 
 async function leaveLevel() {
   await flushNow();

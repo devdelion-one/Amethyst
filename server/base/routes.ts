@@ -42,7 +42,8 @@ function fileName(s: unknown) {
 }
 
 export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk, unread = '') {
-  const same = (a: string, b: string) => (disk.caseless ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const fold = (s: string) => (disk.caseless ? s.toLowerCase() : s);
+  const same = (a: string, b: string) => fold(a) === fold(b);
   const isDir = async (rel: string) => !!(await disk.stat(rel))?.dir;
   const tree = treeCache(disk.caseless), raw = disk;
   const wrote = <T>(f: () => Promise<T>, ...rels: string[]): Promise<T> => {
@@ -437,7 +438,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const src = guard(from);
       const dir = guard(toDir);
       const srcIsDir = await isDir(src);
-      if (srcIsDir && (same(dir, src) || dir.toLowerCase().startsWith(src.toLowerCase() + '/'))) throw new HttpError(400, 'cannot move a folder into itself');
+      if (srcIsDir && (same(dir, src) || fold(dir).startsWith(fold(src) + '/'))) throw new HttpError(400, 'cannot move a folder into itself');
       await disk.mkdir(dir).catch(() => {});
       if (!(await isDir(dir))) throw new HttpError(404, 'no such folder');
       let r;

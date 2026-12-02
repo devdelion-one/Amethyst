@@ -1,6 +1,6 @@
 import { ask } from '../base/dialog.ts';
 import * as groups from '../app/frames.ts';
-import { store, track, folderName } from '../base/util.ts';
+import { store, track, folderName, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { pref } from '../base/prefs.ts';
 import { agents } from '../base/stream.ts';
@@ -11,7 +11,7 @@ import type { Wt } from './gitstate.ts';
 import { openBranch } from './gitviews.ts';
 
 const wtOf = (p: string): Wt | undefined => G.wts?.list.find((w) => w.path === p);
-const lowPath = (p?: string) => String(p || '').toLowerCase();
+const lowPath = (p?: string) => caseKey(String(p || ''));
 const wtChat = (w: Wt) => [...agents.all.values()].find((a) => a.kind === 'chat' && a.wt && lowPath(a.wt) === lowPath(w.path));
 function wtState(w: Wt) {
   const base = G.wts?.base || 'main';

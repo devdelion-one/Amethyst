@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { configDir } from './agentdirs.ts';
 import { logErr, readJson, replaceSync, stamp } from './util.ts';
-import { WIN } from './paths.ts';
+import { caseKey } from './paths.ts';
 
 export type Share = 'all' | 'own';
 export interface Account {
@@ -65,7 +65,7 @@ const lst = (p: string) => {
   }
 };
 const plain = (p: string) => path.resolve(p.replace(/^\\\\\?\\/, ''));
-const samePath = (a: string, b: string) => (WIN ? plain(a).toLowerCase() === plain(b).toLowerCase() : plain(a) === plain(b));
+const samePath = (a: string, b: string) => caseKey(plain(a)) === caseKey(plain(b));
 const pointsTo = (p: string, to: string) => {
   try {
     return samePath(fs.readlinkSync(p), to);
@@ -130,11 +130,10 @@ function mergeLines(src: string, dst: string) {
 
 function mergeInto(src: string, dst: string, tag: string, kept: string[]) {
   fs.mkdirSync(dst, { recursive: true });
-  const key = (n: string) => (WIN ? n.toLowerCase() : n);
-  const there = new Map(fs.readdirSync(dst).map((n) => [key(n), n]));
+  const there = new Map(fs.readdirSync(dst).map((n) => [caseKey(n), n]));
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
     if (e.isSymbolicLink()) continue;
-    const s = path.join(src, e.name), hit = there.get(key(e.name)), d = path.join(dst, hit || e.name), at = hit ? lst(d) : null;
+    const s = path.join(src, e.name), hit = there.get(caseKey(e.name)), d = path.join(dst, hit || e.name), at = hit ? lst(d) : null;
     if (e.isDirectory()) {
       if (!at) fs.cpSync(s, d, { recursive: true });
       else if (at.isDirectory() && !at.isSymbolicLink()) mergeInto(s, d, tag, kept);

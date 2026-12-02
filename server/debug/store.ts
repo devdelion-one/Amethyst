@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { dataDir } from '../base/datadir.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey } from '../base/paths.ts';
 import { readJson, replace } from '../base/util.ts';
 
 export interface Bp {
@@ -16,7 +16,7 @@ export interface Bp {
 const FILE = 'breakpoints.json';
 export const fold = (p: string) => {
   const s = path.resolve(p).replace(/\\/g, '/');
-  return WIN ? s.toLowerCase() : s;
+  return caseKey(s);
 };
 export const absOf = (root: string, file: string) => (path.isAbsolute(file) ? path.resolve(file) : path.resolve(root, file));
 export const relOf = (root: string, abs: string) => {

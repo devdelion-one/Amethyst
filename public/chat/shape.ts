@@ -4,7 +4,7 @@ import { withHint } from '../base/links.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { shellLine } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
-import { quietly, baseName, sepOf } from '../base/util.ts';
+import { quietly, baseName, sepOf, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import type { Line } from './steps.ts';
 
@@ -26,7 +26,7 @@ const joinIn = (dir: string, rel: string) => {
   const sep = sepOf(dir);
   return dir.replace(/[\\/]+$/, '') + sep + rel.replace(/^\.[\\/]/, '').replace(/[\\/]/g, sep);
 };
-const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+const norm = (p: string) => caseKey(p.replace(/\\/g, '/'));
 function places(a: HTMLElement, r: Roots): { full: string; from: string }[] {
   const href = (a.dataset.rel ||= a.dataset.chopen || a.dataset.recheck || ''), bare = bareOf(href);
   if (!isRel(href) || !r.root) return [{ full: a.dataset.full!, from: '' }];

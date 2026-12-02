@@ -32,7 +32,7 @@ import * as accts from '../base/accounts.ts';
 import type { AgentUpdate, ChatConfig } from '../../public/base/types.ts';
 import { appVersion, firstLine, logErr, readJson, TAIL } from '../base/util.ts';
 import { applyFakeAgents } from './host.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
 import { killTree } from '../base/proc.ts';
@@ -711,7 +711,7 @@ function closeChat(id: string) {
 function contextOf(c: Chat, ctx: any): Ctx | null {
   if (!ctx || typeof ctx.path !== 'string') return null;
   const p = path.resolve(c.cwd, ctx.path);
-  if (!p.toLowerCase().startsWith(path.resolve(c.cwd).toLowerCase() + path.sep) || !fs.existsSync(p)) return null;
+  if (!caseKey(p).startsWith(caseKey(path.resolve(c.cwd)) + path.sep) || !fs.existsSync(p)) return null;
   const sel = typeof ctx.sel === 'string' && ctx.sel.trim() ? ctx.sel.slice(0, 50000) : '';
   return { path: ctx.path.replace(/\\/g, '/'), abs: p, sel, lines: sel ? sel.split('\n').length : 0 };
 }

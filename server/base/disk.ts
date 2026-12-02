@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { HttpError } from './http.ts';
-import { DOT, pathKey, samePath, within, WIN } from './paths.ts';
+import { caseKey, DOT, pathKey, samePath, within, WIN } from './paths.ts';
 import { exists, isDir, replace } from './util.ts';
 
 export interface DiskEntry {
@@ -54,7 +54,7 @@ export function ownChange(p: string) {
 
 const plainPath = (p: string) => {
   const s = p.replace(/[. ]+(?=[\\/]|$)/g, '');
-  return WIN ? s.toLowerCase() : s;
+  return caseKey(s);
 };
 export async function realOf(p: string): Promise<string> {
   let rest = '';

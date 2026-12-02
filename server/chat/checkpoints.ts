@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { execFile } from 'child_process';
 import os from 'os';
 import { readJson, replaceSync } from '../base/util.ts';
-import { overlaps, WIN } from '../base/paths.ts';
+import { caseKey as key, overlaps } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { placeOf } from '../base/gitcli.ts';
 import { tagOf } from '../base/worktrees.ts';
@@ -136,7 +136,6 @@ function init(o: { home?: () => string; agentOf?: AgentOf }) {
   if (o.home) home = o.home;
 }
 
-const key = (p: string) => (WIN ? p.toLowerCase() : p);
 const stores = new Map<string, Store>();
 let tidying: Promise<unknown> = Promise.resolve();
 async function storeOf(cwd: string) {

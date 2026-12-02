@@ -3,7 +3,7 @@ import { copy } from '../base/chips.ts';
 import { showPath } from '../base/follow.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { agents } from '../base/stream.ts';
-import { quietly, setSave, store } from '../base/util.ts';
+import { caseKey, quietly, setSave, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { pref } from '../base/prefs.ts';
@@ -113,7 +113,7 @@ export function wtChip({ el, btn, cwd, pid, chat, line }: WtCtx) {
     if (!wt || wt.gone || !pid()) return;
     try {
       const r = await api('GET', '/api/git/worktrees', undefined, pid());
-      wtNow = (r.list || []).find((x: WtNow) => x.path.toLowerCase() === wt!.path.toLowerCase()) || null;
+      wtNow = (r.list || []).find((x: WtNow) => caseKey(x.path) === caseKey(wt!.path)) || null;
     } catch {}
     renderWt();
   }

@@ -5,7 +5,9 @@ export const WIN = process.platform === 'win32';
 
 export const DOT = '.amethyst';
 
-export const pathKey = (p: string): string => (WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
+export const caseKey = (s: string): string => (WIN ? s.toLowerCase() : s);
+
+export const pathKey = (p: string): string => caseKey(path.resolve(p));
 
 export const samePath = (a: string, b: string): boolean => pathKey(a) === pathKey(b);
 

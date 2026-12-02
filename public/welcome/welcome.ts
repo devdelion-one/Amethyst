@@ -1,7 +1,7 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, setSave, showErr, folderName, shortAgent } from '../base/util.ts';
+import { ago, CHATS, setSave, showErr, folderName, shortAgent, caseKey } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
@@ -76,7 +76,7 @@ function agentRows() {
     .join('');
 }
 
-const dirKey = (p: string) => String(p || '').trim().replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
+const dirKey = (p: string) => caseKey(String(p || '').trim().replace(/[\\/]+/g, '/').replace(/\/$/, ''));
 const inside = (p: string, of: string) => dirKey(p) === dirKey(of) || dirKey(p).startsWith(dirKey(of) + '/');
 const owned = (): Place[] => [...made, ...known.filter((w) => !w.missing && !made.some((m) => m.key === w.id)).map((w) => ({ key: w.id, name: w.name, path: w.path, draft: false }))];
 const allPlaces = () => [...drafts, ...owned()];
@@ -432,7 +432,7 @@ async function addFolder() {
   if (!dir) return;
   const p = String(dir).trim();
   if (!projects) projects = [];
-  if (!projects.some((x) => x.path.toLowerCase() === p.toLowerCase())) projects.unshift({ path: p, agents: [], last: Date.now() });
+  if (!projects.some((x) => caseKey(x.path) === caseKey(p))) projects.unshift({ path: p, agents: [], last: Date.now() });
   ticked.add(p);
   draw();
 }

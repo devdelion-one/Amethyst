@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { claudeDirs, codexDir, copilotDir } from '../base/agentdirs.ts';
 import { readJson, replace } from '../base/util.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey as keyOf } from '../base/paths.ts';
 import type { Sums } from './prices.ts';
 
 export const AGENTS = ['Claude Code', 'Codex', 'Copilot'] as const;
@@ -36,7 +36,6 @@ interface Progress {
 type Job = { planned: Promise<number>; done: Promise<void> };
 type Found = { file: string; kind: number; size: number; mtime: number };
 
-const keyOf = (p: string) => (WIN ? p.toLowerCase() : p);
 const NEEDLES = [['"usage"'], ['"token_count"', '"session_meta"', '"turn_context"'], ['"session.usage_record"', '"cwd"']].map((l) => l.map((s) => Buffer.from(s)));
 const sumOf = (t: number[], from = 4) => t.slice(from).reduce((a, b) => a + b, 0);
 const n0 = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);

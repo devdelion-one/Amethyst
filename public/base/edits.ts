@@ -3,7 +3,7 @@ import { lineDiff } from './linediff.ts';
 import { ask } from './dialog.ts';
 import { tell } from './notify.ts';
 import { record, undoer } from './undo.ts';
-import { setSave, showErr, baseName } from './util.ts';
+import { setSave, showErr, baseName, caseKey } from './util.ts';
 import { esc } from './text.ts';
 import { on, send } from './windows.ts';
 import { plural } from './words.ts';
@@ -17,7 +17,7 @@ type Undone = { done: string[]; skipped: string[]; undo: string };
 const lists = new Map<string, EditList>();
 const listeners = new Set<(chat: string) => void>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+const norm = (p: string) => caseKey(p.replace(/\\/g, '/').replace(/\/+$/, ''));
 
 export const editsOf = (chat: string): EditList | null => lists.get(chat) || null;
 export function onEdits(fn: (chat: string) => void) {

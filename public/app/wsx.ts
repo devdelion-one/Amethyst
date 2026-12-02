@@ -4,7 +4,7 @@ import { isOff, onPref } from '../base/prefs.ts';
 import { dirIcon, extMenu, fileIcon, nameHtml, onExtColors, pickExt } from '../base/filelook.ts';
 import { api, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { $, showErr, store, baseName, sepOf } from '../base/util.ts';
+import { $, showErr, store, baseName, sepOf, caseKey } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 
 interface WsDir {
@@ -22,7 +22,7 @@ function setOpened(set: Set<string>) {
   all[S.wid] = [...set];
   store.set('wsxOpen', all);
 }
-const key = (p: string) => String(p).replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
+const key = (p: string) => caseKey(String(p).replace(/[\\/]+/g, '/').replace(/\/$/, ''));
 const parentRel = (rel: string) => rel.slice(0, Math.max(rel.lastIndexOf('/'), 0));
 const absOf = (rel: string) => {
   const d = dirs.get(parentRel(rel))?.dir || '';

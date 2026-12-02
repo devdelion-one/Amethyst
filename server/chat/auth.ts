@@ -9,7 +9,7 @@ import * as accts from '../base/accounts.ts';
 import * as spares from './spares.ts';
 import type { Account, Share } from '../base/accounts.ts';
 import { logErr, readOwn, replaceSync } from '../base/util.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { need, tail, text } from './keyed.ts';
 import { hasFakeAgent } from './host.ts';
@@ -97,7 +97,7 @@ const claudeAccount = (am = 1) => {
   tidy(acc);
   return { id: acc.id, env: accountEnv(acc), settings: (root: string) => accts.memorySetting(acc, root) };
 };
-const tilde = (p: string) => (p.toLowerCase().startsWith(os.homedir().toLowerCase() + path.sep) ? '~' + p.slice(os.homedir().length).split(path.sep).join('/') : p);
+const tilde = (p: string) => (caseKey(p).startsWith(caseKey(os.homedir()) + path.sep) ? '~' + p.slice(os.homedir().length).split(path.sep).join('/') : p);
 function accountSetup(acc: Account) {
   const r = repairs.get(acc.id);
   return { id: acc.id, dir: acc.dir || configDir(), where: tilde(acc.dir || configDir()), share: accts.shareOf(acc), items: accts.items(acc), fixed: r?.fixed || [], kept: r?.kept || [], waits: r?.waits || [], running: runsOn(acc.id) };

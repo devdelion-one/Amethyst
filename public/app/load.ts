@@ -1,7 +1,7 @@
 import { MAX_PATHS } from '../base/files.ts';
 import { HOME, S, api, atLaunch, atWs, colorOf, levelKey, projectOf, showPid } from '../base/model.ts';
 import type { FileInfo, Folder, Note, Tree, TreeNode } from '../base/types.ts';
-import { byTitle, parentOf, quietly, showErr } from '../base/util.ts';
+import { byTitle, caseKey, parentOf, quietly, showErr } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 
 const EMPTY = { root: { files: [], dirs: [] }, dirs: {}, layout: {}, order: [] } as unknown as Tree;
@@ -112,7 +112,7 @@ export async function patch(paths: string[], keep = () => true): Promise<'full' 
       if (e.gone) continue;
       return 'full';
     }
-    if (into.files.some((f) => f.path !== e.path && f.path.toLowerCase() === e.path.toLowerCase())) return 'full';
+    if (into.files.some((f) => f.path !== e.path && caseKey(f.path) === caseKey(e.path))) return 'full';
     (touched.get(into) || touched.set(into, new Set()).get(into)!).add(e.path);
     into.files = into.files.filter((f) => f.path !== e.path);
     if (e.gone) continue;
