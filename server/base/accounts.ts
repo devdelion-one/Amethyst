@@ -217,9 +217,7 @@ function fileItem(a: Account, n: string, from: string, to: string, r: Ready) {
   }
   if (!isShared(a, n)) {
     if (st && sameFile(to, from)) {
-      const buf = fs.readFileSync(to);
-      fs.unlinkSync(to);
-      fs.writeFileSync(to, buf);
+      replaceSync(to, fs.readFileSync(to), { tmp: to + '.amethyst.tmp' });
     } else if (!st && fs.existsSync(from)) fs.copyFileSync(from, to);
     return;
   }

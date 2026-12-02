@@ -504,7 +504,7 @@ Example: `amethyst git branch fix-login --create --from origin/main`
 
 ### `amethyst git branch-names`
 
-**Surface:** CLI and MCP tool `git_branch_names`
+**Surface:** CLI only
 
 The patterns this project names new branches by, with an example of each: chat (a chat's own worktree, default chat/{chat}), issue (starting on an issue, default {n}-{title}), pr (a pull request in its own folder, default pr/{n}) and new (what the new branch box starts with, default empty). Placeholders: {chat} the chat's code, {n} the issue or pull request number, {title} the issue title, {user} your git user name. Give a pattern to change it, an empty one for its default; they apply to branches made from then on.
 

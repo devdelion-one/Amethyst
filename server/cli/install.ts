@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { localDir } from '../base/datadir.ts';
+import { replaceSync } from '../base/util.ts';
 
 type Ran = { ok: boolean; out: string };
 const run = (cmd: string, args: string[]) => new Promise<Ran>((res) => execFile(cmd, args, { windowsHide: true, timeout: 15e3 }, (e, out) => res({ ok: !e, out: String(out || '') })));
@@ -22,7 +23,7 @@ export async function installCli(exe: string, script: string): Promise<string> {
   if (process.platform !== 'win32') return 'not on Windows: nothing to install yet';
   const dir = binDir(), file = cmdFile(), text = cmdText(exe, script);
   fs.mkdirSync(dir, { recursive: true });
-  if ((fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') !== text) fs.writeFileSync(file, text);
+  if ((fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') !== text) replaceSync(file, text);
   const now = await userPath();
   if (!now) return `wrote ${file}; the PATH could not be read`;
   const parts = now.value.split(';').filter((p) => p.trim());

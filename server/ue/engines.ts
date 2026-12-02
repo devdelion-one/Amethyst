@@ -60,9 +60,7 @@ async function readAdded(): Promise<string[]> {
   return Array.isArray(list) ? list.filter((d) => typeof d === 'string' && path.isAbsolute(d)) : [];
 }
 async function writeAdded(list: string[]) {
-  await fs.promises.mkdir(path.dirname(addedFile), { recursive: true });
-  await fs.promises.writeFile(addedFile + '.tmp', JSON.stringify(list, null, 2) + '\n');
-  await fs.promises.rename(addedFile + '.tmp', addedFile);
+  await replace(addedFile, JSON.stringify(list, null, 2) + '\n');
   clearFindCache();
 }
 type Ok = { project: string; engine: string };
@@ -73,7 +71,6 @@ async function readOk(): Promise<Ok[]> {
 let okWrite: Promise<unknown> = Promise.resolve();
 const changeOk = (change: (list: Ok[]) => Ok[]) => {
   const next = okWrite.then(async () => {
-    await fs.promises.mkdir(path.dirname(okFile), { recursive: true });
     await replace(okFile, JSON.stringify(change(await readOk()), null, 2) + '\n');
     clearFindCache();
   });

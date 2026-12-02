@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { isEnoent, logErr, readJsonAsync } from '../base/util.ts';
+import { isEnoent, logErr, readJsonAsync, replace } from '../base/util.ts';
 
 interface Entry {
   sig: string;
@@ -34,9 +34,7 @@ const fileOf = (key: string) => path.join(store, crypto.createHash('sha1').updat
 async function save(key: string, base: Base) {
   if (!store) return;
   try {
-    await fs.promises.mkdir(store, { recursive: true });
-    await fs.promises.writeFile(fileOf(key) + '.tmp', JSON.stringify({ pid: base.pid, snap: [...base.snap] }));
-    await fs.promises.rename(fileOf(key) + '.tmp', fileOf(key));
+    await replace(fileOf(key), JSON.stringify({ pid: base.pid, snap: [...base.snap] }));
   } catch (e) {
     logErr('ue.guard.save', e);
   }

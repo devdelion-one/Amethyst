@@ -3,7 +3,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { isMainThread, parentPort, Worker, workerData } from 'worker_threads';
 import { declarations } from '../../public/ue/check.ts';
-import { logErr, readJsonAsync } from '../base/util.ts';
+import { logErr, readJsonAsync, replace } from '../base/util.ts';
 
 const SKIP = new Set(['thirdparty', 'intermediate', 'binaries', 'saved', 'content', 'deriveddatacache', '.git', '.vs', 'node_modules']);
 const HEADER = /\.(h|hpp|hh|hxx|inl)$/i;
@@ -165,9 +165,7 @@ function build(e: Engine, file: string) {
       e.built = Date.now();
       useList(e, list);
       try {
-        await fs.promises.mkdir(indexDir(), { recursive: true });
-        await fs.promises.writeFile(file + '.tmp', JSON.stringify({ format: FORMAT, dir: e.dir, version: e.version, built: e.built, list }));
-        await fs.promises.rename(file + '.tmp', file);
+        await replace(file, JSON.stringify({ format: FORMAT, dir: e.dir, version: e.version, built: e.built, list }));
       } catch (err) {
         logErr('ue.nameindex.save', err);
       }

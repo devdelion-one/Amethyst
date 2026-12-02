@@ -190,10 +190,10 @@ function ready(s: Store) {
   if (!fs.existsSync(path.join(s.dir, 'HEAD'))) {
     fs.mkdirSync(path.join(s.dir, 'objects'), { recursive: true });
     fs.mkdirSync(path.join(s.dir, 'refs'), { recursive: true });
-    fs.writeFileSync(path.join(s.dir, 'HEAD'), 'ref: refs/heads/main\n');
-    fs.writeFileSync(path.join(s.dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tlogallrefupdates = false\n');
+    replaceSync(path.join(s.dir, 'HEAD'), 'ref: refs/heads/main\n');
+    replaceSync(path.join(s.dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tlogallrefupdates = false\n');
   }
-  fs.writeFileSync(path.join(s.dir, 'info', 'attributes'), '* -text -eol -filter -ident -working-tree-encoding\n');
+  replaceSync(path.join(s.dir, 'info', 'attributes'), '* -text -eol -filter -ident -working-tree-encoding\n');
   s.meta = readJson(metaFile(s), { off: null, big: [] });
   return s.meta;
 }
@@ -208,7 +208,7 @@ function excludes(s: Store) {
   try {
     was = fs.readFileSync(f, 'utf8');
   } catch {}
-  if (was !== text) fs.writeFileSync(f, text);
+  if (was !== text) replaceSync(f, text);
 }
 
 async function snapOn(s: Store, spec: string[], chat: string) {

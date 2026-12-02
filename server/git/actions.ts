@@ -94,6 +94,7 @@ export const ACTIONS: Act[] = [
       { name: 'reset', type: 'boolean', about: 'All four back to their defaults' },
     ],
     route: 'PUT /api/git/branch-names',
+    cli: true,
     example: 'amethyst git branch-names --issue "feature/{n}-{title}" --chat "ai/{chat}"',
   },
   {

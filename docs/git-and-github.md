@@ -17,7 +17,7 @@ Example prompt for an agent:
 
 > Compare my `chat/q20` branch against `main` in Amethyst with `amethyst git compare chat/q20`, and open PR 42 with `amethyst pr open 42`.
 
-These UI-opening commands (plus `git status`, `git branch-names`, `pr list`, `pr view`, `issue list`, and `issue view`) are also exposed through the MCP server.
+These UI-opening commands (plus `git status`, `pr list`, `pr view`, `issue list`, and `issue view`) are also exposed through the MCP server.
 
 ## Customizing branch naming patterns
 

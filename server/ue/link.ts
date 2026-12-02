@@ -3,7 +3,7 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logErr } from '../base/util.ts';
+import { logErr, replaceSync } from '../base/util.ts';
 
 interface Node {
   id: number;
@@ -112,10 +112,7 @@ function init(dir: string) {
   s.listen(0, BIND, () => {
     const body = JSON.stringify({ port: (s.address() as net.AddressInfo).port, key: key.toString('hex') });
     try {
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, body, { mode: 0o600 });
-      fs.renameSync(tmp, file);
+      replaceSync(file, body, { mode: 0o600, tmp: `${file}.${process.pid}.tmp` });
       written = body;
     } catch (e) {
       logErr('ue.link.writeFile', e);
