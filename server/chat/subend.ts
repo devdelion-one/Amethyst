@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { transcriptsDir } from './transcripts.ts';
+import { subagentsDir, transcriptsDir } from './transcripts.ts';
 import { fileSteps, reportOf } from './subfile.ts';
 import { readJson } from '../base/util.ts';
 import { updateOf } from './chatlog.ts';
@@ -30,7 +30,7 @@ interface EndChat {
 }
 
 const of = (c: EndChat): Ends => (c.subend ||= { open: new Map(), timer: null, out: null });
-const dirOf = (c: EndChat, session = c.sessionId) => (c.cwd && session ? path.join(transcriptsDir(c.cwd), session, 'subagents') : null);
+const dirOf = (c: EndChat, session = c.sessionId) => (c.cwd && session ? subagentsDir(c.cwd, session) : null);
 const fileOf = (meta: string) => meta.replace(/\.meta\.json$/, '.jsonl');
 const mtime = (file: string) => {
   try {

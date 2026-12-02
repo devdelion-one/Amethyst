@@ -13,6 +13,7 @@ interface Text {
   first: string | null;
 }
 const transcriptsDir = (cwd: string) => path.join(projectsDir(), cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+const subagentsDir = (cwd: string, session: string) => path.join(transcriptsDir(cwd), session, 'subagents');
 async function mdIn(dir: string) {
   const names = (await fs.promises.readdir(dir).catch(() => [])).filter((n) => /.md$/i.test(n));
   const stats = await Promise.all(names.map((n) => fs.promises.stat(path.join(dir, n)).catch(() => null)));
@@ -115,4 +116,4 @@ async function search(dir: string, words: string[]) {
   return hits.slice(0, 100);
 }
 
-export { configDir, transcriptsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet };
+export { configDir, transcriptsDir, subagentsDir, memoryFiles, globalFiles, hasProjectClaude, textIndex, firstAsked, search, snippet };

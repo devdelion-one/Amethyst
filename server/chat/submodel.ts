@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { transcriptsDir } from './transcripts.ts';
+import { subagentsDir } from './transcripts.ts';
 import { readJson } from '../base/util.ts';
 
 const EVERY = 1000;
@@ -26,9 +26,8 @@ interface SubChat {
 }
 
 const of = (c: SubChat): Sub => (c.submodel ||= { want: new Map(), seen: new Set(), timer: null });
-const dirOf = (c: SubChat) => (c.cwd && c.sessionId ? path.join(transcriptsDir(c.cwd), c.sessionId, 'subagents') : null);
+const dirOf = (c: SubChat) => (c.cwd && c.sessionId ? subagentsDir(c.cwd, c.sessionId) : null);
 
-const json = (file: string) => readJson(file, null);
 function firstModel(file: string) {
   let fd: number | null = null;
   try {
@@ -62,7 +61,7 @@ function poll(c: SubChat) {
     return;
   }
   for (const name of names) {
-    const meta = json(path.join(dir, name));
+    const meta = readJson(path.join(dir, name), null);
     const id = meta && typeof meta.toolUseId === 'string' ? meta.toolUseId : null;
     const w = id && M.want.get(id);
     if (!w) continue;

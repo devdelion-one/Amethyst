@@ -6,7 +6,7 @@ import { samePath, WIN } from './paths.ts';
 import { HttpError } from './http.ts';
 import { isEnoent, logErr } from './util.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
-import { nameFor, chatSlug } from './branchnames.ts';
+import { nameFor, chatSlug, slug } from './branchnames.ts';
 import { branchOf } from './gitrepo.ts';
 
 interface Worktree {
@@ -118,6 +118,16 @@ async function carryInto(top: string, dir: string, from: string) {
   return n;
 }
 
+function homeOf(top: string) {
+  const home = path.join(worktreesHome(), `${path.basename(top)}-${tagOf(top)}`);
+  try {
+    fs.mkdirSync(home, { recursive: true });
+  } catch (e) {
+    throw new HttpError(403, `Can't make the worktrees' folder ${home} (${(e as NodeJS.ErrnoException).code}): settings → agents → worktree folder can put them elsewhere.`);
+  }
+  return home;
+}
+
 async function makeWorktree(root: string, id: string, start: StartFrom = {}) {
   const place = await placeOf(root);
   if (!place) throw new HttpError(409, 'Worktrees need git: start git here in Source Control first.');
@@ -135,12 +145,7 @@ async function makeWorktree(root: string, id: string, start: StartFrom = {}) {
   }
   const carry = !pick && !!start.carry;
   await git(root, ['worktree', 'prune']);
-  const home = path.join(worktreesHome(), `${path.basename(place.top)}-${tagOf(place.top)}`);
-  try {
-    fs.mkdirSync(home, { recursive: true });
-  } catch (e) {
-    throw new HttpError(403, `Can't make the worktrees' folder ${home} (${(e as NodeJS.ErrnoException).code}): settings → agents → worktree folder can put them elsewhere.`);
-  }
+  const home = homeOf(place.top);
   const safe = chatSlug(id), want = await nameFor('chat', root, { chat: id });
   let dir = path.join(home, safe), branch = want;
   for (let n = 2; fs.existsSync(dir) || !(await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${branch}`])).code; n++) {
@@ -170,9 +175,8 @@ async function branchWorktree(root: string, branch: string) {
   const place = await placeOf(root);
   if (!place) throw new HttpError(409, 'This project is not in git yet.');
   await git(root, ['worktree', 'prune']);
-  const home = path.join(worktreesHome(), `${path.basename(place.top)}-${tagOf(place.top)}`);
-  fs.mkdirSync(home, { recursive: true });
-  const safe = branch.replace(/^[^/]+\/(?=.)/, (m) => (/^(origin|upstream)\//.test(m) ? '' : m)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'branch';
+  const home = homeOf(place.top);
+  const safe = slug(branch.replace(/^[^/]+\/(?=.)/, (m) => (/^(origin|upstream)\//.test(m) ? '' : m)), 40) || 'branch';
   let dir = path.join(home, safe);
   for (let n = 2; fs.existsSync(dir); n++) dir = path.join(home, `${safe}-${n}`);
   const r = await git(place.top, ['worktree', 'add', dir, branch], { timeout: 120e3 });

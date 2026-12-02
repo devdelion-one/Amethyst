@@ -29,15 +29,9 @@ const chatOf = (id: unknown) => {
   if (c.ended) throw new HttpError(410, 'that chat has ended');
   return c;
 };
-async function pointed<T>(fn: () => Promise<T>) {
-  try {
-    return await fn();
-  } catch (e: any) {
-    throw new HttpError(e.status || 500, e.message);
-  }
-}
+const busyNear = (c: Chat) => [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
 function otherBusy(c: Chat, what: string) {
-  const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
+  const other = busyNear(c)[0];
   if (other) throw new HttpError(409, `${live.get(other.id)?.title || 'Another chat'} is working in this folder. ${what === 'keep' ? 'Keep' : 'Reject'} waits until it's done.`);
 }
 function placeIn(p: any, go: boolean, from: number): ChatPlace {
@@ -179,8 +173,8 @@ async function deleteChat(id: unknown) {
   closeChat(key);
   return { ok: true };
 }
-const reviewList = (id: unknown) => pointed(() => review.list(chatOf(id)));
-const reviewTurns = (id: unknown) => pointed(() => review.turns(chatOf(id)));
+const reviewList = async (id: unknown) => review.list(chatOf(id));
+const reviewTurns = async (id: unknown) => review.turns(chatOf(id));
 
 const forUsage = {
   pin: (am: number) => auth.pinAm(am),
@@ -434,57 +428,45 @@ const ROUTES: Routes = {
   },
   'POST /api/agent/rewind': async ({ id, messageId }) => {
     const c = chatOf(id);
-    const busy = [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd)).map((x) => live.get(x.id)?.title || 'another chat');
-    try {
-      return { busy, worktree: !!(c.wt && !c.wt.gone), ...(await points.plan(c, typeof messageId === 'string' ? messageId : null)) };
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
+    const busy = busyNear(c).map((x) => live.get(x.id)?.title || 'another chat');
+    return { busy, worktree: !!(c.wt && !c.wt.gone), ...(await points.plan(c, typeof messageId === 'string' ? messageId : null)) };
   },
   'POST /api/agent/rewind/files': async ({ id, token, picks }) => {
     const c = chatOf(id);
     if (c.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
-    const other = [...chats.values()].find((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
+    const other = busyNear(c)[0];
     if (other) {
       const who = live.get(other.id)?.title;
       throw new HttpError(409, `${who ? `Another chat (“${who}”)` : 'Another chat'} is working in this folder: the files stay as they are. Wait for it or stop it, then go back.`);
     }
-    try {
-      return await points.apply(c, String(token || ''), Array.isArray(picks) ? picks.map(String) : []);
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
+    return points.apply(c, String(token || ''), Array.isArray(picks) ? picks.map(String) : []);
   },
   'POST /api/agent/rewind/undo': async ({ undo, chat }) => {
-    try {
-      const files = undo ? await points.unapply(String(undo)) : { done: [], skipped: [] };
-      if (chat) await rewindSwap(String(chat));
-      return files;
-    } catch (e: any) {
-      throw new HttpError(e.status || 500, e.message);
-    }
+    const files = undo ? await points.unapply(String(undo)) : { done: [], skipped: [] };
+    if (chat) await rewindSwap(String(chat));
+    return files;
   },
   'GET /api/agent/edits': (_b, q) => reviewList(q!.get('id')),
-  'GET /api/agent/edits/file': (_b, q) => pointed(() => review.file(chatOf(q!.get('id')), String(q!.get('path') || ''))),
+  'GET /api/agent/edits/file': async (_b, q) => review.file(chatOf(q!.get('id')), String(q!.get('path') || '')),
   'GET /api/agent/edits/turns': (_b, q) => reviewTurns(q!.get('id')),
-  'GET /api/agent/edits/turn': (_b, q) => pointed(() => review.turnFile(chatOf(q!.get('id')), Number(q!.get('n')), String(q!.get('path') || ''))),
+  'GET /api/agent/edits/turn': async (_b, q) => review.turnFile(chatOf(q!.get('id')), Number(q!.get('n')), String(q!.get('path') || '')),
   'POST /api/agent/edits/keep': ({ id, paths, path: one, base }) => {
     const c = chatOf(id);
     otherBusy(c, 'keep');
-    return pointed(() => review.keep(c, { paths: Array.isArray(paths) ? paths.map(String) : undefined, path: typeof one === 'string' ? one : undefined, base: typeof base === 'string' ? base : null }));
+    return review.keep(c, { paths: Array.isArray(paths) ? paths.map(String) : undefined, path: typeof one === 'string' ? one : undefined, base: typeof base === 'string' ? base : null });
   },
   'POST /api/agent/edits/reject': ({ id, paths }) => {
     const c = chatOf(id);
     if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
     otherBusy(c, 'reject');
-    return pointed(() => review.reject(c, Array.isArray(paths) ? paths.map(String) : []));
+    return review.reject(c, Array.isArray(paths) ? paths.map(String) : []);
   },
-  'POST /api/agent/edits/undo': ({ undo }) => pointed(() => review.unreject(String(undo || ''))),
+  'POST /api/agent/edits/undo': async ({ undo }) => review.unreject(String(undo || '')),
   'POST /api/agent/edits/write': ({ id, path: one, text, mtime }) => {
     const c = chatOf(id);
     if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
     otherBusy(c, 'reject');
-    return pointed(() => review.save(c, String(one || ''), String(text ?? ''), Number(mtime)));
+    return review.save(c, String(one || ''), String(text ?? ''), Number(mtime));
   },
   'GET /api/agent/memory': async (_b, _q, root, _p, _R, am = 1) => {
     const h = accts.homeOf(auth.accountNow(auth.readAuth(), am));

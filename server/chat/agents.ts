@@ -393,9 +393,7 @@ function liveOut(c: Chat, u: any) {
   if ((u.status === 'completed' || u.status === 'failed') && !tails.isBg(c, id)) tails.end(c, id);
 }
 
-function stop(c: Chat, why: string) {
-  if (c.ended) return;
-  c.ended = true;
+function stopWatchers(c: Chat) {
   tails.stopAll(c);
   submodel.stopAll(c);
   subend.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
@@ -403,6 +401,11 @@ function stop(c: Chat, why: string) {
   agysteps.stopAll(c);
   holds.ownQuiet(c);
   workflows.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
+}
+function stop(c: Chat, why: string) {
+  if (c.ended) return;
+  c.ended = true;
+  stopWatchers(c);
   for (const w of c.waiting.values()) w.reject(new Error('the agent stopped'));
   c.waiting.clear();
   emit(c, { type: 'end', why });
@@ -644,13 +647,7 @@ function nap(c: Chat) {
   for (const w of c.waiting.values()) w.reject(new Error('the agent stopped'));
   c.waiting.clear();
   killTree(p);
-  tails.stopAll(c);
-  submodel.stopAll(c);
-  subend.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
-  agysubs.stopAll(c);
-  agysteps.stopAll(c);
-  holds.ownQuiet(c);
-  workflows.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
+  stopWatchers(c);
   live.set(c.id, { status: live.get(c.id)?.status === 'done' ? 'done' : 'idle' });
 }
 

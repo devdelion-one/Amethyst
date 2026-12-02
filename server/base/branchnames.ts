@@ -118,4 +118,4 @@ async function setNames(dir: string, body: Record<string, unknown>) {
   return shown(dir);
 }
 
-export { nameFor, setNames, setStore, shown, chatSlug };
+export { nameFor, setNames, setStore, shown, chatSlug, slug };

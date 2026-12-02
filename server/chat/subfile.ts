@@ -10,7 +10,8 @@ export interface Tail {
   skip?: Set<string>;
 }
 
-const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+export const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+export const filled = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false));
 const HANDBACK = 'SubagentHandback';
 
 export const sizeOf = (file: string) => {

@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { agyHome } from '../base/agystore.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
-import { mcpTitle, native } from './agysteps.ts';
+import { mcpTitle, native, str } from './agysteps.ts';
+import { filled } from './subfile.ts';
 import { readJson } from '../base/util.ts';
 
 type U = Record<string, any>;
@@ -68,8 +69,6 @@ const STALLED = "Waiting for sandbox bypass approval. Antigravity subagents can'
 
 const of = (c: AgyChat): AgyState => (c.agy ||= { kids: new Map(), workflows: new Map(), timers: new Map(), busy: new Set(), msgs: new Set(), told: false, tick: null, out: null });
 const sys = (id: string) => path.join(agyHome(), 'brain', id, '.system_generated');
-const str = (x: unknown) => (typeof x === 'string' ? x : '');
-const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false));
 const arg = (x: unknown) => {
   const s = str(x);
   if (!/^"/.test(s)) return s;
@@ -108,7 +107,7 @@ function makeKid(call: string, parentCall: string, kind: Kind, role: string, typ
 }
 
 function subMeta(k: Kid) {
-  return clean({
+  return filled({
     agent: true,
     name: k.role || undefined,
     type: k.type || undefined,

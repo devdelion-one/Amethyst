@@ -1,6 +1,7 @@
 import type { SubMeta } from '../../public/chat/subagents.ts';
 import type { AgentUpdate } from '../../public/base/types.ts';
 import { firstLine } from '../base/util.ts';
+import { filled } from './subfile.ts';
 
 type U = Record<string, any>;
 const LAUNCHED = /^Async agent launched/;
@@ -12,7 +13,7 @@ const textOf = (u: U) => (Array.isArray(u.content) ? u.content : [])
   .join('\n')
   .replace(/^```\w*\n([\s\S]*?)\n?```\s*$/, '$1')
   .trim();
-const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false)) as SubMeta;
+const clean = (o: Record<string, unknown>) => filled(o) as SubMeta;
 const withSub = (u: U, sub: Record<string, unknown>) => ({ ...u, _meta: { ...u._meta, sub: clean(sub) } });
 const str = (x: unknown) => (typeof x === 'string' ? x : undefined);
 

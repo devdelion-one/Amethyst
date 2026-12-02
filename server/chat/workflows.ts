@@ -1,10 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { transcriptsDir } from './transcripts.ts';
+import { subagentsDir } from './transcripts.ts';
 import { pathKey as keyOf } from '../base/paths.ts';
 import { readJson } from '../base/util.ts';
 import { updateOf } from './chatlog.ts';
-import { fileSteps, linesFrom, sizeOf } from './subfile.ts';
+import { fileSteps, filled, linesFrom, sizeOf, str } from './subfile.ts';
 import type { AgentUpdate, ChatEvent } from '../../public/base/types.ts';
 
 type U = Record<string, any>;
@@ -47,9 +47,7 @@ interface FlowChat {
 }
 
 const of = (c: FlowChat): Flows => (c.workflows ||= { before: new Map(), runs: [], seen: new Set(), timer: null, out: null });
-const flowsDir = (c: FlowChat) => (c.cwd && c.sessionId ? path.join(transcriptsDir(c.cwd), c.sessionId, 'subagents', 'workflows') : null);
-const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
-const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false));
+const flowsDir = (c: FlowChat) => (c.cwd && c.sessionId ? path.join(subagentsDir(c.cwd, c.sessionId), 'workflows') : null);
 const textOf = (u: U) => (Array.isArray(u.content) ? u.content : []).map((c: any) => (c?.type === 'content' && c.content?.type === 'text' ? c.content.text : '')).join('\n');
 const resultText = (r: unknown) => (typeof r === 'string' ? r : r == null ? '' : JSON.stringify(r, null, 2));
 
@@ -65,10 +63,10 @@ function begin(r: Run, j: U): AgentUpdate[] {
   const k: Kid = { id: `${r.call}:${j.agentId}`, file: path.join(r.dir, `agent-${j.agentId}.jsonl`), meta: path.join(r.dir, `agent-${j.agentId}.meta.json`), at: 0, typed: false, ended: false, cwd: '' };
   r.kids.set(j.agentId, k);
   const name = str(j.label) || 'workflow agent';
-  return [{ sessionUpdate: 'tool_call', toolCallId: k.id, kind: 'other', title: name, status: 'in_progress', _meta: { workflow: true, sub: clean({ agent: true, name, bg: true, ...typeOf(k) }) } }];
+  return [{ sessionUpdate: 'tool_call', toolCallId: k.id, kind: 'other', title: name, status: 'in_progress', _meta: { workflow: true, sub: filled({ agent: true, name, bg: true, ...typeOf(k) }) } }];
 }
 const steps = (k: Kid): AgentUpdate[] => fileSteps(k.file, k, () => ({ workflow: true, sub: { parent: k.id } }));
-const endUpdate = (id: string, how: End, result = ''): AgentUpdate => ({ sessionUpdate: 'tool_call_update', toolCallId: id, status: how === 'failed' ? 'failed' : 'completed', _meta: { workflow: true, sub: clean({ agent: true, end: how, result }) } });
+const endUpdate = (id: string, how: End, result = ''): AgentUpdate => ({ sessionUpdate: 'tool_call_update', toolCallId: id, status: how === 'failed' ? 'failed' : 'completed', _meta: { workflow: true, sub: filled({ agent: true, end: how, result }) } });
 function finish(k: Kid, how: End, result = ''): AgentUpdate[] {
   if (k.ended) return [];
   k.ended = true;
@@ -95,7 +93,7 @@ function step(F: Flows, r: Run): AgentUpdate[] {
   for (const k of r.kids.values()) {
     if (k.ended) continue;
     const t = typeOf(k);
-    if (t) out.push({ sessionUpdate: 'tool_call_update', toolCallId: k.id, _meta: { workflow: true, sub: clean({ agent: true, ...t }) } });
+    if (t) out.push({ sessionUpdate: 'tool_call_update', toolCallId: k.id, _meta: { workflow: true, sub: filled({ agent: true, ...t }) } });
     out.push(...steps(k));
   }
   const how = over(r);

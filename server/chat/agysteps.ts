@@ -647,5 +647,5 @@ function agySystemAppend(c: { wt?: AgyWt | null }, shell: Shell): string {
   return parts.join(' ');
 }
 
-export { mcpServers, mcpTitle, agySystemAppend, fix, see, begin, stopAll, native, clearFeedback };
+export { mcpServers, mcpTitle, agySystemAppend, fix, see, begin, stopAll, native, clearFeedback, str };
 export type { StepState };

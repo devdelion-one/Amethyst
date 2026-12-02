@@ -2,16 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import { grokDir } from './agentdirs.ts';
 import { pathKey } from './paths.ts';
+import type { Cache } from './sessionstore.ts';
+import { headText, latestOf, MAX_TEXT, searchIn } from './sessionstore.ts';
 
 type Summary = { id: string; cwd: string; at: number; dir: string; title: string };
 
-const MAX_TEXT = 2e6;
-const MAX_READ = 8e6;
-const MAX_FILES = 300;
 const ID = /^[\w-]{8,80}$/;
 
 const home = grokDir;
-const texts = new Map<string, { at: number; text: string }>();
+const texts: Cache = new Map();
 
 async function summaries(): Promise<Summary[]> {
   const root = path.join(home(), 'sessions');
@@ -44,24 +43,10 @@ async function summaries(): Promise<Summary[]> {
   return out;
 }
 
-async function textOf(s: Summary) {
-  const file = path.join(s.dir, 'updates.jsonl');
-  let at = 0, size = 0;
-  try {
-    const st = await fs.promises.stat(file);
-    at = st.mtimeMs;
-    size = st.size;
-  } catch {
-    return s.title;
-  }
-  const had = texts.get(s.id);
-  if (had?.at === at) return had.text;
-  let text = s.title ? s.title + '\n' : '';
-  try {
-    const fd = await fs.promises.open(file, 'r');
-    const buf = Buffer.alloc(Math.min(size, MAX_READ));
-    await fd.read(buf, 0, buf.length, 0).finally(() => fd.close());
-    for (const line of buf.toString('utf8').split('\n')) {
+function textOf(s: Summary) {
+  return headText(texts, s.id, path.join(s.dir, 'updates.jsonl'), s.title, (head) => {
+    let text = s.title ? s.title + '\n' : '';
+    for (const line of head.split('\n')) {
       if (!/"(user|agent)_message_chunk"/.test(line)) continue;
       try {
         const e = JSON.parse(line), u = e?.params?.update || e?.update || e;
@@ -70,34 +55,16 @@ async function textOf(s: Summary) {
       } catch {}
       if (text.length > MAX_TEXT) break;
     }
-  } catch {
-    text = s.title;
-  }
-  texts.set(s.id, { at, text });
-  return text;
-}
-
-function snipOf(text: string, words: string[]) {
-  const low = text.toLowerCase();
-  const at = low.indexOf(words[0]);
-  const from = Math.max(0, at - 60), to = Math.min(text.length, at + words[0].length + 100);
-  return ((from ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '')).replace(/\s+/g, ' ').trim();
+    return text;
+  });
 }
 
 export async function search(root: string, words: string[]) {
   const here = pathKey(root);
-  const mine = (await summaries()).filter((s) => pathKey(s.cwd) === here).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
-  const hits: { id: string; snip: string; title?: string; at: number }[] = [];
-  for (const s of mine) {
-    const text = await textOf(s);
-    const low = text.toLowerCase();
-    if (text && words.every((w) => low.includes(w))) hits.push({ id: s.id, snip: snipOf(text, words), title: s.title, at: s.at });
-  }
-  return hits;
+  const mine = (await summaries()).filter((s) => pathKey(s.cwd) === here);
+  return searchIn(mine, words, textOf);
 }
 
 export async function folders() {
-  const out = new Map<string, number>();
-  for (const s of await summaries()) out.set(s.cwd, Math.max(out.get(s.cwd) || 0, s.at));
-  return out;
+  return latestOf((await summaries()).map((s): [string, number] => [s.cwd, s.at]));
 }

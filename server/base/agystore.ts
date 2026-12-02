@@ -3,11 +3,10 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pathKey } from './paths.ts';
+import { latestOf, MAX_TEXT, searchIn } from './sessionstore.ts';
 
 type Summary = { id: string; title: string; preview: string; at: number; folders: string[] };
 
-const MAX_TEXT = 2e6;
-const MAX_FILES = 300;
 const RUN = /[^\x00-\x1f�]{4,}/g;
 const ID = /^[\s\W]*[\w$"!:(-]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|^[\s\W]*[0-9a-f]{24,}\b/i;
 
@@ -79,28 +78,12 @@ async function textOf(id: string) {
   return text;
 }
 
-function snipOf(text: string, words: string[]) {
-  const low = text.toLowerCase();
-  const at = low.indexOf(words[0]);
-  const from = Math.max(0, at - 60), to = Math.min(text.length, at + words[0].length + 100);
-  return ((from ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '')).replace(/\s+/g, ' ').trim();
-}
-
 export async function search(root: string, words: string[]) {
   const here = pathKey(root);
-  const mine = (await summaries()).filter((s) => s.folders.some((f) => pathKey(f) === here)).sort((a, b) => b.at - a.at).slice(0, MAX_FILES);
-  const hits: { id: string; snip: string; title: string; at: number }[] = [];
-  for (const s of mine) {
-    const text = await textOf(s.id);
-    const low = text.toLowerCase();
-    if (text && words.every((w) => low.includes(w))) hits.push({ id: s.id, snip: snipOf(text, words), title: s.title, at: s.at });
-  }
-  return hits;
+  const mine = (await summaries()).filter((s) => s.folders.some((f) => pathKey(f) === here));
+  return searchIn(mine, words, (s) => textOf(s.id));
 }
 
 export async function folders() {
-  const list = await summaries();
-  const out = new Map<string, number>();
-  for (const s of list) for (const f of s.folders) out.set(f, Math.max(out.get(f) || 0, s.at));
-  return out;
+  return latestOf((await summaries()).flatMap((s) => s.folders.map((f): [string, number] => [f, s.at])));
 }
