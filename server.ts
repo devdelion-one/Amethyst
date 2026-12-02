@@ -201,8 +201,8 @@ welcome.init({
     return out;
   },
   skip: () => [WORKTREES, worktreesDir(), WS_DIR, APP_DATA, CHECKPOINTS, archiveDir()],
-  addProject: async (dir, wid) => {
-    await project.addTo(wsById(wid || HOME), { path: dir });
+  addProject: async (dir, wid, name) => {
+    await project.addTo(wsById(wid || HOME), { path: dir, ...(name ? { name } : {}) });
   },
 });
 

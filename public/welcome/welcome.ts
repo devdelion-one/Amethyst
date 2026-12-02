@@ -1,7 +1,7 @@
 import { api, atLaunch, S } from '../base/model.ts';
 import { agentPrograms } from '../base/stream.ts';
 import { askWorkspace, switchWorkspace } from '../app/levels.ts';
-import { ago, CHATS, quietly, setSave, showErr, folderName, shortAgent, caseKey } from '../base/util.ts';
+import { CHATS, quietly, setSave, showErr, folderName, shortAgent, joinPath, caseKey } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
@@ -13,6 +13,7 @@ import { POP, WIN } from '../base/windows.ts';
 import { basicPins } from '../app/quick.ts';
 import { useTheme } from '../app/railbtns.ts';
 import { themeCards } from '../app/themecards.ts';
+import { openExternal } from '../app/tabs.ts';
 import { countMore, countNow, countReady, countTog, hasCount, onCount, setCount, toggleCountMore } from '../app/count.ts';
 import { COUNT, countDetails } from '../app/count-words.ts';
 import { reloadAll } from '../app/views.ts';
@@ -20,21 +21,39 @@ import type { WorkspaceEntry } from '../base/types.ts';
 import { tourDue } from './tutorial.ts';
 import { andList, plural } from '../base/words.ts';
 
-type Agent = { id: string; name: string; version: string | null; cliVersion?: string | null; hint: string };
-type Found = { path: string; agents: string[]; last: number };
+type Agent = { id: string; name: string; version: string | null; cliVersion?: string | null; installCmd?: string | null; installGuide?: string; hint: string };
+type Found = { path: string; agents: string[]; last: number; create?: boolean };
 type Engine = { id: string; dir: string; from?: string };
 type Place = { key: string; name: string; path: string; draft: boolean };
+type InstallState = { busy: boolean; ok?: boolean; text: string; guide?: string };
 
 const FRESH = 60 * 24 * 3600e3;
 const desk = window.amethyst;
+const under = (parent: string, name: string) => (parent ? joinPath(parent, name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Workspace') : name.trim() || 'Workspace');
+
+const IC = {
+  dl: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M3 12.5h10"/></svg>',
+  ext: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3H13v3.5M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>',
+  refresh: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.4-3.5M13 2.5v2.5h-2.5"/></svg>',
+  chevL: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>',
+  chevR: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+  plus: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>',
+  folder: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/></svg>',
+  folderPlus: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11zM8 7.5v3.5M6.25 9.25h3.5"/></svg>',
+  info: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5h.01"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>',
+};
 
 let el: HTMLElement | null = null;
 let agents: Agent[] | null = null, projects: Found[] | null = null, more = 0, already = 0, engines: Engine[] | null = null;
-let ticked = new Set<string>(), ueOn = false, busy = false;
+let ticked = new Set<string>(), ueOn = false, busy = false, skipSetup = false;
 let pick: boolean | null = null, one = false, pageH = 0, ctPop = false;
 let first = false, startAs: 'basics' | 'all' | null = null, hand = new Set<string>(), found: Set<string> | null = null;
 let known: WorkspaceEntry[] = [];
 let view: 'main' | 'ws' | 'pj' = 'main', drafts: Place[] = [], made: Place[] = [], places = new Map<string, string>(), dflt = '', draftN = 0;
+let customNames = new Map<string, string>();
+let installing = new Map<string, InstallState>();
+let newWsName = 'Workspace', newWsPath = '', newWsPathEdited = false;
 
 const BASICS: [string, string[], string[]?][] = [
   ['modesHidden', ['term'], []],
@@ -53,16 +72,17 @@ function startWith(basics: boolean) {
   if (!basics) basicPins(false);
 }
 const START: ['basics' | 'all', string, string][] = [
-  ['basics', 'the basics', 'The basics\nClean layout with the editor, orchestration, quick tools, usage bars and settings. Extra tools wait in Settings until you turn them on.'],
-  ['all', 'everything', 'Everything\nShows every mode, button and tool in the bars.\n\nYou can hide any of them later with a right-click on its bar.'],
+  ['basics', 'The Basics', 'The Basics\nClean layout with the editor, orchestration, quick tools, usage bars and settings. Extra tools wait in Settings until you turn them on.'],
+  ['all', 'Everything', 'Everything\nShows every mode, button and tool in the bars.\n\nYou can hide any of them later with a right-click on its bar.'],
 ];
 const startRows = () =>
-  `<div class="wl-sts"><span class="wl-dim">start with</span>${START.map(([k, name, line]) => `<button class="chip wl-st${startAs === k ? ' on' : ''}" data-wl-as="${k}" aria-pressed="${startAs === k}" title="${esc(line)}" data-tip-icon="option">${esc(name)}</button>`).join('')}</div>`;
+  `<div class="wl-sts"><span class="wl-dim">Start with</span><div class="wl-seg" role="group" aria-label="Start with">${START.map(([k, name, line]) => `<button class="wl-seg-btn${startAs === k ? ' on' : ''}" data-wl-as="${k}" aria-pressed="${startAs === k}" title="${esc(line)}" data-tip-icon="option"><span class="tx">${esc(name)}</span></button>`).join('')}</div></div>`;
+
 function needs(hint: string) {
   return hint.replace(/^.*?\bneeds\s+/, 'needs ').replace(/:\s+(\S+)\.?$/, ': $1').replace(/\.$/, '');
 }
 function agentRows() {
-  if (!agents) return '<div class="wl-dim">looking…</div>';
+  if (!agents) return '<div class="wl-dim">Looking…</div>';
   const last = chatsOn().length === 1;
   return agents
     .map((a) => {
@@ -70,8 +90,22 @@ function agentRows() {
       const tip = lock ? `${name}: in use\nAt least one agent stays on.` : on ? `${name}: in use\n${name} shows in every new agent menu, tile and picker. Click to hide it from all of them.` : `${name}: off\n${name} is hidden from every new agent menu, tile and picker. Click to use it ${a.version ? 'again' : 'once it is installed'}.`;
       const sw = can ? `<button class="wl-sw${on ? ' on' : ''}" data-wl-agent="${esc(a.id)}" role="switch" aria-checked="${on}" aria-label="use ${esc(name)}" title="${esc(tip)}" data-tip-icon="agent"${lock ? ' aria-disabled="true"' : ''}></button>` : '<span></span>';
       const ver = a.cliVersion || (a.id === 'claude' ? null : a.version);
-      const st = a.version || ver ? `<span class="wl-ok">✓ found${ver ? ', ' + esc(ver) : ''}</span>` : '<span class="wl-dim">not found</span>';
-      return `<div class="wl-ag${on ? '' : ' wl-off'}">${sw}<span class="wl-an"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(shortAgent(a.name))}</span><span class="wl-hint">${a.version ? '' : esc(needs(a.hint))}</span>${st}</div>`;
+      const inst = installing.get(a.id);
+      let st = '';
+      if (a.version || ver) {
+        st = `<span class="wl-ok">✓ Found${ver ? ', ' + esc(ver) : ''}</span>`;
+      } else if (inst?.busy) {
+        st = `<button class="wl-inst-btn busy" disabled>Installing…</button>`;
+      } else if (a.installCmd) {
+        st = `<span class="wl-inst-wrap"><span class="wl-dim">Not found</span><button class="wl-inst-btn" data-wl-install="${esc(a.id)}" title="${esc(`Install ${name}\nRuns: ${a.installCmd}`)}">${IC.dl}<span class="tx">Install</span></button></span>`;
+      } else if (a.installGuide) {
+        st = `<span class="wl-inst-wrap"><span class="wl-dim">Not found</span><button class="wl-inst-btn guide" data-wl-guide="${esc(a.installGuide)}" title="${esc(`Install Guide\nOpens ${a.installGuide}`)}">${IC.ext}<span class="tx">Install Guide</span></button></span>`;
+      } else {
+        st = '<span class="wl-dim">Not found</span>';
+      }
+      const hintText = a.version || ver ? '' : a.installCmd || (a.installGuide ? a.installGuide.replace(/^https?:\/\//, '') : needs(a.hint));
+      const logHtml = inst ? `<div class="wl-inst-log${inst.ok ? ' ok' : inst.busy ? '' : ' err'}"><span>${esc(inst.text)}</span>${!inst.busy && !inst.ok && inst.guide ? ` <button class="wl-link" data-wl-guide="${esc(inst.guide)}">Open Install Guide ›</button>` : ''}</div>` : '';
+      return `<div class="wl-ag${on ? '' : ' wl-off'}">${sw}<span class="wl-an"><i style="${c ? 'color:' + c : ''}">${m}</i>${esc(name)}</span><span class="wl-hint" title="${esc(hintText)}">${esc(hintText)}</span>${st}</div>${logHtml}`;
     })
     .join('');
 }
@@ -85,60 +119,141 @@ const placeOf = (path: string) => {
   const k = places.get(path) ?? dflt;
   return placeAt(k) ? k : allPlaces()[0]?.key || '';
 };
-const placeName = (key: string) => placeAt(key)?.name || 'no workspace yet';
-const tickedPaths = () => (projects || []).map((p) => p.path).filter((p) => ticked.has(p));
+const placeName = (key: string) => placeAt(key)?.name || 'No workspace yet';
+const tickedPaths = () => (skipSetup ? [] : (projects || []).map((p) => p.path).filter((p) => ticked.has(p)));
+const projectDisplayName = (p: string) => customNames.get(p) ?? (folderName(p) || p);
+const defaultWsPath = (name: string) => under(S.wsNewSuggest || '', name);
 
 function startSays() {
+  if (skipSetup) return 'Skipped — Start opens the Workspaces screen so you can set up there.';
   const paths = tickedPaths(), by = new Map<string, number>();
   for (const p of paths) by.set(placeOf(p), (by.get(placeOf(p)) || 0) + 1);
-  const parts = drafts.map((d) => `makes ${d.name} (${plural(by.get(d.key) || 0, 'project')})`);
+  const parts = drafts.map((d) => `creates ${d.name} (${plural(by.get(d.key) || 0, 'project')})`);
   for (const w of owned()) if (by.get(w.key)) parts.push(`adds ${plural(by.get(w.key)!, 'project')} to ${w.name}`);
   if (by.get('')) parts.push(`brings in ${plural(by.get('')!, 'project')} without a workspace`);
-  return parts.length ? `Start ${andList(parts)}.` : 'Start brings in no projects. You can add them later inside a workspace.';
+  return parts.length ? `Start ${andList(parts)}.` : 'Start brings in no projects. You can set up workspaces and projects later from the Workspaces screen.';
 }
 
 function projectRows() {
   const n = projects ? projects.length + more : 0, t = tickedPaths().length;
-  const line = !projects ? 'looking for the folders you worked in…' : n ? `${plural(n, 'folder')} where you've worked with an agent, ${t} ticked${drafts.length ? `, ${plural(drafts.length, 'new workspace')}` : ''}` : `No agent history found${already ? `, ${already} already here` : ''}. You can add folders by hand.`;
+  const line = skipSetup
+    ? 'Skipped — you will start on the Workspaces screen'
+    : !projects
+      ? 'Looking for the folders you worked in…'
+      : n
+        ? `${plural(n, 'folder')} where you've worked with an agent, ${t} selected${drafts.length ? `, ${plural(drafts.length, 'new workspace')}` : ''}`
+        : `No agent history found${already ? `, ${already} already here` : ''}. You can add folders by hand.`;
   const says = startSays();
-  return `<div class="wl-pjs"><div class="wl-pjs-l"><span class="wl-pjs-n">${esc(line)}</span><span class="wl-says">${esc(says)}</span></div><button class="wl-setup" data-wl-setup title="Set up workspaces and projects&#10;Make workspaces for the projects that belong together, and choose where each found folder goes." data-tip-icon="workspaces"><span class="tx">set up workspaces and projects</span><span aria-hidden="true">›</span></button></div>`;
+  return `<div class="wl-pjs"><div class="wl-pjs-l"><span class="wl-pjs-n">${esc(line)}</span><span class="wl-says">${esc(says)}</span></div><button class="wl-setup" data-wl-setup title="Set Up Workspaces & Projects&#10;Create a workspace and choose which folders to bring in, or skip and set up from the Workspaces screen." data-tip-icon="workspaces"><span class="tx">Set Up Workspaces &amp; Projects</span>${IC.chevR}</button></div>`;
 }
 
 function wsCard(w: Place) {
   const n = tickedPaths().filter((p) => placeOf(p) === w.key).length;
-  return `<div class="wl-ws${w.draft ? '' : ' old'}" data-wl-ws="${esc(w.key)}"><b>${esc(w.name)}</b><span class="wl-wsp">${esc(w.path)}</span><span class="wl-wsn">${esc(w.draft ? `${plural(n, 'project')} going in, new` : `already yours${n ? `, ${plural(n, 'more project')} going in` : ''}`)}</span>${w.draft ? `<button class="wl-x wl-wsm" data-wl-wsmenu="${esc(w.key)}" aria-label="rename or remove">⋯</button>` : ''}</div>`;
-}
-function wsStep() {
-  const list = allPlaces();
-  return `<div class="wl-ex"><p>A <b>workspace</b> holds the projects that belong together, like <i>Games</i>, <i>Work</i> or <i>Studies</i>. Your projects stay in their own folders: a workspace only lines them up, so you switch between them in one place.</p><p class="wl-dim">Every project goes in a workspace: make at least one for the folders you bring in. Nothing is made until you press start.</p></div>
-  <div class="wl-wss">${list.map(wsCard).join('')}<button class="wl-ws new" data-wl-newws title="New workspace&#10;A workspace holds related project folders. It is made when you press start."><span aria-hidden="true">+</span> new workspace</button></div>
-  ${list.length ? '' : '<div class="wl-dim wl-none">No workspace yet. Make one to bring in your projects; with none, start brings in no projects.</div>'}`;
+  return `<div class="wl-ws${w.draft ? '' : ' old'}" data-wl-ws="${esc(w.key)}">
+    <div class="wl-ws-hd"><b title="${esc(w.name)}">${esc(w.name)}</b><span class="wl-ws-tag${w.draft ? ' new' : ''}">${w.draft ? 'New' : 'Existing'}</span></div>
+    <span class="wl-wsp" title="${esc(w.path)}">${esc(w.path)}</span>
+    <div class="wl-ws-ft">
+      <span class="wl-wsn">${esc(plural(n, 'project'))} assigned</span>
+      ${w.draft ? `<div class="wl-ws-acts"><button class="wl-ws-act" data-wl-wsmenu="${esc(w.key)}" aria-label="Edit or remove">⋯</button><button class="wl-ws-act rm" data-wl-wsrm="${esc(w.key)}">Remove</button></div>` : ''}
+    </div>
+  </div>`;
 }
 
-const newWs = `<button class="wl-link wl-newws" data-wl-newws title="New workspace&#10;Makes one more workspace to put projects in. It is made when you press start." data-tip-icon="workspaces">+ new workspace</button>`;
+function wsStep() {
+  const list = allPlaces();
+  const pathVal = newWsPathEdited ? newWsPath : defaultWsPath(newWsName);
+  return `<div class="wl-sec">
+    <div class="wl-sec-hd"><span class="wl-sec-t"><span class="wl-tick-sm">✓</span>Create a Workspace</span><span class="wl-sec-sub">Groups related projects — your folders stay where they are on disk</span></div>
+    <div class="wl-ws-form">
+      <div class="wl-field">
+        <label for="wl-ws-name">Workspace Name</label>
+        <input id="wl-ws-name" data-wl-wsname type="text" value="${esc(newWsName)}" placeholder="e.g. WorkspaceGames or Work" />
+        <span class="wl-fhint">Starts with "Workspace" — extend it (e.g. WorkspaceGames) or clear and type your own.</span>
+      </div>
+      <div class="wl-field">
+        <label for="wl-ws-path">Workspace Location</label>
+        <div class="wl-path-row">
+          <input id="wl-ws-path" data-wl-wspath type="text" value="${esc(pathVal)}" placeholder="Folder for workspace config" />
+          ${desk?.pickFolder ? `<button class="wl-browse" data-wl-wsbrowse title="Browse for folder">Browse…</button>` : ''}
+        </div>
+        <span class="wl-fhint">Config folder for this workspace; your projects stay untouched.</span>
+      </div>
+      <button class="wl-create-ws" data-wl-createws>${IC.plus}<span class="tx">Create Workspace</span></button>
+    </div>
+  </div>
+  <div class="wl-sec">
+    <div class="wl-sec-hd"><span class="wl-sec-t">Your Workspaces <span class="wl-cnt">${list.length}</span></span><span class="wl-sec-sub">Most people start with one and add more later</span></div>
+    ${list.length ? `<div class="wl-wss">${list.map(wsCard).join('')}</div>` : '<div class="wl-dim">No workspace yet. Create one above, or skip and create one later from the Workspaces screen.</div>'}
+  </div>`;
+}
+
 function projectStep() {
-  const ex = `<div class="wl-ex"><p>${projects && !projects.length ? "Amethyst didn't find folders you've worked in with an agent. Add a project folder below, and choose where it goes." : "Amethyst found these folders, where you've worked with an agent. Tick the ones you want, and choose where each goes."}</p><p class="wl-dim">You can add projects later too, from inside a workspace.</p></div>`;
-  const add = `<button class="wl-link" data-wl-addfolder>+ add a folder…</button>${newWs}`;
-  if (!projects) return ex + '<div class="wl-imp"><div class="wl-dim">looking…</div></div>';
-  if (!projects.length) return ex + `<div class="wl-imp"><div class="wl-dim">No agent history yet${already ? `, ${already} already here` : ''}.</div>${add}</div>`;
-  const all = projects.every((p) => ticked.has(p.path));
-  const head = `<div class="wl-ih"><label><input type="checkbox" data-wl-all ${all ? 'checked' : ''}>every folder</label>${newWs}<button class="wl-link wl-allin" data-wl-allin>put all ticked in ▾</button><small>${projects.length + more} found${already ? `, ${already} already here` : ''}</small></div>`;
-  const rows = projects
-    .map((p) => {
-      const k = placeOf(p.path), on = ticked.has(p.path);
-      return `<label class="wl-pj${on ? '' : ' wl-un'}" title="${esc(p.path)}" data-tip-mono data-tip-cut=".wl-path"><input type="checkbox" data-wl-pj="${esc(p.path)}" ${on ? 'checked' : ''} title="Bring it in&#10;Brings this folder into Amethyst when you press start. Nothing in the folder changes."><span class="wl-path">${esc(p.path)}</span>${p.agents.map((a) => `<i class="wl-tag" title="${esc(a)}&#10;You've used it in this folder.">${esc(a)}</i>`).join('')}<span class="wl-ago">${p.last ? esc(ago(p.last)) : ''}</span><button class="wl-to${k ? ' in' : ''}${placeAt(k)?.draft ? ' new' : ''}" data-wl-to="${esc(p.path)}" title="${esc(`Workspace: ${placeName(k)}\nWhere this project goes. Click to choose its workspace.`)}"><span class="tx">${esc(placeName(k))}</span><span aria-hidden="true">▾</span></button></label>`;
-    })
-    .join('');
-  return `${ex}<div class="wl-imp">${head}<div class="wl-list">${rows}</div>${more ? `<div class="wl-dim wl-more">and ${more} older, not listed</div>` : ''}<button class="wl-link" data-wl-addfolder>+ add a folder…</button></div>`;
+  const tCount = tickedPaths().length;
+  const total = projects ? projects.length : 0;
+  const all = !!projects?.length && projects.every((p) => ticked.has(p.path));
+  const callout = `<div class="wl-callout">${IC.info}<span><b>Renaming only changes the display name in Amethyst:</b> the folder on your disk keeps its original name and location.</span></div>`;
+  const toolbar = `<div class="wl-pj-bar">
+    ${total ? `<label><input type="checkbox" data-wl-all ${all ? 'checked' : ''}>Select All</label>` : ''}
+    <button class="wl-act-btn" data-wl-addfolder>${IC.folder}<span class="tx">Add Existing Folder…</span></button>
+    <button class="wl-act-btn" data-wl-newfolder>${IC.folderPlus}<span class="tx">New Folder…</span></button>
+    <span class="wl-pj-cnt">${total ? `${tCount} of ${total} selected` : already ? `${already} already in Amethyst` : 'No folders yet'}</span>
+  </div>`;
+  let body = '';
+  if (!projects) {
+    body = '<div class="wl-dim">Looking…</div>';
+  } else if (!projects.length) {
+    body = `<div class="wl-dim">No agent history found${already ? ` (${already} already here)` : ''}. Use Add Existing Folder or New Folder above.</div>`;
+  } else {
+    const head = `<div class="wl-pj-cols"><span></span><span>Project Name (Editable)</span><span>Folder on Disk (Unchanged)</span><span>Assign to Workspace</span></div>`;
+    const rows = projects
+      .map((p) => {
+        const k = placeOf(p.path), on = ticked.has(p.path);
+        const disp = projectDisplayName(p.path);
+        return `<div class="wl-pj${on ? '' : ' wl-un'}" data-wl-pjrow="${esc(p.path)}">
+          <input type="checkbox" data-wl-pj="${esc(p.path)}" ${on ? 'checked' : ''} title="Bring it in&#10;Brings this folder into Amethyst when you press Start. Nothing in the folder changes." aria-label="Select ${esc(disp)}">
+          <input class="wl-pjname" type="text" data-wl-pjname="${esc(p.path)}" value="${esc(disp)}" placeholder="${esc(folderName(p.path) || 'Project name')}" title="Rename inside Amethyst — the folder on disk keeps its name and location" aria-label="Display name for ${esc(p.path)}">
+          <div class="wl-path-cell" title="${esc(p.path)}" data-tip-mono>
+            <span class="wl-path">${esc(p.path)}</span>
+            ${p.create ? '<i class="wl-tag new">new</i>' : ''}
+            ${p.agents.map((a) => `<i class="wl-tag" title="${esc(a)}&#10;You've used it in this folder.">${esc(a)}</i>`).join('')}
+          </div>
+          <button class="wl-to${k ? ' in' : ''}${placeAt(k)?.draft ? ' new' : ''}" data-wl-to="${esc(p.path)}" title="${esc(`Workspace: ${placeName(k)}\nWhere this project goes. Click to choose its workspace.`)}"><span class="tx">${esc(placeName(k))}</span><span aria-hidden="true">▾</span></button>
+        </div>`;
+      })
+      .join('');
+    body = `${head}<div class="wl-list">${rows}</div>${more ? `<div class="wl-dim wl-more">and ${more} older, not listed</div>` : ''}`;
+  }
+  return `<div class="wl-sec">
+    <div class="wl-sec-hd"><span class="wl-sec-t">Add &amp; Assign to Workspace <span class="wl-cnt">${tCount} selected</span></span><span class="wl-sec-sub">Rename freely in Amethyst — folders on disk stay unchanged</span></div>
+    ${callout}${toolbar}${body}
+  </div>`;
 }
 
 function wizard() {
-  const says = startSays(), step = (v: 'ws' | 'pj', n: number, label: string) => `<button class="wl-step${view === v ? ' on' : ''}" data-wl-view="${v}" aria-current="${view === v ? 'step' : 'false'}"><b>${n}</b><span class="tx">${label}</span></button>`;
-  return `<div class="wl-page wl-wiz" role="dialog" aria-modal="true" aria-label="Your workspaces and projects"${pageH ? ` style="height:${pageH}px"` : ''}>
-    <div class="wl-top"><div class="wl-hd"><h2>Your workspaces and projects</h2><div class="wl-steps">${step('ws', 1, 'make your workspaces')}<span class="wl-dim" aria-hidden="true">›</span>${step('pj', 2, 'put your projects in them')}</div></div><div class="wl-sub">${view === 'ws' ? 'Step 1 of 2. Then you choose which projects go in each.' : 'Step 2 of 2. Add more workspaces here or in step 1.'} Going back keeps everything here. Nothing is made until you press start.</div></div>
-    <div class="wl-scroll">${view === 'ws' ? wsStep() : projectStep()}</div>
+  const says = startSays();
+  const wsCount = allPlaces().length;
+  const pjCount = tickedPaths().length;
+  const skipBanner = `<div class="wl-skip-bar"><span><b>Prefer to set up later?</b> You can skip this and go straight to the Workspaces screen after pressing Start.</span><button class="wl-act-btn" data-wl-skipws>Skip &amp; Set Up in Workspaces</button></div>`;
+  const primaryBtn = view === 'ws'
+    ? `<button class="wl-go" data-wl-next title="Add & Assign Projects&#10;Switch to Add & Assign to Workspace." data-tip-keys="=ctrl+enter:projects"><span class="tx">Add &amp; Assign Projects</span>${IC.chevR}<kbd>Ctrl + Enter</kbd></button>`
+    : `<button class="wl-go" data-wl-next title="Save & Back to Home&#10;Keeps what you set up here and goes back to Home. Nothing is created until you press Start there." data-tip-keys="=ctrl+enter:save">${IC.check}<span class="tx">Save &amp; Back to Home</span><kbd>Ctrl + Enter</kbd></button>`;
+  return `<div class="wl-page wl-wiz" role="dialog" aria-modal="true" aria-label="Workspaces and Projects"${pageH ? ` style="height:${pageH}px"` : ''}>
+    <div class="wl-top">
+      <div class="wl-hd">
+        <h2>Workspaces &amp; Projects</h2>
+        <div class="wl-tabs" role="tablist">
+          <button class="wl-tab${view === 'ws' ? ' on' : ''}" data-wl-view="ws" role="tab" aria-selected="${view === 'ws'}"><span class="${wsCount ? 'wl-tick-sm' : 'wl-dot-sm'}">${wsCount ? '✓' : '1'}</span><span class="tx">Create Workspace</span><span class="wl-cnt">${wsCount}</span></button>
+          <button class="wl-tab${view === 'pj' ? ' on' : ''}" data-wl-view="pj" role="tab" aria-selected="${view === 'pj'}"><span class="wl-dot-sm">+</span><span class="tx">Add &amp; Assign to Workspace</span><span class="wl-cnt">${pjCount}</span></button>
+        </div>
+      </div>
+      <div class="wl-sub">Create a workspace and assign your projects — or jump between tabs freely. Nothing is created until you press Start on Home.</div>
+    </div>
+    <div class="wl-scroll">${view === 'ws' ? wsStep() : projectStep()}${skipBanner}</div>
     <div class="wl-says wl-says-w">${esc(says)}</div>
-    <div class="wl-foot"><button class="wl-later" data-wl-back title="${view === 'ws' ? 'Back to welcome&#10;Back to the welcome page. What you made here stays.' : 'Back to step 1&#10;Back to your workspaces. Your ticks and choices here stay.'}" data-tip-keys="=esc:back"><span class="tx">${view === 'ws' ? '‹ back to welcome' : '‹ back to step 1'}</span></button><button class="wl-go" data-wl-next title="${view === 'ws' ? 'Next: your projects&#10;On to step 2: choose where each project goes.' : 'Keep, back to welcome&#10;Keeps what you set up here and goes back to the welcome page. Nothing is made until you press start there.'}" data-tip-keys="=ctrl+enter:${view === 'ws' ? 'next' : 'keep'}"><span class="tx">${view === 'ws' ? 'next: your projects ›' : 'keep, back to welcome ›'}</span><kbd>ctrl enter</kbd></button></div>
+    <div class="wl-foot">
+      <button class="wl-later" data-wl-back title="Back to Home&#10;Returns to Home. What you set up here stays." data-tip-keys="=esc:back">${IC.chevL}<span class="tx">Back to Home</span></button>
+      ${primaryBtn}
+    </div>
   </div>`;
 }
 
@@ -146,17 +261,33 @@ function wrongWs(name: string, dir: string, except = '') {
   const others = allPlaces().filter((w) => w.key !== except);
   const twin = name && others.find((w) => w.name.trim().toLowerCase() === name.trim().toLowerCase());
   if (twin) return `There's already a workspace named “${twin.name}”: pick another name`;
-  if (!dir) return '';
+  if (!dir) return 'Choose a folder for this workspace';
   const same = others.find((w) => dirKey(w.path) === dirKey(dir));
   if (same) return `That folder already is the workspace “${same.name}”: pick another folder`;
   const pj = (projects || []).find((p) => inside(dir, p.path));
   if (pj) return `That folder is inside the project ${pj.path}: a workspace's folder sits outside its projects`;
   return '';
 }
+function createInlineDraft(over: Element | null) {
+  const name = newWsName.trim() || 'Workspace';
+  const pathVal = (newWsPathEdited ? newWsPath : defaultWsPath(name)).trim();
+  const wrong = wrongWs(name, pathVal);
+  if (wrong) {
+    tell(over || el, { title: wrong, ms: 4000 });
+    return;
+  }
+  const d: Place = { key: `draft:${++draftN}`, name, path: pathVal, draft: true };
+  drafts.push(d);
+  skipSetup = false;
+  newWsName = 'Workspace';
+  newWsPath = '';
+  newWsPathEdited = false;
+  draw();
+}
 async function newDraft(over: Element | null, old?: Place): Promise<Place | null> {
-  let name = old?.name || '', at = old ? { name: old.name, path: old.path } : undefined;
+  let name = old?.name || 'Workspace', at = old ? { name: old.name, path: old.path } : undefined;
   for (;;) {
-    const r = await askWorkspace("One place for the projects that belong together: *Games*, *Work*, *Studies*. It's made when you press start on the welcome page.", name, (dir) => wrongWs('', dir, old?.key), at);
+    const r = await askWorkspace("One place for the projects that belong together: *Games*, *Work*, *Studies*. It's created when you press Start on Home.", name, (dir) => wrongWs('', dir, old?.key), at);
     if (!r) return null;
     const wrong = wrongWs(r.name, r.path, old?.key);
     if (!wrong && old) {
@@ -167,6 +298,7 @@ async function newDraft(over: Element | null, old?: Place): Promise<Place | null
     if (!wrong) {
       const d: Place = { key: `draft:${++draftN}`, name: r.name.trim() || folderName(r.path) || 'Workspace', path: r.path, draft: true };
       drafts.push(d);
+      skipSetup = false;
       return d;
     }
     tell(over || el, { title: wrong, ms: 4000 });
@@ -174,14 +306,20 @@ async function newDraft(over: Element | null, old?: Place): Promise<Place | null
     at = { name: r.name, path: r.path };
   }
 }
+function removeDraft(key: string) {
+  drafts = drafts.filter((w) => w.key !== key);
+  for (const [p, k] of places) if (k === key) places.set(p, '');
+  draw();
+}
 function placeMenu(over: HTMLElement, paths: string[]) {
   const cur = paths.length === 1 ? placeOf(paths[0]) : null, r = over.getBoundingClientRect();
   const item = (key: string, name: string, d: string) => `<button class="mi${cur === key ? ' on' : ''}" data-wt="${esc(key)}"><span class="mi-n">${esc(name)}</span><span class="d">${esc(d)}</span></button>`;
-  const html = `<div class="mh"><span class="mh-n">where ${paths.length === 1 ? 'it goes' : `${plural(paths.length, 'project')} go`}</span></div>` + drafts.map((w) => item(w.key, w.name, 'new, made at start')).join('') + owned().map((w) => item(w.key, w.name, 'already yours')).join('') + `<div class="sep"></div><button class="mi" data-wt-new><span class="mi-n">+ new workspace…</span></button>`;
+  const html = `<div class="mh"><span class="mh-n">Assign ${paths.length === 1 ? 'project' : plural(paths.length, 'project')} to</span></div>` + drafts.map((w) => item(w.key, w.name, 'New, created at Start')).join('') + owned().map((w) => item(w.key, w.name, 'Existing')).join('') + `<div class="sep"></div><button class="mi" data-wt-new><span class="mi-n">+ Create Workspace…</span></button>`;
   popMenu(r.left, r.bottom + 2, html, async (b) => {
     let key = b.dataset.wt;
     if ('wtNew' in b.dataset) key = (await newDraft(over))?.key;
     if (key == null) return;
+    skipSetup = false;
     for (const p of paths) {
       places.set(p, key);
       ticked.add(p);
@@ -193,13 +331,9 @@ function draftMenu(key: string, x: number, y: number) {
   const d = drafts.find((w) => w.key === key);
   if (!d) return;
   const row = (k: string, ic: string, label: string, tip: string) => `<button class="mi" data-dm="${k}" title="${label}&#10;${tip}"><i class="tb-ic">${ic}</i><span class="mi-n">${label}</span></button>`;
-  const html = menuHead(ICONS.workspaces, d.name) + bands({ actions: row('change', ICONS.rename, 'change name or folder…', 'Picks another name or another folder for the workspace.') + row('remove', ICONS.unlist, 'remove', 'Its projects go to another workspace.') });
+  const html = menuHead(ICONS.workspaces, d.name) + bands({ actions: row('change', ICONS.rename, 'Change Name or Folder…', 'Picks another name or another folder for the workspace.') + row('remove', ICONS.unlist, 'Remove', 'Its projects go to another workspace.') });
   popMenu(x, y, html, async (b) => {
-    if (b.dataset.dm === 'remove') {
-      drafts = drafts.filter((w) => w.key !== key);
-      for (const [p, k] of places) if (k === key) places.set(p, '');
-      return draw();
-    }
+    if (b.dataset.dm === 'remove') return removeDraft(key);
     if (await newDraft(el?.querySelector(`[data-wl-ws="${CSS.escape(key)}"]`) || el, d)) draw();
   });
 }
@@ -210,25 +344,33 @@ function go(to: 'main' | 'ws' | 'pj') {
   untipIn(el);
   tell(null);
   draw();
+  if (to === 'ws') {
+    const inp = el.querySelector<HTMLInputElement>('#wl-ws-name');
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+      return;
+    }
+  }
   el.querySelector<HTMLElement>(to === 'main' ? '[data-wl-setup]' : '[data-wl-next]')?.focus();
 }
 
 const engName = (e: Engine) => (/^\d/.test(e.id) ? 'UE ' + e.id : 'UE (source)');
 function unrealRows() {
-  const list = engines === null ? '<div class="wl-dim">looking…</div>' : engines.length ? engines.map((e) => `<div class="wl-eng"><b>${esc(engName(e))}</b><span>${esc(e.dir)}</span>${e.from === 'added' ? `<button class="wl-x" data-wl-ueremove="${esc(e.dir)}" aria-label="remove">×</button>` : ''}</div>`).join('') : '<div class="wl-dim">no engine found</div>';
-  return `<div class="wl-ue"><button class="wl-sw${ueOn ? ' on' : ''}" data-wl-ue role="switch" aria-checked="${ueOn}" aria-label="Unreal Engine 5 support"></button><span class="tx"><b>Unreal Engine 5 support</b> <span class="wl-dim">build button, build window, C++ help</span></span></div><div class="wl-engs">${list}<button class="wl-link" data-wl-ueadd title="Add an engine folder&#10;Adds an Unreal Engine you copied by hand and never registered, so the app can build with it." data-tip-icon="folder">+ add an engine folder…</button></div>`;
+  const list = engines === null ? '<div class="wl-dim">Looking…</div>' : engines.length ? engines.map((e) => `<div class="wl-eng"><b>${esc(engName(e))}</b><span>${esc(e.dir)}</span>${e.from === 'added' ? `<button class="wl-x" data-wl-ueremove="${esc(e.dir)}" aria-label="Remove">×</button>` : ''}</div>`).join('') : '<div class="wl-dim">No engine found</div>';
+  return `<div class="wl-ue"><button class="wl-sw${ueOn ? ' on' : ''}" data-wl-ue role="switch" aria-checked="${ueOn}" aria-label="Unreal Engine 5 Support"></button><span class="tx"><b>Unreal Engine 5 Support</b> <span class="wl-dim">build button, build window, C++ help</span></span></div><div class="wl-engs">${list}<button class="wl-link" data-wl-ueadd title="Add Engine Folder&#10;Adds an Unreal Engine you copied by hand and never registered, so the app can build with it." data-tip-icon="folder">+ Add Engine Folder…</button></div>`;
 }
 
 const row = (label: string, body: string, extra = '') => `<div class="wl-row"><div class="wl-lbl">${label}${extra}</div><div class="wl-body">${body}</div></div>`;
 
-const countPick = (on: boolean, label: string) => `<button class="chip${pick === on ? ' on' : ''}" data-wl-count="${on ? '1' : ''}" aria-pressed="${pick === on}">${label}</button>`;
+const countPick = (on: boolean, label: string) => `<button class="wl-ct-btn ${on ? 'yes' : 'no'}${pick === on ? ' on' : ''}" data-wl-count="${on ? '1' : ''}" aria-pressed="${pick === on}"><span class="tx">${label}</span></button>`;
 const countRows = () =>
-  `<div class="wl-ct"><div class="wl-ct-q"><span class="tx"><b>${esc(COUNT.ask)}</b> <span class="wl-ct-s">${esc(COUNT.short)}</span></span></div>` +
-  `<div class="wl-ct-pick"><button class="chip wl-ct-more" data-wl-ctpop title="What's sent&#10;Opens a small box with what the app sends, and the yes or no." data-tip-icon="info">what's sent ›</button>${countPick(true, 'Yes, count me')}${countPick(false, 'No thanks')}</div></div>`;
+  `<div class="wl-ct"><div class="wl-ct-left"><span class="wl-ct-title">${esc(COUNT.ask)}</span><span class="wl-ct-desc"><span>${esc(COUNT.short)}</span><button class="wl-ct-sent" data-wl-ctpop title="What's sent&#10;Opens a small box with what the app sends, and the yes or no." data-tip-icon="info">What's sent ›</button></span></div>` +
+  `<div class="wl-ct-pick">${countPick(true, 'Yes, count me')}${countPick(false, 'No, thanks')}</div></div>`;
 const countPop = () => {
   const n = countNow();
   if (!ctPop || !n) return '';
-  return `<div class="wl-pop" data-wl-popout><div class="wl-popbox" role="dialog" aria-modal="true" aria-label="${esc(COUNT.ask)}"><div class="wl-pophd"><h3>${esc(COUNT.ask)}</h3><button class="wl-x" data-wl-popx aria-label="close" title="Close&#10;Closes this box. Nothing is chosen." data-tip-keys="=esc:close">×</button></div><div class="wl-popbd">${countDetails(n)}</div><div class="wl-popft">${countPick(false, 'No thanks')}${countPick(true, 'Yes, count me')}</div></div></div>`;
+  return `<div class="wl-pop" data-wl-popout><div class="wl-popbox" role="dialog" aria-modal="true" aria-label="${esc(COUNT.ask)}"><div class="wl-pophd"><h3>${esc(COUNT.ask)}</h3><button class="wl-x" data-wl-popx aria-label="Close" title="Close&#10;Closes this box. Nothing is chosen." data-tip-keys="=esc:close">×</button></div><div class="wl-popbd">${countDetails(n)}</div><div class="wl-popft">${countPick(false, 'No, thanks')}${countPick(true, 'Yes, count me')}</div></div></div>`;
 };
 function popCount(on: boolean) {
   if (!el) return;
@@ -248,7 +390,7 @@ function draw() {
     el.innerHTML = `<div class="wl-page" role="dialog" aria-modal="true" aria-label="${esc(COUNT.ask)}">
     <div class="wl-top"><h2>${esc(COUNT.ask)}</h2><div class="wl-sub wl-ct-q"><span class="tx">${esc(COUNT.short)}</span>${countTog('welcome')}</div></div>
     ${more ? `<div class="wl-scroll">${more}</div>` : ''}
-    <div class="wl-foot"><span class="wl-dim">asked once, it stays in settings → updates</span><div class="wl-ct-pick">${countPick(false, 'No thanks')}${countPick(true, 'Yes, count me')}</div></div>
+    <div class="wl-foot"><span class="wl-dim">Asked once, it stays in Settings → Updates</span><div class="wl-ct-pick">${countPick(false, 'No, thanks')}${countPick(true, 'Yes, count me')}</div></div>
   </div>`;
     return;
   }
@@ -259,15 +401,15 @@ function draw() {
     return;
   }
   el.innerHTML = `<div class="wl-page" role="dialog" aria-modal="true" aria-label="Welcome to Amethyst"${pageH ? ` style="height:${pageH}px"` : ''}>
-    <div class="wl-top"><div class="wl-hd"><h2>Welcome to Amethyst</h2>${startRows()}</div><div class="wl-sub">A few things, then you're in. All of them stay in settings.</div></div>
+    <div class="wl-top"><div class="wl-hd"><h2>Welcome to Amethyst</h2>${startRows()}</div><div class="wl-sub">A few things, then you're in. All of them stay in Settings.</div></div>
     <div class="wl-scroll">
       ${row('Theme', themeCards('data-wl-theme'))}
-      ${row('Agents', agentRows(), `<div class="wl-agq">tick the ones you'll use, installed or not</div><button class="wl-again" data-wl-again title="Look again&#10;Looks for the agents again, for one you installed after the app started." data-tip-icon="history">↻ look again</button>`)}
+      ${row('Agents', agentRows(), `<div class="wl-agq">Pick the ones you'll use, installed or not</div><button class="wl-again" data-wl-again title="Look Again&#10;Looks for the agents again, for one you installed after the app started." data-tip-icon="history">${IC.refresh}<span class="tx">Look Again</span></button>`)}
       ${row('Projects', projectRows())}
       ${row('Unreal', unrealRows())}
       ${showCount() ? row('Count', countRows()) : ''}
     </div>
-    <div class="wl-foot"><button class="wl-later" data-wl-later title="Set up later&#10;Closes this page and keeps the app as it is.&#10;&#10;The Welcome page row in Settings, General brings it back." data-tip-set="general:g:wl" data-tip-icon="close"><span class="tx">set up later</span></button><button class="wl-go" data-wl-start ${busy ? 'disabled' : ''} title="Start&#10;Keeps these choices, makes the workspaces you set up, and brings in the ticked folders, each where you put it." data-tip-keys="=ctrl+enter:start" data-tip-icon="check"><span class="tx">${busy ? 'starting…' : 'start'}</span><kbd>ctrl enter</kbd></button></div>
+    <div class="wl-foot"><button class="wl-later" data-wl-later title="Set Up Later&#10;Closes this page and keeps the app as it is.&#10;&#10;The Welcome page row in Settings, General brings it back." data-tip-set="general:g:wl" data-tip-icon="close"><span class="tx">Set Up Later</span></button><button class="wl-go" data-wl-start ${busy ? 'disabled' : ''} title="Start&#10;Keeps these choices, creates the workspaces you set up, and brings in the selected folders." data-tip-keys="=ctrl+enter:start" data-tip-icon="check"><span class="tx">${busy ? 'Starting…' : 'Start'}</span><kbd>Ctrl + Enter</kbd></button></div>
   </div>${countPop()}`;
   const sc = el.querySelector('.wl-scroll');
   if (sc) sc.scrollTop = top;
@@ -294,6 +436,28 @@ async function lookAgents(again = false) {
     showErr(e);
   }
   draw();
+}
+async function installAgent(id: string) {
+  const a = agents?.find((x) => x.id === id);
+  if (!a || installing.get(id)?.busy) return;
+  const name = shortAgent(a.name);
+  installing.set(id, { busy: true, text: `Running ${a.installCmd || 'installer'}…` });
+  draw();
+  try {
+    const r: { ok: boolean; version: string | null; cliVersion: string | null; output: string; error?: string; guide?: string } = await api('POST', '/api/agent/cli-install', { agent: id }, '', '');
+    const ver = r.cliVersion || r.version;
+    if (r.ok) {
+      installing.set(id, { busy: false, ok: true, text: `✓ ${name} CLI${ver ? ' ' + ver : ''} installed and ready.` });
+      setOff('agents:off', id, false);
+      await lookAgents(true);
+    } else {
+      installing.set(id, { busy: false, ok: false, text: r.error || `Could not install ${name} automatically.`, guide: r.guide || a.installGuide });
+      draw();
+    }
+  } catch (e) {
+    installing.set(id, { busy: false, ok: false, text: (e as Error).message || `Install failed.`, guide: a.installGuide });
+    draw();
+  }
 }
 async function lookProjects() {
   try {
@@ -325,6 +489,7 @@ export function openWelcome(fresh = false) {
   one = false;
   first = fresh;
   ctPop = false;
+  skipSetup = false;
   startAs = fresh ? 'basics' : null;
   hand = new Set();
   found = null;
@@ -337,6 +502,11 @@ export function openWelcome(fresh = false) {
   drafts = [];
   made = [];
   places = new Map();
+  customNames = new Map();
+  installing = new Map();
+  newWsName = 'Workspace';
+  newWsPath = '';
+  newWsPathEdited = false;
   known = [...S.workspaces];
   dflt = !atLaunch() && known.some((w) => w.id === S.wid) ? S.wid : '';
   busy = false;
@@ -394,17 +564,26 @@ async function leave(start: boolean) {
       draw();
       const r = el?.querySelector<HTMLElement>('.wl-ct');
       r?.scrollIntoView({ block: 'nearest' });
-      tell(r || el, { title: 'Pick yes or no under Count', ms: 2500 });
+      tell(r || el, { title: 'Pick Yes or No under Count', ms: 2500 });
       return;
     }
     if (startAs && (start || first)) startWith(startAs === 'basics');
     if (start) {
       if (showCount()) await setCount({ on: pick });
       setPref('ue:on', ueOn);
-      const groups = new Map<string, string[]>();
-      for (const p of tickedPaths()) groups.set(placeOf(p), [...(groups.get(placeOf(p)) || []), p]);
+      const byPath = new Map((projects || []).map((p) => [p.path, p]));
+      const groups = new Map<string, { path: string; name?: string; create?: boolean }[]>();
+      if (!skipSetup) {
+        for (const p of tickedPaths()) {
+          const item = byPath.get(p);
+          const custom = customNames.get(p)?.trim();
+          const def = folderName(p);
+          const entry = { path: p, ...(custom && custom !== def ? { name: custom } : {}), ...(item?.create ? { create: true } : {}) };
+          groups.set(placeOf(p), [...(groups.get(placeOf(p)) || []), entry]);
+        }
+      }
       const r: { made: { id: string; name: string; path: string }[]; added: { workspace: string; paths: string[] }[]; failed: { path: string; error: string }[] } = await api('POST', '/api/welcome/start', {
-        drafts: drafts.map((d) => ({ key: d.key, name: d.name, path: d.path })),
+        drafts: skipSetup ? [] : drafts.map((d) => ({ key: d.key, name: d.name, path: d.path })),
         groups: [...groups].map(([workspace, paths]) => ({ workspace, paths })),
       }, '', '');
       made.push(...r.made.map((w) => ({ key: w.id, name: w.name, path: w.path, draft: false })));
@@ -413,7 +592,7 @@ async function leave(start: boolean) {
       const added = r.added.reduce((n, g) => n + g.paths.length, 0);
       if (r.failed.length) setSave(`Not brought in: ${r.failed.map((f) => `${f.path} (${f.error})`).join(', ')}`, true);
       if (added || r.made.length) reloadAll();
-      const into = atLaunch() && used.size === 1 ? [...used][0] : '';
+      const into = !skipSetup && atLaunch() && used.size === 1 ? [...used][0] : '';
       if (into) switchWorkspace(into);
     } else await api('PUT', '/api/welcome', { welcomed: true }, '', '');
     if (!start && showCount()) await setCount({ asked: true });
@@ -428,17 +607,31 @@ async function leave(start: boolean) {
 }
 
 async function addFolder() {
-  const dir = desk?.pickFolder ? await desk.pickFolder({ title: 'a project folder to bring in' }) : await ask({ title: 'a project folder', text: 'Its full path.', placeholder: 'G:\\Projects\\Game' });
+  const dir = desk?.pickFolder ? await desk.pickFolder({ title: 'Choose an Existing Project Folder' }) : await ask({ title: 'Add Existing Folder', text: 'Full path to the project folder.', placeholder: 'G:\\Projects\\Game' });
   if (!dir) return;
   const p = String(dir).trim();
   if (!projects) projects = [];
-  if (!projects.some((x) => caseKey(x.path) === caseKey(p))) projects.unshift({ path: p, agents: [], last: Date.now() });
+  if (!projects.some((x) => x.path.toLowerCase() === p.toLowerCase())) projects.unshift({ path: p, agents: [], last: Date.now() });
+  skipSetup = false;
+  ticked.add(p);
+  draw();
+}
+
+async function addNewFolder() {
+  const parent = desk?.pickFolder ? await desk.pickFolder({ title: 'Choose Where to Create the New Folder' }) : await ask({ title: 'New Project Folder', text: 'Parent folder path.', placeholder: S.wsNewSuggest || 'G:\\Projects' });
+  if (!parent) return;
+  const name = await ask({ title: 'New Folder Name', text: `Creates a new folder inside ${parent} when you press Start.`, placeholder: 'MyProject' });
+  if (!name || !String(name).trim()) return;
+  const p = joinPath(String(parent).trim(), String(name).trim());
+  if (!projects) projects = [];
+  if (!projects.some((x) => x.path.toLowerCase() === p.toLowerCase())) projects.unshift({ path: p, agents: [], last: Date.now(), create: true });
+  skipSetup = false;
   ticked.add(p);
   draw();
 }
 
 async function addEngine() {
-  const dir = desk?.pickFolder ? await desk.pickFolder({ title: 'the Unreal Engine folder (the one with Engine in it)' }) : await ask({ title: 'Unreal Engine folder', text: 'Its full path: the folder with Engine in it.', placeholder: 'E:\\Unreal Engine\\UE_5.7' });
+  const dir = desk?.pickFolder ? await desk.pickFolder({ title: 'Unreal Engine Folder (contains Engine)' }) : await ask({ title: 'Add Engine Folder', text: 'Full path to the folder containing Engine.', placeholder: 'E:\\Unreal Engine\\UE_5.7' });
   if (dir) lookEngines({ add: String(dir) });
 }
 
@@ -468,21 +661,38 @@ document.addEventListener('click', (e) => {
     agents = null;
     draw();
     lookAgents(true);
+  } else if ((b = at('[data-wl-install]'))) {
+    installAgent(b.dataset.wlInstall!);
+  } else if ((b = at('[data-wl-guide]'))) {
+    openExternal(b.dataset.wlGuide!);
   } else if (at('[data-wl-setup]')) go('ws');
   else if ((b = at('[data-wl-view]'))) go(b.dataset.wlView as 'ws' | 'pj');
-  else if (at('[data-wl-back]')) go(view === 'pj' ? 'ws' : 'main');
+  else if (at('[data-wl-back]')) go('main');
   else if (at('[data-wl-next]')) go(view === 'ws' ? 'pj' : 'main');
-  else if ((b = at('[data-wl-newws]'))) newDraft(b).then((d) => d && (draw(), el?.querySelector<HTMLElement>('[data-wl-newws]')?.focus()));
-  else if ((b = at('[data-wl-wsmenu]'))) {
+  else if (at('[data-wl-skipws]')) {
+    skipSetup = true;
+    drafts = [];
+    ticked.clear();
+    go('main');
+  } else if ((b = at('[data-wl-createws]'))) {
+    createInlineDraft(b);
+  } else if (at('[data-wl-wsbrowse]') && desk?.pickFolder) {
+    desk.pickFolder({ title: 'Workspace Folder', defaultPath: newWsPathEdited ? newWsPath : defaultWsPath(newWsName) }).then((dir) => {
+      if (!dir) return;
+      newWsPath = String(dir).trim();
+      newWsPathEdited = true;
+      draw();
+    }, showErr);
+  } else if ((b = at('[data-wl-wsrm]'))) {
+    removeDraft(b.dataset.wlWsrm!);
+  } else if ((b = at('[data-wl-wsmenu]'))) {
     const r = b.getBoundingClientRect();
     draftMenu(b.dataset.wlWsmenu!, r.left, r.bottom + 2);
   } else if ((b = at('[data-wl-to]'))) {
     e.preventDefault();
     placeMenu(b, [b.dataset.wlTo!]);
-  } else if ((b = at('[data-wl-allin]'))) {
-    if (!tickedPaths().length) return tell(b, { title: 'Tick some folders first', line: 'then choose one place for all of them', ms: 2500 });
-    placeMenu(b, tickedPaths());
   } else if (at('[data-wl-addfolder]')) addFolder();
+  else if (at('[data-wl-newfolder]')) addNewFolder();
   else if ((b = at('[data-wl-agent]'))) {
     if (b.ariaDisabled === 'true') return tell(b, { title: 'At least one agent stays on', line: 'turn another one on first', ms: 2500 });
     hand.add(b.dataset.wlAgent!);
@@ -499,6 +709,23 @@ document.addEventListener('click', (e) => {
   else if (at('[data-wl-start]')) leave(true);
 });
 
+document.addEventListener('input', (e) => {
+  if (!el) return;
+  const t = e.target as HTMLInputElement;
+  if ('wlWsname' in t.dataset) {
+    newWsName = t.value;
+    if (!newWsPathEdited) {
+      const pathInp = el.querySelector<HTMLInputElement>('[data-wl-wspath]');
+      if (pathInp) pathInp.value = defaultWsPath(newWsName);
+    }
+  } else if ('wlWspath' in t.dataset) {
+    newWsPath = t.value;
+    newWsPathEdited = true;
+  } else if (t.dataset.wlPjname != null) {
+    customNames.set(t.dataset.wlPjname, t.value);
+  }
+});
+
 document.addEventListener('contextmenu', (e) => {
   if (!el) return;
   const c = (e.target as HTMLElement).closest<HTMLElement>('#welcome [data-wl-ws]');
@@ -510,9 +737,13 @@ document.addEventListener('contextmenu', (e) => {
 document.addEventListener('change', (e) => {
   if (!el) return;
   const t = e.target as HTMLInputElement;
-  if (t.dataset.wlPj != null) t.checked ? ticked.add(t.dataset.wlPj) : ticked.delete(t.dataset.wlPj);
-  else if ('wlAll' in t.dataset) ticked = new Set(t.checked ? (projects || []).map((p) => p.path) : []);
-  else return;
+  if (t.dataset.wlPj != null) {
+    skipSetup = false;
+    t.checked ? ticked.add(t.dataset.wlPj) : ticked.delete(t.dataset.wlPj);
+  } else if ('wlAll' in t.dataset) {
+    skipSetup = false;
+    ticked = new Set(t.checked ? (projects || []).map((p) => p.path) : []);
+  } else return;
   draw();
   el.querySelector<HTMLElement>(t.dataset.wlPj != null ? `[data-wl-pj="${CSS.escape(t.dataset.wlPj)}"]` : '[data-wl-all]')?.focus();
 });
@@ -541,7 +772,7 @@ addEventListener(
     if (e.key === 'Escape' && document.getElementById('modal')?.hidden !== false) {
       e.preventDefault();
       e.stopPropagation();
-      if (view !== 'main') return go(view === 'pj' ? 'ws' : 'main');
+      if (view !== 'main') return go('main');
       return leave(false);
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

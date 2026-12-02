@@ -19,7 +19,7 @@ type Deps = {
   setWelcomed: (on: boolean) => Promise<void>;
   known: () => Promise<string[]>;
   skip: () => string[];
-  addProject: (dir: string, wid?: string | null) => Promise<unknown>;
+  addProject: (dir: string, wid?: string | null, name?: string) => Promise<unknown>;
 };
 
 const CODEX_FILES = 500;
@@ -127,18 +127,32 @@ async function importInto(paths: unknown, workspace: unknown) {
   if (!Array.isArray(paths) || !paths.length) throw new HttpError(400, 'paths: a list of folders');
   if (paths.length > MAX_PATHS) throw new HttpError(400, `at most ${MAX_PATHS} folders at once`);
   const added: string[] = [], failed: { path: string; error: string }[] = [];
-  for (const p of paths) {
+  for (const item of paths) {
+    const raw: { path?: unknown; name?: unknown; create?: unknown } = typeof item === 'string' ? { path: item } : item && typeof item === 'object' ? (item as { path?: unknown; name?: unknown; create?: unknown }) : { path: item };
+    const p = raw.path;
+    const customName = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : undefined;
+    const wantCreate = raw.create === true;
     if (typeof p !== 'string' || !path.isAbsolute(p) || network(p)) {
       failed.push({ path: String(p), error: 'give the full folder path' });
       continue;
     }
-    if (!(await isDir(p))) {
-      failed.push({ path: p, error: 'folder not found' });
-      continue;
+    const resolved = path.resolve(p);
+    if (!(await isDir(resolved))) {
+      if (wantCreate) {
+        try {
+          await fs.promises.mkdir(resolved, { recursive: true });
+        } catch (e) {
+          failed.push({ path: p, error: (e as Error).message });
+          continue;
+        }
+      } else {
+        failed.push({ path: p, error: 'folder not found' });
+        continue;
+      }
     }
     try {
-      await deps.addProject(path.resolve(p), typeof workspace === 'string' ? workspace : null);
-      added.push(path.resolve(p));
+      await deps.addProject(resolved, typeof workspace === 'string' ? workspace : null, customName);
+      added.push(resolved);
     } catch (e) {
       failed.push({ path: p, error: (e as Error).message });
     }

@@ -261,6 +261,89 @@ async function updateAgentCli(id: string): Promise<{ ok: boolean; version: strin
   const [version, latest] = await Promise.all([cliVersionOf(id, a, true), latestCliVersion(id, true)]);
   return { ok: run.ok, version, latest, updateAvailable: newerVersion(version, latest), output: run.out || run.err, ...(run.ok ? {} : { error: run.err || 'Update failed.' }) };
 }
+const AGENT_INSTALL: Record<string, { cmd: string; run: string; guide: string }> = {
+  claude: {
+    cmd: WIN ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
+    run: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"' : 'curl -fsSL https://claude.ai/install.sh | bash',
+    guide: 'https://docs.anthropic.com/en/docs/claude-code/setup',
+  },
+  codex: {
+    cmd: 'npm install -g @openai/codex',
+    run: 'npm install -g @openai/codex',
+    guide: 'https://developers.openai.com/codex/cli',
+  },
+  antigravity: {
+    cmd: '',
+    run: '',
+    guide: 'https://antigravity.google/docs/cli',
+  },
+  cursor: {
+    cmd: WIN ? "irm 'https://cursor.com/install?win32=true' | iex" : 'curl https://cursor.com/install -fsS | bash',
+    run: WIN ? `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm 'https://cursor.com/install?win32=true' | iex"` : 'curl https://cursor.com/install -fsS | bash',
+    guide: 'https://cursor.com/docs/cli/installation',
+  },
+  copilot: {
+    cmd: WIN ? 'winget install GitHub.Copilot' : 'brew install copilot-cli',
+    run: WIN ? 'winget install --id GitHub.Copilot --accept-source-agreements --accept-package-agreements' : 'brew install copilot-cli',
+    guide: 'https://docs.github.com/copilot/how-tos/copilot-cli',
+  },
+  grok: {
+    cmd: WIN ? 'irm https://x.ai/cli/install.ps1 | iex' : 'curl -fsSL https://x.ai/cli/install.sh | bash',
+    run: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://x.ai/cli/install.ps1 | iex"' : 'curl -fsSL https://x.ai/cli/install.sh | bash',
+    guide: 'https://docs.x.ai/build/overview',
+  },
+};
+function agentInstallInfo(id: string): { installCmd: string | null; installGuide: string } {
+  const info = AGENT_INSTALL[id];
+  return { installCmd: info?.cmd || null, installGuide: info?.guide || '' };
+}
+async function refreshWinPath() {
+  if (!WIN) return;
+  const readKey = (k: string) =>
+    new Promise<string>((res) =>
+      exec(`reg query "${k}" /v Path`, { timeout: 5e3, windowsHide: true }, (err, out) => {
+        if (err) return res('');
+        const m = /Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i.exec(String(out));
+        res(m ? m[1].trim() : '');
+      }),
+    );
+  const [sys, usr] = await Promise.all([readKey('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'), readKey('HKCU\\Environment')]);
+  const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+  const cur = (process.env[key] || '').split(path.delimiter).filter(Boolean);
+  const seen = new Set(cur.map((p) => p.toLowerCase()));
+  for (const part of `${usr}${path.delimiter}${sys}`.split(path.delimiter).map((s) => s.trim()).filter(Boolean)) {
+    const exp = part.replace(/%([^%]+)%/g, (_, v) => process.env[v] || `%${v}%`);
+    if (!seen.has(exp.toLowerCase())) {
+      cur.push(exp);
+      seen.add(exp.toLowerCase());
+    }
+  }
+  process.env[key] = cur.join(path.delimiter);
+}
+async function installAgentCli(id: string): Promise<{ ok: boolean; version: string | null; cliVersion: string | null; output: string; error?: string; guide: string }> {
+  const a = AGENTS[id];
+  if (!a) throw new HttpError(404, 'unknown agent');
+  const info = AGENT_INSTALL[id];
+  if (!info?.run) {
+    return { ok: false, version: await installed(a), cliVersion: await cliVersionOf(id, a), output: '', error: 'Use the official install guide for this agent.', guide: info?.guide || '' };
+  }
+  const run = await new Promise<{ ok: boolean; out: string; err: string }>((res) =>
+    exec(info.run, { timeout: 180e3, windowsHide: true }, (err, stdout, stderr) => res({ ok: !err, out: String(stdout || '').trim(), err: String(stderr || err?.message || '').trim() })),
+  );
+  await refreshWinPath();
+  recheck();
+  auth.forgetSignIn();
+  const [version, cliVersion] = await Promise.all([installed(a), cliVersionOf(id, a, true)]);
+  const ok = run.ok && !!(version || cliVersion);
+  return {
+    ok,
+    version,
+    cliVersion,
+    output: run.out || run.err,
+    guide: info.guide,
+    ...(ok ? {} : { error: run.err || (run.ok ? 'Installed, but CLI was not found on PATH yet. Try Look Again or restart Amethyst.' : 'Install failed.') }),
+  };
+}
 const recheck = () => {
   Object.values(AGENTS).forEach((a) => probes.delete(a.probe));
   latestCache.clear();
@@ -1108,4 +1191,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, agentInstallInfo, installAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap };

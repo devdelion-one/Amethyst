@@ -18,7 +18,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
+import { AGENTS, agentInstallInfo, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -207,7 +207,7 @@ const ROUTES: Routes = {
       Promise.all(
         Object.entries(AGENTS).map(async ([id, a]) => {
           const [version, cliVersion, latest] = await Promise.all([installed(a), cliVersionOf(id, a, again), wantLatest ? latestCliVersion(id, again) : Promise.resolve(null)]);
-          return { id, name: a.name, version, cliVersion, ...(wantLatest ? { latest, updateAvailable: newerVersion(cliVersion, latest) } : {}), hint: a.hint };
+          return { id, name: a.name, version, cliVersion, ...(wantLatest ? { latest, updateAvailable: newerVersion(cliVersion, latest) } : {}), ...agentInstallInfo(id), hint: a.hint };
         }),
       ),
     ]);
@@ -220,6 +220,7 @@ const ROUTES: Routes = {
     };
   },
   'POST /api/agent/cli-update': async (body) => updateAgentCli(String(body.agent || '')),
+  'POST /api/agent/cli-install': async (body) => installAgentCli(String(body.agent || '')),
   'GET /api/agent/models': async (_b, q) => {
     const agent = String(q?.get('agent') || '');
     helperDef(agent);
