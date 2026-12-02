@@ -45,10 +45,10 @@ Amethyst writes its local port to `%APPDATA%\Amethyst\.amethyst\server.json`. If
 
 ## How chats inside Amethyst use it
 
-By default, Amethyst adds no extra instructions to your chats so your context window stays clean.
+Amethyst adds no extra instructions to Claude, Codex, Cursor and Copilot chats, so your context window stays clean. Antigravity chats get one short note saying they run inside Amethyst and naming the `amethyst` MCP tools.
 
 - **Claude, Codex, Cursor, and GitHub Copilot chats** inside Amethyst get `amethyst` on their shell `PATH` along with their chat identity (`AMETHYST_URL`, `AMETHYST_CHAT`, `AMETHYST_PASS`). When you ask them to use an `amethyst` command, they run it in their shell.
-- **Antigravity chats** inside Amethyst also receive the `amethyst` MCP server automatically.
+- **Antigravity chats** inside Amethyst also receive the `amethyst` MCP server automatically, so they can start subagents, read and message other chats, and check git through its `mcp_amethyst_*` tools.
 
 Claude, Codex, Cursor and Copilot chats have no Amethyst MCP tools, so tell them to use the command: for example "work through the `amethyst` command; `amethyst help ue` lists the Unreal ones". In an Unreal project a chat can then make the project (`amethyst ue project`), add plugins, modules and classes (`amethyst ue new`), generate project files, build and read the errors (`amethyst ue generate`, `amethyst ue build`), open Unreal Editor (`amethyst ue editor`) and read its log (`amethyst ue log`). See the [command reference](commands.md#unreal-projects-amethyst-ue).
 
