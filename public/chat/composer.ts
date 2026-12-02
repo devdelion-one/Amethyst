@@ -10,7 +10,7 @@ import { span } from '../base/hitch.ts';
 import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { showErr, baseName, folderName } from '../base/util.ts';
+import { showErr, folderName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
@@ -193,7 +193,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
   }
   const imagesIn = (list: DataTransferItemList | undefined) => [...(list || [])].filter((f) => f.kind === 'file' && f.type.startsWith('image/')).map((f) => f.getAsFile()).filter(Boolean);
 
-  const chips = () => [...refs.map((path) => ({ key: 'ref', path, label: baseName(path), title: path })), ...picks.map((p) => ({ key: 'pick', ...p }))];
+  const chips = () => [...refs.map((path) => ({ key: 'ref', path, label: folderName(path), title: path })), ...picks.map((p) => ({ key: 'pick', ...p }))];
   const nameOf = (c: Chip) => (c.path ? `<button type="button" class="ch-rl" data-ropen="${esc(c.path)}" title="${esc(`${c.title}\nClick to open it.`)}" data-tip-mono>${esc(c.label)}</button>` : `<span class="ch-rl${c.key === 'pick' ? ' ch-pk' : ''}" title="${esc(c.title)}"${c.key === 'pick' ? ' data-tip-mono' : ''}>${esc(c.label)}</span>`);
   function renderRefs() {
     const box = $('.ch-refs')!, all = chips();
@@ -365,7 +365,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       return void (far.rel && (far.rels || [far.rel]).forEach((p) => addRef(p)));
     }
     const link = dragLink();
-    if (link) return void (e.preventDefault(), (dragLinks?.() || [link]).forEach((p) => addRef(p!)));
+    if (link) return void (e.preventDefault(), e.stopPropagation(), (dragLinks?.() || [link]).forEach((p) => addRef(p!)));
     const files = [...((e as DragEvent).dataTransfer?.files || [])];
     if (!files.length) return;
     e.preventDefault();

@@ -252,8 +252,9 @@ function lookTabs(): TabsLook {
   const tabs: Tab[] = [];
   for (const t of nav.querySelectorAll<HTMLElement>('.pj-tab:not(.pj-ghost)')) {
     if (!t.hidden) {
-      const nm = t.querySelector<HTMLElement>('.nm')!;
-      tabSize.set(t, { fixed: t.getBoundingClientRect().width - nm.getBoundingClientRect().width, nat: nm.scrollWidth });
+      const nm = t.querySelector<HTMLElement>('.nm')!, text = document.createRange();
+      text.selectNodeContents(nm);
+      tabSize.set(t, { fixed: t.getBoundingClientRect().width - nm.getBoundingClientRect().width, nat: text.getBoundingClientRect().width });
     }
     const z = tabSize.get(t);
     if (!z) return null;
@@ -269,7 +270,7 @@ function putTabs(l: TabsLook) {
   if (!l || !l.nav.isConnected) return;
   const { nav, more, avail, pad, gap, tabs } = l;
   const need = (nm: number, shown: Tab[], withMore: boolean) => pad + shown.reduce((a, x) => a + x.fixed + Math.min(x.nat, nm), 0) + gap * Math.max(0, shown.length + (withMore ? 1 : 0) - 1) + (withMore ? l.moreW! : 0);
-  const fits = (nm: number, shown: Tab[], withMore = false) => need(nm, shown, withMore) <= avail + 1;
+  const fits = (nm: number, shown: Tab[], withMore = false) => need(nm, shown, withMore) <= avail;
   let nm = NM_MAX, shown = tabs;
   if (!fits(NM_MAX, tabs)) {
     if (fits(NM_MIN, tabs)) {

@@ -22,7 +22,7 @@ export const init = (o: { ownDirs: () => string[] }) => void (ownDirs = o.ownDir
 const CRED_DIRS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.config', '.claude', '.codex', '.cursor', '.gemini', '.copilot', '.grok'];
 const realOr = (p: string) => realOf(path.resolve(p)).catch(() => path.resolve(p));
 
-export async function checkDir(dir: string, W: Ws | null, { nonUser }: { nonUser: boolean }) {
+export async function checkDir(dir: string, W: Ws | null, { nonUser, again = false }: { nonUser: boolean; again?: boolean }) {
   const raw = typeof dir === 'string' ? dir.trim() : '';
   if (!raw) throw new HttpError(400, 'give a folder path');
   if (network(raw)) throw new HttpError(400, 'network paths cannot be added as a project');
@@ -69,7 +69,9 @@ export async function checkDir(dir: string, W: Ws | null, { nonUser }: { nonUser
     }
     for (const x of W.root.meta.projects as Project[]) {
       const xr = await realOf(x.path).catch(() => path.resolve(x.path));
-      if (samePath(xr, real) || samePath(x.path, abs)) throw new HttpError(409, `that folder is already registered as the project “${x.name}”`);
+      const one = samePath(xr, real) || samePath(x.path, abs);
+      if (one && again) continue;
+      if (one) throw new HttpError(409, `that folder is already registered as the project “${x.name}”`);
       if (within(real, xr) || within(xr, real)) throw new HttpError(409, `that folder overlaps the project “${x.name}”`);
     }
   }
@@ -85,10 +87,10 @@ export async function register(dir: string, opts: { W: Ws; name?: unknown; creat
   return proj;
 }
 
-export async function addTo(W: Ws, { path: dir, name }: { path: unknown; name?: unknown }) {
+export async function addTo(W: Ws, { path: dir, name }: { path: unknown; name?: unknown }, again = false) {
   if (W.loose) throw new HttpError(400, 'a project goes in a workspace: open or make one first');
   const p = folderArg(dir);
-  await checkDir(p, W, { nonUser: !isUser() });
+  await checkDir(p, W, { nonUser: !isUser(), again });
   return register(p, { W, name, create: true });
 }
 
@@ -124,5 +126,5 @@ export const ROUTES: Routes = {
 };
 
 export const WS_ROUTES: Routes = {
-  'POST /api/project': async (body, _, W: Ws) => addTo(W, body || {}),
+  'POST /api/project': async (body, _, W: Ws) => addTo(W, body || {}, true),
 };
