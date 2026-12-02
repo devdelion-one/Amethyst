@@ -5,7 +5,8 @@ export const $ = <T extends Element | null = HTMLElement>(s: string): NoInfer<T>
 export const parentOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 export const baseName = (p: string): string => p.split(/[\\/]/).pop() || '';
 export const folderName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() || '';
-const WINOS = /^win/i.test(navigator.platform);
+const SERVER_OS = typeof document === 'object' ? document.documentElement.dataset.os : undefined;
+const WINOS = !SERVER_OS || SERVER_OS === 'win32';
 export const caseKey = (p: string): string => (WINOS ? p.toLowerCase() : p);
 export const sepOf = (p: string): string => (p.includes('\\') ? '\\' : '/');
 export const joinPath = (dir: string, rel: string): string => dir.replace(/[\\/]+$/, '') + sepOf(dir) + rel;

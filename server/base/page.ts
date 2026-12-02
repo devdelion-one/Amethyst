@@ -79,7 +79,7 @@ async function entryPage(file: string, s: Stat, entry: string, page: string) {
   const mods = await modules(entry);
   const tag = [tagOf(s), ...[...mods].map(([u, m]) => `${u}:${tagOf(m)}`)].join('|');
   const links = [...(PAGE_EXTRA[page] || []), ...[...mods.keys()].map((u) => `<link rel="modulepreload" href="${u}">`)].join('\n  ');
-  return { tag, body: async () => (await fsp.readFile(file, 'utf8')).replace('</head>', `  ${links}\n</head>`) };
+  return { tag, body: async () => (await fsp.readFile(file, 'utf8')).replace('<html', `<html data-os="${process.platform}"`).replace('</head>', `  ${links}\n</head>`) };
 }
 
 export async function serveStatic(pathname: string, req: IncomingMessage, res: ServerResponse) {
