@@ -1,3 +1,4 @@
+import { count } from '../base/hitch.ts';
 import { follow as stream } from '../base/stream.ts';
 import type { ChatEvent } from '../base/types.ts';
 
@@ -6,13 +7,14 @@ const SHOW_MS = 15000;
 type FeedOpts = {
   draws: { events: number; frames: number };
   current: () => string | null;
+  hidden?: () => boolean;
   onFirst: () => void;
   onEvents: (evs: ChatEvent[]) => void;
   onUnheard: () => void;
 };
 export type Feed = ReturnType<typeof createFeed>;
 
-export function createFeed(id: string, { draws, current, onFirst, onEvents, onUnheard }: FeedOpts) {
+export function createFeed(id: string, { draws, current, hidden, onFirst, onEvents, onUnheard }: FeedOpts) {
   let queue: ChatEvent[] = [], raf = 0, heard = false, banner = 0;
   const drop = () => {
     cancelAnimationFrame(raf);
@@ -40,8 +42,15 @@ export function createFeed(id: string, { draws, current, onFirst, onEvents, onUn
       onFirst();
     }
     queue.push(ev);
+    if (hidden?.()) return void count('hidden-hold');
     if (document.hidden) draw();
     else raf ||= requestAnimationFrame(draw);
+  };
+  const flush = () => {
+    if (!queue.length || hidden?.()) return false;
+    count('hidden-flush');
+    draw();
+    return true;
   };
   const unstream = stream({ chat: id }, on, {
     again: () => (drop(), (heard = false), arm()),
@@ -53,5 +62,5 @@ export function createFeed(id: string, { draws, current, onFirst, onEvents, onUn
     clearTimeout(banner);
     unstream();
   }
-  return { stop, queued: () => queue.length, frame: () => raf !== 0, hearing: () => heard };
+  return { stop, flush, queued: () => queue.length, frame: () => raf !== 0, hearing: () => heard };
 }

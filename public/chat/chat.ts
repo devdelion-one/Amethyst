@@ -11,7 +11,7 @@ import { icon } from '../base/icon.ts';
 import { chatHead, chatMenu, signinTip, swapRow } from '../app/chathead.ts';
 import { artifactsInner } from './artbar.ts';
 import { land, lift, onOutside } from '../base/lift.ts';
-import { report, span } from '../base/hitch.ts';
+import { count, report, span } from '../base/hitch.ts';
 import { dropFrame, nextFrame } from '../base/measure.ts';
 import { stick } from './stick.ts';
 import { recentRows } from './recent.ts';
@@ -64,7 +64,7 @@ import type { Feed } from './feed.ts';
 import type { Earlier } from './pastchats.ts';
 type Hand = NonNullable<Extract<ChatEvent, { type: 'you' }>['handoff']>;
 type ChatEl = HTMLDivElement & { draws?: { events: number; frames: number }; missed?: string };
-type ChatBox = { tab: Tab; el: ChatEl; composer: any; keepDraft: () => void; clear: () => void; marks: () => void; showModel: () => void; renderWt: () => void; showArtifacts: () => void; showParts: () => void; showAll: () => void };
+type ChatBox = { tab: Tab; el: ChatEl; composer: any; keepDraft: () => void; clear: () => void; marks: () => void; flush: () => void; showModel: () => void; renderWt: () => void; showArtifacts: () => void; showParts: () => void; showAll: () => void };
 type Tab = { id: string; type: string; chat?: string | null; pid?: string; title?: string | null; zoom?: number; draft?: string; resume?: string | null };
 type Switch = { key: string; name: string; category?: string; description?: string; value: unknown; options: any[] };
 type Starter = { extras(): Switch[]; pick(key: string, value: unknown): void; seed?: { modes: any; configs: any[] } | null; placeholder: string; firing: (o: { go: boolean; text: string; done: Promise<void> }) => void };
@@ -97,6 +97,7 @@ const EDIT_ACTS: [string, string, string, string][] = [['review', 'review', ICON
 barMenu('.ch-edits', 'edits', { make: (el) => ({ acts: EDIT_ACTS.map(([k, n, ic, tip]) => `<button class="mi" data-edact="${k}" title="${tip}"><i class="tb-ic">${ic}</i><span class="mi-n">${n}</span></button>`).join(''), onPick: (b) => el.querySelector<HTMLElement>(`[data-ed="${b.dataset.edact}"]`)?.click() }), at: (el) => el.closest<HTMLElement>('[data-chat-host]')?.dataset.chatHost || 'win' });
 const diffAnywhere = (d: Diff) => (POP ? send('opendiff', { d }) : page.openDiff?.(d));
 const eachBox = (fn: (b: ChatBox) => void) => boxes.forEach((b) => b.el.isConnected && fn(b));
+export const flushChats = () => eachBox((b) => b.flush());
 onPref('chatMarks', () => eachBox((b) => b.marks()));
 onPref('deck:model', () => eachBox((b) => b.showModel()));
 onPref('chat:worktree', () => eachBox((b) => b.renderWt()));
@@ -362,8 +363,9 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     name: 'chat.marks',
     read: () => {
       marksAt = performance.now();
+      if (!pref('chatMarks') || !el.isConnected || el.closest('[hidden]') || !log.clientHeight) return null;
       const H = log.scrollHeight;
-      if (!pref('chatMarks') || !log.clientHeight || H <= log.clientHeight + 2) return null;
+      if (H <= log.clientHeight + 2) return null;
       const lr = log.getBoundingClientRect(), fr = flow.getBoundingClientRect(), elTop = el.getBoundingClientRect().top;
       const k = fr.height / flow.offsetHeight || 1, pad = parseFloat(getComputedStyle(log).paddingTop) || 0;
       const ticks = tickedRows().map((m): [string, number] => [m.classList.contains('ch-you') ? 'you' : 'ai', m.getBoundingClientRect().top]);
@@ -381,11 +383,41 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   const rulesJob = {
     name: 'chat.rules',
     read: () => {
+      if (!el.isConnected || el.closest('[hidden]') || !el.offsetHeight || !log.clientHeight) {
+        count('rules-skip');
+        return null;
+      }
       const er = el.getBoundingClientRect(), lr = log.getBoundingClientRect(), k = er.height / el.offsetHeight || 1;
-      const ys = [...flow.querySelectorAll<HTMLElement>(':scope > .ch-you + :not(.ch-you), :scope > .ch-end')].map((m) => ((m.classList.contains('ch-end') ? m.getBoundingClientRect().bottom + 9 : m.getBoundingClientRect().top - 9) - lr.top) / k).filter((y) => y > -2 && y < lr.height / k + 2);
+      const ms = flow.querySelectorAll<HTMLElement>(':scope > .ch-you + :not(.ch-you), :scope > .ch-end');
+      const n = ms.length, topLim = lr.top - 2 * k, botLim = lr.bottom + 2 * k, slack = 24 * k;
+      const ys: number[] = [];
+      let scanned = 0;
+      if (n) {
+        const edge = (m: HTMLElement) => {
+          scanned++;
+          const r = m.getBoundingClientRect();
+          return m.classList.contains('ch-end') ? r.bottom + 9 : r.top - 9;
+        };
+        let lo = 0, hi = n;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (edge(ms[mid]) <= topLim - slack) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let i = lo; i < n; i++) {
+          const p = edge(ms[i]);
+          if (p >= botLim + slack) break;
+          const y = (p - lr.top) / k;
+          if (y > -2 && y < lr.height / k + 2) ys.push(y);
+        }
+      }
+      count('rules-runs');
+      count('rules-scan', scanned);
+      count('rules-total', n);
       return { top: (lr.top - er.top) / k, height: lr.height / k, html: ys.map((y) => `<i style="top:${y.toFixed(2)}px"></i>`).join('') };
     },
-    write: (r: { top: number; height: number; html: string }) => {
+    write: (r: { top: number; height: number; html: string } | null) => {
+      if (!r) return;
       rules.style.top = `${r.top}px`;
       rules.style.height = `${r.height}px`;
       if (rules.innerHTML !== r.html) rules.innerHTML = r.html;
@@ -394,11 +426,11 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   log.addEventListener('scroll', () => nextFrame(rulesJob), { passive: true });
   onShut(() => dropFrame(rulesJob));
   function marks(growing = false) {
-    nextFrame(rulesJob);
     dropFrame(marksJob);
     clearTimeout(marksT);
     const wait = growing ? marksAt + 250 - performance.now() : 0;
     if (wait > 0) return void (marksT = setTimeout(marks, wait));
+    nextFrame(rulesJob);
     nextFrame(marksJob);
   }
   el.draws = { events: 0, frames: 0 };
@@ -952,6 +984,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     feed = createFeed(id, {
       draws: el.draws!,
       current: () => mountedAt,
+      hidden: () => !!el.closest('[hidden]'),
       onFirst: () => {
         unheardLine(false);
         if (flow.childElementCount) reset(true);
@@ -1436,7 +1469,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     page.openReviewFile?.(chat, abs, line, editStrip!.el);
   }
   editStrip.load();
-  const mine: ChatBox = { tab, el, composer, keepDraft: () => keepDraft(), clear: () => clearAsk(el), marks: () => marks(), showModel, renderWt: wtc.render, showArtifacts: renderArtifacts, showParts, showAll: () => recent.all() };
+  const mine: ChatBox = { tab, el, composer, keepDraft: () => keepDraft(), clear: () => clearAsk(el), marks: () => marks(), flush: () => { if (!el.closest('[hidden]') && feed?.flush()) marks(); }, showModel, renderWt: wtc.render, showArtifacts: renderArtifacts, showParts, showAll: () => recent.all() };
   boxes.add(mine);
   onShut(() => boxes.delete(mine));
   for (const k of ['pointerdown', 'focusin'])

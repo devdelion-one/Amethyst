@@ -22,7 +22,7 @@ import { decks, decksMaker } from '../decks/decks.ts';
 import { gem, modeGem, workGem, workMark } from '../base/kinds.ts';
 import { createOrch } from '../orch/orch.ts';
 import { filesUnder, listSides, orchOrder, orchWidth, placeFiles, setAutoUnder } from '../orch/layout.ts';
-import { createChat } from '../chat/chat.ts';
+import { createChat, flushChats } from '../chat/chat.ts';
 import { isQuickChat, showQuickAgent } from '../chat/qagent.ts';
 import { createTerm } from '../terminal/term.ts';
 import { modeBind } from '../base/binds.ts';
@@ -215,6 +215,7 @@ export function renderModes() {
   }
   decks.at(atLaunch() ? '' : `${S.wid}|${S.pid}`);
   decks.show(at ? m : null, at ? setOn(m) : null);
+  flushChats();
   decks.refresh(...onScreen());
   paintSwitch();
   paintProjects();

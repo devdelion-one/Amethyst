@@ -63,7 +63,33 @@ function traffic(span: number): string {
 
 function state() {
   const m = (performance as WithMemory).memory;
-  return `${innerWidth}x${innerHeight} scale ${devicePixelRatio}, ${document.visibilityState}, ${document.getElementsByTagName('*').length} elements, ${document.querySelectorAll('.xterm').length} terminals, ${document.querySelectorAll('webview').length} browser tabs, heap ${m ? Math.round(m.usedJSHeapSize / 1048576) + '/' + Math.round(m.totalJSHeapSize / 1048576) + ' MB' : '?'}`;
+  const total = document.getElementsByTagName('*').length;
+  const hid = document.querySelectorAll('#decks > [hidden] *').length;
+  return `${innerWidth}x${innerHeight} scale ${devicePixelRatio}, ${document.visibilityState}, ${total} elements${hid ? ` (${hid} hidden)` : ''}, ${document.querySelectorAll('.xterm').length} terminals, ${document.querySelectorAll('webview').length} browser tabs, heap ${m ? Math.round(m.usedJSHeapSize / 1048576) + '/' + Math.round(m.totalJSHeapSize / 1048576) + ' MB' : '?'}`;
+}
+
+const counts = new Map<string, number>();
+export function count(key: string, n = 1) {
+  if (!on || !n) return;
+  counts.set(key, (counts.get(key) || 0) + n);
+}
+function perfSummary(): string {
+  if (!counts.size) return '';
+  const parts: string[] = [];
+  const take = (k: string) => {
+    const v = counts.get(k) || 0;
+    counts.delete(k);
+    return v;
+  };
+  const rSkip = take('rules-skip'), rScan = take('rules-scan'), rAll = take('rules-total'), rRuns = take('rules-runs');
+  if (rSkip || rRuns) parts.push(`rules ${rRuns} ran (scanned ${rScan}/${rAll}), ${rSkip} skipped`);
+  const hHold = take('hidden-hold'), hFlush = take('hidden-flush');
+  if (hHold || hFlush) parts.push(`hidden-chat ${hHold} held, ${hFlush} flushed`);
+  const aPatch = take('act-patch'), aTick = take('act-tick'), aRebuild = take('act-rebuild');
+  if (aPatch || aTick || aRebuild) parts.push(`act-list ${aPatch} patched, ${aTick} ticked, ${aRebuild} rebuilt`);
+  for (const [k, v] of counts) parts.push(`${k} ${v}`);
+  counts.clear();
+  return parts.length ? `; perf: ${parts.join(', ')}` : '';
 }
 
 const sites = new Map<string, { n: number; ms: number; max: number }>();
@@ -219,7 +245,7 @@ function install() {
   watchActions();
   A!.onHitchDump?.(() => ({ lines: out.splice(0), timeline, state: state() }));
 
-  every(30000, () => say(`every 30 s: ${state()}; stream: ${traffic(30000)}; costs: ${top(100) || 'none above 100 ms'}`));
+  every(30000, () => say(`every 30 s: ${state()}; stream: ${traffic(30000)}; costs: ${top(100) || 'none above 100 ms'}${perfSummary()}`));
 }
 
 const frames: FrameTiming[] = [];
