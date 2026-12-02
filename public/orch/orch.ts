@@ -1,6 +1,6 @@
 import { is, show as keyName, bound } from '../base/binds.ts';
 import { agents, chatOfSession, endAgent, onAgents } from '../base/stream.ts';
-import { amElse, amKey, chatTabOf, CHATS, quietly, store, track, uid } from '../base/util.ts';
+import { amElse, amKey, chatTabOf, CHATS, inText, quietly, store, track, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheRow, doneInner, fileDrag, markFly, markMenu, markPick, renameAsk, renameItem } from '../base/agentrow.ts';
@@ -23,7 +23,7 @@ import type { Agent } from '../base/stream.ts';
 import type { Tab } from '../base/types.ts';
 import { dragSection, MIN_W, orchLive, orchOrder, orchWidth, listSides, placeFiles } from './layout.ts';
 
-type View = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop?: () => void; bar?: HTMLElement; home?: () => void; attach?: (rel: string) => unknown; find?: () => unknown; take?: (e: DragEvent) => unknown };
+type View = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop?: () => void; bar?: HTMLElement; home?: () => void; attach?: (rel: string) => unknown; find?: () => unknown; take?: (e: DragEvent) => unknown; key?: (e: KeyboardEvent) => unknown };
 type More = { html: string; pick: (b: HTMLElement) => unknown };
 type TermView = { el: HTMLElement; focus(): void; detach(): void };
 type Earlier = { session: string; program?: string; title?: string; pid: string };
@@ -375,6 +375,11 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (!e.repeat) step(e.shiftKey ? -1 : 1);
   };
   window.addEventListener('keydown', onKey, true);
+  const chatKey = (e: KeyboardEvent) => {
+    if (el.hidden || !el.isConnected || inText() || !view?.v.key?.(e)) return;
+    e.preventDefault();
+  };
+  document.addEventListener('keydown', chatKey);
 
   const closeRow = (a: Agent, sure = false) => close(a, sure).then((r) => (r === 'end' || r === 'left' ? closed(a, r === 'end') : !el.hidden && paint()));
 
@@ -621,6 +626,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     detach() {
       grip?.();
       window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('keydown', chatKey);
       unwatch();
       unprefs.forEach((u) => u());
       letGo();

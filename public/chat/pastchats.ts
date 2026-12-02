@@ -169,7 +169,9 @@ export function pastChatsPopup({ el, tab, can, pid, input, blank, openBeside, re
         pastChats.set(key, { chat, sessions: r.sessions });
         if (hist?.shut !== shut) return;
         sessions = r.sessions;
+        const top = list.scrollTop;
         draw();
+        list.scrollTop = top;
       })
       .catch((e) => {
         if (hist?.shut !== shut) return;

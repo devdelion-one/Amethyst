@@ -8,8 +8,8 @@ import { resumeChat, showAgent } from './modes.ts';
 import { page } from '../base/page.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { agents, onAgents } from '../base/stream.ts';
-import { openInTab } from './tabs.ts';
-import { $ } from '../base/util.ts';
+import { openInTab, useOrch } from './tabs.ts';
+import { $, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import type { Pin } from '../base/types.ts';
@@ -60,7 +60,7 @@ export function togglePanel() {
 function openPin(p: Pin) {
   if (p.kind === 'file') {
     toEditor();
-    openInTab(p.path);
+    useOrch(false).then(() => openInTab(p.path)).catch(showErr);
     return page.render();
   }
   const a = agentOf(p);
