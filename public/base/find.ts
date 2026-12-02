@@ -1,13 +1,15 @@
 import { icon } from './icon.ts';
 
-type Match = { at: number; to: number; range: Range };
+type Match = { at: number; to: number; range: Range | null };
+type FindDoc = { text: () => string; range: (from: number, to: number) => Range | null; top: () => number };
 interface FindScope {
   label: string;
   tip: string;
   root: Node;
   view: Element;
   skip?: (el: Element | null) => unknown;
-  reveal: (r: any) => void;
+  doc?: FindDoc;
+  reveal: (r: any, m: Match) => void;
   leave: (m: Match | undefined) => void;
   opened?: () => void;
 }
@@ -56,14 +58,14 @@ export function createFind(parent: Element, scopes: Record<string, FindScope>) {
   parent.append(bar);
   const q = bar.querySelector('input')!, count = bar.querySelector('.cf-n')!;
   let scope: string | null = null, matches: Match[] = [], at = -1, timer: ReturnType<typeof setTimeout> | 0 = 0, lookedAt = 0;
-  let typed = false;
+  let typed = false, lookedText = '';
 
   const unmark = () => {
-    for (const m of matches) all.delete(m.range);
-    if (matches[at]) now.delete(matches[at].range);
+    for (const m of matches) if (m.range) all.delete(m.range);
+    if (matches[at]?.range) now.delete(matches[at].range!);
   };
   function paint() {
-    if (matches[at]) now.add(matches[at].range);
+    if (matches[at]?.range) now.add(matches[at].range!);
     count.textContent = q.value ? `${matches.length ? at + 1 : 0} / ${matches.length}` : '';
     for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-find="1"], [data-find="-1"]')) b.disabled = !matches.length;
   }
@@ -74,22 +76,23 @@ export function createFind(parent: Element, scopes: Record<string, FindScope>) {
     at = -1;
     if (q.value) {
       const find = re(q.value);
-      for (const nodes of blocks(s.root, s.skip)) {
+      if (s.doc) for (const m of (lookedText = s.doc.text()).matchAll(find)) matches.push({ at: m.index, to: m.index + m[0].length, range: s.doc.range(m.index, m.index + m[0].length) });
+      else for (const nodes of blocks(s.root, s.skip)) {
         const text = nodes.map((n) => n.data).join('');
         for (const m of text.matchAll(find)) matches.push({ at: m.index, to: m.index + m[0].length, range: rangeIn(nodes, m.index, m.index + m[0].length) });
       }
     }
-    for (const m of matches) all.add(m.range);
-    if (matches.length) at = keep && was >= 0 ? Math.min(was, matches.length - 1) : firstOnScreen(s.view.getBoundingClientRect().top);
+    for (const m of matches) if (m.range) all.add(m.range);
+    if (matches.length) at = keep && was >= 0 ? Math.min(was, matches.length - 1) : s.doc ? Math.max(0, matches.findIndex((m) => m.at >= s.doc!.top())) : firstOnScreen(s.view.getBoundingClientRect().top);
     lookedAt = performance.now();
     paint();
-    if (!keep && matches.length) s.reveal(matches[at].range);
+    if (!keep && matches.length) s.reveal(matches[at].range, matches[at]);
   }
   function firstOnScreen(top: number) {
     let lo = 0, hi = matches.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (matches[mid].range.getBoundingClientRect().top >= top) hi = mid;
+      if (matches[mid].range!.getBoundingClientRect().top >= top) hi = mid;
       else lo = mid + 1;
     }
     return lo < matches.length ? lo : 0;
@@ -101,13 +104,22 @@ export function createFind(parent: Element, scopes: Record<string, FindScope>) {
       typed = false;
     }, typed ? 120 : Math.max(120, lookedAt + 1000 - performance.now()));
   }
-  const seen = new MutationObserver(later);
+  function remark(d: FindDoc) {
+    unmark();
+    for (const m of matches) if ((m.range = d.range(m.at, m.to))) all.add(m.range);
+    paint();
+  }
+  const seen = new MutationObserver(() => {
+    const d = scopes[scope!]?.doc;
+    if (d && q.value && d.text() === lookedText) remark(d);
+    else later();
+  });
   function step(by: number) {
     if (!matches.length) return;
-    now.delete(matches[at].range);
+    if (matches[at].range) now.delete(matches[at].range!);
     at = (at + by + matches.length) % matches.length;
     paint();
-    scopes[scope!].reveal(matches[at].range);
+    scopes[scope!].reveal(matches[at].range, matches[at]);
   }
   function setScope(name: string) {
     scope = name;

@@ -668,7 +668,7 @@ export function takeBack(n: number, keep: string[] = []) {
   store.del(key(n));
   redone.delete(n);
   if (!W || !saved?.eds) return;
-  const ids: string[] = [], gone: Tab[] = [], ticked = new Set(keep);
+  const ids: string[] = [], gone: Tab[] = [], ticked = new Set([...keep, ...((d?.ids as string[]) || [])]);
   let block: TabNode | null = null;
   for (const e of saved.eds) {
     const kept = pruned(valid(e?.root) || blank(), (t: Tab) => {

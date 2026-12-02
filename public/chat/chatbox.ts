@@ -1,5 +1,6 @@
 import { fmtKey } from '../base/fmt.ts';
 import { span } from '../base/hitch.ts';
+import { IMG_MD } from '../base/links.ts';
 import { cm, fileChips, imgChips, pathChips, quoteChips } from '../base/textbox.ts';
 import type { ChipActs, Lib } from '../base/textbox.ts';
 import { showErr } from '../base/util.ts';
@@ -79,6 +80,12 @@ export function chatBox(host: HTMLElement & { takes?: ((e: DragEvent) => boolean
       if (view) view.dispatch({ changes: { from: a, to: b, insert: t }, selection: { anchor: a + t.length }, userEvent: 'input' });
       else (text = text.slice(0, a) + t + text.slice(b)), (sel = [a + t.length, a + t.length]);
     },
+    get scrollTop() {
+      return view ? view.scrollDOM.scrollTop : 0;
+    },
+    set scrollTop(v: number) {
+      if (view) view.scrollDOM.scrollTop = v;
+    },
     posAt: (x: number, y: number) => view?.posAtCoords({ x, y }) ?? null,
     get disabled() {
       return off;
@@ -98,15 +105,24 @@ export function chatBox(host: HTMLElement & { takes?: ((e: DragEvent) => boolean
       else want = true;
     },
     focused: () => host.contains(document.activeElement),
-    showMatch(r: Range) {
-      if (view) view.dispatch({ effects: L!.EditorView.scrollIntoView(view.posAtDOM(r.startContainer, r.startOffset), { y: 'center' }) });
+    findDoc: {
+      text: () => doc().replace(IMG_MD, (m) => '\0'.repeat(m.length)),
+      range(from: number, to: number) {
+        if (!view || from < view.viewport.from || to > view.viewport.to) return null;
+        const a = view.domAtPos(from), b = view.domAtPos(to), r = new Range();
+        r.setStart(a.node, a.offset);
+        r.setEnd(b.node, b.offset);
+        return r;
+      },
+      top: () => (view ? view.lineBlockAtHeight(view.scrollDOM.getBoundingClientRect().top - view.documentTop).from : 0),
     },
-    selectMatch(r: Range) {
+    showMatch(at: number) {
+      if (view) view.dispatch({ effects: L!.EditorView.scrollIntoView(at, { y: 'center' }) });
+    },
+    selectMatch(from: number, to: number) {
       if (!view) return;
       view.focus();
-      try {
-        view.dispatch({ selection: { anchor: view.posAtDOM(r.startContainer, r.startOffset), head: view.posAtDOM(r.endContainer, r.endOffset) }, scrollIntoView: true });
-      } catch {}
+      view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
     },
   };
   return Object.defineProperties(host, Object.getOwnPropertyDescriptors(api)) as typeof host & typeof api;

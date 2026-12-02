@@ -22,10 +22,10 @@ export function chatFind({ at, el, input, flow, log, recent, st, size }: FindCtx
       tip: 'Find in the text box\nLooks only in the message you are writing.',
       root: input,
       view: input,
-      skip: (e) => e!.closest('.img-chip'),
-      reveal: (r) => input.showMatch(r),
+      doc: input.findDoc,
+      reveal: (_r, m) => input.showMatch(m.at),
       leave(m) {
-        if (m) input.selectMatch(m.range);
+        if (m) input.selectMatch(m.at, m.to);
         else input.focus();
       },
     },
