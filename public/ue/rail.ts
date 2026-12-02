@@ -5,6 +5,7 @@ import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { $, store } from '../base/util.ts';
+import { paintBtn } from '../base/railbtn.ts';
 import { upFirst, plural } from '../base/words.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { acts, cfg, choose, clickOpens, clock, countOf, guarded, host, I_AGAIN, I_BOLT, I_CFG, I_EXT, I_FILES, I_MORE, I_PLAY, I_STOP, I_WIN, isUnreal, label, lcOn, live, lookAgain, st, UE_ICON, UEKEY, UEWINKEY } from './uestate.ts';
@@ -31,27 +32,29 @@ function buttonTip() {
 }
 
 export function paintButton() {
-  const b = $('#btn-ue');
-  if (!b || !host.hasRail) return;
-  const no = !pref('ue:on') || !isUnreal();
-  $('#btn-uewin')?.classList.toggle('off', no || !pref('ue:winbtn'));
-  b.classList.toggle('off', no || !pref('ue:btn'));
+  if (!$('#btn-ue') || !host.hasRail) return;
+  const no = !pref('ue:on') || !isUnreal(), winOff = no || !pref('ue:winbtn'), off = no || !pref('ue:btn');
+  paintBtn('btn-uewin', 'off', (b) => b.classList.toggle('off', winOff));
   const i = st.info, r = st.run, why = i?.why;
   const { t, config } = cfg();
   const cls = !i ? '' : why === 'none' || why === 'os' ? 'none' : why && why !== 'no-targets' ? 'warn' : live(r) ? 'run' : r?.state === 'ok' ? 'ok' : r?.state === 'failed' ? 'fail' : r?.state === 'cancelled' ? 'stop' : '';
-  b.className = b.className.replace(/\bue-\w+\b/g, '').trim() + (cls ? ` ue-${cls}` : '');
   const cf = !i ? '…' : why === 'none' || why === 'os' ? 'not Unreal' : why && why !== 'no-targets' ? 'set up' : why ? 'no C++' : guarded() ? 'Restart' : lcOn() ? 'Live' : label(t, config, true);
   const stHtml = live(r) ? `<i class="ue-ring"></i><span class="ue-tm">${clock(Date.now() - r!.started)}</span>` : cls === 'ok' ? '✓' : cls === 'fail' ? `✕ ${countOf('error')}` : cls === 'stop' ? '✕' : cls === 'warn' ? '!' : '';
   const ed = `<span class="ue-ed" title="${esc(edTip())}">${I_EXT}${st.ed.open ? '<i class="ue-edot"></i>' : ''}</span>`;
   const html = `${UE_ICON}<span class="ue-cf">${cfHtml(cf)}</span><span class="ue-st">${stHtml}</span>${ed}`;
-  if (b.dataset.html !== html) {
-    b.innerHTML = html;
-    b.dataset.html = html;
-  }
-  b.setAttribute('aria-label', `Unreal build, ${cf}`);
-  if (i && !i.why) b.dataset.tipKeys = `${UEKEY}:${live(r) ? 'show the build window' : lcOn() ? 'patch' : 'build'}`;
-  else delete b.dataset.tipKeys;
-  if (b.matches(':hover')) b.title = buttonTip();
+  const keys = i && !i.why ? `${UEKEY}:${live(r) ? 'show the build window' : lcOn() ? 'patch' : 'build'}` : '';
+  paintBtn('btn-ue', 'look', (b) => {
+    b.classList.toggle('off', off);
+    b.className = b.className.replace(/\bue-\w+\b/g, '').trim() + (cls ? ` ue-${cls}` : '');
+    if (b.dataset.html !== html) {
+      b.innerHTML = html;
+      b.dataset.html = html;
+    }
+    b.setAttribute('aria-label', `Unreal build, ${cf}`);
+    if (keys) b.dataset.tipKeys = keys;
+    else delete b.dataset.tipKeys;
+    if (b.matches(':hover')) b.title = buttonTip();
+  });
 }
 export const ueTip = () => buttonTip();
 const cfHtml = (cf: string) => {

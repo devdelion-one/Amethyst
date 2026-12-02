@@ -29,25 +29,25 @@ import { forgetAm } from '../base/windows.ts';
 import { render } from './views.ts';
 import { MAKE } from './quick.ts';
 import { baseOf } from './slots.ts';
+import { bindBtn, paintBtn } from '../base/railbtn.ts';
 import { sideShown, toggleGit, toggleGithub, toggleIndex, toggleSetup } from './side.ts';
 import './timer.ts';
 
-const act = (el: HTMLElement, icon: string, word: string) => {
-  el.innerHTML = ICONS[icon];
-  el.setAttribute('aria-label', word);
-};
+const act = (el: HTMLElement, icon: string, word: string) => paintBtn(el.id, 'act', (b) => {
+  b.innerHTML = ICONS[icon];
+  b.setAttribute('aria-label', word);
+});
 act($('#btn-index'), 'explorer', 'explorer');
 act($('#btn-git'), 'git', 'source control');
 act($('#btn-github'), 'pr', 'GitHub');
 act($('#btn-setup'), 'setup', 'agent setup');
 act($('#btn-site'), 'site', 'site');
 act($('#btn-settings'), 'settings', 'settings');
-const actTitle = (sel: string, what: string, id: string) => {
-  const el = $(sel);
-  el.title = what;
-  el.dataset.tipKeys = `${id}:show or hide`;
-  el.dataset.tipSet = `keys/more:${id}`;
-};
+const actTitle = (sel: string, what: string, id: string) => paintBtn($(sel).id, 'title', (b) => {
+  b.title = what;
+  b.dataset.tipKeys = `${id}:show or hide`;
+  b.dataset.tipSet = `keys/more:${id}`;
+});
 actTitle('#btn-index', "Explorer\nThe project's files and folders.", 'explorerKey');
 actTitle('#btn-git', 'Source control\nCommit, push and switch branches.', 'gitKey');
 $('#btn-index').addEventListener('click', () => toggleIndex());
@@ -68,15 +68,14 @@ barMenu('#pins > .bt', '');
 const newWindowKey = () => show(bound('newWindowKey'));
 act($('#btn-pins'), 'pin', 'pinned');
 actTitle('#btn-pins', 'Pinned\nShows or hides the list of the files and chats you pinned.', 'pinsKey');
-$('#btn-pins').addEventListener('click', togglePanel);
+bindBtn('btn-pins', (b) => b.addEventListener('click', togglePanel));
 act($('#btn-win'), 'window', 'new window');
-const winTitle = () => {
-  const b = $('#btn-win');
+const winTitle = () => paintBtn('btn-win', 'title', (b) => {
   b.title = window.amethyst?.newAmethyst ? 'New window\nOpens another window of this Amethyst, or a new Amethyst with its own tabs, chats and account.' : 'New window\nOpens another window of the app.';
   b.dataset.tipKeys = 'newWindowKey:new window';
-};
+});
 winTitle();
-$('#btn-win').addEventListener('mouseover', winTitle);
+bindBtn('btn-win', (b) => b.addEventListener('mouseover', winTitle));
 let amAccts: { accounts?: ({ id: string; signedIn?: boolean; email?: string } & Record<string, any>)[]; ams?: Record<number, string> } | null = null;
 const acctOf = (n: number) => {
   const c = amAccts?.accounts?.find((x) => x.id === (amAccts!.ams?.[n] || amAccts!.ams?.[1]));
@@ -87,8 +86,8 @@ const fillAccts = (m: HTMLElement) => m.querySelectorAll<HTMLElement>('[data-acc
   s.textContent = c?.name || '';
   s.hidden = !c;
 });
-async function winMenu() {
-  const b = $('#btn-win').getBoundingClientRect(), key = newWindowKey(), all = (await window.amethyst!.amethysts?.()) || [];
+async function winMenu(at: HTMLElement) {
+  const b = at.getBoundingClientRect(), key = newWindowKey(), all = (await window.amethyst!.amethysts?.()) || [];
   const card = (a: { n: number; open?: boolean }) => {
     const me = a.n === AM, st = me ? 'me' : a.open ? 'open' : 'closed';
     const inner = `<b class="am-n">Amethyst ${a.n}</b><span class="am-st ${st}">${({ me: 'this one', open: 'open', closed: 'closed' } as Record<string, string>)[st]}</span><span class="am-acct"><span class="am-chip" data-acct="${a.n}" hidden></span></span>`;
@@ -117,67 +116,73 @@ async function winMenu() {
   amAccts = r.claude;
   if (menuOpen()) fillAccts(m);
 }
-menuButton($('#btn-win'), () => (window.amethyst?.newAmethyst ? winMenu() : openWindow()));
+bindBtn('btn-win', (b) => menuButton(b, () => (window.amethyst?.newAmethyst ? winMenu(b) : openWindow())));
 
-const sb = $('#btn-scratch');
-sb.innerHTML = gem('scratch');
-sb.setAttribute('aria-label', 'scratch pad');
-const scratchTitle = () => {
-  sb.title = 'Scratch pad\nA page to write on quickly, from anywhere.';
-  sb.dataset.tipKeys = 'scratch:show or hide';
-};
-scratchTitle();
-sb.addEventListener('mouseover', scratchTitle);
-sb.addEventListener('click', () => MAKE.scratch[4]());
-
-const kb = $('#btn-sketch');
-kb.innerHTML = gem('sketch');
-kb.setAttribute('aria-label', 'sketch board');
-const sketchTitle = () => {
-  kb.title = 'Sketch board\nA board to paint on and drop images onto.';
-  kb.dataset.tipKeys = 'sketch:show or hide';
-};
-sketchTitle();
-kb.addEventListener('mouseover', sketchTitle);
-kb.addEventListener('click', () => MAKE.sketch[4]());
+const PADS: Record<string, [string, string]> = { scratch: ['scratch pad', 'Scratch pad\nA page to write on quickly, from anywhere.'], sketch: ['sketch board', 'Sketch board\nA board to paint on and drop images onto.'] };
+for (const [k, [word, tip]] of Object.entries(PADS)) {
+  const id = 'btn-' + k, title = () => paintBtn(id, 'title', (b) => {
+    b.title = tip;
+    b.dataset.tipKeys = `${k}:show or hide`;
+  });
+  paintBtn(id, 'act', (b) => {
+    b.innerHTML = gem(k);
+    b.setAttribute('aria-label', word);
+  });
+  title();
+  bindBtn(id, (b) => {
+    b.addEventListener('mouseover', title);
+    b.addEventListener('click', () => MAKE[k][4]());
+  });
+}
 
 const QT: Record<string, string[]> = { term: ['terminal', '', 'quickTerm'], pwsh: ['PowerShell', '<b class="qk-tag">ps</b>', 'quickPwsh'] };
 for (const [kind, [name, tag, bind]] of Object.entries(QT)) {
-  const b = $('#btn-q' + kind);
-  b.innerHTML = gem('term') + tag;
-  b.setAttribute('aria-label', 'quick ' + name);
-  b.hidden = !PROG[kind as keyof typeof PROG];
-  b.title = `Quick ${name}\nShows the project's quick ${name} from anywhere. Hidden, it keeps running.`;
-  b.dataset.tipKeys = `${bind}:show or hide`;
-  b.addEventListener('click', () => toggleQuick(kind));
+  paintBtn('btn-q' + kind, 'act', (b) => {
+    b.innerHTML = gem('term') + tag;
+    b.setAttribute('aria-label', 'quick ' + name);
+    b.hidden = !PROG[kind as keyof typeof PROG];
+    b.title = `Quick ${name}\nShows the project's quick ${name} from anywhere. Hidden, it keeps running.`;
+    b.dataset.tipKeys = `${bind}:show or hide`;
+  });
+  bindBtn('btn-q' + kind, (b) => b.addEventListener('click', () => toggleQuick(kind)));
 }
 
-const uw = $<HTMLElement>('#btn-uewin');
-uw.innerHTML = I_WIN;
-uw.setAttribute('aria-label', 'Unreal build window');
-uw.dataset.tipKeys = 'ueWindow:show or hide';
-uw.addEventListener('mouseover', () => (uw.title = ueWinTip()));
-uw.addEventListener('click', () => showWindow());
-uw.addEventListener('contextmenu', (e) => ueMenu(e));
-
-const ub = $<HTMLElement>('#btn-ue');
-ub.dataset.tipKeys = 'ueBuild:build';
-ub.addEventListener('mouseover', () => (ub.title = ueTip()));
-ub.addEventListener('click', (e) => ueClick(e));
-ub.addEventListener('contextmenu', (e) => ueMenu(e));
-
-const qa = $('#btn-qagent');
-qa.innerHTML = gem('ai');
-qa.setAttribute('aria-label', 'Quick Agent');
-qa.addEventListener('mouseover', () => {
-  const k = pinOf('quick');
-  qa.title = `Quick Agent\nShows the project's Quick Agent from anywhere. Hidden, it keeps working.${chatsOn().length > 1 ? `${k ? ` A new quick chat is ${agentName(k)}.` : ''}\n\nRight-click to pick the agent a new quick chat uses.` : ''}`;
-  qa.dataset.tipKeys = 'quickAgent:show or hide';
+paintBtn('btn-uewin', 'act', (b) => {
+  b.innerHTML = I_WIN;
+  b.setAttribute('aria-label', 'Unreal build window');
+  b.dataset.tipKeys = 'ueWindow:show or hide';
 });
-qa.addEventListener('click', () => toggleQuickAgent());
-qa.addEventListener('contextmenu', (e: MouseEvent) => agentRight('quick', e, (k) => newQuickAgent(k), ['all rail & dashboard buttons', () => topBarMenu(e.clientX, e.clientY)]));
+bindBtn('btn-uewin', (b) => {
+  b.addEventListener('mouseover', () => paintBtn('btn-uewin', 'title', (x) => (x.title = ueWinTip())));
+  b.addEventListener('click', () => showWindow());
+  b.addEventListener('contextmenu', (e) => ueMenu(e));
+});
 
-const nc = $('#btn-newchat');
+paintBtn('btn-ue', 'keys', (b) => (b.dataset.tipKeys = 'ueBuild:build'));
+bindBtn('btn-ue', (b) => {
+  b.addEventListener('mouseover', () => paintBtn('btn-ue', 'title', (x) => (x.title = ueTip())));
+  b.addEventListener('click', (e) => ueClick(e));
+  b.addEventListener('contextmenu', (e) => ueMenu(e));
+});
+
+paintBtn('btn-qagent', 'act', (b) => {
+  b.innerHTML = gem('ai');
+  b.setAttribute('aria-label', 'Quick Agent');
+});
+const qaTip = () => {
+  const k = pinOf('quick');
+  const tip = `Quick Agent\nShows the project's Quick Agent from anywhere. Hidden, it keeps working.${chatsOn().length > 1 ? `${k ? ` A new quick chat is ${agentName(k)}.` : ''}\n\nRight-click to pick the agent a new quick chat uses.` : ''}`;
+  paintBtn('btn-qagent', 'title', (b) => {
+    b.title = tip;
+    b.dataset.tipKeys = 'quickAgent:show or hide';
+  });
+};
+bindBtn('btn-qagent', (b) => {
+  b.addEventListener('mouseover', qaTip);
+  b.addEventListener('click', () => toggleQuickAgent());
+  b.addEventListener('contextmenu', (e: MouseEvent) => agentRight('quick', e, (k) => newQuickAgent(k), ['all rail & dashboard buttons', () => topBarMenu(e.clientX, e.clientY)]));
+});
+
 export const ncInner = () => {
   const on = chatsOn(), k = pinOf('top'), one = on.length === 1 ? on[0][0] : k;
   return gem('ai') + `<span class="nc-l">${esc(one ? `+ ${agentShort(one)}` : '+ Agent')}</span>`;
@@ -185,23 +190,31 @@ export const ncInner = () => {
 const ncTip = () => {
   const on = chatsOn(), k = pinOf('top');
   const one = on.length === 1 ? on[0][1] : k ? agentName(k) : '';
-  nc.title = `New agent\nStarts a new chat with ${one || 'the agent you pick'}: a tab in the editor, a window in agents, a chat in orchestration.\n\nRight-click to pick another agent, pin one, or change its size and color.`;
-  nc.setAttribute('aria-label', one ? `a new ${one} chat` : 'a new agent chat');
+  paintBtn('btn-newchat', 'title', (b) => {
+    b.title = `New agent\nStarts a new chat with ${one || 'the agent you pick'}: a tab in the editor, a window in agents, a chat in orchestration.\n\nRight-click to pick another agent, pin one, or change its size and color.`;
+    b.setAttribute('aria-label', one ? `a new ${one} chat` : 'a new agent chat');
+  });
 };
 const ncPaint = () => {
-  nc.innerHTML = ncInner();
+  const html = ncInner();
+  paintBtn('btn-newchat', 'act', (b) => (b.innerHTML = html));
   ncTip();
 };
 ncPaint();
-nc.addEventListener('mouseover', ncTip);
 onPref('agents:off', ncPaint);
 onPref('agent:pin', ncPaint);
 onPref('newbtn:big', ncPaint);
-menuButton(nc, () => addAgent());
-nc.addEventListener('contextmenu', (e: MouseEvent) => agentRight('top', e, (k) => addAgent('chat', nc, k), ['all rail & dashboard buttons', () => topBarMenu(e.clientX, e.clientY)], true, nc.closest('#dash') ? (copyHook.ref() || 'btn:newchat') : ''));
+bindBtn('btn-newchat', (b) => {
+  b.addEventListener('mouseover', ncTip);
+  menuButton(b, () => addAgent('chat', b));
+  b.addEventListener('contextmenu', (e: MouseEvent) => agentRight('top', e, (k) => addAgent('chat', b, k), ['all rail & dashboard buttons', () => topBarMenu(e.clientX, e.clientY)], true, b.closest('#dash') ? (copyHook.ref() || 'btn:newchat') : ''));
+});
 
-const BTNS: Record<string, [string, string, HTMLElement]> = { scratch: ['drafts:off', 'scratch', sb], sketch: ['drafts:off', 'sketch', kb], term: ['qterm:off', 'term', $('#btn-qterm')], pwsh: ['qterm:off', 'pwsh', $('#btn-qpwsh')], agent: ['qterm:off', 'agent', qa], newchat: ['qterm:off', 'newchat', nc], more: ['barend:off', 'more', $('#btn-more')], pins: ['barend:off', 'pins', $('#btn-pins')], win: ['barend:off', 'win', $('#btn-win')] };
-const paintBtns = () => Object.values(BTNS).forEach(([key, id, el]) => el.classList.toggle('off', isOff(key, id)));
+const BTNS: Record<string, [string, string]> = { scratch: ['drafts:off', 'scratch'], sketch: ['drafts:off', 'sketch'], qterm: ['qterm:off', 'term'], qpwsh: ['qterm:off', 'pwsh'], qagent: ['qterm:off', 'agent'], newchat: ['qterm:off', 'newchat'], more: ['barend:off', 'more'], pins: ['barend:off', 'pins'], win: ['barend:off', 'win'] };
+const paintBtns = () => Object.entries(BTNS).forEach(([b, [key, id]]) => {
+  const off = isOff(key, id);
+  paintBtn('btn-' + b, 'off', (x) => x.classList.toggle('off', off));
+});
 paintBtns();
 onPref('drafts:off', paintBtns);
 onPref('qterm:off', paintBtns);
@@ -228,17 +241,15 @@ onTheme(() => {
   render();
 });
 export function setRailBtnState(id: string, states: Record<string, boolean>) {
-  const b = $<HTMLElement | null>('#' + id);
-  if (!b) return;
-  for (const [k, v] of Object.entries(states)) b.classList.toggle(k, v);
+  for (const [k, v] of Object.entries(states)) paintBtn(id, 'state:' + k, (b) => b.classList.toggle(k, v));
 }
 export function setRailBadge(id: string, n: number) {
-  const btn = $<HTMLElement | null>('#' + id);
-  if (!btn) return;
-  let badge = btn.querySelector<HTMLElement>('.act-n');
-  if (!badge) btn.append((badge = Object.assign(document.createElement('span'), { className: 'act-n' })));
-  badge.hidden = !n;
-  badge.textContent = n > 99 ? '99+' : String(n);
+  paintBtn(id, 'badge', (btn) => {
+    let badge = btn.querySelector<HTMLElement>('.act-n');
+    if (!badge) btn.append((badge = Object.assign(document.createElement('span'), { className: 'act-n' })));
+    badge.hidden = !n;
+    badge.textContent = n > 99 ? '99+' : String(n);
+  });
 }
 
 export function railBtnPic(ref: string): string {

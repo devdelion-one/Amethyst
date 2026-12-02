@@ -4,6 +4,7 @@ import type { TopRowRef } from './topbar.ts';
 import { tell } from '../base/notify.ts';
 import { setOff, setPref } from '../base/prefs.ts';
 import { $ } from '../base/util.ts';
+import { drawBtn } from '../base/railbtn.ts';
 import { allRefs, railViews, redrawSwitch, shownRefs, useSlotCopy } from './modes.ts';
 import { baseOf, copyable, dropCopy, isCopy, newCopy, onHomed, placeAt, placedOf, railSel, refOfSel } from './slots.ts';
 
@@ -66,66 +67,17 @@ useCopyHook({
   put: (r) => put(r, null),
 });
 
-const COPY_ATTR = 'data-copy';
-const orig = (base: string) => (railSel(base) ? document.querySelector<HTMLElement>(railSel(base)) : null);
-function cloneOf(el: HTMLElement, base: string) {
-  const c = el.cloneNode(true) as HTMLElement;
-  c.removeAttribute('id');
-  c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-  c.classList.remove('landed', 'lift');
-  c.setAttribute(COPY_ATTR, base);
-  return c;
-}
-function mirror(el: HTMLElement, c: HTMLElement) {
-  for (const a of [...c.attributes]) if (a.name !== COPY_ATTR && !el.hasAttribute(a.name)) c.removeAttribute(a.name);
-  for (const a of [...el.attributes]) if (a.name !== 'id' && c.getAttribute(a.name) !== a.value) c.setAttribute(a.name, a.value);
-  const html = el.innerHTML.replace(/\sid="[^"]*"/g, '');
-  if (c.innerHTML !== html) c.innerHTML = html;
-}
-const watched = new WeakSet<HTMLElement>();
-const look = new MutationObserver((recs) => {
-  const done = new Set<HTMLElement>();
-  for (const r of recs) {
-    const el = (r.target instanceof HTMLElement ? r.target : r.target.parentElement)?.closest<HTMLElement>('[id^="btn-"]');
-    if (!el || done.has(el)) continue;
-    done.add(el);
-    const base = refOfSel(`#${el.id}`);
-    if (base) document.querySelectorAll<HTMLElement>(`[${COPY_ATTR}="${base}"]`).forEach((c) => mirror(el, c));
-  }
-});
 function fill() {
   for (const nav of document.querySelectorAll<HTMLElement>(`${SURF} .sv.sb[data-ref]`)) {
-    const ref = nav.dataset.ref!, base = baseOf(ref), el = orig(base);
-    if (!el) continue;
+    const ref = nav.dataset.ref!, base = baseOf(ref), sel = railSel(base);
+    if (!sel) continue;
     if (!isCopy(ref)) {
-      nav.querySelectorAll(`:scope > [${COPY_ATTR}]`).forEach((c) => c.remove());
+      nav.querySelectorAll(':scope > [data-copy]').forEach((c) => c.remove());
       continue;
     }
-    if (!watched.has(el)) {
-      watched.add(el);
-      look.observe(el, { attributes: true, childList: true, subtree: true, characterData: true });
-    }
-    if (!nav.firstElementChild) nav.append(cloneOf(el, base));
+    if (nav.firstElementChild) continue;
+    const b = drawBtn(sel.slice(1), base);
+    if (b) nav.append(b);
   }
 }
 onHomed(fill);
-
-function swap(c: HTMLElement) {
-  const el = orig(c.getAttribute(COPY_ATTR)!);
-  if (!el || !el.closest(SURF) || el.contains(c)) return;
-  mirror(el, c);
-  const mark = document.createComment('');
-  el.replaceWith(mark);
-  c.replaceWith(el);
-  mark.replaceWith(c);
-}
-for (const sel of ['#switch', '#dash']) $<HTMLElement>(sel).addEventListener('pointerover', (e: PointerEvent) => {
-  const c = (e.target as Element).closest<HTMLElement>(`[${COPY_ATTR}]`);
-  if (c && !c.closest('.sl-ghost')) swap(c);
-});
-for (const sel of ['#switch', '#dash']) $<HTMLElement>(sel).addEventListener('click', (e: MouseEvent) => {
-  const c = (e.target as Element).closest<HTMLElement>(`[${COPY_ATTR}]`);
-  if (!c || c.closest('.sl-ghost')) return;
-  e.stopPropagation();
-  orig(c.getAttribute(COPY_ATTR)!)?.click();
-});

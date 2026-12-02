@@ -114,8 +114,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 #switch { position: absolute; inset: 0; }
 #switch > .sv { position: absolute; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: var(--act-w); height: calc(var(--span, 1) * 32px); margin: 0; padding: 0; border-radius: 0; }
 :is(#switch, #dash) .sv > :is(button, a), :is(#switch, #dash) button[data-qk] { position: relative; display: grid; place-items: center; flex: none; width: 28px; min-height: 28px; height: 28px; padding: 0; border-radius: var(--r-sm); text-decoration: none; }
-:is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup, #btn-site, #btn-pins, #btn-win, #btn-fold, #btn-dfold, #btn-uewin) { border-color: transparent; background: none; color: var(--text-dim); }
-:is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup, #btn-site, #btn-pins, #btn-win, #btn-fold, #btn-dfold, #btn-uewin):hover { background: var(--hover); color: var(--text-strong); }
+:is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup, #btn-site, :is(#btn-pins, [data-copy="btn:pins"]), :is(#btn-win, [data-copy="btn:win"]), #btn-fold, #btn-dfold, :is(#btn-uewin, [data-copy="btn:uewin"])) { border-color: transparent; background: none; color: var(--text-dim); }
+:is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup, #btn-site, :is(#btn-pins, [data-copy="btn:pins"]), :is(#btn-win, [data-copy="btn:win"]), #btn-fold, #btn-dfold, :is(#btn-uewin, [data-copy="btn:uewin"])):hover { background: var(--hover); color: var(--text-strong); }
 :is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup).on { color: var(--text-strong); }
 :is(#switch, #dash) .sb > :is(#btn-index, #btn-git, #btn-github, #btn-setup).on::before { content: ""; position: absolute; left: -2px; top: 6px; bottom: 6px; width: 2px; border-radius: var(--r-mark); background: var(--accent); }
 :is(#switch, #dash) .ic { width: 18px; height: 18px; stroke-width: 1.5; }
@@ -123,12 +123,12 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 :is(#switch, #dash) .sv :is(.md-n, .act-n):not([data-st="asks"], [data-st="done"]) { border: 1px solid color-mix(in srgb, var(--text-strong) 35%, var(--line)); background: var(--raised); color: var(--text-strong); line-height: 8px; }
 :is(#switch, #dash) .sv .ly-wk { right: 0; bottom: 0; width: 11px; height: 11px; box-shadow: none; }
 :is(#switch, #dash) .sv .ly-wk .gem { width: 8px; height: 8px; }
-#app.noagent #switch #btn-newchat { visibility: hidden; }
-:is(#switch, #dash) #btn-ue :is(.ue-cf, .ue-tm) { display: none; }
-:is(#switch, #dash) #btn-ue .ue-ic { width: 17px; height: 17px; }
-:is(#switch, #dash) #btn-ue .ue-st { position: absolute; right: 0; bottom: 0; width: auto; font-size: var(--fs-mark); line-height: 1; }
-:is(#switch, #dash) #btn-ue .ue-ring { width: 8px; height: 8px; border-width: 1.5px; }
-#btn-ue .ue-ed { display: none; }
+#app.noagent #switch :is(#btn-newchat, [data-copy="btn:newchat"]) { visibility: hidden; }
+:is(#switch, #dash) :is(#btn-ue, [data-copy="btn:ue"]) :is(.ue-cf, .ue-tm) { display: none; }
+:is(#switch, #dash) :is(#btn-ue, [data-copy="btn:ue"]) .ue-ic { width: 17px; height: 17px; }
+:is(#switch, #dash) :is(#btn-ue, [data-copy="btn:ue"]) .ue-st { position: absolute; right: 0; bottom: 0; width: auto; font-size: var(--fs-mark); line-height: 1; }
+:is(#switch, #dash) :is(#btn-ue, [data-copy="btn:ue"]) .ue-ring { width: 8px; height: 8px; border-width: 1.5px; }
+:is(#btn-ue, [data-copy="btn:ue"]) .ue-ed { display: none; }
 :is(#dash > .slots > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"]), #switch > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"]), .sv.sl-ghost[data-span] > :is(#btn-ue, [data-copy="btn:ue"])) .ue-ty { display: none; }
 :is(#dash > .slots > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"]), #switch > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"]), .sv.sl-ghost[data-span] > :is(#btn-ue, [data-copy="btn:ue"])) { display: flex; align-items: center; gap: 4px; padding: 0; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: var(--fs-xs); font-weight: 500; overflow: hidden; }
 :is(#dash > .slots > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"]), #switch > .sv[data-span] > :is(#btn-ue, [data-copy="btn:ue"])):hover { border-color: var(--text-dim); background: var(--raised); }
@@ -154,9 +154,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 :is(#switch > .sv[data-span], .sv.sl-ghost[data-span][data-surf="rail"]) > :is(#btn-ue, [data-copy="btn:ue"]) .ue-cf { flex: none; max-width: 26px; font-size: var(--fs-2xs); text-align: center; }
 :is(#switch > .sv[data-span], .sv.sl-ghost[data-span][data-surf="rail"]) > :is(#btn-ue, [data-copy="btn:ue"]) .ue-st { flex: none; flex-direction: column; justify-content: flex-start; gap: 4px; width: auto; height: 30px; font-size: var(--fs-2xs); }
 :is(#switch > .sv[data-span], .sv.sl-ghost[data-span][data-surf="rail"]) > :is(#btn-ue, [data-copy="btn:ue"]) .ue-ed { margin-top: auto; width: 100%; height: 28px; border-top: 1px solid var(--line); }
-:is(#switch, #dash) #btn-more { border-color: transparent; background: none; color: var(--text-dim); }
-:is(#switch, #dash) #btn-more:hover { border-color: transparent; background: var(--hover); color: var(--text-strong); }
-:is(#switch, #dash) #btn-more .ic { width: 17px; height: 17px; stroke-width: 1.35; }
+:is(#switch, #dash) :is(#btn-more, [data-copy="btn:more"]) { border-color: transparent; background: none; color: var(--text-dim); }
+:is(#switch, #dash) :is(#btn-more, [data-copy="btn:more"]):hover { border-color: transparent; background: var(--hover); color: var(--text-strong); }
+:is(#switch, #dash) :is(#btn-more, [data-copy="btn:more"]) .ic { width: 17px; height: 17px; stroke-width: 1.35; }
 :is(#switch, #dash) .rf-btn { font-size: var(--fs-md); line-height: 1; }
 :is(#switch, #dash) .rf-btn.on { background: var(--hover); color: var(--text-strong); }
 :is(#switch, #dash) .rf-box { position: fixed; z-index: 54; display: flex; flex-wrap: wrap; width: max-content; max-width: calc(6 * 32px + 12px); padding: 6px; border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--float); }
@@ -1166,31 +1166,31 @@ button.ch-from:hover { color: var(--text-strong); }
 
 button[data-qk] { position: relative; justify-content: center; width: 28px; min-height: 28px; padding: 0; border-radius: var(--r-sm); color: var(--text-dim); }
 button[data-qk]:hover { background: var(--hover); }
-#btn-win, #btn-pins { flex: none; }
-#btn-pins { justify-content: center; width: 28px; min-height: 28px; padding: 0; border-radius: var(--r-sm); color: var(--text-dim); }
-#btn-pins:hover { background: var(--hover); color: var(--text-strong); }
-#btn-pins.on { color: var(--accent); }
-#btn-pins .ic { width: 14px; height: 14px; }
-#app.ws #btn-pins { display: none; }
-#btn-scratch, #btn-sketch, #btn-qterm, #btn-qpwsh, #btn-qagent, #btn-newchat, .pn-qa, .pn-nc { flex: none; justify-content: center; width: 28px; min-height: 0; height: 28px; padding: 0; border-color: transparent; border-radius: var(--r-sm); background: none; color: var(--accent); font-weight: 600; }
-#btn-scratch:hover, #btn-sketch:hover, #btn-qterm:hover, #btn-qpwsh:hover, #btn-qagent:hover, #btn-newchat:hover, .pn-qa:hover, .pn-nc:hover { border-color: transparent; background: var(--hover); color: var(--accent); }
-#btn-scratch.on, #btn-sketch.on, #btn-qterm.on, #btn-qpwsh.on, #btn-qagent.on { border-color: transparent; }
-#btn-scratch .gem, #btn-sketch .gem, #btn-qterm .gem, #btn-qpwsh .gem, #btn-qagent .gem, #btn-newchat .gem, .pn-qa .gem, .pn-nc .gem { width: 15px; height: 15px; }
-#btn-scratch .gem .b, #btn-sketch .gem .b, #btn-qterm .gem .b, #btn-qpwsh .gem .b, #btn-qagent .gem .b, #btn-newchat .gem .b, .pn-qa .gem .b, .pn-nc .gem .b { fill: var(--text-strong); }
-#btn-scratch .gem { color: var(--c-amber); }
-#btn-sketch .gem { color: var(--c-mint); }
-#btn-qterm .gem { color: var(--c-green); }
-#btn-qpwsh .gem { color: var(--c-cyan); }
-#btn-qagent .gem, #btn-newchat .gem, .pn-qa .gem, .pn-nc .gem { color: var(--c-violet); }
-#app.ws #btn-scratch, #app.ws #btn-sketch, #app.ws #btn-qterm, #app.ws #btn-qpwsh, #app.ws #btn-qagent, #app.ws #btn-newchat { display: none; }
-#btn-qpwsh, #btn-qagent, #btn-newchat, .pn-qa, .pn-nc { position: relative; }
-#btn-qagent.ask::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--ask); }
-#btn-qpwsh[hidden] { display: none; }
-#btn-scratch.off, #btn-sketch.off, #btn-qterm.off, #btn-qpwsh.off, #btn-qagent.off, #btn-newchat.off, #btn-more.off, #btn-pins.off, #btn-win.off { display: none; }
-#btn-more { flex: none; min-height: 0; height: 28px; padding: 0 9px; border-color: transparent; background: none; font-size: var(--fs-sm); font-weight: 600; }
-#btn-more:hover { border-color: transparent; background: var(--hover); }
-#btn-win:hover { color: var(--text-strong); }
-#btn-win .ic { width: 14px; height: 14px; }
+:is(#btn-win, [data-copy="btn:win"]), :is(#btn-pins, [data-copy="btn:pins"]) { flex: none; }
+:is(#btn-pins, [data-copy="btn:pins"]) { justify-content: center; width: 28px; min-height: 28px; padding: 0; border-radius: var(--r-sm); color: var(--text-dim); }
+:is(#btn-pins, [data-copy="btn:pins"]):hover { background: var(--hover); color: var(--text-strong); }
+:is(#btn-pins, [data-copy="btn:pins"]).on { color: var(--accent); }
+:is(#btn-pins, [data-copy="btn:pins"]) .ic { width: 14px; height: 14px; }
+#app.ws :is(#btn-pins, [data-copy="btn:pins"]) { display: none; }
+:is(#btn-scratch, [data-copy="btn:scratch"]), :is(#btn-sketch, [data-copy="btn:sketch"]), :is(#btn-qterm, [data-copy="btn:qterm"]), :is(#btn-qpwsh, [data-copy="btn:qpwsh"]), :is(#btn-qagent, [data-copy="btn:qagent"]), :is(#btn-newchat, [data-copy="btn:newchat"]), .pn-qa, .pn-nc { flex: none; justify-content: center; width: 28px; min-height: 0; height: 28px; padding: 0; border-color: transparent; border-radius: var(--r-sm); background: none; color: var(--accent); font-weight: 600; }
+:is(#btn-scratch, [data-copy="btn:scratch"]):hover, :is(#btn-sketch, [data-copy="btn:sketch"]):hover, :is(#btn-qterm, [data-copy="btn:qterm"]):hover, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]):hover, :is(#btn-qagent, [data-copy="btn:qagent"]):hover, :is(#btn-newchat, [data-copy="btn:newchat"]):hover, .pn-qa:hover, .pn-nc:hover { border-color: transparent; background: var(--hover); color: var(--accent); }
+:is(#btn-scratch, [data-copy="btn:scratch"]).on, :is(#btn-sketch, [data-copy="btn:sketch"]).on, :is(#btn-qterm, [data-copy="btn:qterm"]).on, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]).on, :is(#btn-qagent, [data-copy="btn:qagent"]).on { border-color: transparent; }
+:is(#btn-scratch, [data-copy="btn:scratch"]) .gem, :is(#btn-sketch, [data-copy="btn:sketch"]) .gem, :is(#btn-qterm, [data-copy="btn:qterm"]) .gem, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]) .gem, :is(#btn-qagent, [data-copy="btn:qagent"]) .gem, :is(#btn-newchat, [data-copy="btn:newchat"]) .gem, .pn-qa .gem, .pn-nc .gem { width: 15px; height: 15px; }
+:is(#btn-scratch, [data-copy="btn:scratch"]) .gem .b, :is(#btn-sketch, [data-copy="btn:sketch"]) .gem .b, :is(#btn-qterm, [data-copy="btn:qterm"]) .gem .b, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]) .gem .b, :is(#btn-qagent, [data-copy="btn:qagent"]) .gem .b, :is(#btn-newchat, [data-copy="btn:newchat"]) .gem .b, .pn-qa .gem .b, .pn-nc .gem .b { fill: var(--text-strong); }
+:is(#btn-scratch, [data-copy="btn:scratch"]) .gem { color: var(--c-amber); }
+:is(#btn-sketch, [data-copy="btn:sketch"]) .gem { color: var(--c-mint); }
+:is(#btn-qterm, [data-copy="btn:qterm"]) .gem { color: var(--c-green); }
+:is(#btn-qpwsh, [data-copy="btn:qpwsh"]) .gem { color: var(--c-cyan); }
+:is(#btn-qagent, [data-copy="btn:qagent"]) .gem, :is(#btn-newchat, [data-copy="btn:newchat"]) .gem, .pn-qa .gem, .pn-nc .gem { color: var(--c-violet); }
+#app.ws :is(#btn-scratch, [data-copy="btn:scratch"]), #app.ws :is(#btn-sketch, [data-copy="btn:sketch"]), #app.ws :is(#btn-qterm, [data-copy="btn:qterm"]), #app.ws :is(#btn-qpwsh, [data-copy="btn:qpwsh"]), #app.ws :is(#btn-qagent, [data-copy="btn:qagent"]), #app.ws :is(#btn-newchat, [data-copy="btn:newchat"]) { display: none; }
+:is(#btn-qpwsh, [data-copy="btn:qpwsh"]), :is(#btn-qagent, [data-copy="btn:qagent"]), :is(#btn-newchat, [data-copy="btn:newchat"]), .pn-qa, .pn-nc { position: relative; }
+:is(#btn-qagent, [data-copy="btn:qagent"]).ask::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--ask); }
+:is(#btn-qpwsh, [data-copy="btn:qpwsh"])[hidden] { display: none; }
+:is(#btn-scratch, [data-copy="btn:scratch"]).off, :is(#btn-sketch, [data-copy="btn:sketch"]).off, :is(#btn-qterm, [data-copy="btn:qterm"]).off, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]).off, :is(#btn-qagent, [data-copy="btn:qagent"]).off, :is(#btn-newchat, [data-copy="btn:newchat"]).off, :is(#btn-more, [data-copy="btn:more"]).off, :is(#btn-pins, [data-copy="btn:pins"]).off, :is(#btn-win, [data-copy="btn:win"]).off { display: none; }
+:is(#btn-more, [data-copy="btn:more"]) { flex: none; min-height: 0; height: 28px; padding: 0 9px; border-color: transparent; background: none; font-size: var(--fs-sm); font-weight: 600; }
+:is(#btn-more, [data-copy="btn:more"]):hover { border-color: transparent; background: var(--hover); }
+:is(#btn-win, [data-copy="btn:win"]):hover { color: var(--text-strong); }
+:is(#btn-win, [data-copy="btn:win"]) .ic { width: 14px; height: 14px; }
 button[data-qk] .gem { width: 15px; height: 15px; color: var(--accent); }
 button[data-qk] .gem .b { fill: var(--text-strong); }
 button[data-qk]:hover .gem .b, button[data-qk].on .gem .b { fill: var(--text-strong); }
@@ -4125,14 +4125,14 @@ body:has(> .img-view) :is(#colormenu, #tip) { z-index: 110; }
 #ws-go.on, #status > #ws-all.on { border-color: transparent; background: var(--flip); color: var(--flip-ink); box-shadow: none; }
 .pj-tab.on { border-color: color-mix(in srgb, var(--text-strong) 55%, var(--line)); background: var(--chrome); color: var(--text-strong); font-weight: 600; box-shadow: none; }
 .pj-tab.on:hover { background: var(--hover); color: var(--text-strong); }
-.sets > button[data-mode].on, .ly.cur, button[data-qk].on, #btn-scratch.on, #btn-sketch.on, #btn-qterm.on, #btn-qpwsh.on, #btn-qagent.on { position: relative; border-color: transparent; background: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text-strong); box-shadow: none; }
-:is(.sets > button[data-mode].on, .ly.cur, button[data-qk].on, #btn-scratch.on, #btn-sketch.on, #btn-qterm.on, #btn-qpwsh.on, #btn-qagent.on)::before { content: ""; position: absolute; left: -3px; top: 6px; bottom: 6px; width: 2px; border-radius: var(--r-mark); background: var(--ly-c, var(--accent)); }
+.sets > button[data-mode].on, .ly.cur, button[data-qk].on, :is(#btn-scratch, [data-copy="btn:scratch"]).on, :is(#btn-sketch, [data-copy="btn:sketch"]).on, :is(#btn-qterm, [data-copy="btn:qterm"]).on, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]).on, :is(#btn-qagent, [data-copy="btn:qagent"]).on { position: relative; border-color: transparent; background: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text-strong); box-shadow: none; }
+:is(.sets > button[data-mode].on, .ly.cur, button[data-qk].on, :is(#btn-scratch, [data-copy="btn:scratch"]).on, :is(#btn-sketch, [data-copy="btn:sketch"]).on, :is(#btn-qterm, [data-copy="btn:qterm"]).on, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]).on, :is(#btn-qagent, [data-copy="btn:qagent"]).on)::before { content: ""; position: absolute; left: -3px; top: 6px; bottom: 6px; width: 2px; border-radius: var(--r-mark); background: var(--ly-c, var(--accent)); }
 :root .pj-tab.on .gem:not(.pj-wk .gem) { color: var(--text-strong) !important; }
 .pj-tab.on .gem:not(.pj-wk .gem) .b { fill: var(--text-strong); }
 .pj-tab.on .gem:not(.pj-wk .gem) .b:not([d="M0 0"]) + path { fill: color-mix(in srgb, var(--text-strong) 35%, var(--chrome)); }
 #ws-btn:has(#ws-go.on) { border-color: transparent; background: var(--flip); }
-#btn-scratch, #btn-sketch, #btn-qterm, #btn-qpwsh, #btn-qagent, .pn-qa { border-color: transparent; background: none; color: var(--text-dim); }
-#btn-scratch:hover, #btn-sketch:hover, #btn-qterm:hover, #btn-qpwsh:hover, #btn-qagent:hover, .pn-qa:hover { border-color: transparent; background: var(--hover); color: var(--text-strong); }
+:is(#btn-scratch, [data-copy="btn:scratch"]), :is(#btn-sketch, [data-copy="btn:sketch"]), :is(#btn-qterm, [data-copy="btn:qterm"]), :is(#btn-qpwsh, [data-copy="btn:qpwsh"]), :is(#btn-qagent, [data-copy="btn:qagent"]), .pn-qa { border-color: transparent; background: none; color: var(--text-dim); }
+:is(#btn-scratch, [data-copy="btn:scratch"]):hover, :is(#btn-sketch, [data-copy="btn:sketch"]):hover, :is(#btn-qterm, [data-copy="btn:qterm"]):hover, :is(#btn-qpwsh, [data-copy="btn:qpwsh"]):hover, :is(#btn-qagent, [data-copy="btn:qagent"]):hover, .pn-qa:hover { border-color: transparent; background: var(--hover); color: var(--text-strong); }
 :root[data-light] #status > #btn-settings.on { border-color: var(--accent); background: var(--raised); }
 :root[data-light] #status > #btn-settings.on:hover { background: color-mix(in srgb, var(--accent) 6%, var(--raised)); }
 #projects { border-left: 0; }
@@ -4183,22 +4183,22 @@ body:has(> .img-view) :is(#colormenu, #tip) { z-index: 110; }
 #colormenu .mi:focus-visible { outline: none; }
 .fw-head { border-bottom: 0; background: var(--raised); }
 
-#btn-ue { flex: none; display: flex; align-items: center; gap: 5px; width: 136px; min-height: 0; height: 24px; padding: 0 7px 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text); font-size: var(--fs-xs); font-weight: 500; overflow: hidden; }
-#btn-ue:hover { border-color: var(--text-dim); background: var(--hover); color: var(--text-strong); }
-#btn-ue.off, #app.ws #btn-ue, #btn-uewin.off, #app.ws #btn-uewin { display: none; }
-#btn-ue .ue-ic { flex: none; width: 13px; height: 13px; color: var(--text-dim); }
-#btn-ue:hover .ue-ic, #btn-ue.ue-run .ue-ic { color: var(--accent); }
-#btn-ue .ue-cf { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-#btn-ue .ue-st { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 40px; font-variant-numeric: tabular-nums; }
-#btn-ue.ue-none { opacity: .45; }
-#btn-ue.ue-warn .ue-st { color: var(--warn); }
-#btn-ue.ue-ok .ue-st { color: var(--ok); }
-#btn-ue.ue-fail .ue-st { color: var(--danger); }
-#btn-ue.ue-stop .ue-st { color: var(--text-dim); }
-#btn-ue.ue-run { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-#btn-uewin { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; min-height: 0; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text-dim); }
-#btn-uewin:hover { border-color: var(--text-dim); background: var(--hover); color: var(--accent); }
-#btn-uewin svg { width: 14px; height: 14px; }
+:is(#btn-ue, [data-copy="btn:ue"]) { flex: none; display: flex; align-items: center; gap: 5px; width: 136px; min-height: 0; height: 24px; padding: 0 7px 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text); font-size: var(--fs-xs); font-weight: 500; overflow: hidden; }
+:is(#btn-ue, [data-copy="btn:ue"]):hover { border-color: var(--text-dim); background: var(--hover); color: var(--text-strong); }
+:is(#btn-ue, [data-copy="btn:ue"]).off, #app.ws :is(#btn-ue, [data-copy="btn:ue"]), :is(#btn-uewin, [data-copy="btn:uewin"]).off, #app.ws :is(#btn-uewin, [data-copy="btn:uewin"]) { display: none; }
+:is(#btn-ue, [data-copy="btn:ue"]) .ue-ic { flex: none; width: 13px; height: 13px; color: var(--text-dim); }
+:is(#btn-ue, [data-copy="btn:ue"]):hover .ue-ic, :is(#btn-ue, [data-copy="btn:ue"]).ue-run .ue-ic { color: var(--accent); }
+:is(#btn-ue, [data-copy="btn:ue"]) .ue-cf { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+:is(#btn-ue, [data-copy="btn:ue"]) .ue-st { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 40px; font-variant-numeric: tabular-nums; }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-none { opacity: .45; }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-warn .ue-st { color: var(--warn); }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-ok .ue-st { color: var(--ok); }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-fail .ue-st { color: var(--danger); }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-stop .ue-st { color: var(--text-dim); }
+:is(#btn-ue, [data-copy="btn:ue"]).ue-run { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+:is(#btn-uewin, [data-copy="btn:uewin"]) { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; min-height: 0; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text-dim); }
+:is(#btn-uewin, [data-copy="btn:uewin"]):hover { border-color: var(--text-dim); background: var(--hover); color: var(--accent); }
+:is(#btn-uewin, [data-copy="btn:uewin"]) svg { width: 14px; height: 14px; }
 .ue-ring { flex: none; width: 10px; height: 10px; border: 2px solid color-mix(in srgb, var(--text) 20%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: ue-spin .8s linear infinite; }
 @keyframes ue-spin { to { transform: rotate(1turn); } }
 .uewin .qt-name .ue-ic { flex: none; width: 14px; height: 14px; color: var(--accent); }
@@ -4735,10 +4735,10 @@ body:has(> .img-view) :is(#colormenu, #tip) { z-index: 110; }
 .dbg-lock.open { color: var(--warn); }
 .dbg-lock button { min-height: 0; height: 20px; padding: 0 var(--s2); font-size: var(--fs-xs); }
 .cm-panels-top:has(> .dbg-lock) { border-bottom: 0; }
-#app[data-dbg] #btn-ue { position: relative; }
-#app[data-dbg] #btn-ue::after { content: ''; position: absolute; left: 14px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--raised); pointer-events: none; }
-#app[data-dbg="stopped"] #btn-ue::after { background: var(--warn); }
-#app[data-dbg="crash"] #btn-ue::after { background: var(--danger); }
+#app[data-dbg] :is(#btn-ue, [data-copy="btn:ue"]) { position: relative; }
+#app[data-dbg] :is(#btn-ue, [data-copy="btn:ue"])::after { content: ''; position: absolute; left: 14px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--raised); pointer-events: none; }
+#app[data-dbg="stopped"] :is(#btn-ue, [data-copy="btn:ue"])::after { background: var(--warn); }
+#app[data-dbg="crash"] :is(#btn-ue, [data-copy="btn:ue"])::after { background: var(--danger); }
 #dbg .exr[data-d], #dbg .exr[data-d] .cb { cursor: pointer; }
 #dbg .exr[data-d]:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .dbg-val { margin-left: 1.5em; color: color-mix(in srgb, var(--text-dim) 85%, var(--accent)); font: italic var(--fs-xs) var(--font); white-space: pre; pointer-events: none; user-select: none; }

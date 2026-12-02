@@ -34,6 +34,7 @@ import { everyFrom, everyOn, paintEvery } from './every.ts';
 import type { Cb } from '../minds/paint.ts';
 import type { Folder, Note } from '../base/types.ts';
 import { dropGoneFocus } from '../focus/focus.ts';
+import { paintBtn } from '../base/railbtn.ts';
 
 type GitEv = { type: 'git'; n: number; branch: string | null };
 type Held = { paths: Set<string>; all?: boolean; count?: GitEv; shows?: FilesEv[] };
@@ -132,8 +133,9 @@ export function layout(fit = true) {
   ed.toggle('scratch-mode', !!o?.scratch);
   ed.toggle('scratch-text', !!o?.scratch && o.mode === 'text');
   $('#ed-tab').hidden = !o || !!o.tab || (!o.path && !o.scratch);
-  $('#btn-scratch').classList.toggle('on', !!o?.scratch && o.mode === 'text');
-  $('#btn-sketch').classList.toggle('on', !!o?.scratch && o.mode === 'board');
+  const pad = o?.scratch ? o.mode : '';
+  paintBtn('btn-scratch', 'on', (b) => b.classList.toggle('on', pad === 'text'));
+  paintBtn('btn-sketch', 'on', (b) => b.classList.toggle('on', pad === 'board'));
   place();
   placePanels();
   placeAll();

@@ -11,6 +11,7 @@ import '../base/theme.ts';
 import { $, addrPlace, amTag, placeKey, store } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
+import { paintBtn } from '../base/railbtn.ts';
 
 const POP = location.pathname === '/qterm.html';
 const desk = window.amethyst;
@@ -102,7 +103,7 @@ function placeQuick() {
   if (POP || WIN !== 1) return;
   for (const kind of KINDS) {
     const w = wins[kind], open = !!S.pid && isOpen(kind);
-    $('#btn-q' + kind)?.classList.toggle('on', open);
+    paintBtn('btn-q' + kind, 'on', (b) => b.classList.toggle('on', open));
     const show = open && !OWN;
     w.el.hidden = !show;
     if (OWN && w.cur) letGo(w);

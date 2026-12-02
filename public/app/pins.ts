@@ -13,6 +13,7 @@ import { $, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { WIN } from '../base/windows.ts';
 import type { Pin } from '../base/types.ts';
+import { paintBtn } from '../base/railbtn.ts';
 
 const list = $<HTMLElement>('#pins-list');
 let drawn = '', shownPins: Pin[] = [];
@@ -44,7 +45,8 @@ function rowOf(p: Pin, i: number) {
 export function renderPins() {
   tidy();
   $('#app').classList.toggle('pins-on', shown());
-  $('#btn-pins').classList.toggle('on', shown());
+  const on = shown();
+  paintBtn('btn-pins', 'on', (b) => b.classList.toggle('on', on));
   if (sorting(list)) return;
   shownPins = S.pins.slice();
   const html = S.pins.map(rowOf).join('') || '<p class="pn-none">nothing pinned</p>';

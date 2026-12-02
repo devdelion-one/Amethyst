@@ -5,6 +5,7 @@ import { atWs, mode } from '../base/model.ts';
 import { pref, PREFS } from '../base/prefs.ts';
 import { esc } from '../base/text.ts';
 import { $, store } from '../base/util.ts';
+import { bindBtn, paintBtn } from '../base/railbtn.ts';
 import { upFirst } from '../base/words.ts';
 import { cloneProject } from '../git/git.ts';
 import { newFolder } from './actions.ts';
@@ -101,19 +102,23 @@ document.addEventListener('dragend', () => {
 paintQuick();
 
 function newMenu(e?: Event) {
-  const page = (e?.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.st-newg');
-  const b = (page || $<HTMLElement>('#btn-more'))!.getBoundingClientRect(), under = !page && !!$('#btn-more').closest('#dash');
+  const from = e?.currentTarget as HTMLElement | null, page = from?.closest<HTMLElement>('.st-newg'), btn = page ? null : from?.closest<HTMLElement>(':is(#switch, #dash) .sv > *') || $<HTMLElement>('#btn-more');
+  const b = (page || btn)!.getBoundingClientRect(), under = !page && !!btn!.closest('#dash');
   const row = (k: string) =>
     `<div class="qk-row"><button class="mi" data-mk="${k}" ${drag(k)}${rowTip(k)}><i class="qk-g">${icon(k)}</i>${esc(MAKE[k][1])}<span class="d">${esc(MAKE[k][2])}</span></button></div>`;
   popMenu(page || under ? b.left : b.right + 6, page || under ? b.bottom + 6 : b.top, MENU[at()].map(row).join(''), (btn) => btn.dataset.mk && MAKE[btn.dataset.mk][4]());
 }
-const mb = $('#btn-more');
-mb.innerHTML = ICONS.newAny;
-mb.setAttribute('aria-label', 'new');
-menuButton(mb, newMenu);
+paintBtn('btn-more', 'act', (b) => {
+  b.innerHTML = ICONS.newAny;
+  b.setAttribute('aria-label', 'new');
+});
+bindBtn('btn-more', (b) => menuButton(b, newMenu));
 $('#start [data-newpjmenu]').addEventListener('click', newMenu);
-const moreTip = () => ($('#btn-more').title = `New\n${at() === 'ws' ? 'Adds a project to this workspace: a folder you work in, or a copy from git.' : 'Makes a new file or folder in the project.'}\n\nRight-click to choose its buttons.`);
-$('#btn-more').addEventListener('mouseover', moreTip);
+const moreTip = () => {
+  const tip = `New\n${at() === 'ws' ? 'Adds a project to this workspace: a folder you work in, or a copy from git.' : 'Makes a new file or folder in the project.'}\n\nRight-click to choose its buttons.`;
+  paintBtn('btn-more', 'title', (b) => (b.title = tip));
+};
+bindBtn('btn-more', (b) => b.addEventListener('mouseover', moreTip));
 moreTip();
 const quickRows = (grip = true) => {
   const on = pinned();
