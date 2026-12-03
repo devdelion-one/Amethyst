@@ -244,6 +244,11 @@ interface Look {
 export const LOOK: Look = { size: 13, chat: 100, bright: 100, accent: '', strength: 100, winbar: '' };
 let look = { ...LOOK };
 export const lookOf = (): Look => look;
+const sizeWatchers = new Set<() => void>();
+export function onCodeSize(fn: () => void): () => void {
+  sizeWatchers.add(fn);
+  return () => void sizeWatchers.delete(fn);
+}
 export function setLook(key: string, value: unknown, keep = true): Look {
   const ok = ({ size: (v) => CODE_SIZES.includes(v), chat: (v) => CHAT_SIZES.includes(v), bright: (v) => BRIGHTS.includes(v), accent: (v) => v === '' || HEX.test(v), strength: (v) => STRENGTHS.includes(v), winbar: (v) => v === '' || v === 'accent' || HEX.test(v) } as Record<string, (v: any) => unknown>)[key];
   if (!ok?.(value)) return look;
@@ -253,7 +258,8 @@ export function setLook(key: string, value: unknown, keep = true): Look {
   const root = document.documentElement.style;
   if (look.size === LOOK.size) root.removeProperty('--code-size');
   else root.setProperty('--code-size', look.size + 'px');
-  document.documentElement.dataset.look = `${look.size} ${look.accent || 'own'} ${look.strength}`;
+  if (key === 'size' && was !== value) for (const fn of sizeWatchers) fn();
+  document.documentElement.dataset.look =`${look.size} ${look.accent || 'own'} ${look.strength}`;
   root.filter = look.bright === 100 ? '' : `brightness(${look.bright / 100})`;
   if (keep) store.set('look', look);
   return look;

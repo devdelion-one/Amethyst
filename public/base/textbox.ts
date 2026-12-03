@@ -6,6 +6,7 @@ import { FILE_EXT, IMG_MD, LINK_RE, imgLink, linkAt, outKeys, outTo, relIn, with
 import { S, api, imgUrl, projectOf } from './model.ts';
 import { refuse } from './notify.ts';
 import { esc } from './text.ts';
+import { onCodeSize } from './theme.ts';
 import { baseName, quietly, showErr } from './util.ts';
 import type { CompletionContext } from '@codemirror/autocomplete';
 import type { EditorState, Extension, Range as Ranged } from '@codemirror/state';
@@ -49,6 +50,7 @@ function look(L: typeof CM) {
   const t = L.tags, mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
   return [
     findBar(L),
+    L.ViewPlugin.define((view) => ({ destroy: onCodeSize(() => view.requestMeasure()) })),
     L.EditorView.theme({
       '&': { height: '100%', color: 'var(--text)', backgroundColor: 'var(--bg)', fontSize: 'var(--code-size)' },
       '&.cm-focused': { outline: 'none' },
