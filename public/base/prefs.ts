@@ -142,6 +142,9 @@ export const PREFS: Record<string, Pref> = {
   'orch:termBtn': { item: 'terminal', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Terminal button', on: 'The button is shown.', off: "The button is in the chat's ⋯ menu instead.", desc: 'Shows the button that opens a terminal under the chat, in the project folder. Hiding the terminal leaves it running.', redraw: 'render' },
   'orch:termX': { def: true, quiet: true, menu: ['orch', 'ochead'], item: 'terminal close', desc: 'Shows × on the terminal under the chat, which closes it. The terminal button hides it either way.', label: 'close × on the terminal under the chat in Orchestration', off: "no ×; the terminal button on the chat's bar hides it", redraw: 'render' },
   'orch:folderBtn': { item: 'move to folder', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Move to folder button', on: 'The button is shown.', off: "Move to folder is in the chat's ⋯ menu instead.", desc: "Shows the button that opens the list of your folders: pick one and the chat moves into it in Orchestration's list. It keeps running.", redraw: 'render' },
+  'orch:splitBtn': { item: 'split right', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Split right button', on: 'The button is shown.', off: "Split right is in the chat's ⋯ menu instead.", desc: 'Shows the button that opens the next chat from the list to the right of this one. Up to 4 chats show at once.', redraw: 'render' },
+  'orch:splitDownBtn': { item: 'split down', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Split down button', on: 'The button is shown.', off: "Split down is in the chat's ⋯ menu instead.", desc: 'Shows the button that opens the next chat from the list below this one. Up to 4 chats show at once.', redraw: 'render' },
+  'orch:backBtn': { item: 'back to the list', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Back to the list button', on: 'The button is shown.', off: "Back to the list is in the chat's ⋯ menu instead.", desc: 'Shows the button on a chat in a split that takes it out of the split. It keeps running in the list.', redraw: 'render' },
   'orch:closeBtn': { item: 'close', desc: "Shows the button that closes the chat. Close is in the header's right-click menu either way.", def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Close button', on: 'The button is shown.', off: "Close is in the chat's ⋯ menu and in the header's right-click menu instead.", redraw: 'render' },
   ...listPrefs('orch'),
   'list:eyeOrder': { def: ['tool', 'code', 'wt'], quiet: true, redraw: 'render' },
@@ -522,14 +525,14 @@ export const BTN_OF: Record<string, string> = {
   'usage:dashBtn': '.uw-dash', 'usage:popBtn': '.uw-pop', 'clips:add': '[data-cl-add]', 'settings:find': '#set-find-at',
   'forget:popBtn': '[data-fgpop]', 'forget:info': '[data-fginfo]', 'forget:setBtn': '[data-fgset]',
   'setup:off:add': '.su-add', 'setup:off:clear': '.su-clear', 'archive:off:show': '.arc-disk',
-  'orch:termBtn': '[data-oc-term]', 'orch:folderBtn': '[data-oc-folder]', 'orch:folders': '.oc-rail .cf-h', 'orch:newBtn': '.oc-rail [data-oc-new]', 'decklist:folders': '.dk-rail .cf-h', 'decklist:newBtn': '.dk-rail [data-oc-new]', 'orch:closeBtn': '.oc-bar [data-dk-out]', 'qagent:new': '[data-qanew]', 'win:every': '#win-every', winSize: '.szs', foldAll: '#tree-fold', focusBtn: '#tree-focus',
+  'orch:termBtn': '[data-oc-term]', 'orch:folderBtn': '[data-oc-folder]', 'orch:folders': '.oc-rail .cf-h', 'orch:newBtn': '.oc-rail [data-oc-new]', 'decklist:folders': '.dk-rail .cf-h', 'decklist:newBtn': '.dk-rail [data-oc-new]', 'orch:closeBtn': '.oc-bar [data-dk-out]', 'orch:splitBtn': '[data-oc-split="row"]', 'orch:splitDownBtn': '[data-oc-split="col"]', 'orch:backBtn': '[data-oc-back]', 'qagent:new': '[data-qanew]', 'win:every': '#win-every', winSize: '.szs', foldAll: '#tree-fold', focusBtn: '#tree-focus',
 };
 
 export const BAR_ORDER: Record<string, string[]> = {
   head: ['subagents:chat', 'edits:head', 'deck:markBtn', 'deck:markShow', 'deck:reportBtn', 'deck:noteBtn', 'deck:noteShow', 'deck:pinBtn', 'deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'chpill:off:history', 'chpill:off:signin', 'chpill:off:clear', 'chpill:off:swap', 'deck:more', 'deck:closeBtn'],
 };
 BAR_ORDER.chrow = ['chrow:off:attach', 'chrow:off:usage', 'chat:worktree', 'chrow:off:mode', 'chat:mic'];
-BAR_ORDER.ochead = [...BAR_ORDER.head, 'orch:folderBtn', 'orch:closeBtn', 'orch:termBtn'];
+BAR_ORDER.ochead = [...BAR_ORDER.head, 'orch:folderBtn', 'orch:splitBtn', 'orch:splitDownBtn', 'orch:backBtn', 'orch:closeBtn', 'orch:termBtn'];
 export const BAR_LAST: Record<string, string[]> = { head: ['deck:closeBtn'], ochead: ['orch:closeBtn', 'orch:termBtn'] };
 export const BAR_SHARE: Record<string, string> = { ochead: 'head' };
 

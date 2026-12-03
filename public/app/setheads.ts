@@ -156,8 +156,8 @@ function headPic() {
 }
 
 const orderKeys = () => headKeys(barOrder('head')).filter((k) => k !== 'deck:markShow' && k !== 'deck:noteShow');
-const FOLD_KEY: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
-const foldLabel = (k: string) => (k === 'pills' ? 'Agent activity and ± review buttons' : PREFS[FOLD_KEY[k]]?.label || foldName(k));
+const FOLD_KEY: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn', split: 'orch:splitBtn' };
+const foldLabel = (k: string) => (k === 'pills' ? 'Agent activity and ± review buttons' : k === 'split' ? 'Split right and split down buttons in Orchestration' : PREFS[FOLD_KEY[k]]?.label || foldName(k));
 const slot = (attr: string, k: string, i: number, name: string, ic: string, hid: boolean) =>
   `<span class="hr-slot" ${attr}="${esc(k)}"><span class="hr-n">${i + 1}</span><button class="hr-ob${hid ? ' off' : ''}" title="${esc(`${name}\nDrag to move it in the header.${hid ? ' It is hidden in a chat window now.' : ''}`)}" aria-label="${esc(name)}">${ic}</button></span>`;
 const headChanged = () => !!store.get('bar:order', {}).head;

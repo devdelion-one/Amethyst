@@ -44,6 +44,7 @@ import { watchUpdate } from '../install/update.ts';
 import { loadTabsAndChats } from './groups.ts';
 import { chatsFor, openDiff, openReviewFile, openReviewTab, refToChat, showReview } from './frames.ts';
 import { agentPanel } from './tabdrop.ts';
+import { orchPanel } from '../orch/orch.ts';
 import { openInWindow } from './popout.ts';
 import { openPage } from './pagewin.ts';
 import { openActivity } from '../chat/activity.ts';
@@ -56,7 +57,11 @@ import { hereIs, POP, SOLO, WIN } from '../base/windows.ts';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 
-const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: showReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
+const calls: Page = { openDash, chatFromText, editorsOf: editorsOfAm, activity: openActivity, review: showReview, reviewTab: openReviewTab, openReviewFile, openDiff: (d) => openDiff(d, true), openPage, showAgent, addAgent: (b: HTMLElement, place?: string) => addAgent('chat', b, '', undefined, place), agentPanel: () => {
+    const o = orchPanel(), e = agentPanel();
+    if (!o || !e) return o || e;
+    return { over: (x: number, y: number) => o.over(x, y) || e.over(x, y), drop: (a, x, y) => o.drop(a, x, y) || e.drop(a, x, y), hide: () => (o.hide(), e.hide()) };
+  }, sendChat, chatPlaces, chatTo, render, sideNow, reload: reloadAll, layout, moved, openMoved, renderTree, treeRow, renderList, nameInTree, shows, openInTab, openView, keepTab, reveal, openInWindow, toChat: refToChat, chatsFor, floatOpen, showWsEditor, moveExt, openFiles, shownPath: () => (tabsState() ? (shown(activeGroup())?.path ?? null) : null), flushNow, closeEditorNow, renderEditorMeta, setOpenDir, replaceOpenBody, archiveOpenNote, renderSettings, openSettings, openSettingsAt: settingsAt, settingsName, paintSwitch, setRailBtnState, setRailBadge, switchLevel, switchWorkspace, addProject, showGit: () => toggleGit(true), showSide, sideShown, sideOver, mountFiles, filesEl, gitRepo: gitRepoNow, gitRefresh: prChanged, openPr, newPr, openIssue, debug: debugStart };
 Object.assign(page, calls);
 
 let held = false;

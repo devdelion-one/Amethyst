@@ -19,10 +19,11 @@ const SEL: Record<string, string> = {
   set: '[data-dk-set]',
   orch: '[data-dk-orch]',
   tab: '[data-dk-tab]',
+  split: '[data-oc-split]',
 };
-const NAME: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn' };
+const NAME: Record<string, string> = { mark: 'deck:markBtn', report: 'deck:reportBtn', note: 'deck:noteBtn', pin: 'deck:pinBtn', pills: 'subagents:chat', set: 'deck:setBtn', orch: 'deck:orchBtn', tab: 'deck:tabBtn', split: 'orch:splitBtn' };
 export const foldName = (k: string) => PREFS[NAME[k]]?.item || PREFS[NAME[k]]?.label || k;
-export const foldIcon = (k: string, icon: (name: string) => string) => ({ mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), set: icon('move'), orch: gem('orch'), tab: '⤢' } as Record<string, string>)[k];
+export const foldIcon = (k: string, icon: (name: string) => string) => ({ mark: ICONS.mark0, report: ICONS.bell, note: NOTE_IC, pin: ICONS.pin, pills: icon('subs'), set: icon('move'), orch: gem('orch'), tab: '⤢', split: ICONS.splitRow } as Record<string, string>)[k];
 const HEAD: Record<string, [string, (icon: (name: string) => string) => string]> = {
   'subagents:chat': ['subagents', (icon) => icon('subs')],
   'edits:head': ['± review', () => '±'],

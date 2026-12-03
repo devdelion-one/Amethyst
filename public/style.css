@@ -1635,6 +1635,15 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-chat > .chat { flex: 1; }
 #app { --oc-chat-min: 320px; --oc-files-min: 280px; }
 #app.orch.orch-files .oc-main { flex: 0 1 var(--orch-w, calc(52% - 270px - 6px)); min-width: var(--oc-chat-min); }
+#app.orch.orch-files .oc-col > .oc-sp { flex: 0 1 var(--orch-w, calc(52% - 270px - 6px)); min-width: var(--oc-chat-min); }
+#app.orch.orch-files.orch-nolist .oc-col > .oc-sp { flex-basis: var(--orch-w, calc(52% - 6px)); }
+.oc-sp { display: flex; gap: var(--gap); flex: 1 1 0; min-width: 0; min-height: 0; }
+.oc-sp[data-dir="col"] { flex-direction: column; }
+.oc-col > .oc-sp { order: var(--o-chat, 4); }
+#app.orch .oc-sp > .oc-main { order: 0; flex: 1 1 0; min-width: 0; min-height: 0; }
+#app.orch.orch-files.orch-under .oc:not([hidden]) .oc-col > .oc-sp { order: 0; flex: 1 1 0; min-width: 0; min-height: 200px; }
+.oc-bar [data-oc-split] { order: 997; }
+.oc-bar [data-oc-back] { order: 999; }
 #app.orch.orch-files.orch-nolist .oc-main { flex-basis: var(--orch-w, calc(52% - 6px)); }
 #app.orch.orch-nolist .oc-rail { display: none; }
 #app.orch.orch-nolist .oc-lgrip { width: 4px; margin: 0; background: var(--line); cursor: col-resize; touch-action: none; }

@@ -29,6 +29,7 @@ type ListOpts = {
   attr: string;
   mine: (a: Agent) => boolean;
   cur: () => string | null;
+  also?: () => string[];
   shown: () => boolean;
   repaint?: () => unknown;
   open: (id: string) => unknown;
@@ -264,8 +265,8 @@ export function createChatList(o: ListOpts) {
   const noneLeft = () => ([...agents.all.values()].some((a) => o.mine(a) && folderOf(list, a)) ? 'Every chat here is in a folded folder.' : '');
 
   function markHere() {
-    const cur = o.cur();
-    for (const r of el.querySelectorAll<HTMLElement>('.oc-row')) r.classList.toggle('here', r.getAttribute(attr) === cur);
+    const on = new Set([o.cur(), ...(o.also?.() || [])]);
+    for (const r of el.querySelectorAll<HTMLElement>('.oc-row')) r.classList.toggle('here', on.has(r.getAttribute(attr)));
   }
   function paint() {
     learn();

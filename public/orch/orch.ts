@@ -1,6 +1,6 @@
 import { is, show as keyName, bound } from '../base/binds.ts';
 import { agents, chatOfSession, endAgent, onAgents } from '../base/stream.ts';
-import { amElse, amKey, chatTabOf, CHATS, inText, quietly, store, trackResize, uid } from '../base/util.ts';
+import { amElse, amKey, chatTabOf, CHATS, inText, isChatTab, quietly, showErr, store, trackResize, uid } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheRow, doneInner, fileDrag, markFly, markMenu, markPick, renameAsk, renameItem } from '../base/agentrow.ts';
@@ -22,6 +22,10 @@ import { place as putIn } from '../base/place.ts';
 import type { Agent } from '../base/stream.ts';
 import type { Tab } from '../base/types.ts';
 import { dragSection, MIN_W, orchLive, orchOrder, orchWidth, listSides, placeFiles } from './layout.ts';
+import { build, heir, insert, landHint, leaves, MAIN, MAX_PANES, remove, rename, sideAt, sideBox, validTree } from './ocsplit.ts';
+import type { Tree, Side } from './ocsplit.ts';
+import { draggingTab } from '../app/tabdrop.ts';
+import { giveAway, tabById } from '../app/tabs.ts';
 
 type View = { el: HTMLElement; focus(): void; land?: (wait?: number) => unknown; detach(): void; stop?: () => void; bar?: HTMLElement; home?: () => void; attach?: (rel: string) => unknown; find?: () => unknown; take?: (e: DragEvent) => unknown; key?: (e: KeyboardEvent) => unknown };
 type More = { html: string; pick: (b: HTMLElement) => unknown };
@@ -52,9 +56,19 @@ const slotOf = (a: Agent) => (groupOf(a) === 'idle' ? 'done' : groupOf(a));
 const TERM_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8 12h5"/></svg>';
 export const termBtn = (on: boolean) => `<button class="oc-tb${on ? ' on' : ''}" data-oc-term aria-pressed="${on}" title="${on ? 'Terminal\nHides the terminal under the chat. It keeps running.' : 'Terminal\nOpens a terminal under the chat, in the project folder.'}" aria-label="terminal">${TERM_IC}</button>`;
 const MIN_FILES = 280, MIN_TERM = 120, MIN_CHAT = 200, MIN_FILES_H = 150;
+const BACK_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10.5 2.5v11M3.5 8h4.5M6 5.5 8.5 8 6 10.5"/></svg>';
+const splitBtns = () =>
+  offBtn(`<button data-oc-split="row" title="Split right&#10;Shows the next chat from the list to the right of this one." aria-label="split right">${ICONS.splitRow}</button>`, !!pref('orch:splitBtn'), 'split right') +
+  offBtn(`<button data-oc-split="col" title="Split down&#10;Shows the next chat from the list below this one." aria-label="split down">${ICONS.splitCol}</button>`, !!pref('orch:splitDownBtn'), 'split down');
+const backBtn = () => offBtn(`<button data-oc-back title="Back to the list&#10;Takes the chat out of the split. It keeps running in the list." aria-label="back to the list">${BACK_IC}</button>`, !!pref('orch:backBtn'), 'back to the list');
+const OUT = /<button(?=[^>]*\bdata-dk-out\b)/;
+const beforeX = (html: string, b: string) => (!b ? html : OUT.test(html) ? html.replace(OUT, b + '<button') : html + b);
+type Panel = { over: (x: number, y: number) => boolean; drop: (a: Agent, x: number, y: number) => boolean; hide: () => void };
+let dropper: (Panel & { live: () => boolean }) | null = null;
+export const orchPanel = (): Panel | null => (dropper?.live() ? dropper : null);
 export const folderBtn = (on: boolean) => `<button class="oc-fb${on ? ' on' : ''}" data-oc-folder aria-haspopup="menu" title="${on ? 'Move to folder\nIt is in one of your folders: pick another, or take it out.' : 'Move to folder\nPick one of your folders in the list, or make one. The chat keeps running.'}" aria-label="move to folder">${icon('folder')}</button>`;
 
-rowIcons({ 'orch:term': () => TERM_IC, 'orch:termBtn': () => TERM_IC, 'orch:termX': () => ICONS.x, 'orch:folderBtn': () => icon('folder'), 'orch:closeBtn': () => ICONS.x, 'orch:files': () => ICONS.explorer, 'orch:under': () => ICONS.splitCol, 'orch:list': () => modeGem('orch') });
+rowIcons({ 'orch:term': () => TERM_IC, 'orch:termBtn': () => TERM_IC, 'orch:termX': () => ICONS.x, 'orch:folderBtn': () => icon('folder'), 'orch:closeBtn': () => ICONS.x, 'orch:splitBtn': () => ICONS.splitRow, 'orch:splitDownBtn': () => ICONS.splitCol, 'orch:backBtn': () => BACK_IC, 'orch:files': () => ICONS.explorer, 'orch:under': () => ICONS.splitCol, 'orch:list': () => modeGem('orch') });
 listMenu('orch', '.oc-rail', 'orch', { only: ['orch:files', 'orch:under', 'orch:list'] });
 let headMenu = false;
 
@@ -78,6 +92,9 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     <div class="oc-lgrip" data-side="l"></div>
     <div class="oc-lgrip" data-side="r"></div>`;
   const $ = (s: string) => el.querySelector<HTMLElement>(s)!;
+  type Pane = { k: string; id: string; el: HTMLElement; bar: HTMLElement; chat: HTMLElement; v: View | null };
+  const splitKey = 'orch:split:' + levelKey() + amKey, panes = new Map<string, Pane>(), col = $('.oc-col');
+  let tree: Tree = MAIN, restored = false;
   const rail = $('.oc-rail'), list = $('.oc-list'), chat = $('.oc-chat'), badge = $('.oc-done'), bar = $('.oc-bar'), main = $('.oc-main'), tbox = $('.oc-term'), tgrip = $('.oc-tgrip');
 
   const mine = (a: Agent) => orchHas(a, pid);
@@ -103,6 +120,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     attr: 'data-oc',
     mine,
     cur: () => cur,
+    also: () => [...panes.values()].map((p) => p.id),
     shown: () => !el.hidden,
     open: (id) => pick(id),
     close: (a, sure) => closeRow(a, sure),
@@ -116,6 +134,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     lst.paint();
     paintBar();
     paintDone();
+    for (const p of panes.values()) paintPane(p);
   }
 
   function paintDone() {
@@ -140,10 +159,11 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     const tb = offBtn(termBtn(on), !!pref('orch:termBtn'), on ? 'hide the terminal under the chat' : 'terminal under the chat');
     const pk = a && canFile('orch', a) ? offBtn(folderBtn(!!folderOf('orch', a)), !!pref('orch:folderBtn'), 'move to folder') : '';
     const info = '<span class="oc-info"></span>';
+    const sp = splitBtns(), bk = tree !== MAIN ? backBtn() : '';
     const html = a
-      ? head.html(a, info) + pk + tb
+      ? beforeX(head.html(a, info), bk) + pk + sp + tb
       : v
-        ? `<span class="dk-id"><i class="dk-mark">${gem('ai')}</i><b class="dk-title">new chat</b></span><span class="oc-info"></span><span class="grow"></span>${toolsSlot('oc')}${tb}`
+        ? `<span class="dk-id"><i class="dk-mark">${gem('ai')}</i><b class="dk-title">new chat</b></span><span class="oc-info"></span><span class="grow"></span>${toolsSlot('oc')}${sp}${tb}${bk}`
         : `<span class="grow"></span>${tb}`;
     main.style.setProperty('--gem-c', a ? crystalOf(a.id).color : '');
     bar.toggleAttribute('data-ask', a?.status === 'asks');
@@ -162,7 +182,10 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
       endAgent(id, { kind: 'agent', closed: a, quiet: true, stop: v && (() => (v.stop!(), (view = null))) });
     }
     pass = pass.filter((x) => x !== id);
+    const xp = paneWith(id);
+    if (xp) return dropPane(xp);
     if (!shown) return paint();
+    if (tree !== MAIN) return back(MAIN);
     const listed = new Set(rows()), next = waiting().find((x) => x.id !== id && listed.has(x.id));
     letGo();
     cur = next?.id || null;
@@ -178,6 +201,240 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     view.v.detach();
     view = null;
   }
+
+  const paneWith = (id: string) => [...panes.values()].find((p) => p.id === id) || null;
+  const shownIds = () => new Set([...(view?.id ? [view.id] : cur ? [cur] : []), ...[...panes.values()].map((p) => p.id)]);
+  const keyOf = (m: Element | null) => (!m ? null : m === main ? MAIN : (m as HTMLElement).dataset.ocPane && panes.has((m as HTMLElement).dataset.ocPane!) ? (m as HTMLElement).dataset.ocPane! : null);
+  const barOf = (k: string) => (k === MAIN ? bar : panes.get(k)?.bar || bar);
+
+  function saveSplit() {
+    if (tree === MAIN) return store.del(splitKey);
+    store.set(splitKey, { t: tree, c: Object.fromEntries([...panes.values()].map((p) => [p.k, p.id])) });
+  }
+
+  function layout() {
+    const old = col.querySelector<HTMLElement>(':scope > .oc-sp');
+    if (tree === MAIN) {
+      if (main.parentElement !== col) col.prepend(main);
+      old?.remove();
+    } else {
+      const node = build(tree, (k) => (k === MAIN ? main : panes.get(k)!.el));
+      if (old) old.replaceWith(node);
+      else col.prepend(node);
+    }
+    placeFiles();
+  }
+
+  function paintPane(p: Pane) {
+    const a = agents.all.get(p.id);
+    const html = a ? beforeX(head.html(a, '<span class="oc-info"></span>'), backBtn()) + splitBtns() : '';
+    p.el.style.setProperty('--gem-c', a ? crystalOf(a.id).color : '');
+    p.bar.toggleAttribute('data-ask', a?.status === 'asks');
+    const v = p.v;
+    paintHead(p.bar, html, { bar: v?.bar, menu: v?.el.querySelector('.ch-menu'), home: () => v?.home?.() });
+  }
+
+  function mountPane(p: Pane) {
+    const a = agents.all.get(p.id);
+    if (!a) return paintPane(p);
+    p.v?.detach();
+    const tab: Tab = { id: 'orch-' + uid(), type: chatTabOf(a.program), path: null, chat: a.id, pid: a.pid || pid } as Tab;
+    const v = makeChat(tab, {
+      saved: () => {
+        if (p.v !== v || !tab.chat || tab.chat === p.id) return;
+        p.id = tab.chat;
+        saveSplit();
+        if (!el.hidden) paint();
+      },
+      filesChanged,
+      openFile,
+      titled() {},
+      openBeside: beside,
+    });
+    p.v = v;
+    p.chat.replaceChildren(v.el);
+    paintPane(p);
+  }
+
+  function newPane(id: string, k = 'x' + uid()): Pane {
+    const pe = document.createElement('div');
+    pe.className = 'oc-main oc-xp';
+    pe.dataset.ocPane = k;
+    pe.dataset.edgePanel = '';
+    pe.dataset.chatHost = 'oc';
+    pe.dataset.chatDrop = '';
+    pe.innerHTML = `<header class="dk-ch oc-bar" title="Header&#10;Drag to move the chat.&#10;&#10;Right-click to choose what shows in this header."></header><div class="oc-chat"></div>`;
+    const p: Pane = { k, id, el: pe, bar: pe.querySelector<HTMLElement>('.oc-bar')!, chat: pe.querySelector<HTMLElement>('.oc-chat')!, v: null };
+    panes.set(k, p);
+    mountPane(p);
+    return p;
+  }
+
+  function dropPane(p: Pane) {
+    p.v?.detach();
+    p.v = null;
+    panes.delete(p.k);
+    p.el.remove();
+    tree = remove(tree, p.k);
+    layout();
+    saveSplit();
+    if (!el.hidden) paint();
+  }
+
+  function full(at: Element) {
+    if (leaves(tree).length < MAX_PANES) return false;
+    tell(at, { title: `Up to ${MAX_PANES} chats show at once`, line: 'Take one back to the list first.', ms: 2500 });
+    return true;
+  }
+
+  function splitAt(k: string, dir: 'row' | 'col', id?: string, before = false) {
+    const at = barOf(k);
+    if (full(at)) return;
+    const shown = shownIds(), next = id || rows().find((x) => !shown.has(x) && mine(agents.all.get(x)!));
+    if (!next) return tell(at, { title: 'Every chat in the list is already showing', line: 'Start a new chat to show another one.', ms: 2500 });
+    const p = newPane(next);
+    tree = insert(tree, k, p.k, dir, before);
+    layout();
+    saveSplit();
+    paint();
+    requestAnimationFrame(() => p.v?.focus());
+  }
+
+  function back(k: string) {
+    if (k !== MAIN) {
+      const p = panes.get(k);
+      return p && dropPane(p);
+    }
+    const h = heir(tree, MAIN), p = h ? panes.get(h) : null;
+    if (!p) return;
+    p.v?.detach();
+    p.v = null;
+    panes.delete(p.k);
+    p.el.remove();
+    tree = rename(remove(tree, MAIN), p.k, MAIN);
+    layout();
+    saveSplit();
+    pass = [];
+    letGo();
+    cur = p.id;
+    store.set(key, cur);
+    mount(true);
+  }
+
+  function swapIn(k: string, id: string, at: Element) {
+    const p = k === MAIN ? null : panes.get(k);
+    const here = p ? p.id : view?.id || cur;
+    if (here === id) return;
+    const other = paneWith(id), inMain = (view?.id || cur) === id;
+    if (p) {
+      if (other) {
+        other.id = p.id;
+        mountPane(other);
+      } else if (inMain) {
+        pass = [];
+        letGo();
+        cur = p.id;
+        store.set(key, cur);
+        mount(false);
+      }
+      p.id = id;
+      mountPane(p);
+    } else {
+      if (other) {
+        if (!here) return tell(at, { title: 'This chat is already showing', ms: 2000 });
+        other.id = here;
+        mountPane(other);
+      }
+      pick(id);
+    }
+    saveSplit();
+    paint();
+  }
+
+  function placeChat(a: Agent, k: string, side: Side, at: Element) {
+    if (side === 'mid') return swapIn(k, a.id, at);
+    if (shownIds().has(a.id)) return tell(at, { title: 'This chat is already showing', line: 'Drop it on the middle of a chat to swap the two.', ms: 2500 });
+    splitAt(k, side === 'left' || side === 'right' ? 'row' : 'col', a.id, side === 'left' || side === 'top');
+  }
+
+  function restore() {
+    if (restored || !agents.loaded) return;
+    restored = true;
+    const s = store.get(splitKey, null) as { t?: unknown; c?: Record<string, string> } | null;
+    if (!s || !validTree(s.t) || s.t === MAIN) return;
+    let t: Tree = s.t;
+    const seen = new Set(cur ? [cur] : []);
+    for (const k of leaves(t)) {
+      if (k === MAIN) continue;
+      const id = s.c?.[k], a = id ? agents.all.get(id) : null;
+      if (!a || !mine(a) || seen.has(a.id)) {
+        t = remove(t, k);
+        continue;
+      }
+      seen.add(a.id);
+      newPane(a.id, k);
+    }
+    tree = t;
+    layout();
+    saveSplit();
+  }
+
+  const hint = landHint();
+  const spot = (x: number, y: number) => {
+    if (el.hidden) return null;
+    const m = document.elementFromPoint(x, y)?.closest('.oc-main') || null, k = m && el.contains(m) ? keyOf(m) : null;
+    if (!k) return null;
+    const r = m!.getBoundingClientRect(), side = sideAt(r, x, y);
+    return { k, m: m as HTMLElement, side, box: sideBox(r, side) };
+  };
+  const myDrop: Panel & { live: () => boolean } = {
+    live: () => !el.hidden && el.isConnected,
+    over(x, y) {
+      const s = spot(x, y);
+      if (!s) return hint.hide(), false;
+      hint.show(s.box);
+      return true;
+    },
+    drop(a, x, y) {
+      hint.hide();
+      const s = spot(x, y);
+      if (!s) return false;
+      placeChat(a, s.k, s.side, s.m);
+      return true;
+    },
+    hide: () => hint.hide(),
+  };
+  dropper = myDrop;
+  const tabChat = () => {
+    const t = tabById(draggingTab());
+    return t && isChatTab(t.type) && t.chat ? t : null;
+  };
+  el.addEventListener('dragover', (e) => {
+    if (!tabChat()) return;
+    const s = spot(e.clientX, e.clientY);
+    if (!s) return hint.hide();
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer!.dropEffect = 'move';
+    hint.show(s.box);
+  }, true);
+  el.addEventListener('dragleave', (e) => !el.contains(e.relatedTarget as Node | null) && hint.hide());
+  document.addEventListener('dragend', () => hint.hide());
+  el.addEventListener('drop', (e) => {
+    const t = tabChat();
+    if (!t) return;
+    const s = spot(e.clientX, e.clientY);
+    hint.hide();
+    if (!s) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const a = agents.all.get(t.chat as string);
+    if (!a) return tell(s.m, { title: 'This chat is still starting', line: 'Drop it here once it has started.', ms: 2000 });
+    Promise.resolve(giveAway(t.id)).then(() => {
+      putIn(a.id, { in: 'orch' });
+      placeChat(a, s.k, s.side, s.m);
+    }).catch(showErr);
+  }, true);
 
   async function beside(s: Earlier) {
     const live = chatOfSession(s.session);
@@ -246,6 +503,8 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   }
 
   function go(id: string, focus = true) {
+    const xp = paneWith(id);
+    if (xp) return void (focus && xp.v?.focus());
     if (id !== cur || fresh) {
       cur = id;
       store.set(key, id);
@@ -303,7 +562,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
         return to && land(to);
       }
       const a = agents.all.get(pass[i]);
-      if (a && mine(a)) return land(a.id);
+      if (a && mine(a) && !paneWith(a.id)) return land(a.id);
     }
   }
   function land(id: string) {
@@ -396,6 +655,13 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (t.closest('[data-oc-seen]')) {
       if (t.closest('[data-oc-down]')) chat.querySelector<HTMLElement>('.ch-jump')?.click();
       return seen();
+    }
+    const sb = t.closest<HTMLElement>('[data-oc-split], [data-oc-back]'), sk = sb && keyOf(sb.closest('.oc-main'));
+    if (sb && sk) return sb.dataset.ocSplit ? splitAt(sk, sb.dataset.ocSplit === 'col' ? 'col' : 'row') : back(sk);
+    const xp = keyOf(t.closest('.oc-main')), pp = xp && xp !== MAIN ? panes.get(xp) : null, xb = pp && t.closest<HTMLElement>(HEAD_SEL);
+    if (pp && xb && (pp.bar.contains(xb) || (xb.closest('.ch-menu') && pp.chat.contains(xb)))) {
+      const a = agents.all.get(pp.id) || null;
+      return Promise.resolve(head.act(xb, a, paint, e)).then((r) => (a && (r === 'end' || r === 'left') ? closed(a, r === 'end') : !el.hidden && paint()));
     }
     const hb = t.closest<HTMLElement>(HEAD_SEL);
     if (hb && (bar.contains(hb) || (hb.closest('.ch-menu') && chat.contains(hb)))) {
@@ -532,7 +798,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     });
   });
 
-  const fgrip = $('.oc-fgrip'), col = $('.oc-col');
+  const fgrip = $('.oc-fgrip');
   fgrip.addEventListener('pointerdown', (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -557,13 +823,19 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (el.hidden) return;
     const gone = cur && view?.id === cur ? agents.all.get(cur) : null;
     if (gone && !mine(gone)) return closed(gone, false);
+    restore();
+    if (agents.loaded) for (const p of [...panes.values()]) {
+      const a = agents.all.get(p.id);
+      if (!a || !mine(a)) dropPane(p);
+      else if (!p.v) mountPane(p);
+    }
     paint();
     if (!view && cur && agents.all.has(cur) && mine(agents.all.get(cur)!)) mount(false);
   });
   const unprefs = [
     onCleared(() => !el.hidden && paint()),
     onFolders(() => !el.hidden && paint()),
-    ...[...listPrefs('orch'), 'orch:folderBtn', 'orch:files', 'orch:list', 'deck:doneBadge', 'agents:off', 'orch:termBtn', 'orch:closeBtn'].map((k) => onPref(k, () => !el.hidden && paint())),
+    ...[...listPrefs('orch'), 'orch:splitBtn', 'orch:splitDownBtn', 'orch:backBtn', 'orch:folderBtn', 'orch:files', 'orch:list', 'deck:doneBadge', 'agents:off', 'orch:termBtn', 'orch:closeBtn'].map((k) => onPref(k, () => !el.hidden && paint())),
     onPref('orch:list', () => !el.hidden && (lgripTip(), !view && chat.querySelector('.oc-empty') && empty())),
     onPref('orch:termX', () => !el.hidden && (tx.hidden = !pref('orch:termX'))),
     onPref('orch:term', () => {
@@ -575,6 +847,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
 
   function start() {
     lgripTip();
+    restore();
     if (fresh && view && !view.id) {
       paint();
       return termShown();
@@ -624,6 +897,10 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
       unwatch();
       unprefs.forEach((u) => u());
       letGo();
+      for (const p of panes.values()) p.v?.detach();
+      panes.clear();
+      hint.hide();
+      if (dropper === myDrop) dropper = null;
       term?.detach();
       term = null;
       lst.off();
