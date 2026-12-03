@@ -1,4 +1,7 @@
+import { accessOf, accessTokens, greyed, onAccess } from './access.ts';
+import { contrast, mix } from './hex.ts';
 import { store } from './util.ts';
+export { contrast, mix };
 export const COLORS = [
   { name: 'green', hex: '#7fd962' },
   { name: 'amber', hex: '#e6b450' },
@@ -112,29 +115,21 @@ export const STRENGTHS = [40, 55, 70, 85, 100];
 const IDX = new Map(COLORS.map((c, i) => [c.hex.toLowerCase(), i]));
 let current = 'ink';
 let tokens: Record<string, string> = {};
+let plain: Record<string, string> = {};
 
 export const themeName = () => current;
+export const stateAuto = (k: string) => accessTokens(plain, !!THEMES[current].light, current, { ...accessOf(), states: {} })[k] || plain[k];
 export const theme = () => tokens;
 
 export function col(hex: string): string;
 export function col(hex: string | null | undefined): string | null | undefined;
 export function col(hex: string | null | undefined): string | null | undefined {
   if (!hex) return hex;
+  if (greyed(current, 'paint')) return tokens['text-dim'];
   const i = IDX.get(String(hex).toLowerCase());
   return i == null ? hex : THEMES[current].palette[i];
 }
 
-export function mix(a: string, b: string, t: number): string {
-  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
-  const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
-  return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
-}
-
-export function contrast(a: string, b: string): number {
-  const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-}
 export const paleOnFlip = (c: string | null | undefined) => !!c && /^#[0-9a-f]{6}$/i.test(c) && contrast(c, THEMES[current].tokens['text-strong']) < 1.5;
 export function accentFor(name: string): string {
   const t = THEMES[name], own = t.tokens.accent;
@@ -192,9 +187,12 @@ export function setTheme(name: string, save = true): string {
   tokens.tray ??= tokens.ground;
   tokens.work ??= tokens.accent;
   tokens['done-tint'] ??= tokens.ok;
+  plain = { ...tokens };
+  Object.assign(tokens, accessTokens(tokens, light, current));
   const root = document.documentElement;
   for (const [k, v] of Object.entries(tokens)) root.style.setProperty('--' + k, v);
-  COLORS.forEach((c, i) => root.style.setProperty('--c-' + c.name, t.palette[i]));
+  COLORS.forEach((c, i) => root.style.setProperty('--c-' + c.name, greyed(current, 'paint') ? tokens['text-dim'] : t.palette[i]));
+  root.toggleAttribute('data-marks', accessOf().marks);
   applyCode();
   root.dataset.theme = current;
   root.toggleAttribute('data-light', light);
@@ -338,8 +336,8 @@ export function codeVars(name: string, lang: string): Record<string, string> {
   return v;
 }
 function applyCode() {
-  const root = document.documentElement;
-  for (const [k, v] of Object.entries(codeVars(current, 'all'))) root.style.setProperty(k, v);
+  const root = document.documentElement, flat = greyed(current, 'code'), t = THEMES[current];
+  for (const [k, v] of Object.entries(codeVars(current, 'all'))) root.style.setProperty(k, flat && !k.endsWith('-b') && !k.endsWith('-i') ? (/-(comment|operator)$/.test(k) ? t.ui.dim : t.ui.text) : v);
   const base = codeVars(current, 'all');
   const css = CODE_LANGS.map((l) => {
     const own = Object.entries(codeVars(current, l.id)).filter(([k, v]) => base[k] !== v);
@@ -351,7 +349,7 @@ function applyCode() {
     el.id = 'code-langs';
     document.head.append(el);
   }
-  el.textContent = css;
+  el.textContent = flat ? '' : css;
 }
 function keepCode() {
   store.set('code', code);
@@ -423,6 +421,7 @@ solid = SOLIDS[store.text('solid')!] ? store.text('solid')! : 'v1';
 setTheme(saved as string);
 setSolid(solid);
 for (const k of Object.keys(LOOK)) setLook(k, savedLook?.[k] ?? LOOK[k as keyof Look], false);
+onAccess(() => setTheme(current, false));
 store.watch('theme3', (raw) => raw && setTheme(raw, false));
 store.watch('solid', (raw) => raw && setSolid(raw, false));
 store.watch('look', (raw) => {

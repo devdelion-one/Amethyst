@@ -10,6 +10,7 @@ import { fitLooks, homeOf, ownChanged, railHtml, resetItem, resetRow, selectRow,
 import { GEN_LEAD, genClick, genHtml, genInit } from './setgen.ts';
 import { GIT_LEAD, gitHtml, gitInit } from './setgit.ts';
 import { LOOK_LEAD, lookClick, lookHtml, lookInit } from './setlook.ts';
+import { ACCESS_LEAD, accessHtml } from './setaccess.ts';
 import { CODE_LEAD, codeClick, codeHtml, codeInit, codeMount } from './setcode.ts';
 import { agentsClick, agentsHtml, agentsInit, AGENTS_LEAD } from './setagents.ts';
 import { ORCH_LEAD, orchHtml } from './setorch.ts';
@@ -215,6 +216,7 @@ const showSub = (id: string, group: string, label?: string): Sub => {
 };
 const SVG = (d: string) => `<svg viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const SECTIONS: Sec[] = [
+  { id: 'access', name: 'Accessibility', icon: '<circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="4.6" r=".9" fill="currentColor"/><path d="M4.6 6.6h6.8M8 6.6v3.2M6.3 12.2 8 9.8l1.7 2.4"/>', lead: ACCESS_LEAD, html: accessHtml },
   { id: 'general', name: 'General', icon: '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/><circle cx="8" cy="8" r="2.6"/>', lead: GEN_LEAD, html: genHtml },
   {
     id: 'look', name: 'Appearance', icon: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/>',

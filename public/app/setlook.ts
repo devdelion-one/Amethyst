@@ -3,6 +3,7 @@ import { sortable } from '../base/sortable.ts';
 import { page } from '../base/page.ts';
 import { ACCENTS, BRIGHTS, CHAT_SIZES, col, COLORS, LOOK, lookOf, setLook, setSolid, solidLook, STRENGTHS, theme as tokens, themeName, THEMES } from '../base/theme.ts';
 import { setSave } from '../base/util.ts';
+import { accessOf, setAccess } from '../base/access.ts';
 import { esc } from '../base/text.ts';
 import { resetSetColors, setColors, setColorsChanged, setSetColors } from '../decks/sets.ts';
 import { useTheme } from './railbtns.ts';
@@ -29,9 +30,15 @@ const themeRow = (): Row => ({
   own: { label: 'Theme', desc: 'It sets the colours of every window. Each theme comes in dark and light, and paper is warm light.', find: Object.values(THEMES).map((t) => t.label).join(' ') },
   at: [at('look:theme', 'lk-theme')],
   state: () => `${upFirst(THEMES[themeName()].label)} is used.`,
-  ctl: () => themeCards('data-set-theme', Object.keys(THEMES)),
+  ctl: () => themeCards('data-set-theme', Object.keys(THEMES), accessOf().minimal === 'some' ? minimalSwitch : undefined),
   reset: () => useTheme('ink'), changed: () => themeName() !== 'ink',
 });
+
+function minimalSwitch(name: string) {
+  const on = accessOf().themes.includes(name), label = upFirst(THEMES[name].label);
+  return `<button class="set-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-set-minimal="${esc(name)}" aria-label="${esc(`${label} minimal colour`)}" title="${esc(`${label}: ${on ? 'minimal colour' : 'full colour'}
+Click to make it ${on ? 'show its own colours' : 'minimal'}.`)}"><span class="sw-o">Full colour</span><span class="sw-i">Minimal</span></button>`;
+}
 
 const ACCENT_ANY = 'The colour you picked is used in every theme.';
 const accentNow = () => {
@@ -220,6 +227,15 @@ export function lookHtml() {
 }
 
 export function lookClick(t: Element): boolean {
+  const mn = t.closest<HTMLElement>('[data-set-minimal]');
+  if (mn) {
+    const n = mn.dataset.setMinimal!, on = !accessOf().themes.includes(n);
+    selectRow('look:theme');
+    setAccess({ themes: on ? [...accessOf().themes, n] : accessOf().themes.filter((x) => x !== n) });
+    setSave(`${upFirst(THEMES[n].label)}: ${on ? 'minimal colour' : 'full colour'}`);
+    page.renderSettings();
+    return true;
+  }
   const th = t.closest<HTMLElement>('[data-set-theme]');
   if (th) {
     selectRow('look:theme');
