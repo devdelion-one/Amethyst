@@ -142,7 +142,7 @@ const trayRow = (): Row => {
     at: [at('look:tray', 'lk-tray')],
     state: trayState,
     list: trayItems,
-    add: { label: '+ Add a colour', tip: 'Add a colour\nPick a colour to add at the end.', run: (el) => pickHex(el, '#888888', addColor) },
+    add: { label: '+ Add a colour', tip: 'Add a colour\nPick a colour to add at the end.', run: (el) => pickHex(el, '#888888', addColor, 'Add') },
     btn: gone.length ? { label: `Bring back the built-in colours (${gone.length})`, tip: 'Bring back the built-in colours\nThe built-in colours you removed or changed come back at the end. Your own colours stay.', run: () => saveTray([...colorTray(), ...missing()], `Colours you can pick: ${andList(gone.map((c) => c.name))} back`) } : undefined,
     move: (id, to) => {
       const t = colorTray(), from = t.findIndex((c) => c.hex === id);
@@ -232,16 +232,22 @@ export function lookClick(t: Element): boolean {
   return false;
 }
 
+function changeTray(from: string, hex: string) {
+  const t = colorTray(), c = t.find((x) => x.hex === from);
+  selectRow('look:tray');
+  if (!c || hex === from) return;
+  if (t.some((x) => x.hex === hex)) return (setSave(`${hex} is already in the colour menus`), page.renderSettings());
+  saveTray(t.map((x) => (x.hex === from ? { ...x, hex, name: x.name === from ? hex : x.name } : x)), `Colours you can pick: ${c.name} is ${hex}`);
+  page.renderSettings();
+}
+
 export function lookInit(root: HTMLElement) {
-  root.addEventListener('change', (e: Event) => {
-    const i = e.target as HTMLInputElement, from = i.dataset?.ctColor;
-    if (from == null) return;
-    const t = colorTray(), hex = i.value.toLowerCase(), c = t.find((x) => x.hex === from);
-    selectRow('look:tray');
-    if (!c || hex === from) return;
-    if (t.some((x) => x.hex === hex)) return (setSave(`${hex} is already in the colour menus`), page.renderSettings());
-    saveTray(t.map((x) => (x.hex === from ? { ...x, hex, name: x.name === from ? hex : x.name } : x)), `Colours you can pick: ${c.name} is ${hex}`);
-    page.renderSettings();
+  root.addEventListener('click', (e) => {
+    const i = (e.target as Element).closest?.<HTMLInputElement>('input[data-ct-color]');
+    if (!i) return;
+    e.preventDefault();
+    const from = i.dataset.ctColor!;
+    pickHex(i, from, (hex) => changeTray(from, hex), 'Change');
   });
   sortable(root, {
     item: '.sc-n',

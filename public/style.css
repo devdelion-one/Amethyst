@@ -4964,6 +4964,18 @@ body.dbg-pop #dbg .dgrip { display: none; }
 .hr-li .set-sw[aria-disabled="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: none; cursor: default; }
 .hr-li .set-sw[aria-disabled="true"] > span { background: none; color: var(--text-faint); }
 .hr-ladd { justify-self: start; margin-top: 4px; }
+.hx-pop { position: fixed; z-index: 55; display: flex; flex-direction: column; gap: 8px; width: 236px; padding: 10px; background: var(--raised); border-radius: var(--r-panel); box-shadow: var(--float); color: var(--text); font: var(--fs-sm) var(--font); }
+.hx-sv { position: relative; height: 144px; border-radius: var(--r-sm); background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hx-hue, red); cursor: crosshair; touch-action: none; }
+.hx-hue { position: relative; height: 12px; border-radius: var(--r-sm); background: linear-gradient(to right, red, #ff0, lime, cyan, blue, #f0f, red); cursor: pointer; touch-action: none; }
+.hx-sv:focus-visible, .hx-hue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hx-knob { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / .5); pointer-events: none; }
+.hx-hk { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; border-radius: var(--r-xs); box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / .5); pointer-events: none; }
+.hx-foot { display: flex; align-items: center; gap: 6px; }
+.hx-gap { flex: 1; }
+.hx-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); }
+.hx-hex { width: 78px; height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: var(--fs-sm) var(--mono); }
+.hx-hex.bad { border-color: var(--danger); }
+.hx-pop .chip:disabled { color: var(--text-faint); cursor: default; }
 .hr-row.hr-haslist > .hr-list { margin-top: 2px; }
 .hr-row > .set-opts > .wl-cards { flex: 1 1 100%; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); padding: 2px 0 4px; }
 .hr-lic input.ct-dot { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
