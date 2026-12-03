@@ -902,7 +902,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     } else if (ev.type === 'queued') {
       const row = document.createElement('div');
       row.className = 'ch-q';
-      row.innerHTML = `<span class="k">queued</span><span class="tt"></span><button type="button" data-now="${esc(ev.qid)}" title="Send now\nGives this message to ${esc(tabAgent(tab.type).word)} right away, while it keeps working. It does not stop what ${esc(tabAgent(tab.type).word)} is doing." data-tip-icon="send" aria-label="send it now">send now</button><button type="button" data-unq="${esc(ev.qid)}" title="Take it out of the queue\nRemoves this message from the queue, so it is not sent." aria-label="take it out of the queue">✕</button>`;
+      row.innerHTML = `<span class="k">queued</span><span class="tt"></span><button type="button" data-now="${esc(ev.qid)}" title="Send now\nGives this message to ${esc(tabAgent(tab.type).word)} right away, while it keeps working. It does not stop what ${esc(tabAgent(tab.type).word)} is doing." data-tip-icon="send" aria-label="send it now">send now</button><button type="button" data-unq="${esc(ev.qid)}" title="Take it out of the queue\nPuts this message back in the chat box, so you can change it or send it later." aria-label="take it out of the queue">✕</button>`;
       row.querySelector('.tt')!.textContent = (ev.text || '').replace(IMG_MD, (_: string, a: string, b: string) => (a || b).split('/').pop()!) || (ev.images?.length ? plural(ev.images.length, 'image') : '');
       $('.ch-queue').append(row);
       queued.set(ev.qid, { text: ev.text || '', images: (ev.images || []).map((i: { path: string }) => i.path).filter(Boolean), row });
@@ -1577,7 +1577,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       const a = agents.all.get(d.fromChat);
       return a ? void page.showAgent(a).catch(showErr) : refuse(b, { title: 'That chat has ended' });
     }
-    if (d.unq != null) return api('POST', '/api/agent/unqueue', { id: tab.chat, qid: d.unq }).catch(showErr);
+    if (d.unq != null) return api('POST', '/api/agent/unqueue', { id: tab.chat, qid: d.unq, back: true }).catch(showErr);
     if (d.now != null) return api('POST', '/api/agent/now', { id: tab.chat, qid: d.now }).catch(showErr);
     if (b.classList.contains('ch-img')) {
       if (b.dataset.img && (e.ctrlKey || e.metaKey) && e.shiftKey) return void showPath(fullPath(b.dataset.img, where(pid())));

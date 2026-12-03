@@ -93,9 +93,9 @@ async function cancelJob(id: unknown) {
   cancel(chatOf(id));
   return { ok: true };
 }
-async function unqueueJob(id: unknown, qid: unknown) {
+async function unqueueJob(id: unknown, qid: unknown, back = false) {
   if (qid == null) throw new HttpError(400, 'qid: the queued message to take back');
-  unqueue(chatOf(id), String(qid));
+  unqueue(chatOf(id), String(qid), back);
   return { ok: true };
 }
 async function nowJob(id: unknown, qid: unknown) {
@@ -331,7 +331,7 @@ const ROUTES: Routes = {
   'POST /api/agent/cancel': ({ id }) => cancelJob(id),
   'POST /api/agent/mode': ({ id, mode }) => modeJob(id, mode),
   'POST /api/agent/config': ({ id, config }) => configJob(id, config),
-  'POST /api/agent/unqueue': ({ id, qid }) => unqueueJob(id, qid),
+  'POST /api/agent/unqueue': ({ id, qid, back }) => unqueueJob(id, qid, back === true),
   'POST /api/agent/now': ({ id, qid }) => nowJob(id, qid),
   'POST /api/agent/answer': ({ id, ask, optionId, content }) => answerJob(id, ask, optionId, content),
   'GET /api/agent/shrink/can': (_b, q) => {
