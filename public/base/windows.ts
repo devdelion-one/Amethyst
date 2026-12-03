@@ -79,7 +79,7 @@ async function alive(n: number): Promise<boolean> {
 }
 export async function freeNumber(pop = false): Promise<number> {
   for (let n = pop ? 100 : 2; ; n++) {
-    if (taken(n) || (isOpen(n) && (pop || (await alive(n))))) continue;
+    if (taken(n) || (isOpen(n) && (pop || (await alive(n)))) || (pop && (await window.amethyst?.numberHeld?.(n)))) continue;
     if (taken(n) || isOpen(n) || (pop && anyLevel(n))) continue;
     given.set(slot(n), Date.now());
     return n;

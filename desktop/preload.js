@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('amethyst', {
   claimSpare: (opts) => ipcRenderer.invoke('claim-spare', opts && typeof opts === 'object' ? { pop: opts.pop !== false, kind: String(opts.kind || ''), addr: opts.addr ? String(opts.addr) : '', bounds: opts.bounds && typeof opts.bounds === 'object' ? { x: +opts.bounds.x, y: +opts.bounds.y, width: +opts.bounds.width, height: +opts.bounds.height } : null } : undefined),
   atProject: (wid, pid) => ipcRenderer.invoke('at-project', String(wid ?? ''), String(pid ?? '')),
   windowAlive: (n) => ipcRenderer.invoke('window-alive', Number(n)),
+  numberHeld: (n) => ipcRenderer.invoke('number-held', Number(n)),
   quickOf: () => ipcRenderer.invoke('quick-of'),
   soloFront: (kind) => ipcRenderer.invoke('solo-front', String(kind)),
   focusPid: (pid) => ipcRenderer.invoke('focus-pid', Number(pid)),

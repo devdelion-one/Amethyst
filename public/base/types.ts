@@ -454,6 +454,7 @@ interface DesktopBridge {
   claimSpare(opts?: { pop?: boolean; kind?: string; addr?: string; bounds?: Box | null }): Promise<boolean>;
   atProject(wid: string, pid: string): Promise<void>;
   windowAlive(n: number): Promise<boolean>;
+  numberHeld?(n: number): Promise<boolean>;
   quickOf?(): Promise<number>;
   soloFront?(kind: string): Promise<number>;
   showWindow(kind?: string, focus?: boolean): Promise<void>;

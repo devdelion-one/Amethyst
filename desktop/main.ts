@@ -524,6 +524,12 @@ ipc.handle('window-alive', (e, n) => {
   if (!at) return false;
   return [...wins].some(([w, a]) => !w.isDestroyed() && w !== from && projOf(a) === projOf(at) && Number(new URL(a, BASE).searchParams.get('win')) === Number(n));
 });
+ipc.handle('number-held', (e, n) => {
+  const from = BrowserWindow.fromWebContents(e.sender), at = from && wins.get(from);
+  if (!at) return false;
+  const held = (a: string) => amOf(a) === amOf(at) && Number(new URL(a, BASE).searchParams.get('win')) === Number(n);
+  return [...wins].some(([w, a]) => !w.isDestroyed() && w !== from && held(a)) || Object.values(state.parked || {}).some((as) => as.some(held));
+});
 function featureBounds(features = '') {
   const f = Object.fromEntries(String(features).split(',').map((kv) => kv.trim().split('=')));
   const b = { x: +f.left, y: +f.top, width: +f.width, height: +f.height };
