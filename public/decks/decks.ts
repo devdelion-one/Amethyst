@@ -9,6 +9,8 @@ type Deck = {
   open?(id: string): unknown;
   resume?(from: { session: string; program?: string; title?: string; pid: string }): unknown;
   take?(id: string): unknown;
+  back?(d: any): unknown;
+  again?(d: any): unknown;
   newAgent?(x: number, y: number, into?: number, place?: string, program?: string): unknown;
 };
 type Make = (kind: string, set: string | null) => Deck;
@@ -95,5 +97,7 @@ export const decks = {
   open: (kind: string | null, set: string | null, id: string) => at(kind, set)?.open?.(id),
   resume: (kind: string | null, set: string | null, from: Parameters<NonNullable<Deck['resume']>>[0]) => at(kind, set)?.resume?.(from),
   take: (kind: string | null, set: string | null, id: string) => at(kind, set)?.take?.(id),
+  back: (kind: string | null, set: string | null, d: unknown) => at(kind, set)?.back?.(d) ?? false,
+  again: (kind: string | null, set: string | null, d: unknown) => at(kind, set)?.again?.(d) ?? false,
   newAgent: (kind: string | null, set: string | null, ...how: Parameters<NonNullable<Deck['newAgent']>>) => at(kind, set)?.newAgent?.(...how),
 };

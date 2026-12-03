@@ -246,6 +246,9 @@ function openPalette(commands: boolean) {
   palette(commands || atLaunch() || atWs() ? 'commands' : 'files', sheet());
 }
 
+const boxText = () => ((document.activeElement as HTMLElement | null)?.closest?.('.ch-ta') as { value?: string } | null)?.value ?? null;
+let boxWas: string | null = null;
+document.addEventListener('keydown', () => (boxWas = boxText()), true);
 document.addEventListener('keydown', (e) => {
   if (modalOpen() || !$('#palette').hidden || !$('#fpick').hidden || document.getElementById('ue-new')) return;
   if ((is(e, 'files') || is(e, 'commands')) && !document.activeElement?.closest?.('.xterm')) {
@@ -325,7 +328,8 @@ document.addEventListener('keydown', (e) => {
   const ctrlY = comboOf(e) === 'ctrl+y';
   if (is(e, 'undo') || is(e, 'redo') || ctrlY) {
     const pad = scratchOnTop();
-    if (pad || !inText()) {
+    const spare = boxWas === '' && boxText() === '';
+    if (pad || !inText() || spare) {
       e.preventDefault();
       if (pad) return is(e, 'undo') ? undoIn(listOf(S.open)) : redoIn(listOf(S.open));
       return is(e, 'undo') ? undo() : redo();

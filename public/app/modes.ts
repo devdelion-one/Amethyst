@@ -26,6 +26,7 @@ import { createChat, flushChats } from '../chat/chat.ts';
 import { isQuickChat, showQuickAgent } from '../chat/qagent.ts';
 import { createTerm } from '../terminal/term.ts';
 import { modeBind } from '../base/binds.ts';
+import { undoer } from '../base/undo.ts';
 import { agentPin, api, atLaunch, atWs, keepMode, mode, modeFns, S, toEditor } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatsOn, isOff, onPref, pref, PREFS, setOff, setPref } from '../base/prefs.ts';
@@ -173,6 +174,13 @@ decksMaker((k: string, set: string | null) => {
   const d = k === 'orch' ? createOrch({ head: orchHead, makeChat: createChat, makeTerm: createTerm, filesChanged, openFile: orchFile, claim: takeHere, moveOut: (a, btn, done, more, beside) => orchToSet(a, btn, true, done, more, beside), mark: setMark, close: orchClose, verb: (a) => (openSomewhere(a) ? 'move to' : 'open in'), report: (a, at) => reportMenu(a, at) }) : createDeck({ kind: k, set, openTab: atWs() ? null : openAgent, layouts: atWs() ? null : editors, inTab: atWs() ? null : heldAnywhere, sendTo: atWs() ? null : sendChat, pin: atWs() ? null : togglePin, mark: atWs() ? null : setMark, makeTerm: createTerm });
   $('#decks').append(d.el);
   return d;
+});
+
+undoer('orchclose', {
+  there: () => mode() === 'orch' && decks.has('orch', setOn('orch')),
+  go: () => setMode('orch'),
+  undo: (d) => decks.back('orch', setOn('orch'), d),
+  redo: (d) => decks.again('orch', setOn('orch'), d),
 });
 
 export function syncOrchUnder(auto?: boolean): boolean {
