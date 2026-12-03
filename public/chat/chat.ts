@@ -1433,6 +1433,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     onSend: sendText,
     onDraft: () => keepDraft(),
     imgHere: (rel: string) => fetch(imgSrc(rel, pid())).then((r) => r.ok),
+    imgUrl: (rel: string) => imgSrc(rel, pid()),
     imgKeep: ({ name, mimeType, data }: { name: string; mimeType: string; data: string }) => api('POST', '/api/image', { name, mimeType, data }, pid()).then((r) => r.path),
     onSwitch: setSwitch,
     shrink: () => (canShrink() ? shrinkOn : null),

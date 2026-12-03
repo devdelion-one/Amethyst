@@ -10,7 +10,7 @@ import { span } from '../base/hitch.ts';
 import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
-import { showErr, folderName } from '../base/util.ts';
+import { showErr, folderName, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
@@ -54,6 +54,7 @@ type ComposerOpts = {
   onSend: (t: string, images: { path: string }[], go: boolean) => Promise<unknown>;
   onDraft?: () => void;
   imgHere: (rel: string) => Promise<boolean>;
+  imgUrl: (rel: string) => string;
   imgKeep: (img: { name: string; mimeType: string; data: string }) => Promise<string>;
   onSwitch: (key: string, value: any) => Promise<unknown>;
   shrink?: () => boolean | null;
@@ -86,7 +87,7 @@ export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<for
         <button class="ch-send" data-ch="send" title="Send" data-tip-keys="=enter:send;=shift+enter:new line" aria-label="send" disabled>${icon('send')}</button></div>
     </div></form>`;
 
-export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, sent, dragLink, dragLinks, windowLink, isLink, live, busy, sendTip, onSend, onDraft, imgHere, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
+export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, sent, dragLink, dragLinks, windowLink, isLink, live, busy, sendTip, onSend, onDraft, imgHere, imgUrl, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => form.querySelector<T>(s);
   const sug = $('.ch-sug')!;
   const pk = createPickers(form, { agent: first, input, switches, onSwitch, live, busy, shrink, onShrink });
@@ -312,9 +313,41 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     showSug();
     canSend();
   });
+  const PICS = 'application/x-pm-pics';
+  const fullUrl = (rel: string) => new URL(imgUrl(rel), location.href).href;
+  const markPics = (e: ClipboardEvent) => {
+    const links = imgsIn(e.clipboardData?.getData('text/plain') || '');
+    if (links.length) e.clipboardData!.setData(PICS, JSON.stringify(Object.fromEntries(links.map((l) => [l.rel, fullUrl(l.rel)]))));
+  };
+  input.addEventListener('copy', markPics);
+  input.addEventListener('cut', markPics);
+  async function bringPics(text: string, from: Record<string, string>, at: Caret) {
+    reading++;
+    canSend();
+    try {
+      for (const rel of new Set(imgsIn(text).map((l) => String(l.rel)).filter((r) => from[r] && from[r] !== fullUrl(r)))) {
+        const pic = await fetch(from[rel]).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+        if (!pic) continue;
+        const now = await imgKeep({ name: baseName(rel), mimeType: pic.type, data: await readB64(pic) }).catch((e) => void showErr(e));
+        if (now) text = text.split(rel).join(now);
+      }
+    } finally {
+      reading--;
+    }
+    const v = input.value, same = at.text === v;
+    input.setRangeText(text, same ? at.from : input.selectionStart, same ? at.to : input.selectionEnd);
+    if (form.isConnected) input.focus();
+    canSend();
+    onDraft?.();
+  }
   input.addEventListener('paste', (e) => {
     const files = imagesIn(e.clipboardData?.items);
-    if (!files.length) return;
+    if (!files.length) {
+      const text = e.clipboardData?.getData('text/plain') || '', from = JSON.parse(e.clipboardData?.getData(PICS) || '{}');
+      if (!imgsIn(text).some((l) => from[l.rel] && from[l.rel] !== fullUrl(l.rel))) return;
+      e.preventDefault();
+      return void bringPics(text, from, caret());
+    }
     const links = imgsIn(e.clipboardData!.getData('text/plain'));
     e.preventDefault();
     const at = caret();
