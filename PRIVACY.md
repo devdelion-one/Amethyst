@@ -28,7 +28,7 @@ That's all. No ID, no name, no computer name, nothing about your projects, agent
 
 - I never store your IP address. To stop one network from flooding the counts, the server keeps, in memory only and only for the day, how many requests came from it, under the same kind of random-looking code as the website's visitor ID.
 - The counts are kept up to 400 days, then deleted.
-- Settings → general shows exactly what was sent last, and when.
+- Settings → Updates and docs → Updates → "Count this install" → details shows exactly what was sent last, and when.
 - Once 100 or more people a month are counted, the website shows that monthly total, rounded down (for example "310+ people used Amethyst this month"). Only the total, nothing else.
 - Railway, the host, keeps its own short request logs (see "The host" below).
 

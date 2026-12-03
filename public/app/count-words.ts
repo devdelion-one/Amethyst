@@ -5,7 +5,7 @@ export const COUNT = {
   ask: 'Can I count you?',
   short: "Once a day the app says it's running. Nothing about you.",
   long: (v: string) =>
-    `I'm one person building Amethyst, and I'd love to know how many people actually use it. If you say yes, once a day the app tells amethyst.run "I'm running, version ${v}", plus four yes/no answers so I can tell new users, updates, and weekly and monthly users apart. That's all. No name, no ID, nothing about your projects, agents or files, and I never keep your IP address. You can turn it off any time in settings → updates.`,
+    `I'm one person building Amethyst, and I'd love to know how many people actually use it. If you say yes, once a day the app tells amethyst.run "I'm running, version ${v}", plus four yes/no answers so I can tell new users, updates, and weekly and monthly users apart. That's all. No name, no ID, nothing about your projects, agents or files, and I never keep your IP address. You can turn it off any time in Settings → Updates and docs → Updates.`,
 };
 
 export const SENT: [string, string, string][] = [
