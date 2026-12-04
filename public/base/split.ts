@@ -1,5 +1,8 @@
 import { trackResize, uid } from './util.ts';
 
+const flushers: (() => void)[] = [];
+export const onSplitCommit = (fn: () => void) => { flushers.push(fn); };
+
 interface Split {
   id?: string;
   split: string;
@@ -37,31 +40,54 @@ export function clean(n: any): string | { split: string; kids: unknown[]; sizes:
   return { split: n.split, kids, sizes: n.sizes?.length === kids.length && n.sizes.every((x: number) => x > 0) ? n.sizes : kids.map(() => 1) };
 }
 
-export function dragGap(e: PointerEvent, gut: HTMLElement, sp: { split: string; sizes: number[] }, min: number, done: () => void): () => void {
+export function dragSplit(
+  e: PointerEvent,
+  grip: HTMLElement,
+  axis: 'x' | 'y',
+  lo: number,
+  hi: number,
+  commit: (delta: number) => void,
+  end?: () => void,
+): () => void {
   e.preventDefault();
+  const row = axis === 'x', start = row ? e.clientX : e.clientY;
+  const min = lo > hi ? 0 : lo, max = lo > hi ? 0 : hi;
+  const r = grip.getBoundingClientRect();
+  const line = document.createElement('div');
+  line.className = 'rs-line';
+  line.style.cssText = `left:${r.left}px;top:${r.top}px;width:${Math.max(2, r.width)}px;height:${Math.max(2, r.height)}px`;
+  document.body.append(line);
+  document.body.classList.add('rs-defer');
+  let delta = 0;
+  return trackResize(e, axis, {
+    capture: grip,
+    esc: () => true,
+    move(ev) {
+      delta = Math.min(max, Math.max(min, (row ? ev.clientX : ev.clientY) - start));
+      line.style.transform = row ? `translate3d(${delta}px,0,0)` : `translate3d(0,${delta}px,0)`;
+    },
+    end(ok) {
+      line.remove();
+      document.body.classList.remove('rs-defer');
+      end?.();
+      if (!ok || !delta) return;
+      commit(delta);
+      for (const fn of flushers) fn();
+    },
+  });
+}
+
+export function dragGap(e: PointerEvent, gut: HTMLElement, sp: { split: string; sizes: number[] }, min: number, done: () => void): () => void {
   const i = +gut.dataset.i!, row = sp.split === 'row';
   const a = gut.previousElementSibling as HTMLElement, b = gut.nextElementSibling as HTMLElement;
   const size = (el: Element) => (row ? el.getBoundingClientRect().width : el.getBoundingClientRect().height);
-  const total = size(a) + size(b), share = sp.sizes[i - 1] + sp.sizes[i], from = size(a), start = row ? e.clientX : e.clientY;
-  let frame = 0;
-  const paint = () => {
-    frame = 0;
+  const total = size(a) + size(b), share = sp.sizes[i - 1] + sp.sizes[i], from = size(a);
+  return dragSplit(e, gut, row ? 'x' : 'y', min - from, total - min - from, (delta) => {
+    const px = Math.min(total - min, Math.max(min, from + delta));
+    sp.sizes[i - 1] = (share * px) / total;
+    sp.sizes[i] = share - sp.sizes[i - 1];
     a.style.flexGrow = String(sp.sizes[i - 1]);
     b.style.flexGrow = String(sp.sizes[i]);
-  };
-  gut.classList.add('drag');
-  return trackResize(e, row ? 'x' : 'y', {
-    capture: gut,
-    move(ev) {
-      const px = Math.min(total - min, Math.max(min, from + (row ? ev.clientX : ev.clientY) - start));
-      sp.sizes[i - 1] = (share * px) / total;
-      sp.sizes[i] = share - sp.sizes[i - 1];
-      frame ||= requestAnimationFrame(paint);
-    },
-    end() {
-      if (frame) cancelAnimationFrame(frame), paint();
-      gut.classList.remove('drag');
-      done();
-    },
+    done();
   });
 }

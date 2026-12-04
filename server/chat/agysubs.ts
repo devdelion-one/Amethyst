@@ -66,6 +66,8 @@ const DENIED = /permission check failed/i;
 const BG_FLOW = /running in (?:the )?background/i;
 const BLOCKED = "Antigravity refused this subagent's action. Subagents can ask you for permission, except before Antigravity CLI 1.5.16 or for sandbox bypasses in Auto mode.";
 const STALLED = "Waiting for sandbox bypass approval. Antigravity subagents can't ask you for permission in Auto mode, so destructive commands with BypassSandbox may hang until stopped.";
+let idleCb: ((c: AgyChat) => void) | null = null;
+const onIdle = (fn: (c: AgyChat) => void) => void (idleCb = fn);
 
 const of = (c: AgyChat): AgyState => (c.agy ||= { kids: new Map(), workflows: new Map(), timers: new Map(), busy: new Set(), msgs: new Set(), told: false, tick: null, out: null });
 const sys = (id: string) => path.join(agyHome(), 'brain', id, '.system_generated');
@@ -599,6 +601,7 @@ function end(A: AgyState, k: Kid, how: 'done' | 'failed' | 'stopped', result: st
 function poll(c: AgyChat) {
   const A = of(c);
   if (c.ended) return stopAll(c);
+  const hadWait = !!waiting(c);
   for (const k of A.kids.values()) if (!k.announced) announce(A, k);
   find(c, A);
   const now = Date.now();
@@ -615,6 +618,7 @@ function poll(c: AgyChat) {
   }
   replies(c, A);
   for (const k of A.kids.values()) if (k.id && !k.ended && k.idle && !k.open.length && (k.steps || k.reply)) end(A, k, 'done', k.result || k.reply);
+  if (hadWait && !waiting(c)) idleCb?.(c);
   const alive = [...A.kids.values()].some((k) => !k.id || !k.ended || now - k.endAt <= KEEP) || [...A.workflows.values()].some((w) => !w.ended);
   if (!alive) {
     clearInterval(A.tick!);
@@ -660,5 +664,5 @@ function stopAll(c: AgyChat) {
   A.busy.clear();
 }
 
-export { map, poll, waiting, cancel, stopAll };
+export { map, poll, waiting, cancel, stopAll, onIdle };
 export type { AgyState };

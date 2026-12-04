@@ -3,12 +3,15 @@ import * as quota from './quota.ts';
 import * as agysubs from './agysubs.ts';
 import type { Chat, Core } from './chat.ts';
 
-const AGY_QUIET = 1500, AGY_WAKE = 45000;
+const AGY_QUIET = Math.max(20, Number(process.env.MIND_AGY_QUIET_MS) || 1500), AGY_WAKE = 45000;
 const AGY_QUOTA = /^\s*⚠\s*([^\n]*quota[^\n]*?)\s*$/i;
 const CLAUDE_LIMIT = /^You['’]ve hit your (?:.{1,40} )?limit · .{1,80}$/;
 const OWN_OUTPUT = /^(agent_message_chunk|agent_thought_chunk|tool_call|tool_call_update|plan)$/;
 let k: Core;
-const wire = (kit: Core) => void (k = kit);
+const wire = (kit: Core) => {
+  k = kit;
+  agysubs.onIdle((c) => agyIdle(c as Chat));
+};
 const loading = (c: Chat) => [...c.waiting.values()].some((w) => w.method === 'session/load');
 
 function agyQuotaHeld(c: Chat, u: any) {
@@ -86,6 +89,7 @@ function agyLater(c: Chat, ms: number | null) {
 function agySettle(c: Chat) {
   const o = c.own;
   if (!o || c.busy || c.ended) return;
+  if (c.agy) agysubs.poll(c);
   const wait = c.agyQuota ? '' : agysubs.waiting(c);
   if (wait) {
     clearTimeout(o.timer!);
@@ -95,12 +99,17 @@ function agySettle(c: Chat) {
   ownQuiet(c);
   k.emit(c, heldTurn(c, { type: 'turn', stopReason: 'end_turn', own: true, since: o.at }));
 }
+function agyIdle(c: Chat) {
+  if (!c.own || c.busy || c.ended || c.own.timer) return;
+  agyLater(c, AGY_QUIET);
+}
 function ownQuiet(c: Chat) {
   if (c.own) clearTimeout(c.own.timer!);
   c.own = null;
 }
 function afterTurn(c: Chat) {
   if (c.ended) return;
+  if (c.agy) agysubs.poll(c);
   const wait = k.agentOf(c.agent).waiting?.(c);
   if (wait) ownStart(c, wait);
 }

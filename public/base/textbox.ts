@@ -8,6 +8,7 @@ import { refuse } from './notify.ts';
 import { esc } from './text.ts';
 import { onCodeSize } from './theme.ts';
 import { baseName, quietly, showErr } from './util.ts';
+import { onSplitCommit } from './split.ts';
 import type { CompletionContext } from '@codemirror/autocomplete';
 import type { EditorState, Extension, Range as Ranged } from '@codemirror/state';
 import type { Decoration, DecorationSet, EditorView, ViewUpdate, WidgetType } from '@codemirror/view';
@@ -18,12 +19,28 @@ export type Lib = typeof CM & { look: ReturnType<typeof look> };
 const FOLD_WORDS = { fold: 'Fold\nFolds the lines under this one.', unfold: 'Unfold\nShows the folded lines again.' };
 
 let lib = null as Promise<Lib> | null;
+let EV = null as typeof CM.EditorView | null;
+let wired = false;
 export function cm() {
   if (!lib) {
-    lib = import('/vendor/codemirror.mjs').then((L) => ({ ...L, look: look(L) }));
+    lib = import('/vendor/codemirror.mjs').then((L) => {
+      EV = L.EditorView;
+      if (!wired) { wired = true; onSplitCommit(flushEditors); }
+      return { ...L, look: look(L) };
+    });
     lib.catch(() => (lib = null));
   }
   return lib;
+}
+export function flushEditors(root: ParentNode = document) {
+  if (!EV) return;
+  for (const el of root.querySelectorAll<HTMLElement>('.cm-editor')) {
+    if (!el.offsetParent) continue;
+    const v = EV.findFromDOM(el);
+    if (!v) continue;
+    v.requestMeasure();
+    v.lineBlockAtHeight(0);
+  }
 }
 export const warmCode = () => quietly(cm());
 export const codeLib = () => cm();

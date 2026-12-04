@@ -1,7 +1,8 @@
 import { is, show as keyName, bound } from '../base/binds.ts';
 import { agents, chatOfSession, endAgent, onAgents } from '../base/stream.ts';
 import { record } from '../base/undo.ts';
-import { amElse, amKey, chatTabOf, CHATS, inText, isChatTab, quietly, showErr, store, trackResize, uid } from '../base/util.ts';
+import { amElse, amKey, chatTabOf, CHATS, inText, isChatTab, quietly, showErr, store, uid } from '../base/util.ts';
+import { dragSplit } from '../base/split.ts';
 import { esc } from '../base/text.ts';
 import { crystalOf, groupOf, onCleared, titleOf } from '../base/agentlook.ts';
 import { cacheFlip, cacheRow, doneInner, fileDrag, markFly, markMenu, markPick, renameAsk, renameItem } from '../base/agentrow.ts';
@@ -22,7 +23,7 @@ import { launchAgent } from '../base/agentmenu.ts';
 import { place as putIn } from '../base/place.ts';
 import type { Agent } from '../base/stream.ts';
 import type { Tab } from '../base/types.ts';
-import { dragSection, MIN_W, orchLive, orchOrder, orchWidth, listSides, placeFiles } from './layout.ts';
+import { dragSection, MIN_W, orchLive, orchOrder, listSides, placeFiles } from './layout.ts';
 import { build, heir, insert, landHint, leaves, MAIN, MAX_PANES, remove, rename, sideAt, sideBox, validTree } from './ocsplit.ts';
 import type { Tree, Side } from './ocsplit.ts';
 import { draggingTab } from '../app/tabdrop.ts';
@@ -804,21 +805,15 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
 
   for (const g of el.querySelectorAll<HTMLElement>('.oc-grip')) g.addEventListener('pointerdown', (e: PointerEvent) => {
     if (e.button !== 0) return;
-    e.preventDefault();
     const o = orchOrder(), left = o.indexOf('files') < o.indexOf('chat');
-    const x0 = e.clientX, w0 = main.getBoundingClientRect().width, room = w0 + Math.max(0, (document.getElementById('main')?.getBoundingClientRect().width || 0) - MIN_FILES);
+    const w0 = main.getBoundingClientRect().width, room = w0 + Math.max(0, (document.getElementById('main')?.getBoundingClientRect().width || 0) - MIN_FILES);
     const host = el.parentElement!;
-    grip = trackResize(e, 'x', {
-      move: (ev) => {
-        const w = Math.min(room, Math.max(MIN_W, Math.round(w0 + (left ? x0 - ev.clientX : ev.clientX - x0))));
-        host.style.setProperty('--orch-w', w + 'px');
-      },
-      end: (ok) => {
-        grip = null;
-        if (ok) store.set('orch:cw', parseInt(host.style.getPropertyValue('--orch-w')) || 0);
-        else host.style.setProperty('--orch-w', orchWidth() ? orchWidth() + 'px' : '');
-      },
-    });
+    const lo = left ? w0 - room : MIN_W - w0, hi = left ? w0 - MIN_W : room - w0;
+    grip = dragSplit(e, g, 'x', lo, hi, (delta) => {
+      const w = Math.min(room, Math.max(MIN_W, Math.round(w0 + (left ? -delta : delta))));
+      host.style.setProperty('--orch-w', w + 'px');
+      store.set('orch:cw', w);
+    }, () => { grip = null; });
   });
 
   const lgripTip = () => {
@@ -846,37 +841,28 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
 
   tgrip.addEventListener('pointerdown', (e: PointerEvent) => {
     if (e.button !== 0) return;
-    e.preventDefault();
-    const y0 = e.clientY, h0 = tbox.getBoundingClientRect().height, max = Math.max(MIN_TERM, main.clientHeight - MIN_CHAT);
-    trackResize(e, 'y', {
-      move: (ev) => {
-        tbox.style.height = Math.min(max, Math.max(MIN_TERM, Math.round(h0 + y0 - ev.clientY))) + 'px';
-      },
-      end: (ok) => {
-        if (ok) store.set('orch:termH', parseInt(tbox.style.height) || termH());
-        else tbox.style.height = h0 + 'px';
-      },
+    const h0 = tbox.getBoundingClientRect().height, max = Math.max(MIN_TERM, main.clientHeight - MIN_CHAT);
+    dragSplit(e, tgrip, 'y', h0 - max, h0 - MIN_TERM, (delta) => {
+      const h = Math.min(max, Math.max(MIN_TERM, Math.round(h0 - delta)));
+      tbox.style.height = h + 'px';
+      store.set('orch:termH', h);
     });
   });
 
   const fgrip = $('.oc-fgrip');
   fgrip.addEventListener('pointerdown', (e: PointerEvent) => {
     if (e.button !== 0) return;
-    e.preventDefault();
     const files = document.getElementById('main');
     if (!files) return;
-    const y0 = e.clientY, h0 = files.getBoundingClientRect().height, total = col.clientHeight - fgrip.offsetHeight;
+    const h0 = files.getBoundingClientRect().height, total = col.clientHeight - fgrip.offsetHeight;
     if (total <= 0) return;
-    const app = document.getElementById('app')!, was = app.style.getPropertyValue('--oc-fh');
-    trackResize(e, 'y', {
-      move: (ev) => {
-        const h = Math.min(total - Math.max(MIN_CHAT, parseFloat(getComputedStyle(main).minHeight) || 0), Math.max(MIN_FILES_H, h0 + y0 - ev.clientY));
-        app.style.setProperty('--oc-fh', (Math.max(0.1, Math.min(0.9, h / total)) * 100).toFixed(2) + '%');
-      },
-      end: (ok) => {
-        if (ok) store.set('orch:filesH', parseFloat(app.style.getPropertyValue('--oc-fh')) / 100 || 0.5);
-        else app.style.setProperty('--oc-fh', was);
-      },
+    const app = document.getElementById('app')!;
+    const maxH = total - Math.max(MIN_CHAT, parseFloat(getComputedStyle(main).minHeight) || 0);
+    dragSplit(e, fgrip, 'y', h0 - maxH, h0 - MIN_FILES_H, (delta) => {
+      const h = Math.min(maxH, Math.max(MIN_FILES_H, h0 - delta));
+      const pct = Math.max(0.1, Math.min(0.9, h / total));
+      app.style.setProperty('--oc-fh', (pct * 100).toFixed(2) + '%');
+      store.set('orch:filesH', parseFloat((pct * 100).toFixed(2)) / 100 || 0.5);
     });
   });
 

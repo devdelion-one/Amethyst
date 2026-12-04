@@ -94,8 +94,8 @@ select option { background: var(--raised); color: var(--text); }
 .box > .x:hover { color: var(--text-strong); background: var(--hover); }
 .float { background: var(--raised); box-shadow: var(--float); border: 0; }
 
-#app { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--gap); padding: 0; background: var(--ground); overflow-x: clip; }
-#shell { position: relative; display: flex; gap: var(--gap); min-height: 0; }
+#app { height: 100vh; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--gap); padding: 0; background: var(--ground); overflow-x: clip; }
+#shell { position: relative; display: flex; gap: var(--gap); min-width: 0; min-height: 0; }
 #dash { position: relative; height: var(--act-w); min-width: 0; border-radius: var(--r-panel); background: var(--bar); }
 #dash[hidden], #app.nodash > #dash { display: none; }
 #dash > .slots { position: absolute; inset: 2px; }
@@ -185,7 +185,7 @@ body.rd-moving, body.rd-moving * { cursor: grabbing !important; user-select: non
 #side-grip { position: absolute; top: 0; right: calc(-1 * var(--gap)); bottom: 0; z-index: 4; width: var(--gap); border-radius: var(--r-xs); cursor: col-resize; }
 #side-grip::after, .oc-grip::after, .oc-lgrip::after, .gut::after { content: ""; position: absolute; inset: 0 calc((var(--gap) - 8px) / 2); }
 .spl.sp-col > .gut::after { inset: calc((var(--gap) - 8px) / 2) 0; }
-#side-grip:hover, body.resizing-x #side-grip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+#side-grip:hover, body.resizing-x:not(.rs-defer) #side-grip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 
 .spl { display: flex; min-width: 0; min-height: 0; }
 .spl.sp-col { flex-direction: column; }
@@ -196,7 +196,7 @@ body.rd-moving, body.rd-moving * { cursor: grabbing !important; user-select: non
 .grp { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--r-panel); background: var(--bg); }
 .gbody { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--bg); }
 .mind { position: relative; }
-.gbody > .mind, .gbody > .map, .gbody > #list, .gbody > #archive, .gbody > .pview, .gbody > .newtab, .gbody > .chat, .gbody > .term { position: absolute; inset: 0; height: auto; }
+.gbody > .mind, .gbody > .map, .gbody > #list, .gbody > #archive, .gbody > .pview, .gbody > .newtab, .gbody > .chat, .gbody > .term, .gbody > .rv-view, .gbody > .diff { position: absolute; inset: 0; height: auto; }
 .gbody > .ed-cell { position: absolute; inset: 0; border: 0; border-radius: 0; box-shadow: none; }
 .gbody > .ed-cell:not(.empty) .dk-ch { cursor: default; }
 
@@ -1660,9 +1660,9 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 #app.orch.orch-files.orch-under .oc-col > #main { display: flex; order: 0; flex: 0 1 var(--oc-fh, 50%); min-width: 0; min-height: 150px; }
 #app.orch.orch-files.orch-under .oc-fgrip { display: block; position: relative; z-index: 4; flex: none; height: var(--gap); border-radius: var(--r-xs); cursor: row-resize; touch-action: none; }
 .oc-fgrip::after { content: ""; position: absolute; inset: calc((var(--gap) - 8px) / 2) 0; }
-.oc-fgrip:hover, body.resizing-y .oc-fgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.oc-fgrip:hover, body.resizing-y:not(.rs-defer) .oc-fgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .oc-tgrip { position: relative; z-index: 2; flex: none; height: 5px; margin: -2px 0; cursor: row-resize; }
-.oc-tgrip:hover, body.resizing-y .oc-tgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.oc-tgrip:hover, body.resizing-y:not(.rs-defer) .oc-tgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .oc-term { flex: none; display: flex; min-height: 120px; max-height: calc(100% - 200px); border-top: 1px solid var(--line); }
 .oc-term > .term { flex: 1; min-width: 0; min-height: 0; }
 .oc-term { position: relative; }
@@ -1677,9 +1677,10 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-lgrip { display: none; position: relative; order: var(--o-lgr, 3); z-index: 4; flex: none; align-self: stretch; width: var(--gap); margin: 0 calc(-1 * var(--gap)); border-radius: var(--r-xs); cursor: col-resize; }
 .oc-lgrip[data-side="l"] { order: var(--o-lgl, 1); }
 #app.orch.orch-lgl .oc-lgrip[data-side="l"], #app.orch.orch-lgr .oc-lgrip[data-side="r"] { display: block; }
-.oc-lgrip:hover, body.resizing-x .oc-lgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.oc-lgrip:hover, body.resizing-x:not(.rs-defer) .oc-lgrip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 #app.orch-files.orch-under .oc-grip { display: none; }
-.oc-grip:hover, body.resizing-x .oc-grip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.oc-grip:hover, body.resizing-x:not(.rs-defer) .oc-grip { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.rs-line { position: fixed; z-index: 999; border-radius: var(--r-xs); background: color-mix(in srgb, var(--accent) 75%, transparent); pointer-events: none; will-change: transform; }
 .dk-ch [data-dk-set] > .ic { width: 16px; height: 16px; }
 .rs-land { position: fixed; z-index: 999; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 .rs-land.far { background: none; }
