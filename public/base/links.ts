@@ -97,6 +97,7 @@ export function target(href: unknown, { root = '', base = '', has = () => false,
   if (/^file:\/\/(?!\/|localhost(\/|$))/i.test(s)) return null;
   if (/^file:/i.test(s)) s = s.replace(/^file:(\/\/(localhost)?)?/i, '').replace(/^\/(?=[a-z]:)/i, '');
   else if (/^[a-z][a-z\d+.-]+:/i.test(s)) return null;
+  else s = s.replace(/^\/(?=[a-z]:[\\/])/i, '');
   const [bare, , line] = splitLine(s);
   const typed = decode(bare.replace(/[?#].*$/, '')).replace(/\\/g, '/');
   const p = typed.replace(/\/+$/, '');
