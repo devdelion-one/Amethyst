@@ -18,7 +18,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentInstallInfo, agentOf, agyAuth, answer, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
+import { AGENTS, agentInstallInfo, agentOf, agyAuth, answer, codexFork, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -374,12 +374,12 @@ const ROUTES: Routes = {
       shrinkWhy = r.text;
       if (!c0.ended) emit(c0, r.end(a.name));
     }
-    const was = { agent: from, sessionId: c0.sessionId, spoke: c0.spoke, sessions: c0.sessions, carry: c0.carry, state: new Map(c0.state), asleep: c0.asleep, codexModel: c0.codexModel, codexEffort: c0.codexEffort, codexMode: c0.codexMode, codexModels: c0.codexModels, codexModePresets: c0.codexModePresets, agySkip: c0.agySkip, agySandbox: c0.agySandbox, cursorForce: c0.cursorForce, copilotAll: c0.copilotAll, grokMode: c0.grokMode, canList: c0.canList, canSteer: c0.canSteer };
+    const was = { agent: from, sessionId: c0.sessionId, spoke: c0.spoke, sessions: c0.sessions, carry: c0.carry, state: new Map(c0.state), asleep: c0.asleep, codexModel: c0.codexModel, codexEffort: c0.codexEffort, codexMode: c0.codexMode, codexBase: c0.codexBase, codexModels: c0.codexModels, codexModePresets: c0.codexModePresets, agySkip: c0.agySkip, agySandbox: c0.agySandbox, cursorForce: c0.cursorForce, copilotAll: c0.copilotAll, grokMode: c0.grokMode, canList: c0.canList, canSteer: c0.canSteer };
     const since = lastSpoke(c0.events, to, from);
     const sessions = { ...c0.sessions, ...(c0.sessionId ? { [from]: c0.sessionId } : {}) };
     nap(c0);
     for (const kind of ['ready', 'available_commands_update', 'current_mode_update', 'config_option_update']) c0.state.delete(kind);
-    Object.assign(c0, { agent: to, sessions, sessionId: sessions[to] || null, spoke: !!sessions[to], carry: said ? { from, since } : null, hydrated: true, codexModel: undefined, codexEffort: undefined, codexMode: undefined, codexModels: [], codexModePresets: [], codexUse: undefined, agySkip: false, agySandbox: false, agySteps: null, cursorForce: false, copilotAll: false, grokMode: undefined, canList: undefined, canSteer: undefined });
+    Object.assign(c0, { agent: to, sessions, sessionId: sessions[to] || null, spoke: !!sessions[to], carry: said ? { from, since } : null, hydrated: true, codexModel: undefined, codexEffort: undefined, codexMode: undefined, codexBase: undefined, codexModels: [], codexModePresets: [], codexUse: undefined, agySkip: false, agySandbox: false, agySteps: null, cursorForce: false, copilotAll: false, grokMode: undefined, canList: undefined, canSteer: undefined });
     const c = wake(c0);
     try {
       await c.woken;
@@ -420,6 +420,11 @@ const ROUTES: Routes = {
       if (typeof messageId === 'string' && messageId && !c.events.some((e) => chatlog.updateOf(e)?.messageId === messageId)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
       c.forked ={ session: '', key: typeof messageId === 'string' ? messageId : null, copy: true };
       return { copy: true };
+    }
+    if (a.protocol === 'codex') {
+      const session = await codexFork(c, typeof messageId === 'string' && messageId ? messageId : null, false);
+      c.forked = { session, key: typeof messageId === 'string' ? messageId : null };
+      return { sessionId: session };
     }
     const at = typeof messageId === 'string' && messageId ? { _meta: { jetbrains: { air: { fork: { version: 1, messageId } } } } } : {};
     const r = await rpc(c, 'session/fork', { sessionId: c.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), ...at });

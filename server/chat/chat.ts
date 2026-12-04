@@ -158,6 +158,8 @@ export interface Chat {
   codexModel?: string;
   codexEffort?: string;
   codexMode?: string;
+  codexBase?: Record<string, unknown>;
+  codexPushed?: boolean;
   turnId?: string | null;
   turnDone?: ((turn: any) => void) | null;
   stopped?: boolean;

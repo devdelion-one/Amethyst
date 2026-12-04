@@ -555,7 +555,7 @@ const RAW_WRITE_OK: Record<string, { n: number; why: string }> = {
   'server/git/parts.ts': { n: 1, why: "the user's own file" },
   'server/git/repos.ts': { n: 1, why: "the user's .gitignore" },
   'server/github/review.ts': { n: 1, why: 'a temp file gh reads once' },
-  'server/setup/setup.ts': { n: 6, why: "the user's own agent files" },
+  'server/setup/setup.ts': { n: 7, why: "the user's own agent files" },
   'server/ue/assets.ts': { n: 1, why: 'a temp file the editor reads once' },
   'server/ue/host.ts': { n: 2, why: 'test fakes' },
   'server/ue/make.ts': { n: 2, why: "the user's own project files" },

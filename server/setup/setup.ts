@@ -13,6 +13,7 @@ type Md = { name: string; abs: string };
 type Agent = Md & { description: string };
 type Plugin = { id: string; name: string; abs: string; disabled: boolean; description: string };
 type ConfigSpec = { kind: string; label: string; about: string; seed: string; paths: Record<string, (root: string) => string[]> };
+type FileKind = { ext: string; seed: (name: string) => string };
 type MoveAcross = (from: string, to: string) => Promise<{ left?: string }>;
 interface SetupAgent {
   skills: Record<string, (root: string) => string[]>;
@@ -21,7 +22,10 @@ interface SetupAgent {
   agents?: Record<string, (root: string) => string[]>;
   configs?: ConfigSpec[];
   plugins?: Record<string, (root: string) => string[]>;
+  ruleFile?: FileKind;
+  agentFile?: FileKind;
   memory: ((root: string) => string) | null;
+  globalMemory?: () => string[];
   note?: string;
 }
 
@@ -39,10 +43,27 @@ const claudeOf = (am: number): SetupAgent => {
 };
 const AGENTS: Record<string, SetupAgent> = {
   codex: {
-    skills: { global: () => [path.join(codexDir(), 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
-    instructions: { global: () => [path.join(codexDir(), 'AGENTS.md')], project: (root) => [path.join(root, 'AGENTS.md')] },
+    skills: { global: () => [path.join(os.homedir(), '.agents', 'skills'), path.join(codexDir(), 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
+    instructions: {
+      global: () => [path.join(codexDir(), 'AGENTS.override.md'), path.join(codexDir(), 'AGENTS.md')],
+      project: (root) => [path.join(root, 'AGENTS.override.md'), path.join(root, 'AGENTS.md')],
+    },
+    rules: { global: () => path.join(codexDir(), 'rules'), project: (root) => path.join(root, '.codex', 'rules') },
+    ruleFile: { ext: '.rules', seed: (n) => `# ${n}\n# prefix_rule(pattern=["git", "push"], decision="prompt")\n` },
+    agents: { global: () => [path.join(codexDir(), 'agents')], project: (root) => [path.join(root, '.codex', 'agents')] },
+    agentFile: { ext: '.toml', seed: (n) => `name = ${JSON.stringify(n)}\ndescription = ""\ndeveloper_instructions = """\n"""\n` },
+    configs: [
+      {
+        kind: 'hooks',
+        label: 'hooks',
+        about: 'Lifecycle hooks for Codex.',
+        seed: '{\n  "hooks": {}\n}\n',
+        paths: { global: () => [path.join(codexDir(), 'hooks.json')], project: (root) => [path.join(root, '.codex', 'hooks.json')] },
+      },
+    ],
     memory: null,
-    note: 'Codex keeps its memory itself, not in files',
+    globalMemory: () => [path.join(codexDir(), 'memories'), path.join(codexDir(), 'memories_v2')],
+    note: 'Codex writes its own memory for all projects once memories = true is set under [features] in ~/.codex/config.toml',
   },
   antigravity: {
     skills: { global: () => [path.join(geminiDir(), 'config', 'skills'), path.join(os.homedir(), '.agents', 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
@@ -143,6 +164,10 @@ const needRoot = (root: string | null) => {
 
 async function describe(file: string) {
   const text = await fsp.readFile(file, 'utf8').catch(() => '');
+  if (/\.toml$/i.test(file)) {
+    const t = /^description\s*=\s*(["'])(.*)\1\s*$/m.exec(text);
+    return t ? t[2].trim() : '';
+  }
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   const m = fm && /^description:\s*(.*)$/m.exec(fm[1]);
   return m ? m[1].replace(/^(["'])(.*)\1$/, '$2').trim() : '';
@@ -162,12 +187,12 @@ async function skillsIn(dir: string) {
   );
   return (rows.filter(Boolean) as Skill[]).sort((a, b) => a.name.localeCompare(b.name));
 }
-async function mdIn(dir: string) {
-  const names = (await fsp.readdir(dir).catch(() => [])).filter((n) => /\.md$/i.test(n));
+async function mdIn(dir: string, ext = '.md') {
+  const names = (await fsp.readdir(dir).catch(() => [])).filter((n) => n.toLowerCase().endsWith(ext));
   const stats = await Promise.all(names.map((n) => statOf(path.join(dir, n))));
   return names.flatMap((name, i) => (stats[i]?.isFile() ? [{ name, abs: path.join(dir, name) }] : [])).sort((a, b) => (a.name === 'MEMORY.md' ? -1 : b.name === 'MEMORY.md' ? 1 : a.name.localeCompare(b.name)));
 }
-const agentsIn = async (dir: string): Promise<Agent[]> => Promise.all((await mdIn(dir)).map(async (f) => ({ ...f, description: await describe(f.abs) })));
+const agentsIn = (ext: string) => async (dir: string): Promise<Agent[]> => Promise.all((await mdIn(dir, ext)).map(async (f) => ({ ...f, description: await describe(f.abs) })));
 const PLUGIN_MANIFESTS = ['plugin.json', path.join('.antigravity-plugin', 'plugin.json'), path.join('.gemini-plugin', 'plugin.json')];
 async function pluginsIn(dirs: string[]) {
   const seen = new Set<string>(), out: Plugin[] = [];
@@ -198,6 +223,17 @@ async function firstOf(list: string[]) {
   for (const p of list) if ((await statOf(p))?.isFile()) return { abs: p, exists: true };
   return { abs: list[0], exists: false };
 }
+async function instructionOf(list: string[]) {
+  const f = await firstOf(list);
+  return f.exists ? f : { abs: list.find((p) => !/\.override\.md$/i.test(p)) || list[0], exists: false };
+}
+async function firstDir(list: string[]) {
+  for (const p of list) if ((await statOf(p))?.isDirectory()) return p;
+  return null;
+}
+const MD: FileKind = { ext: '.md', seed: (n) => `# ${n}\n\n` };
+const extOf = (k: FileKind | undefined) => (k || MD).ext;
+const withoutExt = (n: string, ext: string) => (n.toLowerCase().endsWith(ext) ? n.slice(0, -ext.length) : n);
 
 const writeStarter = (abs: string, name: string) => fsp.writeFile(abs, `---\nname: ${name}\ndescription: \n---\n\n`);
 async function takeOut(abs: string, label: string, forever: boolean) {
@@ -218,13 +254,14 @@ const ROUTES: Routes = {
       agents = {};
       for (const w of ['global', 'project']) {
         const dirs = w === 'project' && !root ? [] : a.agents[w](root!);
-        agents[w] = { dir: dirs[0] || null, list: await firstWins(dirs, agentsIn) };
+        agents[w] = { dir: dirs[0] || null, list: await firstWins(dirs, agentsIn(extOf(a.agentFile))) };
       }
     }
     const instructions: { which: string; abs: string; exists: boolean }[] = [];
-    for (const w of ['global', 'project']) if (a.instructions[w] && (w === 'global' || root)) instructions.push({ which: w, ...(await firstOf(a.instructions[w](root!))) });
-    const rules = a.rules?.global ? await mdIn(a.rules.global(root!)) : [];
-    const projectRules = a.rules?.project && root ? await mdIn(a.rules.project(root)) : [];
+    for (const w of ['global', 'project']) if (a.instructions[w] && (w === 'global' || root)) instructions.push({ which: w, ...(await instructionOf(a.instructions[w](root!))) });
+    const ruleExt = extOf(a.ruleFile);
+    const rules = a.rules?.global ? await mdIn(a.rules.global(root!), ruleExt) : [];
+    const projectRules = a.rules?.project && root ? await mdIn(a.rules.project(root), ruleExt) : [];
     const ruleScopes = { global: !!a.rules?.global, project: !!(a.rules?.project && root) };
     const configs: { kind: string; label: string; about: string; which: string; abs: string; exists: boolean }[] = [];
     for (const c of a.configs || []) {
@@ -244,6 +281,9 @@ const ROUTES: Routes = {
     if (a.memory && root) {
       const dir = a.memory(root);
       memory = { dir, exists: !!(await statOf(dir))?.isDirectory(), files: await mdIn(dir) };
+    } else if (a.globalMemory) {
+      const dir = await firstDir(a.globalMemory());
+      memory = { note: a.note || '', global: true, files: dir ? await mdIn(dir) : [] };
     }
     let account = null;
     if (id === 'claude') {
@@ -264,13 +304,14 @@ const ROUTES: Routes = {
   },
   'POST /api/setup/agent': async ({ agent, where, name }, _q, root: string | null, _p, _R, am = 1) => {
     const a = agentOf(agent, am), w = whereOf(where);
-    const n = nameOf(name).replace(/\.md$/i, '');
+    const ext = extOf(a.agentFile), n = withoutExt(nameOf(name), ext);
     const dirFn = a.agents?.[w];
     if (!dirFn) throw new HttpError(400, 'this agent has no agents folder');
-    const files = dirFn(w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, `${n}.md`)), abs = files[0];
+    const files = dirFn(w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, `${n}${ext}`)), abs = files[0];
     if ((await firstOf(files)).exists) throw new HttpError(409, `there is an agent called ${n} already`);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
-    await writeStarter(abs, n);
+    if (a.agentFile) await fsp.writeFile(abs, a.agentFile.seed(n));
+    else await writeStarter(abs, n);
     return { abs };
   },
   'POST /api/setup/plugin': async ({ agent, where, name }, _q, root: string | null, _p, _R, am = 1) => {
@@ -300,7 +341,7 @@ const ROUTES: Routes = {
     } else {
       const w = whereOf(which);
       if (!a.instructions[w]) throw new HttpError(400, 'this agent has no such file');
-      abs = (await firstOf(a.instructions[w](w === 'project' ? needRoot(root) : root!))).abs;
+      abs = (await instructionOf(a.instructions[w](w === 'project' ? needRoot(root) : root!))).abs;
     }
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     if (!(await statOf(abs))) await fsp.writeFile(abs, seed);
@@ -312,12 +353,10 @@ const ROUTES: Routes = {
     const dirFn = a.rules?.[w];
     if (!dirFn) throw new HttpError(400, 'this agent has no rules folder');
     const dir = dirFn(w === 'project' ? needRoot(root) : root!);
-    const n = nameOf(name).replace(/\.md$/i, ''), abs = path.join(dir, `${n}.md`);
+    const kind = a.ruleFile || MD, n = withoutExt(nameOf(name), kind.ext), abs = path.join(dir, `${n}${kind.ext}`);
     if (await statOf(abs)) throw new HttpError(409, `there is a rule called ${n} already`);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
-    await fsp.writeFile(abs, `# ${n}
-
-`);
+    await fsp.writeFile(abs, kind.seed(n));
     return { abs };
   },
   'POST /api/setup/memory': async ({ name }, _q, root: string | null, _p, _R, am = 1) => {
@@ -344,7 +383,7 @@ const ROUTES: Routes = {
       const dirFn = a.agents?.[w];
       if (!dirFn) throw new HttpError(400, 'this agent has no agents folder');
       const found = await firstOf(dirFn(w === 'project' ? needRoot(root) : root!).map((d) => path.join(d, n)));
-      if (!/\.md$/i.test(n) || !found.exists) throw new HttpError(404, 'no such agent');
+      if (!n.toLowerCase().endsWith(extOf(a.agentFile)) || !found.exists) throw new HttpError(404, 'no such agent');
       return { ok: true, ...(await takeOut(found.abs, `${agent} agent ${n}`, !!forever)) };
     }
     if (kind === 'plugin') {

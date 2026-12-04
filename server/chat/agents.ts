@@ -612,12 +612,12 @@ function modeNow(c: Chat) {
 
 function entryNow(c: Chat) {
   const a: Partial<live.Live> = live.get(c.id) || {};
-  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}), ...quota.kept(c) };
+  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode, ...(c.codexBase ? { base: c.codexBase } : {}) } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}), ...quota.kept(c) };
 }
 function sleeper(e: any) {
   if (!AGENTS[e.agent]) return;
-  const { model, effort, mode } = e.codex || {};
-  chats.set(e.id, newChat({ id: e.id, agent: e.agent, cwd: e.cwd, sessionId: e.session, named: !!e.named, mine: typeof e.mine === 'string' && e.mine ? e.mine : undefined, auto: typeof e.auto === 'string' ? e.auto : e.mine ? undefined : e.title || undefined, spoke: !!e.spoke, images: new Set(e.images || []), asleep: true, kept: true, codexModel: model, codexEffort: effort, codexMode: mode, agySkip: !!e.agySkip, agySandbox: !!e.agySandbox, cursorForce: !!e.cursorForce, copilotModel: e.copilot?.model || undefined, copilotEffort: e.copilot?.effort || undefined, grokMode: typeof e.grokMode === 'string' && GROK_MODES.has(e.grokMode) ? e.grokMode : undefined, sessions: e.sessions && typeof e.sessions === 'object' ? e.sessions : undefined, carry: e.carry?.from ? e.carry : null, wt: e.wt?.root ? e.wt : null, points: Array.isArray(e.points) ? e.points : [], lastAi: e.lastAi || null, review: e.review?.files ? e.review : null }));
+  const { model, effort, mode, base } = e.codex || {};
+  chats.set(e.id, newChat({ id: e.id, agent: e.agent, cwd: e.cwd, sessionId: e.session, named: !!e.named, mine: typeof e.mine === 'string' && e.mine ? e.mine : undefined, auto: typeof e.auto === 'string' ? e.auto : e.mine ? undefined : e.title || undefined, spoke: !!e.spoke, images: new Set(e.images || []), asleep: true, kept: true, codexModel: model, codexEffort: effort, codexMode: mode, codexBase: base && typeof base === 'object' ? base : undefined, agySkip: !!e.agySkip, agySandbox: !!e.agySandbox, cursorForce: !!e.cursorForce, copilotModel: e.copilot?.model || undefined, copilotEffort: e.copilot?.effort || undefined, grokMode: typeof e.grokMode === 'string' && GROK_MODES.has(e.grokMode) ? e.grokMode : undefined, sessions: e.sessions && typeof e.sessions === 'object' ? e.sessions : undefined, carry: e.carry?.from ? e.carry : null, wt: e.wt?.root ? e.wt : null, points: Array.isArray(e.points) ? e.points : [], lastAi: e.lastAi || null, review: e.review?.files ? e.review : null }));
   live.set(e.id, { kind: 'chat', program: e.program, cwd: e.wt?.root || e.cwd, pid: e.pid, ...(e.wt?.path && !e.wt.gone ? { wt: e.wt.path, ...(e.wt.branch ? { wtBranch: e.wt.branch } : {}) } : {}), title: e.title || '', model: e.model || '', line: e.line || '', session: e.session, status: e.status === 'done' ? 'done' : 'idle', started: e.started || e.at, am: e.am, ...(e.report ? { report: true } : {}), ...(e.cacheOff ? { cacheOff: true } : {}), ...(e.note ? { note: String(e.note) } : {}) });
   live.get(e.id)!.at = e.at || Date.now();
   quota.restore(chats.get(e.id)!, e);
@@ -683,9 +683,9 @@ function wake(c: Chat) {
   const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
-    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, queue, held, quota: limit, quotaSent } = c;
+    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, queue, held, quota: limit, quotaSent } = c;
     alias(wasId, id);
-    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
+    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
     chats.set(id, spare);
     c = spare;
   }
@@ -796,6 +796,7 @@ function contextOf(c: Chat, ctx: any): Ctx | null {
   return { path: ctx.path.replace(/\\/g, '/'), abs: p, sel, lines: sel ? sel.split('\n').length : 0 };
 }
 const NAMES = Object.fromEntries(Object.entries(AGENTS).map(([k, a]) => [k, a.name]));
+const codexFork = (c: Chat, key: string | null, move?: boolean) => codex.fork(c, key, move);
 function eventsBefore(events: Ev[], key: string | null) {
   if (!key) return [];
   const last = events.findLastIndex((e) => chatlog.updateOf(e)?.messageId === key);
@@ -830,7 +831,10 @@ async function rewindInPlace(c0: Chat, messageId: unknown) {
   if (key && !c.events.some((e) => chatlog.updateOf(e)?.messageId === key)) throw new HttpError(404, "That message isn't in this chat's log, so the chat can't go back to it.");
   const before = snapChat(c);
   const events = eventsBefore(c.events, key);
-  if (a.rewind === 'cut' && key) {
+  if (a.rewind === 'cut' && key && a.protocol === 'codex') {
+    await codex.fork(c, key);
+    c.spoke = true;
+  } else if (a.rewind === 'cut' && key) {
     const r = await rpc(c, 'session/fork', { sessionId: c.sessionId, cwd: c.cwd, mcpServers: await mcpFor(c), _meta: { jetbrains: { air: { fork: { version: 1, messageId: key } } } } });
     if (!r?.sessionId) throw new HttpError(502, 'the agent could not go back');
     c.sessionId = r.sessionId;
@@ -876,7 +880,8 @@ async function rewindSwap(token: string) {
   if (a.rewind === 'cut' && to.spoke && to.sessionId) {
     c = wake(c);
     await c.woken;
-    if (c.sessionId !== to.sessionId) {
+    if (c.sessionId !== to.sessionId && a.protocol === 'codex') await codex.back(c, to.sessionId);
+    else if (c.sessionId !== to.sessionId) {
       c.sessionId = to.sessionId;
       c.spoke = true;
       c.replaying = true;
@@ -1036,6 +1041,19 @@ async function sendNow(c: Chat, qid: string) {
     sendPrompt(c, blocksOf(c, msg));
     return emit(c, youOf(msg));
   }
+  if (AGENTS[c.agent].protocol === 'codex') {
+    c.queue = c.queue.filter((m) => m !== msg);
+    try {
+      await points.cut(c);
+      if (await codex.steer(c, msg)) return emit(c, youOf(msg));
+      if (c.busy) c.queue.unshift(msg);
+      else prompt(c, msg).catch(() => {});
+    } catch (e: any) {
+      c.queue.unshift(msg);
+      throw e;
+    }
+    return;
+  }
   c.queue = c.queue.filter((m) => m !== msg);
   try {
     await points.cut(c);
@@ -1191,4 +1209,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, agentInstallInfo, installAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, agentInstallInfo, installAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap, codexFork };

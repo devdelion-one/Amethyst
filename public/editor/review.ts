@@ -20,7 +20,7 @@ type Block = { key: string; path: string; el: HTMLElement; view: EditorView | nu
 type Opts = { docked: boolean; dock: () => void };
 
 const OWN = !!window.amethyst?.desktop;
-const MODE: Record<string, string> = { default: 'Manual', acceptEdits: 'Edit automatically', 'accept-edits': 'Edit automatically', plan: 'Plan', sandbox: 'Sandbox', auto: 'Auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', autopilot: 'Autopilot', 'allow-all': 'Allow all' };
+const MODE: Record<string, string> = { default: 'Manual', acceptEdits: 'Edit automatically', 'accept-edits': 'Edit automatically', plan: 'Plan', sandbox: 'Sandbox', auto: 'Auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', autopilot: 'Autopilot', 'allow-all': 'Allow all', 'read-only': 'Read only', ask: 'Ask for approval', 'approve-for-me': 'Approve for me', 'full-access': 'Full access' };
 const split = (p: string) => {
   const at = p.lastIndexOf('/');
   return [p.slice(at + 1), at > 0 ? p.slice(0, at) : ''];

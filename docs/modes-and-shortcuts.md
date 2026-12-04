@@ -31,6 +31,19 @@ Each quick tool opens in its own small window and works from any mode:
 - **Clips:** save and reuse snippets.
 - **Freeze Log:** automatically records slow frames, clicks, and stalls. Save a 40-second snapshot (with CPU profiles and system load) to attach to a bug report or hand directly to an agent to diagnose performance issues.
 
+## Codex permission modes
+
+A Codex chat's mode menu sets how much Codex may do on its own:
+
+| Mode | What Codex does |
+|---|---|
+| **Default** | Follows your own Codex settings (`~/.codex/config.toml`). |
+| **Read only** | Reads files and asks before any change. |
+| **Ask for approval** | Edits inside the project and asks before working outside it or going online. |
+| **Approve for me** | Edits inside the project; a Codex reviewer approves or stops risky steps instead of asking you. |
+| **Plan** | Reads and plans, and changes nothing. |
+| **Full access** | Edits files and runs anything, anywhere, with no checks. `Alt+M` skips it, so pick it from the menu. |
+
 ## Default keyboard shortcuts
 
 Every shortcut can be rebound in **Settings**. Press `Ctrl+Shift+P` anytime to search all commands.

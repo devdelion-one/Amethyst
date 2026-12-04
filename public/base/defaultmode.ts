@@ -14,7 +14,11 @@ const FALLBACK_MODES: Record<string, ModeOpt[]> = {
   ],
   codex: [
     { value: 'default', name: 'Default' },
+    { value: 'read-only', name: 'Read only' },
+    { value: 'ask', name: 'Ask for approval' },
+    { value: 'approve-for-me', name: 'Approve for me' },
     { value: 'plan', name: 'Plan' },
+    { value: 'full-access', name: 'Full access' },
   ],
   antigravity: [
     { value: 'default', name: 'Default' },

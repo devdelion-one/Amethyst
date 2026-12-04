@@ -24,6 +24,16 @@ function codexCmd() {
 const decisionName: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Always allow this session', decline: 'Decline', cancel: 'Cancel' };
 const persistName: Record<string, string> = { session: 'Always allow this session' };
 const CODEX_MODE_TEXT: Record<string, string> = { plan: 'Reads and plans, changes nothing', default: 'Follows your Codex approvals' };
+const READ_ONLY = { type: 'readOnly', networkAccess: false };
+const WORKSPACE = { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false };
+const PERMS: Record<string, { name: string; description: string; sandboxPolicy: object; approvalPolicy: string; approvalsReviewer: string }> = {
+  'read-only': { name: 'Read only', description: 'Reads files, asks before any change', sandboxPolicy: READ_ONLY, approvalPolicy: 'on-request', approvalsReviewer: 'user' },
+  ask: { name: 'Ask for approval', description: 'Edits in the project, asks before going outside it or online', sandboxPolicy: WORKSPACE, approvalPolicy: 'on-request', approvalsReviewer: 'user' },
+  'approve-for-me': { name: 'Approve for me', description: 'Edits in the project; a Codex reviewer approves or stops risky steps', sandboxPolicy: WORKSPACE, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' },
+  plan: { name: 'Plan', description: CODEX_MODE_TEXT.plan, sandboxPolicy: READ_ONLY, approvalPolicy: 'on-request', approvalsReviewer: 'user' },
+  'full-access': { name: 'Full access', description: 'Edits and runs anything, no checks', sandboxPolicy: { type: 'dangerFullAccess' }, approvalPolicy: 'never', approvalsReviewer: 'user' },
+};
+const MODE_ORDER = ['default', 'read-only', 'ask', 'approve-for-me', 'plan', 'full-access'];
 const CLIENT = { clientInfo: { name: 'amethyst', title: 'Amethyst', version: appVersion() }, capabilities: { experimentalApi: true } };
 
 function codexTool(item: any, status: string = item.status) {
@@ -66,7 +76,17 @@ function codexConfigs(c: Chat) {
     { id: 'codex:effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: c.codexEffort, options: efforts.map((e) => ({ value: e.reasoningEffort, name: e.reasoningEffort[0].toUpperCase() + e.reasoningEffort.slice(1), description: e.description })) },
   ].filter((x) => x.options.length);
 }
-const codexModes = (c: Chat) => (c.codexModePresets.length ? { currentModeId: c.codexMode, availableModes: c.codexModePresets.map((m) => ({ id: m.mode, name: m.name, description: CODEX_MODE_TEXT[m.mode] })) } : null);
+const presetOf = (c: Chat, mode: string) => c.codexModePresets.find((m) => m.mode === mode);
+const modeIds = (c: Chat) => (presetOf(c, 'default') ? MODE_ORDER.filter((id) => id !== 'plan' || presetOf(c, 'plan')) : c.codexModePresets.map((m) => m.mode));
+const modeOpt = (c: Chat, id: string) => (id === 'default' ? { id, name: presetOf(c, id)!.name, description: CODEX_MODE_TEXT.default } : PERMS[id] ? { id, name: PERMS[id].name, description: PERMS[id].description } : { id, name: presetOf(c, id)?.name || id, description: CODEX_MODE_TEXT[id] });
+const codexModes = (c: Chat) => (c.codexModePresets.length ? { currentModeId: c.codexMode, availableModes: modeIds(c).map((id) => modeOpt(c, id)) } : null);
+function inputOf(msg: Queued, carried: { text: string } | null, home: string) {
+  const context = msg.ctx ? `\n\nCurrent file: ${msg.ctx.path}${msg.ctx.sel ? `\nSelected text:\n${msg.ctx.sel}` : ''}` : '';
+  const input: any[] = [];
+  if (msg.text || context || carried) input.push({ type: 'text', text: (carried ? carried.text + '\n\n' : '') + (msg.text || '') + context });
+  for (const im of msg.images) input.push({ type: 'localImage', path: imageFile(home, im.path) });
+  return input;
+}
 
 export function codexAgent(k: Kit) {
   const emitSub = (c: Chat, update: any) => k.emit(c, { type: 'update', update });
@@ -146,9 +166,15 @@ export function codexAgent(k: Kit) {
     c.codexPlanId = id;
     k.emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: id, content: { type: 'text', text: (first ? '\n\n' : '') + text } } });
   }
+  const starting = new WeakMap<Chat, (() => void)[]>();
+  function release(c: Chat) {
+    for (const go of starting.get(c) || []) go();
+    starting.delete(c);
+  }
   function turnStarted(c: Chat, id: string) {
     if (!id) return;
     c.turnId = id;
+    release(c);
     if (!c.stopped) return;
     c.stopped = false;
     k.rpc(c, 'turn/interrupt', { threadId: c.sessionId, turnId: id }).catch(() => {});
@@ -226,6 +252,9 @@ export function codexAgent(k: Kit) {
     if (c.helper && r?.sandbox?.type !== 'readOnly') throw new Error('it could not be started read-only.');
     const was = c.rousing && { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode };
     c.sessionId = r?.thread?.id;
+    if (!resume || !c.codexBase) c.codexBase = { approvalPolicy: r?.approvalPolicy, sandboxPolicy: r?.sandbox, approvalsReviewer: r?.approvalsReviewer };
+    c.codexPushed = !!resume;
+    c.canSteer = true;
     if (!c.sessionId) throw new HttpError(502, 'Codex did not return a thread ID.');
     c.codexModels = [];
     c.codexModePresets = [];
@@ -243,17 +272,14 @@ export function codexAgent(k: Kit) {
     c.canList = true;
     live.set(c.id, { session: c.sessionId });
     if (resume && !c.rousing) replay(c, r?.thread);
-    k.emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: { name: a.name }, modes: codexModes(c), configOptions: codexConfigs(c), can: { list: true, load: false, steer: false, fork: false, rewind: false, search: false }, auth: { line: 'your Codex CLI sign-in' } });
+    k.emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: { name: a.name }, modes: codexModes(c), configOptions: codexConfigs(c), can: { list: true, load: false, steer: true, fork: true, rewind: true, search: false }, auth: { line: 'your Codex CLI sign-in' } });
   }
   async function turn(c: Chat, msg: Queued, carried: { text: string } | null) {
     points.busy(c, true);
-    const context = msg.ctx ? `\n\nCurrent file: ${msg.ctx.path}${msg.ctx.sel ? `\nSelected text:\n${msg.ctx.sel}` : ''}` : '';
-    const input: any[] = [];
-    if (msg.text || context || carried) input.push({ type: 'text', text: (carried ? carried.text + '\n\n' : '') + (msg.text || '') + context });
-    for (const im of msg.images) input.push({ type: 'localImage', path: imageFile(k.home(c), im.path) });
+    const input = inputOf(msg, carried, k.home(c));
     const done = new Promise<any>((resolve) => (c.turnDone = resolve));
-    const mode = c.codexModePresets.find((m) => m.mode === c.codexMode);
-    const params: any = { threadId: c.sessionId, input };
+    const mode = presetOf(c, c.codexMode || 'default') || presetOf(c, 'default');
+    const params: any = { threadId: c.sessionId, input, ...permsOf(c) };
     if (c.codexModel) params.model = c.codexModel;
     if (c.codexEffort) params.effort = c.codexEffort;
     if (mode && c.codexModel) params.collaborationMode = { mode: mode.mode, settings: { model: c.codexModel, reasoning_effort: c.codexEffort || null, developer_instructions: null } };
@@ -262,15 +288,62 @@ export function codexAgent(k: Kit) {
       c.carry = null;
       c.saved();
     }
-    const r = await started;
+    const r = await started.catch((e) => {
+      release(c);
+      throw e;
+    });
     if (r?.turn?.status && r.turn.status !== 'inProgress') c.turnDone?.(r.turn);
     else turnStarted(c, r?.turn?.id);
     const ended = await done;
     c.turnDone = null;
     c.turnId = null;
+    release(c);
     if (ended?.error?.codexErrorInfo === 'usageLimitExceeded') quota.hit(c);
     const stopReason = ended?.status === 'interrupted' ? 'cancelled' : ended?.status === 'failed' ? 'error' : 'end_turn';
     k.emit(c, { type: 'turn', stopReason, ...(ended?.error?.message ? { text: ended.error.message } : {}) });
+  }
+  function permsOf(c: Chat) {
+    if (c.helper) return {};
+    const want = PERMS[c.codexMode || ''];
+    if (want) {
+      c.codexPushed = true;
+      return { sandboxPolicy: want.sandboxPolicy, approvalPolicy: want.approvalPolicy, approvalsReviewer: want.approvalsReviewer };
+    }
+    if (!c.codexPushed || !c.codexBase) return {};
+    c.codexPushed = false;
+    return Object.fromEntries(Object.entries(c.codexBase).filter(([, v]) => v != null));
+  }
+  async function steer(c: Chat, msg: Queued) {
+    if (!c.turnId && c.busy) await new Promise<void>((go) => starting.set(c, [...(starting.get(c) || []), go]));
+    if (!c.turnId || !c.busy) return false;
+    await k.rpc(c, 'turn/steer', { threadId: c.sessionId, input: inputOf(msg, null, k.home(c)), expectedTurnId: c.turnId });
+    return true;
+  }
+  async function fork(c: Chat, messageId: string | null, move = true) {
+    let lastTurnId = null;
+    if (messageId) {
+      const r = await k.rpc(c, 'thread/read', { threadId: c.sessionId, includeTurns: true });
+      lastTurnId = (r?.thread?.turns || []).find((t: any) => (t.items || []).some((i: any) => i.id === messageId))?.id;
+      if (!lastTurnId) throw new HttpError(404, "Codex doesn't have that message in this chat any more, so the chat can't go back to it.");
+    }
+    const old = c.sessionId;
+    const f = await k.rpc(c, 'thread/fork', { threadId: old, ...(lastTurnId ? { lastTurnId } : {}), cwd: c.cwd, excludeTurns: true });
+    if (!f?.thread?.id) throw new HttpError(502, 'Codex could not go back');
+    if (!move) {
+      k.rpc(c, 'thread/unsubscribe', { threadId: f.thread.id }).catch(() => {});
+      return f.thread.id as string;
+    }
+    c.sessionId = f.thread.id;
+    live.set(c.id, { session: c.sessionId });
+    k.rpc(c, 'thread/unsubscribe', { threadId: old }).catch(() => {});
+    return f.thread.id as string;
+  }
+  async function back(c: Chat, threadId: string) {
+    const old = c.sessionId;
+    await k.rpc(c, 'thread/resume', { threadId, cwd: c.cwd });
+    c.sessionId = threadId;
+    live.set(c.id, { session: threadId });
+    if (old && old !== threadId) k.rpc(c, 'thread/unsubscribe', { threadId: old }).catch(() => {});
   }
   function interrupt(c: Chat) {
     if (c.turnId) k.rpc(c, 'turn/interrupt', { threadId: c.sessionId, turnId: c.turnId }).catch(() => {});
@@ -291,7 +364,7 @@ export function codexAgent(k: Kit) {
     }
   }
   async function setMode(c: Chat, mode: string) {
-    if (!c.codexModePresets.some((m) => m.mode === mode)) throw new HttpError(400, 'That Codex mode is not available.');
+    if (!modeIds(c).includes(mode)) throw new HttpError(400, 'That Codex mode is not available.');
     c.codexMode = mode;
     k.emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
   }
@@ -316,7 +389,7 @@ export function codexAgent(k: Kit) {
     get probe() { return probeOver ?? `${quoteCommand(codexCmd())} --version`; },
     set probe(v: string) { probeOver = v; },
     hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
-    protocol: 'codex', rewind: 'none', compact: true, asking: ['default', 'plan'], bypass: [], plans: [],
+    protocol: 'codex', rewind: 'cut', compact: true, asking: ['default', 'plan', 'read-only', 'ask'], bypass: ['full-access'], plans: [],
     spareKey: () => 'codex',
     signedIn,
     signInError: /auth|login|signed out/i,
@@ -325,7 +398,7 @@ export function codexAgent(k: Kit) {
     setMode: (c, mode) => (typeof mode === 'string' ? setMode(c, mode) : undefined),
     setOption: (c, config) => setOption(c, config),
   };
-  return { def, signedIn, message, open, turn, interrupt, compact };
+  return { def, signedIn, message, open, turn, interrupt, compact, steer, fork, back };
 }
 
 export { CLIENT, elicitReply };

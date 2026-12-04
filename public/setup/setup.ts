@@ -76,6 +76,7 @@ function instructions(i: any) {
 }
 function memory(i: any) {
   const m = i.memory;
+  if (m.global) return section('memory', m.files.length, '', m.files.length ? m.files.map((f: any) => row('global', f.abs, f.name, '', '', m.note)).join('') : none('global', m.note));
   if (!m.dir) return section('memory', 0, '', none('project', m.note || (i.project ? 'not known for this agent yet' : 'open a project to see its memory')));
   const clear = m.files.length ? `<button class="su-clear" data-su="clear">clear</button>` : '';
   const rows = m.files.map((f: any) => row('project', f.abs, f.name, f.name === 'MEMORY.md' ? 'the index' : '', delBtn(`data-su="del-mem" data-su-n="${esc(f.name)}"`, `memory ${f.name}`), '', 'memory')).join('');

@@ -83,8 +83,8 @@ const crystals = (gems: string[], slots: number) => `<span class="ch-cr">${Array
 const lvWord = (word: string, options: Opt[] = []) => `<b class="ch-val"><span>${esc(word)}</span>${[...LV_WORDS, ...options.map(short)].map((w) => `<span aria-hidden="true">${esc(w)}</span>`).join('')}</b>`;
 export const optFor = (options: Opt[], want: string) => want && (options.find((o) => o.value === want) || options.find((o) => `${o.value} ${o.name}`.toLowerCase().includes(want.toLowerCase())));
 
-const TONE: Record<string, string> = { acceptEdits: 'accent', 'accept-edits': 'accent', plan: 'ok', sandbox: 'ok', auto: 'accent', bypassPermissions: 'danger', 'skip-permissions': 'danger', force: 'danger', autopilot: 'danger', 'allow-all': 'danger', 'always-approve': 'danger' };
-const DELIBERATE = new Set(['bypassPermissions', 'skip-permissions', 'sandbox', 'force', 'autopilot', 'allow-all', 'always-approve']);
+const TONE: Record<string, string> = { acceptEdits: 'accent', 'accept-edits': 'accent', plan: 'ok', sandbox: 'ok', auto: 'accent', bypassPermissions: 'danger', 'skip-permissions': 'danger', force: 'danger', autopilot: 'danger', 'allow-all': 'danger', 'always-approve': 'danger', 'read-only': 'ok', ask: 'accent', 'approve-for-me': 'accent', 'full-access': 'danger' };
+const DELIBERATE = new Set(['bypassPermissions', 'skip-permissions', 'sandbox', 'force', 'autopilot', 'allow-all', 'always-approve', 'full-access']);
 const SHORT: Record<string, string> = { acceptEdits: 'Edit auto', bypassPermissions: 'Bypass', 'skip-permissions': 'Skip permissions', sandbox: 'Sandbox', 'allow-all': 'Allow all', 'always-approve': 'Always approve', ...Object.fromEntries(AGENTS.map((a) => [a.id, a.word])) };
 const MODE_TEXT: Record<string, Partial<Opt>> = {
   default: { description: 'Asks before every change' },
@@ -102,6 +102,10 @@ const MODE_SAY: Record<string, string> = {
   'claude:bypassPermissions': 'The agent edits files and runs anything, with no checks.',
   'antigravity:default': 'The agent asks you before it edits a file or runs a command.',
   'antigravity:sandbox': 'Terminal commands run inside a restricted sandbox.',
+  'codex:read-only': 'Codex reads files and asks you before any change.',
+  'codex:ask': 'Codex edits inside the project and asks you before it works outside it or goes online.',
+  'codex:approve-for-me': 'Codex edits inside the project, and a Codex reviewer approves or stops risky steps instead of asking you.',
+  'codex:full-access': 'Codex edits files and runs anything, anywhere, with no checks.',
   'grok:default': 'The agent asks you before editing files or running non-read-only commands.',
   'grok:auto': 'A classifier approves safe tool calls and asks you before risky ones.',
   'grok:always-approve': "Grok's --always-approve (--yolo): approves every tool call without asking. Your deny rules and hooks still apply. Use it only where a mistake can be undone.",
