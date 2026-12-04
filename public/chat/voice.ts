@@ -13,7 +13,8 @@ type Box = HTMLElement & { setRangeText(t: string, a: number, b: number): void; 
 
 const MIC_TIP = 'Speak your message\nClick to start, click again to stop. Whisper turns it into text on this computer, so nothing you say leaves it.';
 const LIVE_TIP = 'Speak your message\nClick and talk. Your words show up as you speak, and it stops by itself when you go quiet. Whisper then tidies each sentence, all on this computer, so nothing you say leaves it.';
-const micTip = () => (pref('voice:live') ? LIVE_TIP : MIC_TIP);
+const LIVE_CLICK_TIP = 'Speak your message\nClick and talk, then click again to stop. Your words show up as you speak. Whisper then tidies each sentence, all on this computer, so nothing you say leaves it.';
+const micTip = () => (!pref('voice:live') ? MIC_TIP : pref('voice:quiet') ? LIVE_TIP : LIVE_CLICK_TIP);
 export const micHtml = () => `<button type="button" class="ch-chip ch-mic" data-ch="mic" aria-label="speak your message" aria-pressed="false" title="${esc(micTip())}" data-tip-keys="micKey:start or stop"${pref('chat:mic') ? '' : ' hidden'}>${icon('mic')}</button>`;
 export const MODEL_NAME: Record<string, string> = { base: 'Smaller and faster', small: 'More accurate' };
 
@@ -65,6 +66,9 @@ onPref('voice:lang', () => loadVoice());
 onPref('voice:live', () => {
   for (const b of document.querySelectorAll<HTMLElement>('.ch-mic')) b.title = micTip();
   loadVoice();
+});
+onPref('voice:quiet', () => {
+  for (const b of document.querySelectorAll<HTMLElement>('.ch-mic')) b.title = micTip();
 });
 
 let askEl: HTMLElement | null = null, askAt: HTMLElement | null = null, askBox: Box | null = null, askMode: 'ask' | 'failed' = 'ask', offAsk = () => {};
@@ -240,9 +244,9 @@ async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
   }
 }
 
-type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; feeding: Promise<void> | null; stopping: boolean; t0: number; changed: number; loud: number; floor: number; late: boolean; off: () => void };
+type Live = { btn: HTMLElement; box: Box; at: number; ins: string; own: string; text: string; id: string; r: Rec | null; queue: Int16Array[]; feeding: Promise<void> | null; stopping: boolean; t0: number; changed: number; loud: number; floor: number; off: () => void };
 let live: Live | null = null;
-const QUIET_MS = 1500, QUIET_NOISY_MS = 4000, NOTHING_MS = 8000;
+const QUIET_MS = 3000, NOTHING_MS = 8000;
 
 const pcmOf = (f: Float32Array) => Int16Array.from(f, (x) => {
   const c = Math.max(-1, Math.min(1, x));
@@ -258,20 +262,29 @@ function b64pcm(parts: Int16Array[]) {
   return btoa(s);
 }
 
-const ours = (L: Live) => L.box.value.slice(L.at, L.at + L.ins.length) === L.ins;
+function ours(L: Live) {
+  const v = L.box.value;
+  if (v.slice(L.at, L.at + L.ins.length) === L.ins) return true;
+  const i = L.ins ? v.indexOf(L.ins) : -1;
+  if (i < 0 || v.indexOf(L.ins, i + 1) >= 0) return false;
+  L.at = i;
+  return true;
+}
 function show(L: Live, sentences: { text: string }[]) {
   const t = sentences.map((x) => x.text.trim()).filter(Boolean).join(' ');
   if (t === L.text || !ours(L)) return;
   const box = L.box, v = box.value, a = L.at, b = L.at + L.ins.length;
   const before = t && a > 0 && !/\s/.test(v[a - 1]) ? ' ' : '', after = t && b < v.length && !/\s/.test(v[b]) ? ' ' : '';
   const ins = t ? before + t + after : '';
-  const focused = document.activeElement === box;
+  const focused = document.activeElement === box, s0 = box.selectionStart, s1 = box.selectionEnd;
+  const map = (p: number) => (p <= a ? p : p >= b ? p + ins.length - (b - a) : a + ins.length);
   L.ins = ins;
   L.text = t;
   L.changed = Date.now();
   L.own = v.slice(0, a) + ins + v.slice(b);
   box.setRangeText(ins, a, b);
-  if (focused) box.setSelectionRange?.(a + before.length + t.length, a + before.length + t.length);
+  if (L.stopping) box.setSelectionRange?.(map(s0), map(s1));
+  else if (focused) box.setSelectionRange?.(a + before.length + t.length, a + before.length + t.length);
   box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
@@ -313,9 +326,21 @@ function hear(L: Live, f: Float32Array) {
   if (rms > Math.max(0.012, L.floor * 2.5)) L.loud = now;
   L.queue.push(pcmOf(f));
   pump(L);
+  if (!pref('voice:quiet')) return;
   if (!L.text && now - L.t0 > NOTHING_MS) return endLive(L, true);
-  const still = L.late ? now - L.loud > QUIET_MS : now - L.changed > QUIET_MS && now - L.loud > QUIET_MS * 0.6;
-  if (L.text && (still || now - L.changed > QUIET_NOISY_MS)) endLive(L, true);
+  if (L.text && now - L.loud > QUIET_MS) endLive(L, true);
+}
+
+async function settle(L: Live) {
+  let seen = 0;
+  for (;;) {
+    const r = await quietly(api('POST', '/api/voice/live/watch', { id: L.id, seen }), null);
+    if (!r || !L.box.isConnected) return;
+    seen = r.version;
+    const all = r.sentences || [];
+    show(L, all);
+    if (all.every((x: { tidy: boolean }) => x.tidy)) return;
+  }
 }
 
 async function endLive(L: Live, keep: boolean) {
@@ -335,8 +360,10 @@ async function endLive(L: Live, keep: boolean) {
     if (L.feeding) await L.feeding;
     if (L.queue.length) await quietly(api('POST', '/api/voice/live/feed', { id: L.id, pcm: b64pcm(L.queue.splice(0)) }), null);
     const r = await api('POST', '/api/voice/live/stop', { id: L.id });
-    if (L.btn.isConnected) show(L, r.sentences || []);
+    const all = r.sentences || [];
+    if (L.btn.isConnected) show(L, all);
     if (!L.text) tell(L.btn, { title: "Didn't hear any words", line: 'Click the mic and speak', ms: 2500 });
+    else if (!all.every((x: { tidy: boolean }) => x.tidy)) settle(L);
   } catch (e) {
     tell(L.btn, { title: "Can't turn it into text", line: String((e as Error).message || e), ms: 3500 });
   } finally {
@@ -348,7 +375,7 @@ async function endLive(L: Live, keep: boolean) {
 
 async function startLive(btn: HTMLElement, box: Box) {
   const at = box.selectionStart ?? box.value.length, now = Date.now();
-  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], feeding: null, stopping: false, t0: now, changed: now, loud: 0, floor: 1, late: lang() === 'pl', off: () => {} };
+  const L: Live = { btn, box, at, ins: '', own: box.value, text: '', id: '', r: null, queue: [], feeding: null, stopping: false, t0: now, changed: now, loud: 0, floor: 1, off: () => {} };
   try {
     L.r = await record((f) => hear(L, f));
   } catch (e) {

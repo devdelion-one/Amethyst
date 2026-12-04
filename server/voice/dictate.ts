@@ -13,10 +13,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 type Proc = { p: ChildProcess; port: number; ready: Promise<void>; dead: boolean };
 type Sentence = { text: string; tidy: boolean; from: number; to: number; seg: number };
-type Session = { id: string; ws: WebSocket; open: Promise<void>; model: string; lang: string; cut: number; audio: Float32Array[]; total: number; sentences: Sentence[]; jobs: Promise<void>[]; seen: number; done: Promise<void>; finish: () => void; version: number; watchers: (() => void)[] };
+type Session = { id: string; ws: WebSocket; open: Promise<void>; model: string; lang: string; cut: number; audio: Float32Array[]; total: number; sentences: Sentence[]; jobs: Promise<void>[]; seen: number; ended: boolean; done: Promise<void>; finish: () => void; version: number; watchers: (() => void)[] };
 
 const RATE = 16000;
-const IDLE = () => Number(process.env.MIND_VOICE_IDLE_MS) || 120e3;
+const IDLE = () => Number(process.env.MIND_VOICE_IDLE_MS) || 15 * 60e3;
 const LOST = 30e3;
 const OWN_SPLIT = (lang: string) => liveOf(lang) === 'pl';
 
@@ -302,7 +302,7 @@ async function start(model: string, lang: string) {
   ws.binaryType = 'arraybuffer';
   let finish = () => {};
   const done = new Promise<void>((r) => (finish = r));
-  const s: Session = { id: crypto.randomUUID(), ws, model, lang, cut: 0, audio: [], total: 0, sentences: [], jobs: [], seen: Date.now(), done, finish: () => finish(), open: Promise.resolve(), version: 0, watchers: [] };
+  const s: Session = { id: crypto.randomUUID(), ws, model, lang, cut: 0, audio: [], total: 0, sentences: [], jobs: [], seen: Date.now(), ended: false, done, finish: () => finish(), open: Promise.resolve(), version: 0, watchers: [] };
   s.open = new Promise<void>((resolve, reject) => {
     ws.onopen = () => resolve();
     ws.onerror = () => reject(new HttpError(500, "Can't reach the live speech program."));
@@ -324,7 +324,7 @@ function session(id: unknown) {
 
 function feed(id: unknown, pcm: unknown) {
   const s = session(id);
-  if (typeof pcm === 'string' && pcm) {
+  if (typeof pcm === 'string' && pcm && !s.ended) {
     const b = Buffer.from(pcm, 'base64'), n = b.length >> 1, f = new Float32Array(n);
     for (let i = 0; i < n; i++) f[i] = b.readInt16LE(i * 2) / 32768;
     s.audio.push(f);
@@ -336,8 +336,8 @@ function feed(id: unknown, pcm: unknown) {
 
 async function stop(id: unknown) {
   const s = session(id);
-  sessions.delete(s.id);
-  for (const w of s.watchers.splice(0)) w();
+  if (s.ended) return view(s);
+  s.ended = true;
   if (s.ws.readyState === WebSocket.OPEN) {
     s.ws.send(new Float32Array(RATE * 0.2).buffer);
     s.ws.send('Done');
@@ -348,7 +348,10 @@ async function stop(id: unknown) {
   } catch {}
   const last = s.sentences.at(-1);
   if (last) close(s, last);
-  await Promise.race([Promise.allSettled(s.jobs), sleep(20e3)]);
+  Promise.allSettled(s.jobs).then(() => {
+    bump(s);
+    setTimeout(() => sessions.get(s.id) === s && sessions.delete(s.id), 5e3).unref?.();
+  });
   touch();
   return view(s);
 }
