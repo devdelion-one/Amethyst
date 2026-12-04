@@ -11,7 +11,7 @@ import { every } from '../base/life.ts';
 import { runTime } from '../base/words.ts';
 
 export type Line = HTMLDivElement & { raw?: string; aiBefore?: string | null; qid?: string; diffs?: Part[]; t0?: number; raf?: number; imgs?: number; st?: { line: number; seen: Map<string, number>; n: number }; paths?: Map<string, { full: string; dir: boolean | null; at: number } | null | undefined>; from?: string | null; unfolded?: Set<number>; shape?: string; fills?: Fill[]; at?: number; show?: () => void };
-export type Step = { data: any; row: Line; t0: number; t1?: number; t2?: number; out?: string; bg?: boolean; live?: string; ended?: boolean; exit?: number | null; running?: boolean; words?: string[] };
+export type Step = { data: any; row: Line; t0: number; t1?: number; t2?: number; out?: string; bg?: boolean; live?: string; ended?: boolean; exit?: number | null; running?: boolean; words?: string[]; thought?: string };
 export type Part = { type: string; path: string; oldText?: string | null; newText?: string | null; content?: { type: string; text: string } };
 
 const VERB: Record<string, string> = { read: 'Read', edit: 'Edit', delete: 'Delete', move: 'Move', search: 'Search', execute: 'Bash', think: 'Think', fetch: 'Fetch', switch_mode: 'Mode', other: 'Tool' };
@@ -118,7 +118,8 @@ const stepWhat = (d: any) => {
   return { verb, cmd, why: cmd && d.rawInput?.description, named: String(d.title || d.name || '').replace(new RegExp(`^${verb}\\s+`, 'i'), '') };
 };
 export function foldStep(t: Step, u: any, here: ChatCtx): boolean {
-  const was = t.data.status;
+  const was = t.data.status, th = u._meta?.sub?.thought;
+  if (typeof th === 'string') t.thought = (t.thought || '') + th;
   cmdOut(t, u);
   for (const [k, v] of Object.entries(u)) if (v != null) t.data[k] = v;
   const d = t.data, st = d.status || 'pending';
@@ -128,7 +129,7 @@ export function foldStep(t: Step, u: any, here: ChatCtx): boolean {
   const { verb, cmd, why, named } = stepWhat(d);
   t.running = !!cmd && !t.ended && (!fin || (t.bg && st !== 'failed'));
   const file = d.locations?.[0] || t.row.diffs![0];
-  t.words = [verb, file ? relOf(file.path, here) : why || cmd || named];
+  t.words = t.thought != null ? ['', fin ? 'thought' : 'thinking…'] : [verb, file ? relOf(file.path, here) : why || cmd || named];
   return st === 'completed' && was !== 'completed' && CHANGES.has(d.kind);
 }
 export function drawStep(t: Step, u: any, { here, fits, changed = () => {}, pop = false }: { here: ChatCtx; fits: Sizes; changed?: () => void; pop?: boolean }) {
@@ -136,7 +137,14 @@ export function drawStep(t: Step, u: any, { here, fits, changed = () => {}, pop 
   paintStep(t, { here, fits, pop });
   if (done) changed();
 }
+function paintThought(t: Step) {
+  const sec = t.t1 ? Math.round((t.t1 - t.t0) / 1000) : 0;
+  if (t.row.className !== 'st think') ((t.row.className = 'st think'), (t.row.innerHTML = '<details><summary class="row"><span class="v"></span><span class="m"></span></summary><div class="more"></div></details>'));
+  t.row.querySelector('.v')!.textContent = !t.t1 ? 'Thinking…' : sec >= 1 ? `Thought for ${sec}s` : 'Thought';
+  t.row.querySelector('.more')!.textContent = t.thought!;
+}
 export function paintStep(t: Step, { here, fits, pop = false }: { here: ChatCtx; fits: Sizes; pop?: boolean }) {
+  if (t.thought != null) return paintThought(t);
   const d = t.data, st = d.status || 'pending';
   const { verb, cmd, why, named } = stepWhat(d);
   const { fills, put } = holes();
