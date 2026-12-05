@@ -521,7 +521,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
         throw new HttpError(404, 'its file is gone from the archive');
       }
       let parent = parentOf(a.from || a.name);
-      if (!parent || parent.split('/').some((s) => s.startsWith('.')) || !(await isDir(parent))) parent = '';
+      if (!parent || !(await isDir(parent))) parent = '';
       const back = !!a.from && parentOf(a.from) === parent;
       const name = a.from ? baseName(a.from) : a.name;
       const ext = a.type === 'folder' ? '' : extOf(name);
