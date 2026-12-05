@@ -8,7 +8,7 @@ import { openAskBox } from './askbox.ts';
 import { docTab, keepTab, openInTab, openView, pageTab, shows } from './tabs.ts';
 import { renameRow, treeMenu } from './treemenu.ts';
 import { hereOf, openFile } from './open.ts';
-import { dragKeys, isOpen, mark, pick, setOpen } from './treesel.ts';
+import { dragKeys, isOpen, keyTarget, mark, pick, setOpen } from './treesel.ts';
 import { roving } from '../base/roving.ts';
 import { inMenu } from '../base/controls.ts';
 import { $, showErr } from '../base/util.ts';
@@ -120,7 +120,7 @@ roving($('#tree'), '.ti:not(.note-ti)', {
       if (t?.classList.contains('open')) return t.click();
       go(treeNear(r, 'parent'));
     },
-    Delete: (r) => removeAsked((r.dataset.open ?? r.dataset.dir)!),
+    Delete: (r) => removeAsked(keyTarget((r.dataset.open ?? r.dataset.dir)!)),
     F2: (r) => renameRow(r),
   },
 });
@@ -130,7 +130,7 @@ $<HTMLElement>('#tree').addEventListener('keydown', (e) => {
   const key = (r.dataset.open ?? r.dataset.dir)!;
   e.preventDefault();
   if (k === 'v') return pasteItems(S.thoughts.get(key)?.dir ?? (S.dirs.has(key) ? key : S.ctx)).catch(showErr);
-  if (key) copyItems(dragKeys(key).filter(Boolean), k === 'x');
+  if (key) copyItems(dragKeys(keyTarget(key)).filter(Boolean), k === 'x');
 });
 roving($('#list'), '.th', {
   idOf: (r) => r.dataset.open,

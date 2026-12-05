@@ -50,6 +50,7 @@ export function mark(key: string | null, how: string, rows: string[] = []): bool
   S.marked = new Set(rows.slice(Math.min(i, j), Math.max(i, j) + 1).filter((k) => !isRoot(k)));
   return true;
 }
+export const keyTarget = (key: string): string => (!S.marked.size || S.marked.has(key) ? key : [...S.marked][0]);
 const marked = (key: string) => S.marked.size > 1 && S.marked.has(key);
 export function dragKeys(key: string): string[] {
   const keys = S.marked.size > 1 && S.marked.has(key) ? [...S.marked] : [key];
