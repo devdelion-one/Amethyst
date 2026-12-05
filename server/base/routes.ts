@@ -19,6 +19,7 @@ interface ArchiveEntry {
   at: number;
   meta?: Record<string, Record<string, unknown>>;
   order?: number;
+  flat?: boolean;
 }
 type Rule = (rel: string, dir?: boolean) => boolean;
 type Ignored = Rule;
@@ -312,7 +313,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     meta.archive = list;
   };
   const archiveList = (): ArchiveEntry[] => (Array.isArray(meta.archive) ? meta.archive.filter((a) => a && ID.test(a.id) && a.type !== 'sticky' && fileEntry(a)) : []);
-  const archivedPath = (a: ArchiveEntry) => `${a.type === 'folder' ? 'folders' : 'thoughts'}/${a.name}`;
+  const archivedPath = (a: ArchiveEntry) => (a.flat ? a.name : `${a.type === 'folder' ? 'folders' : 'thoughts'}/${a.name}`);
 
   async function countFiles(dir: string): Promise<number> {
     let n = 0;
@@ -491,17 +492,16 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const src = guard(rel);
       const st = await disk.stat(src);
       if (!st) throw new HttpError(404, 'not there');
-      const dir = st.dir ? 'folders' : 'thoughts';
-      await store.mkdir(dir);
+      await store.mkdir('');
       const name = baseName(src);
       const ext = st.dir ? '' : extOf(name);
-      const dest = await uniquePath(dir, name.slice(0, name.length - ext.length), ext, null, store);
+      const dest = await uniquePath('', name.slice(0, name.length - ext.length), ext, null, store);
       const { left } = (await store.take(src, dest)) ?? {};
       const kept = metaUnder(src);
       const order = meta.order.indexOf(src);
       remap(src, null);
       setArchive(archiveList());
-      const id = newId(), a: ArchiveEntry = { id, type: st.dir ? 'folder' : 'thought', title: titleOf(name), name: baseName(dest), from: src, at: Date.now(), meta: kept, order: order >= 0 ? order : undefined };
+      const id = newId(), a: ArchiveEntry = { id, type: st.dir ? 'folder' : 'thought', title: titleOf(name), name: baseName(dest), from: src, at: Date.now(), meta: kept, order: order >= 0 ? order : undefined, flat: true };
       meta.archive!.unshift(a);
       await saveMeta();
       if (!forever) return { ok: true, id, left };
