@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { handoff, lastSpoke } from './handoff.ts';
 import { AGENT_FILES } from '../../public/base/text.ts';
-import { logErr, stamp } from '../base/util.ts';
+import { logErr, replaceSync, stamp } from '../base/util.ts';
 import { HttpError, raw } from '../base/http.ts';
 import { dataDir } from '../base/datadir.ts';
 import { CHAT_IMAGES, extOfMime, isImage, mimeOf } from '../base/mime.ts';
@@ -27,6 +27,15 @@ function storeImage(cwd: string, im: any): ChatImage {
   for (let n = 2; fs.existsSync(path.join(dir, name)); n++) name = `${base}-${n}${ext}`;
   fs.writeFileSync(path.join(dir, name), buf, { flag: 'wx' });
   return { path: IMAGE_DIR + '/' + name, mimeType: im.mimeType, data: im.data };
+}
+function keepGenerated(cwd: string, from: unknown, id: string): string | null {
+  if (typeof from !== 'string' || !isImage(from, CHAT_IMAGES) || !fs.existsSync(from)) return null;
+  const name = 'codex-' + String(id).replace(/[^\w-]+/g, '') + path.extname(from).toLowerCase(), to = path.join(dataDir(cwd), 'images', name);
+  if (!fs.existsSync(to)) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    replaceSync(to, fs.readFileSync(from));
+  }
+  return IMAGE_DIR + '/' + name;
 }
 function saveImages(c: Chat, images: any): ChatImage[] {
   if (!Array.isArray(images) || !images.length) return [];
@@ -118,4 +127,4 @@ const readImage = async (root: string, name: string) => {
   return raw(await fs.promises.readFile(p), p, "default-src 'none'; img-src data:");
 };
 
-export { wire, imageFile, storeImage, readImage, saveImages, dropImages, dropHandoffs, handoffOf, saveWhole };
+export { wire, imageFile, keepGenerated, storeImage, readImage, saveImages, dropImages, dropHandoffs, handoffOf, saveWhole };

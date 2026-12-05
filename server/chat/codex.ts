@@ -7,7 +7,7 @@ import * as points from './checkpoints.ts';
 import * as quota from './quota.ts';
 import * as tails from './tails.ts';
 import * as subs from './subs.ts';
-import { imageFile } from './images.ts';
+import { imageFile, keepGenerated } from './images.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import { WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
@@ -167,6 +167,11 @@ export function codexAgent(k: Kit) {
     k.emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: id, content: { type: 'text', text: (first ? '\n\n' : '') + text } } });
   }
   const starting = new WeakMap<Chat, (() => void)[]>();
+  function imageGen(c: Chat, item: any, started: boolean) {
+    const tool = { sessionUpdate: started ? 'tool_call' : 'tool_call_update', toolCallId: item.id, kind: 'other', title: 'Generate an image', status: started ? 'in_progress' : item.failure || item.status === 'failed' ? 'failed' : 'completed', ...(item.revisedPrompt ? { rawInput: { prompt: item.revisedPrompt } } : {}) };
+    const rel = started ? null : keepGenerated(k.home(c), item.savedPath, item.id);
+    return rel ? [tool, { sessionUpdate: 'agent_message_chunk', messageId: item.id + '-image', content: { type: 'text', text: `\n\n![](${rel})\n\n` } }] : [tool];
+  }
   function release(c: Chat) {
     for (const go of starting.get(c) || []) go();
     starting.delete(c);
@@ -204,6 +209,7 @@ export function codexAgent(k: Kit) {
       const us = subs.codexMainItem((c.codexSubs ||= subs.codexSubs()), p.item);
       if (us) return codexEmit(c, us);
     }
+    if ((m.method === 'item/started' || m.method === 'item/completed') && p.item?.type === 'imageGeneration') return codexEmit(c, imageGen(c, p.item, m.method === 'item/started'));
     if (m.method === 'turn/started') return turnStarted(c, p.turn?.id);
     if (m.method === 'item/agentMessage/delta' && p.delta) return k.emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: p.itemId, content: { type: 'text', text: p.delta } } });
     if (m.method === 'item/plan/delta' && p.delta) return plan(c, p.itemId, p.delta);
@@ -233,6 +239,7 @@ export function codexAgent(k: Kit) {
     for (const turn of thread?.turns || []) for (const item of turn.items || []) {
       const us = subs.codexMainItem(S, item);
       if (us) codexEmit(c, us);
+      else if (item.type === 'imageGeneration') codexEmit(c, imageGen(c, item, false));
       else if (item.type === 'userMessage') {
         for (const part of item.content || []) if (part.type === 'text' && part.text) k.emit(c, { type: 'update', update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: part.text } } });
       } else if ((item.type === 'agentMessage' || item.type === 'plan') && item.text) k.emit(c, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', messageId: item.id, content: { type: 'text', text: (item.type === 'plan' ? '\n\n' : '') + item.text } } });
