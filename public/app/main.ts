@@ -5,6 +5,7 @@ import '../base/editmenu.ts';
 import { bound } from '../base/binds.ts';
 import { setRailBadge, setRailBtnState } from './railbtns.ts';
 import './landing.ts';
+import './donesound.ts';
 import { showSide, sideOver, sideShown, toggleGit } from './side.ts';
 import { gitRepoNow, prChanged } from '../git/git.ts';
 import { newPr, openPr } from '../github/ghpr.ts';

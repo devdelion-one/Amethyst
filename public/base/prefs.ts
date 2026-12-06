@@ -115,6 +115,7 @@ export const PREFS: Record<string, Pref> = {
     ['own', "Its Amethyst's monitor", "A chat's notification shows at the bottom right of the monitor its Amethyst is on."],
     ['main', 'The main monitor', "Every chat's notification shows on Windows' main monitor."],
   ] },
+  'done:sound': { def: true, box: 'agents', label: 'Sound when a chat finishes', on: 'A soft chime plays when a chat finishes.', off: 'No sound when a chat finishes.', desc: "A chat header's menu turns it on or off too." },
   'tab:done': { desc: "It stays until you click the tab or the chat. The tab's right-click menu changes the same setting.", def: 'tint', box: 'agents', label: "Finished chat's tab", choices: [
     ['tint', 'Whole tab', 'The whole tab turns green when its chat finishes, and red while it asks you something.'],
     ['icon', 'Only its icon', "Only the tab's icon turns green or red. The tab keeps its colour."],

@@ -78,7 +78,8 @@ function headActs(el: HTMLElement) {
   const who = hd.querySelector<HTMLElement>('.dk-id[data-chat]')?.dataset.chat, a = who ? agents.all.get(who) : null;
   const ren = a ? renameItem(a) : '';
   const close = x ? `<button class="mi" data-head-x${x.title ? ` title="${esc(x.title)}"` : ''}><i class="tb-ic">${ICONS.x}</i><span class="mi-n">${chat ? 'close…' : 'close'}</span></button>` : '';
-  const ask = a?.kind === 'chat' ? `<div class="sep"></div>` + cacheOpt(a) + topRow(!!pref('clear:ask'), `data-clear-ask title="${esc(`${PREFS['clear:ask'].label}\n${pref('clear:ask') ? PREFS['clear:ask'].on : PREFS['clear:ask'].off}`)}"`, icon('clear'), PREFS['clear:ask'].label) : '';
+  const ask = a?.kind === 'chat' ? `<div class="sep"></div>` + cacheOpt(a) + topRow(!!pref('clear:ask'), `data-clear-ask title="${esc(`${PREFS['clear:ask'].label}\n${pref('clear:ask') ? PREFS['clear:ask'].on : PREFS['clear:ask'].off}`)}"`, icon('clear'), PREFS['clear:ask'].label) + topRow(!!pref('done:sound'), `data-done-sound title="${esc(`${PREFS['done:sound'].label}
+${pref('done:sound') ? PREFS['done:sound'].on : PREFS['done:sound'].off}`)}"`, ICONS.bell, PREFS['done:sound'].label) : '';
   return { html: `${ren}${more.map(row).join('')}${close}`, ask, chat, x, more, hd, a };
 }
 const PLACE_KEYS = ['deck:setBtn', 'deck:orchBtn', 'deck:tabBtn', 'deck:pinBtn', 'deck:closeBtn', 'orch:closeBtn', 'orch:folderBtn', 'orch:termBtn'];
@@ -93,6 +94,7 @@ export const headMenu = (el: HTMLElement) => {
     onPick: (b: HTMLElement) => {
       if ('headSettings' in b.dataset) return headSettings();
       if ('clearAsk' in b.dataset) return setPref('clear:ask', !pref('clear:ask'));
+      if ('doneSound' in b.dataset) return setPref('done:sound', !pref('done:sound'));
       if ('cacheOn' in b.dataset) return acts.a && cacheFlip(acts.a, acts.hd);
       if ('rename' in b.dataset) return acts.a && renameAsk(acts.a);
       if ('headX' in b.dataset) return acts.x?.click();

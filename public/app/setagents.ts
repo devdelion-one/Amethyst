@@ -150,7 +150,7 @@ const workColorRow = (): Row => ({
   state: () => (workColorChoices().find(([v]) => v === workColorNow()) || ['', '', ''])[2],
 });
 
-const workRows = (): Row[] => [pk('work:mark', 'Something working shows'), sw('work:moves', 'Working mark moves'), workColorRow(), pk('tab:done', 'a tab whose agent finished')];
+const workRows = (): Row[] => [pk('work:mark', 'Something working shows'), sw('work:moves', 'Working mark moves'), workColorRow(), pk('tab:done', 'a tab whose agent finished'), sw('done:sound', 'Sound when a chat finishes')];
 const cacheRows = (): Row[] => [...(shown('cache:notice') ? [sw('cache:notice', "Notice before a chat's cache runs out")] : []), sw('cache:color', "Color a chat's time as its cache runs out")];
 const noticeRows = (): Row[] => (shown('notice:screen') ? [pk('notice:screen', 'chat notifications show on')] : []);
 const moveRows = (): Row[] => [
