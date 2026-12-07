@@ -20,7 +20,7 @@ const SEL: Record<string, string> = {
 const sel = (a: At) => SEL[a.id ? `${a.key}:${a.id}` : a.key] || BTN_OF[`${a.key}:${a.id}`] || '';
 
 const item = (key: string, id: string, place: string, o: Partial<Row> = {}): Row => ({ id: `${key}:${id}`, key, at: [{ key, place, id }], ...o });
-const one = (key: string, place: string): Row => ({ id: key, key, at: [{ key, place }] });
+const one = (key: string, place: string, o: Partial<Row> = {}): Row => ({ id: key, key, at: [{ key, place }], ...o });
 const barNote = () => (isOff('fmt:off', 'bar') ? 'Only shows while the formatting bar shows.' : '');
 
 const sketchRows = (): Row[] => ['move', 'paint', 'bg'].map((id) => item('pad:off', id, 'board'));
@@ -31,7 +31,7 @@ const footRows = (): Row[] => [
 ];
 const fmtBtnRows = (): Row[] => ['bold', 'italic', 'strike', 'code', 'link'].map((id) => item('fmt:off', id, 'fmtsel', { note: barNote }));
 const fmtRows = (): Row[] => [item('fmt:off', 'bar', 'fmtsel'), ...fmtBtnRows()];
-const selRows = (): Row[] => [one('tochat:on', 'fsel'), one('tochat:pick', 'fsel')];
+const selRows = (): Row[] => [one('tochat:on', 'fsel'), one('tochat:pick', 'fsel'), one('tochat:place', 'fsel', { choice: true })];
 const brRows = (): Row[] => ['inspect', 'paint', 'to', 'zoom'].map((id) => item('br:off', id, 'brbar'));
 const menuRows = (): Row[] => [one('barmenu:open', 'bmenu'), one('colors:add', 'cmenu')];
 

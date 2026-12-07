@@ -296,7 +296,8 @@ export async function toPickedChat(bt: Pick<Tab, 'id'> | null, item: Parameters<
   }
   const nt = tab(chatTabOf(want || pinOf('tochat') || chatsOn()[0][0]));
   await toChat(nt.id, item);
-  if (src) {
+  if (src && pref('tochat:place') === 'with') put(src, nt);
+  else if (src) {
     put(near?.g || placeBeside(src, group([]), 'right'), nt);
     use(src);
   } else put(activeGroup(), nt);

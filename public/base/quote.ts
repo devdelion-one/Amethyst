@@ -1,11 +1,11 @@
 import { refText } from './chattext.ts';
 import { copy } from './chips.ts';
 import { icon } from './icon.ts';
-import { hideMenu, ICONS, popMenu, rowIcons } from './controls.ts';
+import { band, hideMenu, ICONS, popMenu, rowIcons } from './controls.ts';
 import { EDIT_ICONS, editRows } from './editmenu.ts';
 import { nearCaret } from './lift.ts';
 import { page } from './page.ts';
-import { onPref, pref } from './prefs.ts';
+import { onPref, pref, PREFS, setPref } from './prefs.ts';
 import { agentMenu, launchAgent } from './agentmenu.ts';
 import { setSave, showErr } from './util.ts';
 import { esc } from './text.ts';
@@ -46,13 +46,18 @@ function smake() {
   addEventListener('scroll', () => scur && selPlace(), true);
 }
 type ChatRef = { id: string; title: string; code?: string };
+const withFile = () => pref('tochat:place') === 'with';
+const placeRows = () =>
+  band('a new chat opens') +
+  ((PREFS['tochat:place'].choices || []) as [string, string, string][]).map(([v, label, tip]) => `<button class="mi pick${pref('tochat:place') === v ? ' on' : ''}" data-place="${esc(v)}" title="${esc(`${label}\n${tip}`)}"><span class="mi-n">${esc(label.toLowerCase())}</span></button>`).join('');
 const named = (c: ChatRef) => (c.code ? `${c.code}: ${c.title}` : c.title);
 function addTip(src: SelSrc | null) {
   const f = page.chatsFor?.(src?.el);
   if (!f) return 'Add to chat\nAdds the selected text to the chat you used last.';
   const to = (c: ChatRef) => (c.code ? `${c.code} “${c.title}”` : `“${c.title}”`);
   if (f.to) return `Add to chat\nAdds the selected text to ${to(f.to)}, ${f.beside ? 'the chat beside this file' : 'the chat used last'}.`;
-  return f.beside ? 'Add to chat\nOpens a chat beside this file with the selected text.' : 'Add to chat\nStarts a new chat with the selected text.';
+  if (!f.beside) return 'Add to chat\nStarts a new chat with the selected text.';
+  return withFile() ? 'Add to chat\nOpens a chat as a tab right after this file, with the selected text.' : 'Add to chat\nOpens a chat beside this file with the selected text.';
 }
 function label() {
   const add = sbar!.querySelector<HTMLElement>('[data-add]')!, to = sbar!.querySelector<HTMLElement>('[data-to]')!, cp = sbar!.querySelector<HTMLElement>('[data-copy]')!;
@@ -68,8 +73,8 @@ function pickChat(btn: HTMLElement, src: SelSrc, v: Sel) {
   const { to, beside, all } = page.chatsFor(src.el), r = btn.getBoundingClientRect();
   const row = (k: string, name: string, d = '') => `<button class="mi" data-to="${esc(k)}">${esc(name)}${d ? `<span class="d">${esc(d)}</span>` : ''}</button>`;
   const first = to ? row(beside ? 'beside' : '', named(to), beside ? 'beside this file' : 'used last') : '';
-  const html = '<div class="ml">add the selected text to</div>' + first + all.map((c) => row(c.id, named(c))).join('') + row('new', 'a new chat', !beside ? '' : to ? 'a tab beside this file' : 'beside this file');
-  popMenu(r.left, r.bottom + 4, html, (b) => toNew(btn, src, v, b.dataset.to!), false, (b, e) => {
+  const html = '<div class="ml">add the selected text to</div>' + first + all.map((c) => row(c.id, named(c))).join('') + row('new', 'a new chat', !beside ? '' : withFile() ? 'with this file' : to ? 'a tab beside this file' : 'beside this file') + (beside ? placeRows() : '');
+  popMenu(r.left, r.bottom + 4, html, (b) => (b.dataset.place ? setPref('tochat:place', b.dataset.place) : toNew(btn, src, v, b.dataset.to!)), false, (b, e) => {
     if (b.dataset.to === 'new') agentMenu(e.clientX, e.clientY, (k) => addSel(src, v, 'new:' + k), '', 'chat:', false, { place: 'tochat' });
   });
 }
