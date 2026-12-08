@@ -15,7 +15,7 @@ export function tipCard(text: string, o: TipOpts = {}): string {
   const live = !!o.set || keys.some((x) => x.id);
   const where = esc(`open settings: ${o.setName || o.set || ''}`);
   const gear = o.set ? `<button type="button" class="tip-set" data-tip-go="${esc(o.set)}" aria-label="${where}">${o.gear || ''}</button><span class="tip-set-t">${where}</span>` : '';
-  const top = name || gear ? `<div class="tip-t">${o.icon ? `<span class="tip-ic">${o.icon}</span>` : ''}<span class="tip-n">${esc(name)}</span>${gear}</div>` : '';
+  const top = name || gear ? `<div class="tip-t${o.icon ? ' tip-icd' : ''}">${o.icon ? `<span class="tip-ic">${o.icon}</span>` : ''}<span class="tip-n">${esc(name)}</span>${gear}</div>` : '';
   const tile = (x: TipKey) =>
     `<span class="tip-k${x.id ? ' tip-kc' : ''}${x.on ? ' tip-cap' : ''}"${x.id ? ` data-tip-bind="${esc(x.id)}" role="button" aria-label="${esc(`change the key: ${x.parts.join(' ')}`)}"` : ''}>${x.on ? '<span class="tip-rec">press a key…</span>' : (x.parts.length ? x.parts : ['none']).map((p) => `<kbd>${esc(p)}</kbd>`).join('')}</span><span class="tip-d">${esc(x.what)}</span>`;
   return (

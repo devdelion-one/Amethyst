@@ -110,6 +110,10 @@ onPref('chat:recent', (on) => !on && eachBox((b) => b.showAll()));
 
 const UP_TIP = 'Up to the start of a message&#10;Each click goes up one more message.';
 const QUIET = 20000;
+const px = (v: number) => `${+v.toFixed(2)}px`;
+const setStyle = (e: HTMLElement, k: 'top' | 'height' | 'display', v: string) => {
+  if (e.style[k] !== v) e.style[k] = v;
+};
 const nameOf = (tab: Tab) => agentName(chatProgram(tab.type));
 const agentOf = (tab: Tab) => chatProgram(tab.type);
 
@@ -416,13 +420,17 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       count('rules-runs');
       count('rules-scan', scanned);
       count('rules-total', n);
-      return { top: (lr.top - er.top) / k, height: lr.height / k, html: ys.map((y) => `<i style="top:${y.toFixed(2)}px"></i>`).join('') };
+      return { top: px((lr.top - er.top) / k), height: px(lr.height / k), ys: ys.map(px) };
     },
-    write: (r: { top: number; height: number; html: string } | null) => {
+    write: (r: { top: string; height: string; ys: string[] } | null) => {
       if (!r) return;
-      rules.style.top = `${r.top}px`;
-      rules.style.height = `${r.height}px`;
-      if (rules.innerHTML !== r.html) rules.innerHTML = r.html;
+      setStyle(rules, 'top', r.top);
+      setStyle(rules, 'height', r.height);
+      while (rules.children.length < r.ys.length) rules.append(document.createElement('i'));
+      [...rules.children].forEach((i, n) => {
+        setStyle(i as HTMLElement, 'display', n < r.ys.length ? '' : 'none');
+        if (n < r.ys.length) setStyle(i as HTMLElement, 'top', r.ys[n]);
+      });
     },
   };
   log.addEventListener('scroll', () => nextFrame(rulesJob), { passive: true });
@@ -599,7 +607,11 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
 
   flow.addEventListener('mouseover', (e) => {
     const t = (e.target as Element).closest('.ch-msg')?.querySelector<HTMLElement>(':scope > .ch-acts > .ch-time');
-    if (t) t.textContent = sentTime(+t.dataset.at!);
+    if (!t) return;
+    const now = sentTime(+t.dataset.at!);
+    if (t.firstChild instanceof Text && !t.firstChild.nextSibling) {
+      if (t.firstChild.data !== now) t.firstChild.data = now;
+    } else if (t.textContent !== now) t.textContent = now;
   });
 
   const quoteChip = (n: string, raw: string) => {
