@@ -32,7 +32,17 @@ export function chatBox(host: HTMLElement & { takes?: ((e: DragEvent) => boolean
     comp!.ed.of(editable()),
     comp!.ph.of(hint ? L!.placeholder(hint) : []),
     L!.EditorView.updateListener.of((u) => u.docChanged && span('box.input', () => host.dispatchEvent(new Event('input')))),
-    L!.EditorView.domEventHandlers({ dragover: (e) => !!host.takes?.(e), drop: (e) => !!host.takes?.(e) }),
+    L!.EditorView.domEventHandlers({
+      dragover: (e) => !!host.takes?.(e),
+      drop: (e) => !!host.takes?.(e),
+      mousedown(e, v) {
+        if (v.hasFocus || e.button || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+        e.preventDefault();
+        v.focus();
+        v.dispatch({ selection: { anchor: v.state.doc.length }, scrollIntoView: true });
+        return true;
+      },
+    }),
     imgChips(L!, acts),
     fileChips(L!, acts),
     pathChips(L!, acts),
