@@ -580,6 +580,12 @@ ipc.handle('capture-page', async (e, id) => {
   if (!wc || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return null;
   return (await wc.capturePage()).toPNG();
 });
+ipc.handle('image-bytes', async (e, id, src) => {
+  const wc = webContents.fromId(+id);
+  if (!wc || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return null;
+  const r = await wc.session.fetch(String(src));
+  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+});
 
 ipc.handle('take-files', () => pending.splice(0));
 

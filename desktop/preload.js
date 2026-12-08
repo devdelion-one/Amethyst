@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('amethyst', {
   onBrowserOpen: (fn) => void ipcRenderer.on('browser-open', (_e, d) => fn(d)),
   onBrowserZoom: (fn) => void ipcRenderer.on('browser-zoom', (_e, d) => fn(d)),
   capturePage: (id) => ipcRenderer.invoke('capture-page', +id),
+  imageBytes: (id, src) => ipcRenderer.invoke('image-bytes', +id, String(src)),
   pickFolder: (opts = {}) => ipcRenderer.invoke('pick-folder', { title: String(opts.title || ''), defaultPath: String(opts.defaultPath || '') }),
   pickFiles: () => ipcRenderer.invoke('pick-files'),
   clipboardFiles: () => ipcRenderer.invoke('clipboard-files'),

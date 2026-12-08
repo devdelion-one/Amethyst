@@ -37,9 +37,8 @@ interface WebView extends HTMLElement {
   copy(): void;
   paste(): void;
   selectAll(): void;
-  copyImageAt(x: number, y: number): void;
 }
-type MenuParams = { x: number; y: number; linkURL: string; linkText: string; mediaType: string; hasImageContents: boolean; selectionText: string; isEditable: boolean; editFlags: { canCut: boolean; canPaste: boolean; canSelectAll: boolean } };
+type MenuParams = { x: number; y: number; srcURL: string; linkURL: string; linkText: string; mediaType: string; hasImageContents: boolean; selectionText: string; isEditable: boolean; editFlags: { canCut: boolean; canPaste: boolean; canSelectAll: boolean } };
 
 declare global {
   interface Window {
@@ -263,7 +262,7 @@ export function createBrowser(t: { url?: string; chatTo?: string | null }, { cha
         const image = p.mediaType === 'image' && p.hasImageContents;
         const more: EditRow[] = [
           ...(p.linkURL ? [{ icon: EDIT_ICONS.link, label: 'copy address', tip: "Copy address\nCopies the link's address.", run: () => copy(p.linkURL) }] : []),
-          ...(image ? [{ icon: EDIT_ICONS.image, label: 'copy image', run: () => view!.copyImageAt(p.x, p.y) }] : []),
+          ...(image ? [{ icon: EDIT_ICONS.image, label: 'copy image', run: () => copySrc(p.srcURL) }] : []),
         ];
         const rows = editRowsFor({ text: p.selectionText.trim() ? p.selectionText : '', cut: p.isEditable && f.canCut, paste: p.isEditable && f.canPaste, all: p.isEditable && f.canSelectAll }, (what) => view![what]());
         const where = p.linkURL ? 'link' : image ? 'image' : p.isEditable ? 'text box' : 'selected text';
@@ -410,6 +409,19 @@ export function createBrowser(t: { url?: string; chatTo?: string | null }, { cha
     try {
       await navigator.clipboard.writeText(blockOf(r));
       setSave('element copied');
+    } catch {
+      setSave('could not copy', true);
+    }
+  }
+  async function copySrc(src: string) {
+    try {
+      const bytes = await window.amethyst!.imageBytes(view!.getWebContentsId(), src);
+      if (!bytes) throw new Error('no picture');
+      const pic = await createImageBitmap(new Blob([bytes]));
+      const c = new OffscreenCanvas(pic.width, pic.height);
+      c.getContext('2d')!.drawImage(pic, 0, 0);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': c.convertToBlob({ type: 'image/png' }) })]);
+      setSave('copied the image');
     } catch {
       setSave('could not copy', true);
     }

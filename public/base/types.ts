@@ -425,6 +425,7 @@ interface DesktopBridge {
   onBrowserOpen(fn: (d: { url: string; from: number; behind: boolean }) => void): void;
   onBrowserZoom(fn: (d: { id: number; factor: number }) => void): void;
   capturePage(id: number | string): Promise<Uint8Array<ArrayBuffer> | null>;
+  imageBytes(id: number, src: string): Promise<Uint8Array<ArrayBuffer> | null>;
   pickFolder(opts?: { title?: string; defaultPath?: string }): Promise<string | null>;
   pickFiles(): Promise<string[]>;
   clipboardFiles(): Promise<string[]>;
