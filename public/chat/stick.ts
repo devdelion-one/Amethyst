@@ -1,7 +1,13 @@
-import { onSize } from '../base/measure.ts';
+import { dropFrame, nextFrame, onSize } from '../base/measure.ts';
 
 type StickOpts = { el?: HTMLElement | null; selected?: (() => boolean) | null; grew?: ((growing: boolean) => void) | null; up?: HTMLElement | null; live?: (() => HTMLElement | null) | null; hold?: (() => boolean) | null };
 const GAP = 6, HERE = 4, EASE_MAX = 120, MSGS = '.ch-you, .ch-ai';
+const scrollish = new WeakMap<HTMLElement, boolean>();
+function mayScroll(n: HTMLElement) {
+  let v = scrollish.get(n);
+  if (v === undefined) scrollish.set(n, (v = /auto|scroll/.test(getComputedStyle(n).overflowY)));
+  return v;
+}
 export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, { el = null, selected = null, grew = null, up = null, live = null, hold = null }: StickOpts = {}) {
   let holding: HTMLElement | null = null;
   const wasHeld = new WeakSet<HTMLElement>();
@@ -13,10 +19,16 @@ export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, {
     return log.scrollTop + (m.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientTop * k) / k;
   };
   const starts = () => [...inner.querySelectorAll<HTMLElement>(MSGS)].filter((m) => m.getClientRects().length).map((m) => Math.max(0, Math.round(yOf(m)) - GAP));
-  const showUp = () => {
-    if (!up) return;
-    const first = inner.querySelector<HTMLElement>(MSGS);
-    up.hidden = !first || log.scrollTop <= Math.max(0, yOf(first) - GAP) + HERE;
+  const upJob = {
+    name: 'chat.stickUp',
+    read: () => {
+      if (!up || !log.clientHeight) return null;
+      const first = inner.querySelector<HTMLElement>(MSGS);
+      return !first || log.scrollTop <= Math.max(0, yOf(first) - GAP) + HERE;
+    },
+    write: (hidden: boolean | null) => {
+      if (up && hidden != null) up.hidden = hidden;
+    },
   };
   const touched = () => (holding = null);
   function pin(on: boolean) {
@@ -96,7 +108,7 @@ export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, {
     touched();
     const dir = Math.sign(e.deltaY);
     for (let n = e.target as HTMLElement | null; n && n !== log; n = n.parentElement)
-      if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)
+      if (n.scrollHeight > n.clientHeight && mayScroll(n)
         && (dir < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1)) return;
     e.preventDefault();
     line ||= parseFloat(getComputedStyle(log.querySelector('.ch-msg') || log).lineHeight) || 20;
@@ -128,7 +140,7 @@ export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, {
   }, sig);
   for (const k of ['keydown', 'touchmove']) log.addEventListener(k, () => ((hand = performance.now()), touched()), { passive: true, signal: off.signal });
   log.addEventListener('scroll', () => {
-    if (log.clientHeight) showUp();
+    if (up && log.clientHeight) nextFrame(upJob);
     if (goal != null || !log.clientHeight) return;
     top = log.scrollTop;
     const end = atEnd();
@@ -160,6 +172,7 @@ export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, {
     },
     stop() {
       ro.disconnect();
+      dropFrame(upJob);
       stopEase();
       release();
       off.abort();
