@@ -11,7 +11,7 @@ function mayScroll(n: HTMLElement) {
 export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, { el = null, selected = null, grew = null, up = null, live = null, hold = null }: StickOpts = {}) {
   let holding: HTMLElement | null = null;
   const wasHeld = new WeakSet<HTMLElement>();
-  let pinned = true, here = false, innerH = 0, line = 0, goal: number | null = null, ease = 0, trackpad = 0, top = 0, away = false, held = false, hand = -Infinity, wasSel = false;
+  let pinned = true, here = false, innerH = 0, line = 0, goal: number | null = null, ease = 0, want = 0, top = 0, away = false, held = false, hand = -Infinity, wasSel = false;
   const off = new AbortController(), sig = { signal: off.signal };
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight <= 2;
   const yOf = (m: Element) => {
@@ -113,18 +113,12 @@ export function stick(log: HTMLElement, inner: HTMLElement, jump: HTMLElement, {
     e.preventDefault();
     line ||= parseFloat(getComputedStyle(log.querySelector('.ch-msg') || log).lineHeight) || 20;
     const px = e.deltaMode === 1 ? e.deltaY * line : e.deltaMode === 2 ? e.deltaY * log.clientHeight : e.deltaY;
-    let lines = 0;
-    if (Math.abs(px) >= 50) lines = 2 * dir;
-    else {
-      trackpad += px;
-      lines = Math.trunc(trackpad / line);
-      trackpad -= lines * line;
-    }
-    if (!lines) return;
-    if (lines < 0) pin(false);
+    if (!px) return;
+    if (px < 0) pin(false);
     const max = log.scrollHeight - log.clientHeight;
-    const from = Math.min(goal ?? log.scrollTop, max);
-    easeTo(Math.min(max, Math.max(0, Math.round(from / line) * line + lines * line)));
+    want = Math.min(max, Math.max(0, (goal == null ? log.scrollTop : want) + px));
+    const to = Math.min(max, Math.round(want / line) * line);
+    if (to !== goal) easeTo(to);
   }, { passive: false, signal: off.signal });
   const release = () => {
     held = false;
