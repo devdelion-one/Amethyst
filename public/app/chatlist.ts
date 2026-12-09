@@ -113,7 +113,7 @@ export function ocRow(a: Agent, c: RowCtx): Row {
                 return lines ? `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${lines}</div>` : '';
               })()
             : `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs, t)}</div>`;
-      return `<div class="${cls}" ${open}>${line(c, a, st, t, extras(a))}${tray}</div>`;
+      return `<div class="${cls}" ${open}><div class="oc-r1">${lead(a)}${topic(a)}${extras(a)}${sign(st)}</div><div class="oc-r2">${has(c, 'tools') ? `${toolSign(a)}<span class="oc-ag">${esc(agentShort(a.program || 'claude'))}</span>` : ''}${code(c, a)}${wtPart(c, a)}<span class="oc-grow"></span>${slotEnd(a, t, true)}</div>${tray}</div>`;
     };
   }
   const html = build(true), cmp = build(false);
