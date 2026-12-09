@@ -11,8 +11,10 @@ import type { At, Row } from './setstd.ts';
 type Sample = Agent & { pos: number; folder?: boolean };
 
 const one = (x: string, more: Partial<Row> = {}): Row => ({ id: listKey('orch', x), key: listKey('orch', x), at: [{ key: listKey('orch', x), place: 'orch' }], ...more });
-const calmOrch = () => (pref(listKey('orch', 'look')) === 'calm' ? 'Not used while the list is calm: calm rows are one line each.' : '');
-const chatRows = (): Row[] => [one('look', { choice: true }), one('sort', { choice: true }), one('folders'), one('newBtn'), one('code'), one('tools'), one('wt', { blocked: calmOrch }), one('answer', { blocked: calmOrch }), one('subs')];
+const lookNow = () => pref(listKey('orch', 'look'));
+const calmOrch = () => (lookNow() === 'calm' ? 'Not used while the list is calm: calm rows are one line each.' : '');
+const lineOrch = () => calmOrch() || (lookNow() === 'rows' ? 'Not used while the list is in rows: each chat is one line.' : '');
+const chatRows = (): Row[] => [one('look', { choice: true }), one('sort', { choice: true }), one('folders'), one('newBtn'), one('code'), one('tools'), one('wt', { blocked: calmOrch }), one('answer', { blocked: lineOrch }), one('subs')];
 const termRows = (): Row[] => ['deck:rowCode', 'deck:title2', 'deck:rowInfo', 'rail:hideBtn', 'rail:showBtn'].map((key) => ({ id: key, key, at: [{ key, place: 'terms' }] }));
 
 const shortOf = (key: string) => (key === 'subagents:list' ? 'subs' : key.replace(/^orch:/, ''));
@@ -36,13 +38,13 @@ const ORCH_SAMPLES = (): Sample[] => [
 const ALL_PARTS = ['live', 'all', 'folder'];
 
 function listPic(parts = ALL_PARTS) {
-  const L = ORCH_SAMPLES(), calm = pref(listKey('orch', 'look')) === 'calm', has = (x: string) => parts.includes(x);
+  const L = ORCH_SAMPLES(), calm = lookNow() === 'calm', rows = lookNow() === 'rows', has = (x: string) => parts.includes(x);
   const live = L.filter((a) => a.status === 'asks' || a.status === 'working').sort((x, y) => (x.status === 'asks' ? -1 : 0) - (y.status === 'asks' ? -1 : 0));
   const ord = (xs: Sample[]) => (pref(listKey('orch', 'sort')) === 'latest' ? xs.sort((x, y) => y.at - x.at) : xs.sort((x, y) => x.pos - y.pos));
   const rest = ord(L.filter((a) => !live.includes(a) && !a.folder));
   const showOf = (a: Sample) => (a.status === 'asks' ? ['code', 'tools', 'wt', 'answer'] : a.status === 'working' ? ['wt', 'subs'] : []);
   const row = (a: Sample, isLive: boolean) => {
-    const html = ocRow(a, { list: 'orch', attr: 'data-hr-agent', calm, tight: false, live: isLive, cur: null, show: showOf(a) }).html;
+    const html = ocRow(a, { list: 'orch', attr: 'data-hr-agent', calm, rows, tight: false, live: isLive, cur: null, show: showOf(a) }).html;
     return a.ask ? html.replace(/<div class="dk-askslot"[^>]*><\/div>/, askHtml(a.ask)) : html;
   };
   let top = true;

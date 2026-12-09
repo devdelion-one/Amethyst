@@ -61,8 +61,9 @@ function listPrefs(list: string): Record<string, Pref> {
   return {
     [k('folders')]: { ...at, def: true, quiet: true, menu: [menu], label: 'Your folders', on: 'Your folders show in the list, with the chats you put in them.', off: 'No folders. Every chat shows under Live or All. Your folders are kept, and come back as they were.', desc: "A folder holds the chats you put in it, and folds shut. You make one with new folder in the list's right-click menu, and drag chats into it." },
     [k('newBtn')]: { ...at, def: true, quiet: true, menu: [menu], label: 'New agent button at the top of the list', on: 'The button sits at the top of the list, where the first count was.', off: "The top of the list shows its count. The dashboard's new agent button still starts a chat.", desc: 'It starts a new chat with an agent, like the new agent button in the dashboard.' },
-    [k('look')]: { ...at, def: 'detailed', label: 'Look of the list', desc: "How much each chat shows in the list. The list's right-click menu has the same two picks.", choices: [
+    [k('look')]: { ...at, def: 'detailed', label: 'Look of the list', desc: "How much each chat shows in the list. The list's right-click menu has the same picks.", choices: [
       ['calm', 'Calm', 'One line per chat: its state, its title, small subagent bars and your mark.'],
+      ['rows', 'Rows', 'One line per chat: your mark first, then its title, the tool that runs it and when it last changed.'],
       ['detailed', 'Detailed', 'Each chat is a card with a top meta row, full-width title, fixed icon columns and a subagent tray underneath.'],
     ] },
     [k('sort')]: { ...at, def: 'mine', label: 'Order of the chats', desc: 'Chats at work or waiting for you stay on top under Live either way. The order is for the chats under All.', choices: [

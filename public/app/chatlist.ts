@@ -21,7 +21,7 @@ import { icon } from '../base/icon.ts';
 import type { Agent } from '../base/stream.ts';
 
 type Sub = NonNullable<Agent['subs']>[number];
-type RowCtx = { list: string; attr: string; calm: boolean; tight: boolean; live: boolean; cur: string | null; show?: string[] };
+type RowCtx = { list: string; attr: string; calm: boolean; rows?: boolean; tight: boolean; live: boolean; cur: string | null; show?: string[] };
 type SnapOpts = { grip: HTMLElement; sizes: number[]; at: (ev: PointerEvent) => number; box: (w: number) => { left: number; top: number; width: number; height: number; edge: number }; label: (w: number) => string; apply: (w: number, past: number) => void };
 type ListOpts = {
   list: string;
@@ -77,7 +77,7 @@ function rail(a: Agent, st: string, t: boolean) {
   const note = a.kind === 'chat' && a.note ? `<i class="oc-ic" title="${esc(`Note\n${noteFirst(a)}`)}">${NOTE_IC}</i>` : '';
   const bell = a.report ? `<i class="oc-ic" title="Notifying you\nA notification each time it's ready.">${ICONS.bell}</i>` : '';
   const cold = a.cacheOff && agentOf(a.program)?.cacheNotice && pref('cache:notice') ? `<i class="oc-ic oc-cold" title="No cache notices&#10;No notice comes before this chat's cache runs out. Turn it back on from its menu.">${icon('history')}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5l11 11"/></svg></i>` : '';
-  const status = st === 'working' ? workGem() : st === 'asks' ? '<i class="oc-dot" title="Needs you"></i>' : st === 'done' ? `<span class="oc-fin" title="Finished">${ICONS.check}</span>` : '';
+  const status = st === 'working' ? workGem() : st === 'asks' ? '<i class="oc-dot" title="Needs you"></i>' : '';
   return `<div class="oc-icons"><span class="oc-sl">${note}</span><span class="oc-sl oc-sl-b">${bell}${cold}</span><span class="oc-sl oc-sl-m">${markSign(a)}</span><span class="oc-sl oc-sl-s" data-st="${st}">${status}</span>${slotEnd(a, t, st !== 'working')}</div>`;
 }
 const when = (a: Agent, t: boolean) => whenSpan(a, t);
@@ -113,7 +113,11 @@ export function ocRow(a: Agent, c: RowCtx): Row {
   let build: (t: boolean) => string;
   if (c.calm) {
     const hint = st === 'asks' ? 'needs you' : '';
-    build = () => `<div class="oc-row oc-line oc-calm${here}" ${open}>${slot(st)}${tool(c, a)}${code(c, a)}${topic(a)}${ticks(a, subs)}${hint ? `<span class="oc-hint">${hint}</span>` : ''}<span class="oc-ics">${markSign(a)}</span></div>`;
+    build = () => `<div class="oc-row oc-line oc-calm${here}" ${open}>${slot(st === 'done' ? '' : st)}${tool(c, a)}${code(c, a)}${topic(a)}${ticks(a, subs)}${hint ? `<span class="oc-hint">${hint}</span>` : ''}<span class="oc-ics">${markSign(a)}</span></div>`;
+  } else if (c.rows) {
+    const lead = pref('marks:on') ? `<span class="oc-lead"><span class="oc-ics">${markSign(a)}</span></span>` : '';
+    const sign = st === 'working' ? `<span class="oc-now">${workGem()}</span>` : st === 'asks' ? '<span class="oc-now"><i class="oc-dot" title="Needs you"></i></span>' : '';
+    build = (t) => `<div class="oc-row oc-line oc-rows${here}" ${open}>${lead}${topic(a)}${ticks(a, subs)}${code(c, a)}${a.wtBranch ? wtPart(c, a) : ''}${sign}${tool(c, a)}${slotEnd(a, t, st !== 'working')}</div>`;
   } else {
     const tight = c.tight && st !== 'asks', run = subs.filter((s) => s.status === 'running');
     const cls = `oc-row oc-card${c.live ? ' live' : ''}${st === 'asks' ? ' asks' : ''}${tight ? ' tight' : ''}${here}`;
@@ -151,7 +155,7 @@ export const ocHead = (k: string, label: string, add = false): Row => {
   const k = (x: string) => listKey('orch', x);
   rowIcons({ [k('newBtn')]: () => gem('ai'), [k('folders')]: () => icon('folder'), [k('subs')]: () => icon('subs'), [k('code')]: () => '<b class="tb-tx">K</b>', [k('tools')]: () => TOOL_IC.claude, [k('wt')]: () => icon('branch'), [k('answer')]: () => icon('compose') });
 }
-const PICK_IC: Record<string, string> = { calm: ICONS.bars, detailed: icon('plan'), mine: icon('move'), latest: ICONS.history };
+const PICK_IC: Record<string, string> = { calm: ICONS.bars, rows: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/></svg>', detailed: icon('plan'), mine: icon('move'), latest: ICONS.history };
 const choiceRows = (k: string): [string, string] => [String(PREFS[k].label), (PREFS[k].choices || []).map(([v, label, tip]) => `<button class="mi pick${pref(k) === v ? ' on' : ''}" data-op="${k}" data-ov="${esc(String(v))}" title="${esc(`${label}
 ${tip}`)}"><i class="tb-ic">${PICK_IC[String(v)] || ICONS.blank}</i><span class="mi-n">${esc(String(label).toLowerCase())}</span></button>`).join('')];
 const subRow = (list: string) => {
@@ -270,8 +274,8 @@ export function createChatList(o: ListOpts) {
   }
   function paint() {
     learn();
-    const calm = pref(k('look')) === 'calm', tight = [...agents.all.values()].filter((a) => o.mine(a) && isLive(a)).length > 3;
-    el.dataset.look = calm ? 'calm' : 'detailed';
+    const look = pref(k('look')), calm = look === 'calm', rows = look === 'rows', tight = [...agents.all.values()].filter((a) => o.mine(a) && isLive(a)).length > 3;
+    el.dataset.look = calm ? 'calm' : rows ? 'rows' : 'detailed';
     let top = !!pref(k('newBtn'));
     const head = ({ k: g, label }: Group) => {
       const r = ocHead(g, label, top);
@@ -279,7 +283,7 @@ export function createChatList(o: ListOpts) {
       return r;
     };
     const cur = o.cur();
-    const row = (a: Agent, g: string) => ocRow(a, { list, attr, calm, tight, live: g === 'working', cur });
+    const row = (a: Agent, g: string) => ocRow(a, { list, attr, calm, rows, tight, live: g === 'working', cur });
     const folded = noneLeft();
     const none = agents.why ? `<p class="dk-none err">${esc(agents.why)}</p>` : `<p class="dk-none">${agents.loaded ? (folded ? esc(folded) : o.none()) : 'Looking for chats…'}</p>`;
     const drawn = fh.paint(groups(), head, row, none, asks.card);
