@@ -45,7 +45,7 @@ import { modelTip, modelWords, plural, runTime, sentTime, timeHtml, tokens } fro
 import { drawStep, foldStep, liveCmds, newFits, paintStep, runTell, setFold, stopRuns, tickRun } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 import type { AskLine } from './cards.ts';
-import { checkPaths, imgChip, imgInText, imgSrc, linkPath, recheck, shaped } from './shape.ts';
+import { checkPaths, imgChip, imgInText, imgSrc, linkPath, logPics, recheck, shaped } from './shape.ts';
 import { linkRoots } from './linkroots.ts';
 import { fromTag } from '../base/drive.ts';
 
@@ -1593,7 +1593,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     if (d.now != null) return api('POST', '/api/agent/now', { id: tab.chat, qid: d.now }).catch(showErr);
     if (b.classList.contains('ch-img')) {
       if (b.dataset.img && (e.ctrlKey || e.metaKey) && e.shiftKey) return void showPath(fullPath(b.dataset.img, where(pid())));
-      return viewImage(b.querySelector<HTMLImageElement>('.pv')!.src, b.dataset.img && imgLink(b.dataset.img));
+      return viewImage(b.querySelector<HTMLImageElement>('.pv')!.src, { pics: logPics(log!) });
     }
     if (d.diff != null) {
       e.preventDefault();

@@ -13,7 +13,7 @@ import { setSave } from '../base/util.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
 import type { Folder } from '../base/types.ts';
-import { imgSrc, linkPath } from './shape.ts';
+import { imgSrc, linkPath, logPics } from './shape.ts';
 
 type RefsCtx = { el: HTMLElement; log: HTMLElement; pid: () => string; where: (pid: string) => ChatCtx; openFile: (path: string) => unknown };
 
@@ -69,7 +69,7 @@ export function createRefs({ el, log, pid, where, openFile }: RefsCtx) {
     popMenu(e.clientX, e.clientY, menuHead(kind === 'img' ? icon('image') : gem('file'), rel) + bands({ actions: html }), (b) => {
       const k = b.dataset.k, text = (x: string) => navigator.clipboard.writeText(x).then(() => setSave('copied ' + x), () => setSave('could not copy', true));
       if (k === 'link' && (kind === 'img' || pic)) return (kind === 'img' ? copyPicture(rawOf(rel), imgLink(rel)) : copyPicture('/api/ext/raw?path=' + encodeURIComponent(t!.abs!))).then(() => setSave('copied the image'), () => setSave('could not copy', true));
-      if (k === 'open') return kind === 'img' ? viewImage(rawOf(rel), imgLink(rel)) : openRef(rel, e, false);
+      if (k === 'open') return kind === 'img' ? viewImage(new URL(rawOf(rel), location.href).href, { pics: logPics(log) }) : openRef(rel, e, false);
       if (k === 'tab') return page.openInTab(t!.rel!, { beside: true });
       if (k === 'page') return page.openPage(t!.abs!);
       if (k === 'window') return page.openInWindow(t);

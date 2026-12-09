@@ -29,7 +29,7 @@ export const openDefault = (to: string) => api('POST', '/api/open-default', { pa
 export const showPath = (to: string) => api('POST', '/api/show-path', { path: to }).catch(showErr);
 
 export const isPicture = (abs: string): boolean => /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(abs);
-const viewPicture = (abs: string) => viewImage('/api/ext/raw?path=' + encodeURIComponent(abs), null, { tab: () => page.openPage(abs), out: () => showPath(abs) });
+const viewPicture = (abs: string) => viewImage('/api/ext/raw?path=' + encodeURIComponent(abs), { open: { tab: () => page.openPage(abs), out: () => showPath(abs) } });
 
 export const here = (href: unknown, base = ''): Target | null => target(href, { root: projectOf(S.pid)?.path, base, has: (p) => S.thoughts.has(p), isDir: (p) => S.dirs.has(p) });
 

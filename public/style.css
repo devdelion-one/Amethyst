@@ -4136,6 +4136,14 @@ body:has(> :is(#modal, #keys, #palette, #fpick, #setwin):not([hidden]), > .img-v
 .img-view-open button { min-height: 0; padding: 6px 12px; border: 0; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 10%, var(--raised)); color: var(--text-dim); font: inherit; cursor: pointer; }
 .img-view-open button:hover { color: var(--text-strong); }
 .no-lk-copy :is(.img-view-copy, .img-view-open) { display: none; }
+.img-view.has-strip { padding-bottom: 96px; }
+.img-view.has-strip:has(.img-view-open) { padding-bottom: 130px; }
+.img-view.has-strip .img-view-open { bottom: 86px; }
+.img-view-strip { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 48px); display: flex; gap: 6px; padding: 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-dim) 35%, transparent) transparent; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 6%, var(--raised)); cursor: default; }
+.img-view-strip button { flex: none; width: 52px; height: 52px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--bg); overflow: hidden; cursor: pointer; opacity: .5; outline: 2px solid transparent; outline-offset: -2px; transition: opacity var(--t-fast); }
+.img-view-strip button:hover { opacity: .85; }
+.img-view-strip button.on { opacity: 1; outline-color: var(--text-strong); }
+.img-view-strip img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 body:has(> .img-view) :is(#colormenu, #tip) { z-index: 110; }
 .ch-img { cursor: zoom-in; }
 

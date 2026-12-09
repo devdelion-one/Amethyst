@@ -49,16 +49,19 @@ export async function copyPicture(src: string, link?: string | null) {
 const COPY_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.8V3.5a1.6 1.6 0 0 0-1.6-1.6H3.5A1.6 1.6 0 0 0 1.9 3.5v5.4a1.6 1.6 0 0 0 1.6 1.6h.3"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>';
 
-export function viewImage(src: string, link?: string | null, open?: Record<string, () => unknown>) {
+type ViewOpts = { open?: Record<string, () => unknown>; pics?: string[] };
+export function viewImage(first: string, { open, pics = [] }: ViewOpts = {}) {
   const back = document.activeElement as HTMLElement;
+  const list = pics.includes(first) ? pics : [first];
+  let at = list.indexOf(first), src = first;
   const v = document.createElement('div');
-  v.className = 'img-view';
+  v.className = 'img-view' + (list.length > 1 ? ' has-strip' : '');
   v.tabIndex = -1;
-  v.innerHTML = `<img src="${esc(src)}" alt=""><button type="button" class="img-view-copy" aria-label="copy the image">${COPY_SVG}</button>${open ? `<div class="img-view-open"><button type="button" data-o="tab">open in a tab</button><button type="button" data-o="out">show in ${fileManager()}</button></div>` : ''}`;
+  v.innerHTML = `<img src="${esc(src)}" alt=""><button type="button" class="img-view-copy" aria-label="copy the image">${COPY_SVG}</button>${open ? `<div class="img-view-open"><button type="button" data-o="tab">open in a tab</button><button type="button" data-o="out">show in ${fileManager()}</button></div>` : ''}${list.length > 1 ? `<div class="img-view-strip">${list.map((p, i) => `<button type="button" data-at="${i}"><img src="${esc(p)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
   const btn = v.querySelector('.img-view-copy') as HTMLButtonElement & { back?: ReturnType<typeof setTimeout> };
   const doCopy = async () => {
     try {
-      await copyPicture(src, link);
+      await copyPicture(src);
       btn.innerHTML = CHECK_SVG;
       btn.removeAttribute('title');
     } catch {
@@ -74,8 +77,22 @@ export function viewImage(src: string, link?: string | null, open?: Record<strin
     v.remove();
     back?.focus?.();
   };
-  const img = v.querySelector('img')!;
+  const img = v.querySelector('img')!, strip = v.querySelector<HTMLElement>('.img-view-strip');
   let s = 1, x = 0, y = 0, dragged = false;
+  const show = (i: number, first = false) => {
+    if (i < 0 || i >= list.length || (i === at && !first)) return;
+    at = i;
+    src = list[i];
+    img.src = src;
+    s = 1;
+    x = y = 0;
+    apply();
+    strip?.querySelector('.on')?.classList.remove('on');
+    const on = strip?.children[i] as HTMLElement | undefined;
+    on?.classList.add('on');
+    if (strip && on) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: first ? 'instant' : 'smooth' });
+  };
+  let spun = 0, spunAt = 0;
   const apply = () => {
     const w = img.clientWidth * s / 2, h = img.clientHeight * s / 2;
     x = Math.max(-w, Math.min(w, x));
@@ -94,6 +111,17 @@ export function viewImage(src: string, link?: string | null, open?: Record<strin
   v.addEventListener('wheel', (e) => {
     e.preventDefault();
     const d = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+    if (list.length > 1 && !e.ctrlKey) {
+      if (Math.abs(d) >= 50) return show(at + Math.sign(d));
+      if (e.timeStamp - spunAt > 200) spun = 0;
+      spunAt = e.timeStamp;
+      if (Number.isNaN(spun)) return;
+      spun += d;
+      if (Math.abs(spun) < 60) return;
+      show(at + Math.sign(spun));
+      spun = NaN;
+      return;
+    }
     zoomTo(Math.exp(-Math.sign(d) * Math.min(Math.abs(d) * (e.ctrlKey ? 0.01 : 0.0015), 0.5)), e.clientX - innerWidth / 2, e.clientY - innerHeight / 2);
   }, { passive: false });
   img.addEventListener('pointerdown', (e) => {
@@ -118,6 +146,8 @@ export function viewImage(src: string, link?: string | null, open?: Record<strin
     if (dragged) return void (dragged = false);
     const o = (e.target as Element).closest<HTMLElement>('[data-o]');
     if (o) return close(), open![o.dataset.o!]();
+    const t = (e.target as Element).closest<HTMLElement>('[data-at]');
+    if (t) return show(+t.dataset.at!);
     (e.target as Element).closest('button') ? doCopy() : close();
   });
   img.addEventListener('contextmenu', (e) => {
@@ -136,11 +166,13 @@ export function viewImage(src: string, link?: string | null, open?: Record<strin
     if (k === '+' || k === '=') zoomTo(1.25);
     else if (k === '-') zoomTo(0.8);
     else if (k === '0') zoomTo(1 / s);
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') show(at + (k === 'ArrowLeft' ? -1 : 1));
     else if (k !== 'Escape') return;
     e.stopPropagation();
     e.preventDefault();
     if (k === 'Escape') close();
   });
   document.body.append(v);
+  show(at, true);
   v.focus();
 }

@@ -95,6 +95,7 @@ export const imgSrc = (rel: string, pid: string) => {
 };
 export const imgChip = (src: string, name: string, rel = '', inline = false) =>
   `<span class="ch-imgw${inline ? ' in' : ''}"><button type="button" class="ch-img" ${rel ? `data-img="${esc(rel)}"` : ''}>${icon('image')}<span>${esc(name)}</span><img class="pv" src="${esc(src)}" alt="" loading="lazy"></button>${rel ? imgCopy(rel) : ''}</span>`;
+export const logPics = (log: Element) => [...new Set([...log.querySelectorAll<HTMLImageElement>('.ch-img .pv')].map((i) => i.src))];
 export const imgInText = (rel: string, pid: string) => imgChip(imgSrc(rel, pid), baseName(rel), rel, true);
 export const whereIn = (pid: string): ChatCtx => ({ root: projectOf(pid)?.path || '', here: pid === S.pid, has: (rel: string) => S.thoughts.has(rel), icon, img: (rel: string) => imgInText(rel, pid) });
 

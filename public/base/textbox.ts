@@ -306,7 +306,7 @@ export const imgChips = (L: Lib, acts: ChipActs = {}) => {
         const b = (e.target as Element).closest('.img-copy');
         if ((e.target as Element).closest('.chip-x')) removeChip(view, el, len);
         else if (b) copy(imgLink(rel), b, url);
-        else viewImage(url, imgLink(rel));
+        else viewImage(url);
       });
       if (acts.menu) el.addEventListener('contextmenu', (e) => (e.preventDefault(), acts.menu!(e, rel, 'img')));
       return el;
