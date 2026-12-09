@@ -713,12 +713,19 @@ function openQuick(kind: string, at: Rectangle | null, from: BrowserWindow | nul
   w.on('moved', keep);
   tellOwned();
 }
+const behind = (w: BrowserWindow, over: BrowserWindow) => {
+  const a = w.getBounds(), b = over.getBounds();
+  return w.isMinimized() || (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height);
+};
 ipc.handle('quick-window', (e, kind, at) => {
   if (!QUICK.includes(kind)) return [];
   const from = BrowserWindow.fromWebContents(e.sender), proj = projFrom(from), open = owned.at(kind, proj);
   if (at && typeof at === 'object' && [at.x, at.y, at.width, at.height].every(Number.isFinite)) openQuick(kind, at, from, proj);
   else if (at === 'show') openQuick(kind, null, from, proj);
-  else if (at === null && open && owned.hide(open)) tellOwned();
+  else if (at === null && open && from && from !== open && QT_KINDS[kind].shell && behind(open, from)) {
+    toFront(open);
+    return ownOut(proj);
+  } else if (at === null && open && owned.hide(open)) tellOwned();
   return ownOut(proj).filter((k) => !(k === kind && at === null));
 });
 
