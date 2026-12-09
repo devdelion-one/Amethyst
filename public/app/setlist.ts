@@ -14,12 +14,12 @@ const one = (x: string, more: Partial<Row> = {}): Row => ({ id: listKey('orch', 
 const lookNow = () => pref(listKey('orch', 'look'));
 const calmOrch = () => (lookNow() === 'calm' ? 'Not used while the list is calm: calm rows are one line each.' : '');
 const lineOrch = () => calmOrch() || (lookNow() === 'rows' ? 'Not used while the list is in rows: each chat is one line.' : '');
-const chatRows = (): Row[] => [one('look', { choice: true }), one('sort', { choice: true }), one('folders'), one('newBtn'), one('code'), one('tools'), one('wt', { blocked: calmOrch }), one('answer', { blocked: lineOrch }), one('subs')];
+const chatRows = (): Row[] => [one('look', { choice: true }), one('sort', { choice: true }), one('folders'), one('newBtn'), one('code'), one('tools'), one('agName', { blocked: () => (lookNow() !== 'detailed' ? 'Only detailed cards show the name.' : !pref(listKey('orch', 'tools')) ? 'Not used while the tool sign is off.' : '') }), one('wt', { blocked: calmOrch }), one('answer', { blocked: lineOrch }), one('subs')];
 const termRows = (): Row[] => ['deck:rowCode', 'deck:title2', 'deck:rowInfo', 'rail:hideBtn', 'rail:showBtn'].map((key) => ({ id: key, key, at: [{ key, place: 'terms' }] }));
 
 const shortOf = (key: string) => (key === 'subagents:list' ? 'subs' : key.replace(/^orch:/, ''));
 const SEL: Record<string, string> = {
-  folders: '.cf-box', newBtn: '.oc-new', code: '.oc-code', tools: '.oc-tool', wt: '.oc-wt', answer: '.dk-ask', subs: '.oc-subs',
+  folders: '.cf-box', newBtn: '.oc-new', code: '.oc-code', tools: '.oc-tool', agName: '.oc-ag', wt: '.oc-wt', answer: '.dk-ask', subs: '.oc-subs',
   'rail:hideBtn': '.dk-hide', 'rail:showBtn': '.dk-show',
   'deck:rowCode': '.dk-row .dk-r1 > .dk-code', 'deck:title2': '.dk-row.hr-long .dk-topic', 'deck:rowInfo': '.dk-row .dk-r2',
 };
@@ -77,7 +77,7 @@ function termPic(rows = true) {
   return `<aside class="dk-rail hr-crail hr-trail">${termHead()}${list}</aside>`;
 }
 
-const PARTS: Record<string, string[]> = { look: ['live', 'all'], sort: ['all'], folders: ['all', 'folder'], newBtn: ['live'], code: ['live'], tools: ['live'], wt: ['live', 'all'], answer: ['live'], subs: ['live', 'all'] };
+const PARTS: Record<string, string[]> = { look: ['live', 'all'], sort: ['all'], folders: ['all', 'folder'], newBtn: ['live'], code: ['live'], tools: ['live'], agName: ['live'], wt: ['live', 'all'], answer: ['live'], subs: ['live', 'all'] };
 function picOf(a: At) {
   const k = shortOf(a.key);
   if (k === 'rail:showBtn') return edgePic();

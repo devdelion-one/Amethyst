@@ -65,7 +65,7 @@ const sign = (st: string) => (st === 'working' ? `<span class="oc-now">${workGem
 const line = (c: RowCtx, a: Agent, st: string, t: boolean, mid: string) => `${lead(a)}${topic(a)}${mid}${code(c, a)}${wtPart(c, a)}${sign(st)}${tool(c, a)}${slotEnd(a, t, st !== 'working')}`;
 const when = (a: Agent, t: boolean) => whenSpan(a, t);
 const xBtn = (a: Agent) => `<button class="oc-x" data-dk-end="${esc(a.id)}" title="Close it\nIt asks where from. Shift+click closes without asking." aria-label="close it">${ICONS.x}</button>`;
-const slotEnd = (a: Agent, t: boolean, time: boolean) => `<span class="oc-slot">${time ? when(a, t) : ''}${xBtn(a)}</span>`;
+const slotEnd = (a: Agent, t: boolean, time: boolean, x = true) => `<span class="oc-slot">${time ? when(a, t) : ''}${x ? xBtn(a) : ''}</span>`;
 const subLine = (a: Agent, s: Sub, t: boolean) => `<div class="oc-sub" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}\nOpens Agent activity: every subagent of this chat.`)}">${slot('working')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
 const subDone = (a: Agent, s: Sub, t: boolean, kid = false) =>
   `<div class="oc-sub fin${kid ? ' kid' : ''}" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}
@@ -113,7 +113,7 @@ export function ocRow(a: Agent, c: RowCtx): Row {
                 return lines ? `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${lines}</div>` : '';
               })()
             : `<div class="oc-subs" data-oc-subs="${esc(a.id)}">${subs.length === 1 ? subOne(a, subs[0], t) : run.map((s) => subLine(a, s, t)).join('') + finLine(a, subs, t)}</div>`;
-      return `<div class="${cls}" ${open}><div class="oc-r1">${lead(a)}${topic(a)}${extras(a)}${sign(st)}</div><div class="oc-r2">${has(c, 'tools') ? `${toolSign(a)}<span class="oc-ag">${esc(agentShort(a.program || 'claude'))}</span>` : ''}${code(c, a)}${wtPart(c, a)}<span class="oc-grow"></span>${slotEnd(a, t, true)}</div>${tray}</div>`;
+      return `<div class="${cls}" ${open}><div class="oc-r1">${lead(a)}${topic(a)}${extras(a)}${sign(st)}${xBtn(a)}</div><div class="oc-r2">${has(c, 'tools') ? `${toolSign(a)}${has(c, 'agName') ? `<span class="oc-ag">${esc(agentShort(a.program || 'claude'))}</span>` : ''}` : ''}${code(c, a)}${wtPart(c, a)}<span class="oc-grow"></span>${slotEnd(a, t, true, false)}</div>${tray}</div>`;
     };
   }
   const html = build(true), cmp = build(false);
@@ -133,7 +133,7 @@ export const ocHead = (k: string, label: string, add = false): Row => {
 
 {
   const k = (x: string) => listKey('orch', x);
-  rowIcons({ [k('newBtn')]: () => gem('ai'), [k('folders')]: () => icon('folder'), [k('subs')]: () => icon('subs'), [k('code')]: () => '<b class="tb-tx">K</b>', [k('tools')]: () => TOOL_IC.claude, [k('wt')]: () => icon('branch'), [k('answer')]: () => icon('compose') });
+  rowIcons({ [k('newBtn')]: () => gem('ai'), [k('folders')]: () => icon('folder'), [k('subs')]: () => icon('subs'), [k('code')]: () => '<b class="tb-tx">K</b>', [k('tools')]: () => TOOL_IC.claude, [k('agName')]: () => '<b class="tb-tx">A</b>', [k('wt')]: () => icon('branch'), [k('answer')]: () => icon('compose') });
 }
 const PICK_IC: Record<string, string> = { calm: ICONS.bars, rows: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/></svg>', detailed: icon('plan'), mine: icon('move'), latest: ICONS.history };
 const choiceRows = (k: string): [string, string] => [String(PREFS[k].label), (PREFS[k].choices || []).map(([v, label, tip]) => `<button class="mi pick${pref(k) === v ? ' on' : ''}" data-op="${k}" data-ov="${esc(String(v))}" title="${esc(`${label}
@@ -142,7 +142,7 @@ const subRow = (list: string) => {
   const k = listKey(list, 'subs'), e = PREFS[k];
   return pref('subagents:on') ? topRow(!!pref(k), `data-sl title="${esc(e.label)}&#10;${esc(e.desc || '')}"`, icon('subs'), esc(e.label)) : '';
 };
-const ROW_IC: Record<string, () => string> = { code: () => '<b class="tb-tx">K</b>', tools: () => TOOL_IC.claude, wt: () => icon('branch'), answer: () => icon('compose') };
+const ROW_IC: Record<string, () => string> = { code: () => '<b class="tb-tx">K</b>', tools: () => TOOL_IC.claude, agName: () => '<b class="tb-tx">A</b>', wt: () => icon('branch'), answer: () => icon('compose') };
 export const rowListBands = (list: string) => ({
   options: Object.keys(ROW_IC).map((x) => {
     const k = listKey(list, x), e = PREFS[k];
@@ -159,7 +159,7 @@ export function rowListPick(list: string, b: HTMLElement): boolean {
 }
 type MenuMore = { only?: string[]; acts?: () => string; opts?: () => string; pick?: (b: HTMLElement) => unknown };
 export function listMenu(list: string, sel: string, menu: string, more: MenuMore = {}) {
-  const own = ['folders', 'newBtn', 'code', 'tools', 'wt', 'answer'].map((x) => listKey(list, x)).concat(more.only || []);
+  const own = ['folders', 'newBtn', 'code', 'tools', 'agName', 'wt', 'answer'].map((x) => listKey(list, x)).concat(more.only || []);
   barMenu(sel, menu, {
     order: false,
     skip: '.dk-ask',
@@ -177,7 +177,7 @@ export function listMenu(list: string, sel: string, menu: string, more: MenuMore
   });
 }
 
-export const listPrefs = (list: string) => ['folders', 'newBtn', 'look', 'sort', 'code', 'tools', 'wt', 'answer', 'subs'].map((x) => listKey(list, x)).concat(['subagents:on', 'marks:on', 'marks:names', 'newbtn:big', 'slot:big', 'agent:pin', 'agents:off']);
+export const listPrefs = (list: string) => ['folders', 'newBtn', 'look', 'sort', 'code', 'tools', 'agName', 'wt', 'answer', 'subs'].map((x) => listKey(list, x)).concat(['subagents:on', 'marks:on', 'marks:names', 'newbtn:big', 'slot:big', 'agent:pin', 'agents:off']);
 
 const sortKeyOf = (list: string) => (list === 'orch' ? 'orch' : 'decklist') + ':placed:' + levelKey() + amKey;
 const keyOf = (a: Agent) => a.session || a.id;

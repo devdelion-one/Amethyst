@@ -1567,8 +1567,8 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-x { position: absolute; top: 0; right: 0; display: none; place-items: center; width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-dim); cursor: pointer; }
 .oc-x:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text-strong); }
 .oc-x .ic { width: 12px; height: 12px; }
-.oc-line:is(:hover, :focus-within) > .oc-slot > .oc-x, .oc-card:is(:hover, :focus-within) .oc-slot > .oc-x { display: grid; }
-.oc-line:is(:hover, :focus-within) > .oc-slot > .dk-when, .oc-card:is(:hover, :focus-within) .oc-slot > .dk-when { visibility: hidden; }
+.oc-line:is(:hover, :focus-within) > .oc-slot > .oc-x, .oc-card:is(:hover, :focus-within) > .oc-r1 > .oc-x { display: grid; }
+.oc-line:is(:hover, :focus-within) > .oc-slot > .dk-when { visibility: hidden; }
 .oc-card { margin: 5px 0; padding: 7px 8px; border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 62%, var(--chrome)); }
 .oc-card:hover:not(:has([data-oc-subs]:hover)) { border-color: var(--line); background: var(--bg); }
 .oc-card.live { border-color: var(--line); background: var(--bg); }
@@ -1592,7 +1592,9 @@ body.fg-toast { margin: 0; overflow: hidden; background: var(--raised); user-sel
 .oc-now .gem { width: 13px; height: 13px; }
 .oc-two.oc-card { padding: 7px 8px 7px 10px; }
 .oc-r1, .oc-r2 { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.oc-r1 { min-height: 18px; }
+.oc-r1 { position: relative; min-height: 18px; }
+.oc-r1 > .oc-x { background: var(--raised); }
+.oc-r1 > .oc-x:hover { background: color-mix(in srgb, var(--text) 10%, var(--raised)); }
 .oc-r2 { height: 16px; margin-top: 4px; color: var(--text-faint); font-size: var(--fs-xs); }
 .oc-two:has(> .oc-r1 > .oc-lead) > .oc-r2 { padding-left: 23px; }
 .oc-r2 .oc-tool { margin-left: 0; }
