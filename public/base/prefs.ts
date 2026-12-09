@@ -64,7 +64,7 @@ function listPrefs(list: string): Record<string, Pref> {
     [k('look')]: { ...at, def: 'detailed', label: 'Look of the list', desc: "How much each chat shows in the list. The list's right-click menu has the same picks.", choices: [
       ['calm', 'Calm', 'One line per chat: its state, its title, small subagent bars and your mark.'],
       ['rows', 'Rows', 'One line per chat: your mark first, then its title, the tool that runs it and when it last changed.'],
-      ['detailed', 'Detailed', 'Each chat is a card with a top meta row, full-width title, fixed icon columns and a subagent tray underneath.'],
+      ['detailed', 'Detailed', 'Each chat is a taller card in the same order as rows. A long title takes two lines, and subagents sit in a tray underneath.'],
     ] },
     [k('sort')]: { ...at, def: 'mine', label: 'Order of the chats', desc: 'Chats at work or waiting for you stay on top under Live either way. The order is for the chats under All.', choices: [
       ['mine', 'My order', 'You drag a chat up or down to place it. A new chat goes to the top.'],
@@ -72,7 +72,7 @@ function listPrefs(list: string): Record<string, Pref> {
     ] },
     [k('code')]: { ...at, def: false, menu: [menu], label: "Chat's code before each title", on: "Each card shows the chat's code, like K42.", off: "No code in the list. The chat's header still shows it.", desc: 'The short code that names a chat. Ctrl p finds a chat by it.' },
     [k('tools')]: { ...at, def: true, menu: [menu], label: 'Which tool runs it, before each title', on: 'Each card shows a small sign of the tool that runs the chat.', off: "No tool sign in the list. The chat's header still shows its model.", desc: 'The sign tells Claude, Codex, Antigravity, Cursor, Copilot and Grok chats apart. Point at it to read the model.' },
-    [k('wt')]: { ...at, def: true, menu: [menu], label: 'Worktree or branch on each card', on: 'Each card shows its worktree branch, or main when it works in the main folder.', off: 'No worktree or main label in the list.', desc: 'Tells chats working in their own git worktree apart from chats on main.' },
+    [k('wt')]: { ...at, def: true, menu: [menu], label: 'Worktree or branch on each card', on: 'A chat in its own worktree shows its branch beside its title.', off: 'No branch in the list.', desc: 'Tells chats working in their own git worktree apart from chats on main.' },
     [k('answer')]: { ...at, def: false, menu: [menu], label: 'Answer a waiting chat in the list', on: "A waiting chat's question and its answers open in its card in the list.", off: "A waiting chat pulses in its status column and opens when clicked.", desc: 'When a chat needs you, you pick an answer right in the list and send it, without opening the chat. Open chat still takes you there.' },
   };
 }
@@ -149,7 +149,6 @@ export const PREFS: Record<string, Pref> = {
   'orch:backBtn': { item: 'back to the list', def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Back to the list button', on: 'The button is shown.', off: "Back to the list is in the chat's ⋯ menu instead.", desc: 'Shows the button on a chat in a split that takes it out of the split. It keeps running in the list.', redraw: 'render' },
   'orch:closeBtn': { item: 'close', desc: "Shows the button that closes the chat. Close is in the header's right-click menu either way.", def: true, quiet: true, menu: ['orch', 'ochead'], label: 'Close button', on: 'The button is shown.', off: "Close is in the chat's ⋯ menu and in the header's right-click menu instead.", redraw: 'render' },
   ...listPrefs('orch'),
-  'list:eyeOrder': { def: ['tool', 'code', 'wt'], quiet: true, redraw: 'render' },
   'orch:files': { group: 'part', desc: 'Shows your files beside or under the chat in Orchestration, split and in tabs like the Editor.', def: true, box: 'show', part: 'orch', menu: ['orch', 'ochead', 'tbar'], item: 'files', label: 'Files in Orchestration', on: 'The files are shown beside or under the chat.', off: 'The files are hidden. A file you open from the chat shows them again.', redraw: 'render' },
   'orch:under': { group: 'part', desc: 'A narrow window, or one taller than wide, puts them under the chat either way.', def: false, box: 'show', part: 'orch', menu: ['orch', 'ochead', 'tbar'], when: () => pref('orch:files'), item: 'files under the chat', label: 'Files under the chat', on: 'The files are under the chat.', off: 'The files are beside the chat.', redraw: 'render' },
   'orch:list': { group: 'part', desc: "Shows the list of this project's chats in Orchestration. Click a chat in it to open it.", def: true, box: 'show', part: 'orch', menu: ['orch', 'ochead', 'tbar'], item: 'list of chats', label: 'Chat list in Orchestration', on: 'The list of chats is shown.', off: "The list of chats is hidden. Right-click the chat's header or the files' tab bar to show it again.", redraw: 'render' },

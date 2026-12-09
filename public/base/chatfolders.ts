@@ -284,7 +284,7 @@ export function folderHost(list: HTMLElement, o: HostOpts) {
   };
   const onDown = (e: PointerEvent) => {
     const t = e.target as HTMLElement;
-    if (e.button !== 0 || t.closest('input, button, textarea, .dk-ask, .dk-strip, [data-oc-part]')) return;
+    if (e.button !== 0 || t.closest('input, button, textarea, .dk-ask, .dk-strip')) return;
     dragEnd = 0;
     const h = t.closest<HTMLElement>('[data-cf-h]');
     if (h) return headDrag(e, h);

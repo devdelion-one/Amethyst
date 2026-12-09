@@ -63,9 +63,9 @@ function start() {
       r.querySelector('.oc-x')?.remove();
       if (scope || r.querySelector('.ph-pj')) continue;
       const a = agents.all.get(r.dataset.ph!);
-      const eye = r.querySelector('.oc-eye-l');
-      if (!a || !eye) continue;
-      eye.insertAdjacentHTML('beforeend', `<span class="ph-pj">${tabOf(a.pid || '')?.querySelector('.pjm')?.outerHTML || ''}${esc(nameOf(a.pid || ''))}</span>`);
+      const end = r.querySelector(':scope > .oc-slot');
+      if (!a || !end) continue;
+      end.insertAdjacentHTML('afterend', `<span class="ph-pj">${tabOf(a.pid || '')?.querySelector('.pjm')?.outerHTML || ''}${esc(nameOf(a.pid || ''))}</span>`);
     }
     root.querySelector<HTMLElement>('.ph-ws')!.textContent = S.workspaces.find((w) => w.id === S.wid)?.name || 'Workspace';
     root.querySelector<HTMLElement>('.ph-dd')!.innerHTML = `${esc(scope ? nameOf(scope) : 'All chats')}${CHEV}`;
