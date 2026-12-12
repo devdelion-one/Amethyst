@@ -102,6 +102,7 @@ export interface OpenFile {
   board?: boolean;
   scratch?: boolean;
   mode?: string;
+  sid?: string;
   title: string;
   reqTitle?: string;
   content: string;

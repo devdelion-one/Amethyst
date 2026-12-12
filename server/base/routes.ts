@@ -30,6 +30,10 @@ const MAX_ENTRIES = 500000;
 const META = 'meta.json';
 const SCRATCH = 'scratch.json';
 const SCRATCH_TEXT = 'scratch.md';
+const SCRATCH_TABS = 'scratch-tabs.json';
+const TAB_ID = /^[a-z0-9]{1,12}$/;
+const tabFile = (id: unknown) => (id && id !== 's' ? `scratch-${id}.md` : SCRATCH_TEXT);
+const firstWords = (s: string) => (s.split('\n').map((l) => l.replace(/^[#\-*>\s]+/, '').trim()).find(Boolean) || '').slice(0, 60);
 const HIDE = 'hide.json';
 const GONE_FOR = 30 * 24 * 3600e3;
 
@@ -78,6 +82,15 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   const unsaved = () => new HttpError(409, `${META} doesn't parse (${broken}): fix it and try again`);
 
   let metaWrite: Promise<unknown> = Promise.resolve(), writing = 0, known: number | null | undefined, checking: Promise<void> | null = null;
+  async function scratchTabs(): Promise<{ tabs: { id: string; name: string }[]; on: string }> {
+    let d: any = null;
+    try {
+      d = JSON.parse((await data.read(SCRATCH_TABS)) ?? '');
+    } catch {}
+    const tabs = Array.isArray(d?.tabs) ? d.tabs.filter((t: any) => TAB_ID.test(String(t?.id))).map((t: any) => ({ id: String(t.id), name: String(t.name ?? '') })) : [];
+    if (!tabs.length) tabs.push({ id: 's', name: '' });
+    return { tabs, on: tabs.some((t: { id: string }) => t.id === d?.on) ? d.on : tabs[0].id };
+  }
   async function appendScratch(add: string) {
     const was = (await data.read(SCRATCH_TEXT)) ?? '';
     await data.write(SCRATCH_TEXT, was.trim() ? `${was.replace(/\s+$/, '')}\n\n${add}\n` : `${add}\n`, { atomic: true });
@@ -584,7 +597,11 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     },
 
     'GET /api/scratch': async (_, q) => {
-      if (q.get('mode') === 'text') return { content: (await data.read(SCRATCH_TEXT)) ?? '' };
+      if (q.get('mode') === 'text') {
+        const tab = q.get('tab') || 's';
+        if (!TAB_ID.test(tab)) throw new HttpError(400, 'bad scratch tab');
+        return { content: (await data.read(tabFile(tab))) ?? '' };
+      }
       const content = (await data.read(SCRATCH)) ?? '';
       let d: { items?: { type?: string; text?: unknown }[] } | null = null;
       try {
@@ -600,8 +617,27 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       return { content: next };
     },
 
-    'PUT /api/scratch': async ({ content, mode }) => {
-      await data.write(mode === 'text' ? SCRATCH_TEXT : SCRATCH, String(content ?? ''), { atomic: true });
+    'PUT /api/scratch': async ({ content, mode, tab }) => {
+      if (mode === 'text' && tab != null && !TAB_ID.test(String(tab))) throw new HttpError(400, 'bad scratch tab');
+      await data.write(mode === 'text' ? tabFile(tab) : SCRATCH, String(content ?? ''), { atomic: true });
+      return { ok: true };
+    },
+
+    'GET /api/scratch/tabs': async () => {
+      const { tabs, on } = await scratchTabs();
+      const out = [];
+      for (const t of tabs) out.push({ ...t, first: firstWords((await data.read(tabFile(t.id))) ?? '') });
+      return { tabs: out, on };
+    },
+
+    'PUT /api/scratch/tabs': async ({ tabs, on }) => {
+      if (!Array.isArray(tabs) || !tabs.length || tabs.some((t) => !TAB_ID.test(String(t?.id)))) throw new HttpError(400, 'bad scratch tabs');
+      const next = tabs.map((t) => ({ id: String(t.id), name: String(t.name ?? '').slice(0, 60) }));
+      const ids = new Set(next.map((t) => t.id));
+      if (ids.size !== next.length) throw new HttpError(400, 'bad scratch tabs');
+      const was = await scratchTabs();
+      await data.write(SCRATCH_TABS, JSON.stringify({ tabs: next, on: ids.has(on) ? on : next[0].id }), { atomic: true });
+      for (const t of was.tabs) if (!ids.has(t.id)) await (t.id === 's' ? data.write(SCRATCH_TEXT, '', { atomic: true }) : data.remove(tabFile(t.id)));
       return { ok: true };
     },
 
@@ -646,7 +682,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     },
   };
 
-  const NO_META = new Set(['PUT /api/file', 'POST /api/dir', 'PUT /api/scratch', 'PUT /api/hidden', 'POST /api/reveal', 'POST /api/archive/show']);
+  const NO_META = new Set(['PUT /api/file', 'POST /api/dir', 'PUT /api/scratch', 'PUT /api/scratch/tabs', 'PUT /api/hidden', 'POST /api/reveal', 'POST /api/archive/show']);
   for (const [key, f] of Object.entries(ROUTES))
     if (!key.startsWith('GET ') && !NO_META.has(key))
       ROUTES[key] = async (...a) => {

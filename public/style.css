@@ -2225,6 +2225,20 @@ body.dragging .th { pointer-events: none; }
 #editor.docked.scratch-mode.scratch-text > .foot { display: none; }
 #editor.docked.scratch-mode #ed-head { display: none; }
 #editor.scratch-mode:not(.docked) #ed-head { min-height: 1lh; }
+#ed-stabs { display: flex; flex: none; align-items: stretch; height: 24px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+#ed-stabs[hidden] { display: none; }
+#editor.docked #ed-stabs { background: var(--chrome); }
+.st-tab { position: relative; flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 64px; max-width: 200px; padding: 0 2px 0 10px; border-right: 1px solid var(--line); color: var(--text-dim); cursor: pointer; user-select: none; white-space: nowrap; font-size: var(--fs-xs); font-weight: 500; }
+.st-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-box: normal; }
+.st-tab:hover { background: color-mix(in srgb, var(--hover) 60%, transparent); color: var(--text-strong); }
+.st-tab.on { margin-bottom: -1px; background: var(--bg); color: var(--text-strong); }
+.st-x, .st-add { flex: none; display: grid; place-items: center; width: 16px; height: 16px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-dim); }
+.st-x { visibility: hidden; }
+.st-tab:is(:hover, .on) .st-x { visibility: visible; }
+.st-x svg, .st-add svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.st-add { align-self: center; margin-left: 4px; width: 20px; height: 20px; }
+.st-x:hover, .st-add:hover { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text-strong); }
+.st-in { flex: 1 1 auto; width: 120px; min-width: 0; height: 18px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text-strong); font: inherit; }
 #editor.scratch-text #ed-pad { display: none; }
 #editor.scratch-mode.scratch-text #ed-bodywrap { display: flex; flex: 1 1 auto; }
 #editor.scratch-mode.scratch-text #ed-atts:not([hidden]) { display: flex; }

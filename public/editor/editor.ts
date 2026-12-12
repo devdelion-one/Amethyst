@@ -5,7 +5,7 @@ import { containerOptions } from '../app/treesel.ts';
 import { hideMenu, ICONS } from '../base/controls.ts';
 import { viewImage } from '../base/images.ts';
 import { agentRight } from '../base/agentmenu.ts';
-import { isOff } from '../base/prefs.ts';
+import { isOff, onPref, pref } from '../base/prefs.ts';
 import { noteView, saveImages } from '../base/textbox.ts';
 import { pastedImages } from '../base/chips.ts';
 import { span } from '../base/hitch.ts';
@@ -20,12 +20,14 @@ import { page } from '../base/page.ts';
 import { gem } from '../base/kinds.ts';
 import { lockOf, lockText, on, onLock, send } from '../base/windows.ts';
 import { createPad } from './pad.ts';
+import { createStrip, stabLabel, type STab } from './stabs.ts';
 import { attach, fmtKey } from '../base/fmt.ts';
 import { land, lift } from '../base/lift.ts';
 import type { Note, OpenFile } from '../base/types.ts';
 import type { EditorView } from '@codemirror/view';
 
-type ScratchStep = { before: string; after: string; made?: any; sent?: boolean };
+type ScratchStep = { before: string; after: string; made?: any; sent?: boolean; sid?: string };
+type TabStep = { tab: STab; at: number; content: string };
 
 export function renderWhere() {
   if (!S.open) return;
@@ -64,14 +66,102 @@ export async function openScratch(tab: string | null = null, mode = 'text') {
   if (S.open?.scratch && S.open.mode === mode) return scratchFocus();
   await flushNow();
   try {
-    const { content } = await api('GET', '/api/scratch?mode=' + mode);
-    if (mode === 'text') await bodyReady();
-    openEditor({ tab, scratch: true, mode, path: null, dir: undefined, title: '', content, meta: {}, autoTitle: false });
-    scratchFocus();
+    if (mode !== 'text') {
+      const { content } = await api('GET', '/api/scratch?mode=' + mode);
+      openEditor({ tab, scratch: true, mode, path: null, dir: undefined, title: '', content, meta: {}, autoTitle: false });
+      return scratchFocus();
+    }
+    const r = await api('GET', '/api/scratch/tabs');
+    stabs = r.tabs;
+    await openTab(r.on, tab);
   } catch (e) {
     showErr(e);
   }
 }
+
+let stabs: STab[] = [];
+const strip = createStrip($('#ed-stabs'), {
+  pick: (id) => pickTab(id).catch(showErr),
+  add: () => addTab().catch(showErr),
+  remove: (id) => removeTab(id).catch(showErr),
+  rename: (id, name) => renameTab(id, name).catch(showErr),
+});
+function drawStrip() {
+  const o = S.open, el = $('#ed-stabs');
+  el.hidden = !isText(o) || !pref('scratch:tabs');
+  if (!el.hidden) strip.draw(stabs, o!.sid!);
+}
+onPref('scratch:tabs', drawStrip);
+const saveTabs = (on = S.open?.sid) => api('PUT', '/api/scratch/tabs', { tabs: stabs.map(({ id, name }) => ({ id, name })), on });
+const tabsChanged = () => send('stabs', { lvl: levelKey(), tabs: stabs });
+async function openTab(id: string, tab = S.open?.tab ?? null) {
+  const { content } = await api('GET', `/api/scratch?mode=text&tab=${encodeURIComponent(id)}`);
+  await bodyReady();
+  openEditor({ tab, scratch: true, mode: 'text', sid: id, path: null, dir: undefined, title: '', content, meta: {}, autoTitle: false });
+  scratchFocus();
+}
+async function pickTab(id: string) {
+  if (!isText(S.open) || !stabs.some((t) => t.id === id)) return;
+  if (S.open!.sid === id) return scratchFocus();
+  await flushNow();
+  await openTab(id);
+  await saveTabs(id);
+}
+async function addTab() {
+  if (!isText(S.open)) return;
+  await flushNow();
+  const id = Math.random().toString(36).slice(2, 10) || 'n';
+  stabs.push({ id, name: '', first: '' });
+  await saveTabs(id);
+  tabsChanged();
+  await openTab(id);
+}
+async function removeTab(id: string, undo = true) {
+  const at = stabs.findIndex((t) => t.id === id);
+  if (!isText(S.open) || at < 0 || stabs.length < 2) return;
+  await whenSaved();
+  const here = S.open!.sid === id;
+  const content = here ? S.open!.content : (await api('GET', `/api/scratch?mode=text&tab=${encodeURIComponent(id)}`)).content;
+  const [tab] = stabs.splice(at, 1);
+  const next = here ? stabs[Math.min(at, stabs.length - 1)].id : S.open!.sid;
+  await saveTabs(next);
+  tabsChanged();
+  if (undo && content.trim()) record('scratchtab', `removed the scratch “${stabLabel(tab)}”`, { tab, at, content }, 'scratch');
+  if (here) await openTab(next!);
+  else drawStrip();
+}
+async function renameTab(id: string, name: string) {
+  const t = stabs.find((n) => n.id === id);
+  if (t && t.name !== name) {
+    t.name = name;
+    await saveTabs();
+    tabsChanged();
+  }
+  drawStrip();
+  scratchFocus();
+}
+on('stabs', (m) => {
+  if (m.lvl !== levelKey() || !isText(S.open)) return;
+  stabs = m.tabs;
+  if (stabs.some((t) => t.id === S.open!.sid)) return drawStrip();
+  openTab(stabs[0].id).catch(showErr);
+});
+const TAB_UNDO = {
+  async undo(d: TabStep) {
+    if (stabs.some((t) => t.id === d.tab.id)) throw new Error('it is back already');
+    await flushNow();
+    stabs.splice(Math.min(d.at, stabs.length), 0, { ...d.tab });
+    await api('PUT', '/api/scratch', { content: d.content, mode: 'text', tab: d.tab.id });
+    await saveTabs(d.tab.id);
+    tabsChanged();
+    if (isText(S.open)) await openTab(d.tab.id);
+  },
+  async redo(d: TabStep) {
+    if (!isText(S.open)) await openScratch();
+    await removeTab(d.tab.id, false);
+  },
+};
+undoer('scratchtab', TAB_UNDO);
 export const openSketch = (tab: string | null = null) => openScratch(tab, 'board');
 
 export async function openThought(path: string, tab: string | null = null) {
@@ -110,11 +200,12 @@ function openEditor(o: OpenFile) {
   updateTitleHint();
   renderEditorMeta();
   lock();
+  drawStrip();
   if (syncKey(o)) send('want', { lvl: levelKey(), path: syncKey(o) });
   page.render();
 }
 
-const syncKey = (o: OpenFile | null | undefined) => (o?.scratch ? (isText(o) ? ':scratch:text' : ':scratch') : o?.path ? o.path : null);
+const syncKey = (o: OpenFile | null | undefined) => (o?.scratch ? (isText(o) ? (o.sid && o.sid !== 's' ? `:scratch:text:${o.sid}` : ':scratch:text') : ':scratch') : o?.path ? o.path : null);
 let sendTimer = 0;
 function tell() {
   const o = S.open!, key = syncKey(o);
@@ -298,7 +389,7 @@ async function write(o: OpenFile) {
   if (o.scratch) {
     if (!o.dirtyContent) return [];
     o.dirtyContent = false;
-    await api('PUT', '/api/scratch', { content: o.content, mode: o.mode });
+    await api('PUT', '/api/scratch', { content: o.content, mode: o.mode, ...(isText(o) && o.sid ? { tab: o.sid } : {}) });
     return [];
   }
   if (!o.path) {
@@ -399,7 +490,14 @@ function typed() {
     const line = body!.state.doc.lineAt(body!.state.selection.main.head).number;
     record('typing', `typed in “${labelOf(o)}” at line ${line}`, { path: o.path, line });
   }
-  if (isText(o) && was !== o.content) record('scratch', 'typed in the scratch pad', { before: was, after: o.content }, 'scratch');
+  if (isText(o) && was !== o.content) {
+    record('scratch', 'typed in the scratch pad', { before: was, after: o.content, sid: o.sid }, 'scratch');
+    const t = stabs.find((n) => n.id === o.sid), first = derive(o.content);
+    if (t && t.first !== first) {
+      t.first = first;
+      drawStrip();
+    }
+  }
 }
 
 $('#ed-where').addEventListener('change', (e: Event) => {
@@ -617,7 +715,7 @@ function cutScratch(start: number, end: number, line: string, more: Partial<Scra
   quiet = false;
   S.open!.content = bodyText();
   typed();
-  record('scratch', line, { before, after: bodyText(), ...more }, 'scratch');
+  record('scratch', line, { before, after: bodyText(), sid: S.open!.sid, ...more }, 'scratch');
 }
 
 async function splitSelection(start = scratchSel().start, end = scratchSel().end) {
@@ -637,6 +735,12 @@ async function splitSelection(start = scratchSel().start, end = scratchSel().end
   setSave(`new file in ${dirLabel(dir)}: ${made}`);
 }
 
+async function toTab(d: ScratchStep) {
+  if (!d.sid || (isText(S.open) && S.open!.sid === d.sid)) return;
+  if (!isText(S.open)) await openScratch();
+  if (!stabs.some((t) => t.id === d.sid)) throw new Error('its scratch was removed');
+  await pickTab(d.sid);
+}
 function expectScratch(text: string) {
   if (S.open?.content !== text) throw new Error('it changed since');
 }
@@ -658,6 +762,7 @@ function putScratch(to: string) {
 }
 const SCRATCH_UNDO = {
   async undo(d: ScratchStep) {
+    await toTab(d);
     expectScratch(d.after);
     let stays = false;
     if (d.made) await runOps(d.made, true).catch(() => (stays = true));
@@ -665,11 +770,12 @@ const SCRATCH_UNDO = {
     return stays ? 'the text is back; its file stays where it is' : d.sent ? 'the text is back; the chat keeps what it got' : undefined;
   },
   async redo(d: ScratchStep) {
+    await toTab(d);
     expectScratch(d.before);
     if (d.made) await runOps(d.made, false);
     await putScratch(d.after);
   },
-  merge: (a: ScratchStep, b: ScratchStep, age: number) => age < 1200 && !a.made && !b.made && !a.sent && !b.sent && { before: a.before, after: b.after },
+  merge: (a: ScratchStep, b: ScratchStep, age: number) => age < 1200 && a.sid === b.sid && !a.made && !b.made && !a.sent && !b.sent && { before: a.before, after: b.after },
 };
 export const edSelPic = (): string => '<span class="pn-edsel" data-join="after"><button data-ed="file">+ file</button><button data-ed="chat">+ chat</button></span>';
 export const edChatBtnPic = (): string => '<button tabindex="-1">+ chat</button>';
