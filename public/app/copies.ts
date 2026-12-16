@@ -5,6 +5,7 @@ import { tell } from '../base/notify.ts';
 import { setOff, setPref } from '../base/prefs.ts';
 import { $ } from '../base/util.ts';
 import { drawBtn } from '../base/railbtn.ts';
+import { colorRows, pickColor } from './btncolor.ts';
 import { allRefs, railViews, redrawSwitch, shownRefs, useSlotCopy } from './modes.ts';
 import { baseOf, copyable, dropCopy, isCopy, newCopy, onHomed, placeAt, placedOf, railSel, refOfSel } from './slots.ts';
 
@@ -51,12 +52,13 @@ document.addEventListener('pointerdown', (e) => {
 }, true);
 useCopyHook({
   row: () => {
-    if (!target) return '';
+    if (!target) return colorRows();
     const more = placedOf(baseOf(target)).length > 1;
     const tip = more ? 'Remove this one\nTakes this one off. The others stay.' : 'Remove this one\nIt is the only one, so the button is hidden. Right-click an empty cell of the rail or dashboard to put it back.';
-    return `<button class="mi" data-rmcopy title="${tip}"><i class="tb-ic">${ICONS.x}</i><span class="mi-n">remove this one</span></button>`;
+    return `<button class="mi" data-rmcopy title="${tip}"><i class="tb-ic">${ICONS.x}</i><span class="mi-n">remove this one</span></button>` + colorRows();
   },
   pick: (b) => {
+    if (pickColor(b)) return true;
     if (!('rmcopy' in b.dataset) || !target) return false;
     remove(target);
     target = '';

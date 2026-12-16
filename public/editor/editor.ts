@@ -576,7 +576,7 @@ function bodyReady() {
         const files = pastedImages(e);
         if (!files.length) return false;
         e.preventDefault();
-        addImages(files);
+        addImages(files, true);
         return true;
       },
       drop: (e) => ['application/x-pm-tab', 'application/x-pm-file', 'Files'].some((k) => e.dataTransfer?.types.includes(k)) || !!S.dragging?.startsWith('file:'),
@@ -627,13 +627,13 @@ export const focusEditorTitle = (o?: FocusOptions) => $<HTMLInputElement>('#ed-t
 export const scratchCaretY = (at: number) => (body?.coordsAtPos(at)?.top ?? 0) - $('#ed-bodywrap').getBoundingClientRect().top;
 export const scratchScrollFor = (at: number, y: number) => $('#ed-bodywrap').offsetTop + scratchCaretY(Math.min(at, S.open!.content.length)) - y;
 
-function addToText(line: string) {
+function addToText(line: string, caret = false) {
   if (!S.open || !body || bodyLocked) return;
-  const t = bodyText();
-  body.dispatch({ changes: { from: t.length, insert: (t && !t.endsWith('\n') ? '\n' : '') + line } });
+  const t = bodyText(), insert = (t && !t.endsWith('\n') ? '\n' : '') + line;
+  body.dispatch({ changes: { from: t.length, insert }, ...(caret ? { selection: { anchor: t.length + insert.length }, scrollIntoView: true } : {}) });
 }
-async function addImages(files: File[]) {
-  for (const p of await saveImages(files)) addToText(imgLink(p));
+async function addImages(files: File[], caret = false) {
+  for (const p of await saveImages(files)) addToText(imgLink(p), caret);
 }
 $('#ed-bodywrap').addEventListener('dragover', (e: DragEvent) => {
   if (e.dataTransfer?.types.includes('Files') || S.dragging?.startsWith('file:')) e.preventDefault();

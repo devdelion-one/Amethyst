@@ -51,6 +51,7 @@ const pinAt = (k: string): At => ({
 const pinRows = (): Row[] => (atWs() ? [] : quickKinds().map(([k]) => ({ id: `quick:pins:${k}`, key: 'quick:pins', at: [pinAt(String(k))] })));
 const alsoRows = (): Row[] => [
   { id: 'work', key: 'edWork', prep: 'on', tail: 'The counts still show.', at: [{ key: 'edWork', place: 'edbtn' }, { key: 'switch:wkOn', place: 'modebtn' }] },
+  { id: 'btncolor:on', key: 'btncolor:on', noPic: true, at: [{ key: 'btncolor:on', place: 'g-none' }] },
 ];
 const items = (key: string) => (PREFS[key].items || []).map(([id]) => ({ id: `${key}:${id}`, key, at: [{ key, place: key === 'ue:off' ? 'ue' : 'dbg', id }] }) as Row);
 const ueRows = (): Row[] => (pref('ue:on') ? items('ue:off') : []);

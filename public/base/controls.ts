@@ -60,10 +60,12 @@ export function setSwatches(icon: string, own: string | null | undefined, mark: 
 }
 export const flyFocus = () => (menuEl()?.querySelector('.pk-fly .on') || menuEl()?.querySelector('.pk-fly button')) as HTMLElement | null;
 
-const bigMap = (): Record<string, boolean> => {
-  const m = pref('slot:big');
+const slotMap = (k: string): Record<string, unknown> => {
+  const m = pref(k);
   return m && typeof m === 'object' ? m : {};
 };
+const SLOT_MAPS = ['slot:big', 'slot:color'];
+const bigMap = () => slotMap('slot:big') as Record<string, boolean>;
 export function isBig(id: string): boolean {
   const m = bigMap();
   if (id in m) return !!m[id];
@@ -74,21 +76,35 @@ export function isBig(id: string): boolean {
 export function setBig(id: string, on: boolean) {
   setPref('slot:big', { ...bigMap(), [id]: on });
 }
-export function dropBig(id: string) {
-  const m = bigMap();
-  if (!(id in m)) return;
-  const next = { ...m };
-  delete next[id];
-  setPref('slot:big', next);
+export const slotColor = (id: string): string | null => {
+  const c = slotMap('slot:color')[id];
+  return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
+};
+export function setSlotColor(id: string, hex: string | null) {
+  const next = { ...slotMap('slot:color') };
+  if (hex) next[id] = hex;
+  else delete next[id];
+  setPref('slot:color', next);
 }
-export function moveBig(from: string, to: string) {
-  const m = bigMap();
-  if (!(from in m) && !(to in m)) return;
-  const next = { ...m };
-  if (from in m) next[to] = m[from];
-  else delete next[to];
-  delete next[from];
-  setPref('slot:big', next);
+export function dropLooks(id: string) {
+  for (const k of SLOT_MAPS) {
+    const m = slotMap(k);
+    if (!(id in m)) continue;
+    const next = { ...m };
+    delete next[id];
+    setPref(k, next);
+  }
+}
+export function moveLooks(from: string, to: string) {
+  for (const k of SLOT_MAPS) {
+    const m = slotMap(k);
+    if (!(from in m) && !(to in m)) continue;
+    const next = { ...m };
+    if (from in m) next[to] = m[from];
+    else delete next[to];
+    delete next[from];
+    setPref(k, next);
+  }
 }
 function clearBigFamily(match: (k: string) => boolean) {
   const m = bigMap(), keys = Object.keys(m).filter(match);
@@ -301,6 +317,7 @@ export function placeSubAgain() {
   if (f && row) placeSub(row, f);
 }
 export const keepMenu = (fn: () => unknown) => (menuAgain = fn);
+export const reopenMenu = (): boolean => !!menuAgain && (menuAgain(), true);
 export const moveMenu = (id: string, fn: (keys: string[]) => unknown) => (menuMoves[id] = fn);
 export function holdFocus(find: () => HTMLElement | undefined | null) {
   const m = menuEl()!, put = () => !m.hidden && !m.contains(m.ownerDocument.activeElement) && find()?.focus({ preventScroll: true });

@@ -1,5 +1,5 @@
 import { atWs, levelKey } from '../base/model.ts';
-import { dropBig, MENU_SEL, moveBig } from '../base/controls.ts';
+import { dropLooks, MENU_SEL, moveLooks } from '../base/controls.ts';
 import { onSize } from '../base/measure.ts';
 import { onOutside } from '../base/lift.ts';
 import { $, amKey, eatClick, store, track } from '../base/util.ts';
@@ -61,11 +61,11 @@ export function dropCopy(ref: string) {
     from[base] = from[c];
     delete other[base];
     delete from[c];
-    moveBig(c, base);
+    moveLooks(c, base);
   } else {
     delete R[ref];
     delete D[ref];
-    dropBig(ref);
+    dropLooks(ref);
   }
   save(R);
   saveDash(D);
@@ -443,10 +443,10 @@ function homeBtns(sw: HTMLElement) {
     if (el.parentNode !== at) at.append(el);
   }
   SURFS.forEach(placeFold);
-  homed();
+  homers.forEach((f) => f());
 }
-let homed = () => {};
-export const onHomed = (f: () => void) => (homed = f);
+const homers: (() => void)[] = [];
+export const onHomed = (f: () => void) => void homers.push(f);
 
 function placeFold(sf: Surf) {
   const sw = sf.el(), box = sw.querySelector<HTMLElement>('.rf-box'), b = sw.querySelector<HTMLElement>('.rf-btn');
