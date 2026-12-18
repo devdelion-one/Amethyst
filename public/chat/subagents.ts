@@ -40,6 +40,7 @@ export interface SubMeta {
   handback?: boolean;
   again?: boolean;
   usage?: SubUsage;
+  images?: string[];
 }
 export interface Sub {
   id: string;
@@ -58,6 +59,7 @@ export interface Sub {
   ran?: string;
   ranFrom?: string;
   usage?: SubUsage;
+  images?: string[];
 }
 export interface Run {
   id: string;
@@ -84,6 +86,7 @@ export function subagents() {
       for (const k of KEEP) if (typeof m[k] === 'string' && m[k]) s[k] = m[k];
       if (m.bg) s.bg = true;
       if (m.usage && typeof m.usage.used === 'number') s.usage = m.usage;
+      if (Array.isArray(m.images)) s.images = m.images;
       if (m.again && s.status !== 'running') Object.assign(s, { status: 'running', end: 0 });
       if (m.end && s.status === 'running') end(s, m.end, m.result || '', m.endAt || at);
       else if (m.result) s.result = m.result;

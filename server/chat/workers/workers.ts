@@ -7,6 +7,7 @@ import { codeOf, mayAnswer } from '../drive/caller.ts';
 import { answerOf, modeNamed, putMode, setOption } from '../drive/answer.ts';
 import { sendTo, startChat, waitFor } from '../drive/track.ts';
 import { mirror, stepId, view } from './mirror.ts';
+import * as headless from './headless.ts';
 import type { Live } from '../../base/live.ts';
 import type { Chat } from '../agents.ts';
 import type { Caller } from '../drive/caller.ts';
@@ -53,7 +54,7 @@ const textOf = (u: any) =>
     .replace(/^```\w*\n([\s\S]*?)\n?```\s*$/, '$1')
     .trim() || String(u._meta?.terminal_output?.data || '').trim();
 
-function cliTokens(tail: string) {
+export function cliTokens(tail: string) {
   const out: string[] = [];
   let cur = '', q = '', has = false;
   for (let i = 0; i < tail.length; i++) {
@@ -199,6 +200,7 @@ function seen(c: Chat, ev: any) {
 export function init() {
   agents.onUpdate(mark);
   agents.onEvent(seen);
+  headless.init();
 }
 
 export function allowed(who: Caller) {

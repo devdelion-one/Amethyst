@@ -1,6 +1,6 @@
 import type { Sizes } from '../base/measure.ts';
 import { drawStep, foldStep, ioBox, newFits, paintStep, setFold, stopRuns } from './steps.ts';
-import { whereIn } from './shape.ts';
+import { imgInText, whereIn } from './shape.ts';
 import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { S } from '../base/model.ts';
@@ -17,6 +17,16 @@ export const subDur = (s: { status: string; start: number; end: number }) => {
   return runTime(n);
 };
 
+const resKey = (s: Sub) => `${s.result}\n${(s.images || []).join('\n')}`;
+export function subResult(res: HTMLElement, s: Sub, chat: string | null | undefined, fits: Sizes) {
+  if ((!s.result && !s.images?.length) || res.dataset.of === resKey(s)) return;
+  res.dataset.of = resKey(s);
+  res.querySelectorAll('.ch-io pre').forEach((p) => fits.unobserve(p));
+  const pid = (chat && agents.all.get(chat)?.pid) || S.pid;
+  res.innerHTML = (s.result ? ioBox('RESULT', esc(s.result.slice(0, OUT_MAX))) : '') + (s.images?.length ? `<div class="ch-imgs">${s.images.map((rel) => imgInText(rel, pid)).join('')}</div>` : '');
+  const pre = res.querySelector('pre');
+  if (pre) fits.observe(pre);
+}
 export const chipsHtml = (s: Sub) => chipsOf(s).map((c) => `<span class="${c === 'background' ? 'bg' : ''}">${esc(c as string)}</span>`).join('');
 export const WATCH = '<div class="ch-watch" title="Subagent&#10;A subagent only answers the main chat. Write there to steer it."><span class="ch-watch-say">watching: a subagent takes no messages, write in the main chat</span><span class="sv-usage" data-tip-icon="ring" hidden></span></div>';
 export function subUsage(host: HTMLElement, s: Sub) {
@@ -55,10 +65,11 @@ type Follow = {
   boxOf: (id: string) => HTMLDivElement;
   words: (s: Sub) => string;
   stop: () => void;
+  chat: string;
 };
 
 export function followSubs(chat: string, changed: () => void, { cmds = false } = {}) {
-  const f = { m: subagents(), runs: cmdRuns(), boxes: new Map(), tools: new Map(), fits: newFits() } as Follow;
+  const f = { m: subagents(), runs: cmdRuns(), boxes: new Map(), tools: new Map(), fits: newFits(), chat } as Follow;
   const here = () => {
     const a = agents.all.get(chat), c = whereIn(a?.pid ?? S.pid);
     return a?.wt ? { ...c, root: a.wt, main: c.root, here: false } : c;
@@ -159,12 +170,7 @@ export function subPane(host: HTMLElement, f: Follow, empty: string) {
     }
     subHead(host, s);
     subUsage(host, s);
-    const res = host.querySelector<HTMLElement>('.sa-res')!;
-    if (s.result && res.dataset.of !== s.result) {
-      res.dataset.of = s.result;
-      res.innerHTML = ioBox('RESULT', esc(s.result.slice(0, OUT_MAX)));
-      f.fits.observe(res.querySelector('pre')!);
-    }
+    subResult(host.querySelector<HTMLElement>('.sa-res')!, s, f.chat, f.fits);
   }
   draw.stop = fl.stop;
   return draw;

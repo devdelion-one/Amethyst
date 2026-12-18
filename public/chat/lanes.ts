@@ -1,16 +1,14 @@
 import { icon } from '../base/icon.ts';
 import { page } from '../base/page.ts';
-import { esc, OUT_MAX } from '../base/text.ts';
 import { tell } from '../base/notify.ts';
 import { onPref, pref, setPref } from '../base/prefs.ts';
 import { every } from '../base/life.ts';
 import { plural } from '../base/words.ts';
 import { briefHtml, nameOf as subName } from './subagents.ts';
-import { chipsHtml, subDur, subHead, subUsage, WATCH } from './subview.ts';
+import { chipsHtml, subDur, subHead, subResult, subUsage, WATCH } from './subview.ts';
 import type { cmdRuns, subagents } from './subagents.ts';
 import type { stick } from './stick.ts';
 import type { Sizes } from '../base/measure.ts';
-import { ioBox } from './steps.ts';
 import type { Line, Step } from './steps.ts';
 
 type LaneLine = Line & { body: HTMLElement; res: HTMLElement };
@@ -65,12 +63,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     el.querySelector('.nv')!.textContent = nv;
     el.querySelector('.no')!.textContent = no;
     el.querySelector('.sa-chips')!.innerHTML = chipsHtml(s);
-    if (s.result && el.res.dataset.of !== s.result) {
-      el.res.dataset.of = s.result;
-      el.res.querySelectorAll('.ch-io pre').forEach((p) => fits().unobserve(p));
-      el.res.innerHTML = ioBox('RESULT', esc(s.result.slice(0, OUT_MAX)));
-      fits().observe(el.res.querySelector('pre')!);
-    }
+    subResult(el.res, s, chat(), fits());
     if (seeing?.id === s.id) seeDraw();
     return el;
   }

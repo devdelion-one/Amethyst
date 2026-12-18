@@ -28,9 +28,9 @@ function storeImage(cwd: string, im: any): ChatImage {
   fs.writeFileSync(path.join(dir, name), buf, { flag: 'wx' });
   return { path: IMAGE_DIR + '/' + name, mimeType: im.mimeType, data: im.data };
 }
-function keepGenerated(cwd: string, from: unknown, id: string): string | null {
+function keepGenerated(cwd: string, from: unknown, id: string, pre = 'codex'): string | null {
   if (typeof from !== 'string' || !isImage(from, CHAT_IMAGES) || !fs.existsSync(from)) return null;
-  const name = 'codex-' + String(id).replace(/[^\w-]+/g, '') + path.extname(from).toLowerCase(), to = path.join(dataDir(cwd), 'images', name);
+  const name = pre + '-' + String(id).replace(/[^\w-]+/g, '') + path.extname(from).toLowerCase(), to = path.join(dataDir(cwd), 'images', name);
   if (!fs.existsSync(to)) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     replaceSync(to, fs.readFileSync(from));
