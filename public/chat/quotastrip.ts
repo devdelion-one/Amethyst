@@ -22,7 +22,7 @@ export function quotaTime(ms: number) {
   if (d.toDateString() === new Date().toDateString()) return time;
   return `${d.toLocaleDateString(undefined, ms - Date.now() < WEEK ? { weekday: 'short' } : { day: 'numeric', month: 'short' })} ${time}`;
 }
-export const quotaHtml = (at: string) => `${icon('clock')}<span class="qs-t">Continue after quota is back</span><span class="qs-at">${esc(at)}</span><span class="qs-sw"><span>Off</span><span>On</span></span>`;
+export const quotaHtml = (at: string) => `${icon('clock')}<span class="qs-t">Continue after quota is back</span><span class="qs-at">${esc(at)}</span><span class="qs-sw" role="group" aria-label="Continue after quota is back"><button type="button" data-qs="off" aria-pressed="true">Off</button><button type="button" data-qs="on" aria-pressed="false">On</button></span>`;
 
 function draftNow(id: string) {
   const draft = draftOf(id), mark = uid();
@@ -51,13 +51,16 @@ export function quotaStrip({ el, chat, value, clear }: { el: HTMLElement; chat: 
   let now = { resets: 0, on: false };
   function render() {
     el.hidden = !now.resets || !pref('chat:quota');
-    el.setAttribute('aria-checked', String(now.on));
     el.classList.toggle('on', now.on);
     el.title = TIP;
     const html = now.resets ? quotaHtml(quotaTime(now.resets)) : '';
-    if (el.dataset.html === html) return;
-    el.innerHTML = html;
-    el.dataset.html = html;
+    if (el.dataset.html !== html) {
+      el.innerHTML = html;
+      el.dataset.html = html;
+    }
+    for (const b of el.querySelectorAll<HTMLButtonElement>('[data-qs]')) {
+      b.setAttribute('aria-pressed', String((b.dataset.qs === 'on') === now.on));
+    }
   }
   function event(ev: { resets: number; on: boolean; sent: string }) {
     now = { resets: ev.resets, on: ev.on };
@@ -68,10 +71,9 @@ export function quotaStrip({ el, chat, value, clear }: { el: HTMLElement; chat: 
     setMark(id, null);
     if (ev.sent === m.mark && value() === m.draft) clear();
   }
-  async function flip() {
+  async function setOn(on: boolean) {
     const id = chat();
-    if (!id) return;
-    const on = !now.on;
+    if (!id || on === now.on) return;
     stopTimer(id);
     if (!on) setMark(id, null);
     try {
@@ -82,7 +84,10 @@ export function quotaStrip({ el, chat, value, clear }: { el: HTMLElement; chat: 
     }
   }
   el.addEventListener('mousedown', (e) => e.preventDefault());
-  el.addEventListener('click', flip);
+  el.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-qs]');
+    if (b) setOn(b.dataset.qs === 'on');
+  });
   return {
     event,
     reset: () => ((now = { resets: 0, on: false }), render()),
