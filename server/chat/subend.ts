@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { subagentsDir, transcriptsDir } from './transcripts.ts';
-import { changedUsage, fileSteps, reportOf, snapshotUsage, usageOf, usageStep } from './subfile.ts';
+import { changedUsage, fileSteps, reportOf, sizeOf, snapshotUsage, usageOf, usageStep } from './subfile.ts';
 import { readJson } from '../base/util.ts';
 import { updateOf } from './chatlog.ts';
 import type { Tail } from './subfile.ts';
@@ -18,6 +18,7 @@ interface Bg {
   tail: Tail;
   meta: string | null;
   usageOnly?: boolean;
+  held?: boolean;
 }
 interface Ends {
   open: Map<string, Bg>;
@@ -92,7 +93,7 @@ function poll(c: EndChat) {
     out.push(...fileSteps(file, b.tail, stepMeta(b.id)));
     const u = changedUsage(b.tail);
     if (u) out.push(usageUpdate(b.id, u));
-    const end = ended(b.meta);
+    const end = b.held ? null : ended(b.meta);
     if (!end) continue;
     out.push(...fileSteps(file, b.tail, stepMeta(b.id)), close(b, end));
     E.open.delete(b.id);
@@ -114,6 +115,18 @@ function watch(c: EndChat, id: string, out: (us: AgentUpdate[]) => void, opts?: 
   }
   E.open.set(id, { id, tail: { at: 0, cwd: c.cwd || '' }, meta: null, usageOnly: !!opts?.usageOnly });
   E.timer ||= setInterval(() => poll(c), EVERY);
+}
+function again(c: EndChat, id: string, out: (us: AgentUpdate[]) => void) {
+  const E = of(c), cur = E.open.get(id);
+  E.out = out;
+  if (cur) return void (cur.held = true);
+  const meta = find([dirOf(c)], new Set([id])).get(id) || null;
+  E.open.set(id, { id, tail: { at: meta ? sizeOf(fileOf(meta)) : 0, cwd: c.cwd || '' }, meta, held: true });
+  E.timer ||= setInterval(() => poll(c), EVERY);
+}
+function left(c: EndChat, id: string) {
+  const b = c.subend?.open.get(id);
+  if (b) b.held = false;
 }
 function finishUsage(c: EndChat, id: string, out: (us: AgentUpdate[]) => void) {
   const E = c.subend, b = E?.open.get(id);
@@ -171,4 +184,4 @@ function leftover(c: EndChat, events: ChatEvent[], at = Date.now()): ChatEvent[]
   return out;
 }
 
-export { watch, finishUsage, stopAll, leftover };
+export { watch, again, left, finishUsage, stopAll, leftover };

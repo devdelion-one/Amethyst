@@ -1,6 +1,8 @@
 import * as live from '../base/live.ts';
 import { parentPort } from '../base/port.ts';
 import { isText, updateOf } from './chatlog.ts';
+import { atWork } from './behind.ts';
+import { plural } from '../../public/base/words.ts';
 import { firstLine, TAIL } from '../base/util.ts';
 import { subagents, nameOf as subName } from '../../public/chat/subagents.ts';
 import { askCard } from '../../public/base/asks.ts';
@@ -23,7 +25,7 @@ export function report(c: Chat, ev: Ev) {
   const t = ev.type;
   const u = updateOf(ev), configs = t === 'status' ? ev.configOptions : u?.sessionUpdate === 'config_option_update' ? u.configOptions : null;
   if (configs) live.set(c.id, { model: modelOf(configs) });
-  if (t === 'status') return live.set(c.id, ev.state === 'ready' ? { status: c.busy || c.own ? 'working' : 'idle', line: lastLine(c.said) || 'ready' } : { line: firstLine(ev.text) });
+  if (t === 'status') return live.set(c.id, ev.state === 'ready' ? { status: atWork(c) || c.own ? 'working' : 'idle', line: lastLine(c.said) || 'ready' } : { line: firstLine(ev.text) });
   if (t === 'you') {
     c.said = '';
     unring(c);
@@ -59,7 +61,7 @@ export function report(c: Chat, ev: Ev) {
   if (t === 'answered') {
     c.cards?.delete(ev.ask);
     if (!c.asks.size) unring(c);
-    return live.set(c.id, c.asks.size ? { ask: firstCard(c) } : { status: c.busy || c.own ? 'working' : 'idle', ask: null });
+    return live.set(c.id, c.asks.size ? { ask: firstCard(c) } : { status: atWork(c) || c.own ? 'working' : 'idle', ask: null });
   }
   if (t === 'own') {
     c.said = '';
@@ -75,10 +77,17 @@ export function report(c: Chat, ev: Ev) {
       live.set(c.id, { status: 'asks', line: firstLine(c.asks.values().next().value?.toolCall?.title) || 'asks to go on', ask: firstCard(c) });
       return ring(c, 'asks', live.get(c.id)!.line);
     }
+    if (ev.behind) return live.set(c.id, { status: 'working', line: `${plural(ev.behind, 'agent')} running` });
     const line = r === 'end_turn' ? lastLine(c.said) || 'finished' : r === 'error' ? firstLine(ev.text) || 'something went wrong' : r === 'refusal' ? 'declined to go on' : r.replace(/_/g, ' ');
     live.set(c.id, { status: 'done', line });
     if (r === 'error' || !c.queue.length) ring(c, r === 'error' ? 'error' : 'done', line);
     return;
+  }
+  if (t === 'rest') {
+    if (live.get(c.id)?.status !== 'working') return;
+    const line = lastLine(c.said) || 'finished';
+    live.set(c.id, { status: 'done', line });
+    return ring(c, 'done', line);
   }
   if (t === 'shrink') return live.set(c.id, ev.state === 'start' ? { status: 'working', line: `summarizing the chat on ${ev.from || 'the old model'}…` } : { status: 'idle', line: ev.state === 'done' ? `summarized the chat on ${ev.from}, now on ${ev.to}` : ev.state === 'failed' ? `couldn't summarize the chat on ${ev.from}, so ${ev.to} got the whole chat` : `stopped summarizing, so ${ev.to} got the whole chat` });
   if (t === 'end') {

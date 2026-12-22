@@ -1,3 +1,4 @@
+import type { Behind } from './behind.ts';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 import type { Plan, Point, Review, Seg } from './checkpoints.ts';
 import type { StepState } from './agysteps.ts';
@@ -82,6 +83,7 @@ export interface Chat {
   agy?: AgyState;
   agySteps?: StepState | null;
   own?: { at: number; timer: ReturnType<typeof setTimeout> | null } | null;
+  behind?: Behind | null;
   agyQuota?: string;
   limitHit?: string;
   quota?: Quota | null;
@@ -259,6 +261,7 @@ export interface AgentDef {
   asBefore?(c: Chat, s: any, was: Now): Promise<any>;
   see?(c: Chat, raw: any, put: Put): any[];
   own?(c: Chat, u: any): boolean;
+  raw?(c: Chat, m: any): boolean;
   watch?(c: Chat, u: any, id: string): void;
   request?(c: Chat, m: RpcMsg): boolean;
   waiting?(c: Chat): string;

@@ -296,7 +296,8 @@ export type ChatEvent = At &
     | { type: 'ask'; ask: AskId; toolCall?: any; form: { message: string; schema: unknown }; options?: unknown[] }
     | { type: 'answered'; ask: AskId; optionId: string | null }
     | { type: 'own'; line?: string }
-    | { type: 'turn'; stopReason: string; text?: string; signIn?: boolean; own?: boolean; since?: number }
+    | { type: 'turn'; stopReason: string; text?: string; signIn?: boolean; own?: boolean; since?: number; behind?: number }
+    | { type: 'rest' }
     | { type: 'end'; why?: string; gone?: boolean }
     | { type: 'history'; events: ChatEvent[] }
   );

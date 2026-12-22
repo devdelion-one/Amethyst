@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import * as behind from './behind.ts';
 import * as chatlog from './chatlog.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
@@ -29,7 +30,7 @@ const chatOf = (id: unknown) => {
   if (c.ended) throw new HttpError(410, 'that chat has ended');
   return c;
 };
-const busyNear = (c: Chat) => [...chats.values()].filter((x) => x !== c && x.busy && !x.ended && overlaps(x.cwd, c.cwd));
+const busyNear = (c: Chat) => [...chats.values()].filter((x) => x !== c && behind.atWork(x) && !x.ended && overlaps(x.cwd, c.cwd));
 function otherBusy(c: Chat, what: string) {
   const other = busyNear(c)[0];
   if (other) throw new HttpError(409, `${live.get(other.id)?.title || 'Another chat'} is working in this folder. ${what === 'keep' ? 'Keep' : 'Reject'} waits until it's done.`);
@@ -360,6 +361,7 @@ const ROUTES: Routes = {
     const c0 = chatOf(id), from = c0.agent;
     if (typeof to !== 'string' || !AGENTS[to]) throw new HttpError(400, 'no such agent');
     if (to === from) throw new HttpError(400, `This chat already runs on ${AGENTS[from].name}.`);
+    behind.mustRest(c0, 'Wait for this turn to end, or stop it, then continue with another agent.', 'continue with another agent');
     if (c0.busy || (c0.queue.length && !c0.held) || c0.asks.size || c0.homing || c0.rousing) throw new HttpError(409, 'Wait for this turn to end, or stop it, then continue with another agent.');
     const { a } = await canStart(to, auth.amOf(c0));
     if (c0.asleep) hydrate(c0);
@@ -439,7 +441,7 @@ const ROUTES: Routes = {
   },
   'POST /api/agent/rewind/files': async ({ id, token, picks }) => {
     const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
+    behind.mustRest(c, 'Stop the chat first, then go back.', 'go back');
     const other = busyNear(c)[0];
     if (other) {
       const who = live.get(other.id)?.title;
@@ -463,14 +465,14 @@ const ROUTES: Routes = {
   },
   'POST /api/agent/edits/reject': ({ id, paths }) => {
     const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
+    behind.mustRest(c, 'Wait for this turn to end, or stop it, then reject.', 'reject');
     otherBusy(c, 'reject');
     return review.reject(c, Array.isArray(paths) ? paths.map(String) : []);
   },
   'POST /api/agent/edits/undo': async ({ undo }) => review.unreject(String(undo || '')),
   'POST /api/agent/edits/write': ({ id, path: one, text, mtime }) => {
     const c = chatOf(id);
-    if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then reject.');
+    behind.mustRest(c, 'Wait for this turn to end, or stop it, then reject.', 'reject');
     otherBusy(c, 'reject');
     return review.save(c, String(one || ''), String(text ?? ''), Number(mtime));
   },

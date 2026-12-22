@@ -4,6 +4,7 @@ import * as submodel from './submodel.ts';
 import * as subend from './subend.ts';
 import * as workflows from './workflows.ts';
 import * as subs from './subs.ts';
+import * as behind from './behind.ts';
 import { auth } from './auth.ts';
 import { keyOf } from './spares.ts';
 import { claudeOwn, limitHeld } from './holds.ts';
@@ -36,7 +37,7 @@ export const claudeFix = (c: Chat, u: any) => claudeMarks(c, subs.claudeSub(u));
 export function claudeAgent(k: Kit): AgentDef {
   function meta(c: Chat) {
     const options = { thinking: { type: 'adaptive', display: 'summarized' }, ...(c.wt && !c.wt.gone ? { projectConfigRoot: c.wt.root } : {}), ...c.meta?.claudeCode?.options, additionalDirectories: [dataDir(k.home(c))], ...(c.memory ? { settings: c.memory } : {}) };
-    return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }] } };
+    return { ...c.meta, claudeCode: { ...c.meta?.claudeCode, options, emitRawSDKMessages: [{ type: 'assistant' }, ...behind.RAW] } };
   }
   function opened(c: Chat, _s: any, first: boolean) {
     if (!first || !c.sessionId || !c.cwd) return;
@@ -56,6 +57,7 @@ export function claudeAgent(k: Kit): AgentDef {
     k.emit(c, { type: 'update', update: { sessionUpdate: 'usage_update', used: u.used, size: u.size, ...(u.cost ? { cost: u.cost } : {}) } });
   }
   function see(c: Chat, raw: any) {
+    behind.saw(c, raw);
     let u = claudeFix(c, chatlog.slim(raw));
     if (u?.sessionUpdate === 'usage_update' && u.cost && typeof u.cost.amount === 'number' && c.claudeBaseCost) {
       u = { ...u, cost: { ...u.cost, amount: u.cost.amount + c.claudeBaseCost } };
@@ -87,6 +89,7 @@ export function claudeAgent(k: Kit): AgentDef {
     opened,
     see,
     own: (c, u) => claudeOwn(c, u),
+    raw: (c, m) => behind.raw(c, m, (update) => !c.ended && k.emit(c, { type: 'update', update })),
     watch,
   };
 }

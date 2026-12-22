@@ -1,4 +1,5 @@
 import path from 'path';
+import { atWork } from './behind.ts';
 import * as live from '../base/live.ts';
 import * as review from './review.ts';
 import { makeWorktree, removeWorktree } from '../base/worktrees.ts';
@@ -54,8 +55,8 @@ async function touchedIn(dir: string) {
     const abs = await review.touched(c).catch(() => null);
     const files = (abs || []).filter((p) => within(p, d) && !samePath(p, d)).map((p) => path.relative(d, p).replace(/\\/g, '/'));
     const mine = !c.wt?.path && overlaps(c.cwd, d);
-    if (!files.length && !(mine && c.busy)) continue;
-    out.push({ id: c.id, title: (live.get(c.id) as { title?: string } | undefined)?.title || '', working: mine && c.busy, files });
+    if (!files.length && !(mine && atWork(c))) continue;
+    out.push({ id: c.id, title: (live.get(c.id) as { title?: string } | undefined)?.title || '', working: mine && atWork(c), files });
   }
   return out;
 }

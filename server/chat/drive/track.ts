@@ -70,6 +70,8 @@ const notices = new Map<string, { by: string; told: Told[] }>();
 export function seeEvent(c: Chat, ev: any) {
   const t = ev.type;
   if (t === 'you') {
+    const last = c.behind?.resting ? sent.get(current.get(c.id) || '') : null;
+    if (last && last.qid !== ev.qid) Object.assign(last, { state: 'done', reason: 'end_turn' }), changed(last);
     drop(ev.qid);
     turnSends.delete(c.id);
     if (ev.qid) current.set(c.id, ev.qid);
@@ -81,7 +83,8 @@ export function seeEvent(c: Chat, ev: any) {
   } else if (t === 'answered') {
     const s = sent.get(current.get(c.id) || '');
     if (s && s.state === 'asks' && !c.asks.size) s.state = 'working';
-  } else if (t === 'turn') {
+  } else if (t === 'turn' && ev.behind) return;
+  else if (t === 'turn' || t === 'rest') {
     const s = sent.get(current.get(c.id) || '');
     current.delete(c.id);
     if (s) Object.assign(s, { state: 'done', reason: ev.stopReason || 'end_turn' }), changed(s);

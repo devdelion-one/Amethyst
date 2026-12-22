@@ -16,6 +16,7 @@ import * as workflows from './workflows.ts';
 import * as auth from './auth.ts';
 import * as spares from './spares.ts';
 import * as holds from './holds.ts';
+import * as behind from './behind.ts';
 import * as quota from './quota.ts';
 import * as images from './images.ts';
 import { imageFile } from './images.ts';
@@ -437,6 +438,7 @@ function onMessage(c: Chat, m: RpcMsg) {
   if (/claude\/sdkMessage$/.test(m.method || '')) {
     const u = m.params?.message?.context_usage;
     if (u && c.peek) c.peek.got = u;
+    if (a.raw?.(c, m.params?.message)) rested(c);
     return;
   }
   if (m.method === 'session/update') {
@@ -456,6 +458,22 @@ function onMessage(c: Chat, m: RpcMsg) {
     return emit(c, { type: 'ask', ask: m.id, form: { message, schema }, toolCall: { toolCallId, title: message }, options: [] });
   }
   if (m.id != null) send(c, { id: m.id, error: { code: -32601, message: `${m.method} is not offered by this client` } });
+}
+
+function closePoints(c: Chat) {
+  if (!c.behind?.open) return;
+  c.behind.open = false;
+  points.busy(c, false);
+  return points.end(c);
+}
+function rested(c: Chat) {
+  if (c.ended || c.own || behind.atWork(c)) return;
+  closePoints(c);
+  if (c.behind?.resting) {
+    c.behind.resting = false;
+    emit(c, { type: 'rest' });
+  }
+  if (!c.queue.length) shrink.napMarked(c, nap);
 }
 
 function agySee(c: Chat, raw: any, put: (update: any) => unknown) {
@@ -486,6 +504,7 @@ function stopWatchers(c: Chat) {
   workflows.stopAll(c).forEach((update) => emit(c, { type: 'update', update }));
 }
 function stop(c: Chat, why: string) {
+  closePoints(c);
   if (c.ended) return;
   c.ended = true;
   stopWatchers(c);
@@ -726,6 +745,8 @@ async function rouse(c: Chat) {
 }
 function nap(c: Chat) {
   const p = c.proc;
+  closePoints(c);
+  c.behind = null;
   Object.assign(c, { proc: null, booting: null, init: null, inited: false, asleep: true });
   for (const w of c.waiting.values()) w.reject(new Error('the agent stopped'));
   c.waiting.clear();
@@ -819,7 +840,7 @@ function writeLog(c: Chat) {
   c.saved();
 }
 async function rewindInPlace(c0: Chat, messageId: unknown) {
-  if (c0.busy) throw new HttpError(409, 'Stop the chat first, then go back.');
+  behind.mustRest(c0, 'Stop the chat first, then go back.', 'go back');
   let c = wake(c0);
   await c.woken;
   const a = AGENTS[c.agent];
@@ -987,6 +1008,7 @@ async function prompt(c: Chat, msg: Queued) {
     }
     else if (AGENTS[c.agent].protocol === 'codex') await codex.turn(c, msg, carried);
     else {
+      await closePoints(c);
       points.busy(c, true);
       c.words = msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) || null;
       await points.begin(c);
@@ -996,10 +1018,13 @@ async function prompt(c: Chat, msg: Queued) {
         c.carry = null;
         c.saved();
       }
-      const r = await promptsDone(c);
+      const done = promptsDone(c), r = await (AGENTS[c.agent].raw ? Promise.race([done, behind.answered(c)]) : done);
       heldText(c.copilotTurn).forEach((x) => updateOut(c, x));
-      points.busy(c, false);
-      await points.end(c);
+      if (behind.count(c) && c.behind) c.behind.open = true;
+      else {
+        points.busy(c, false);
+        await points.end(c);
+      }
       emit(c, holds.heldTurn(c, { type: 'turn', stopReason: r?.stopReason || 'end_turn' }));
     }
   } catch (e: any) {
@@ -1015,8 +1040,11 @@ async function prompt(c: Chat, msg: Queued) {
     c.prompts = null;
     c.sending = null;
     c.stopped = false;
-    points.busy(c, false);
-    points.end(c);
+    behind.over(c);
+    if (!c.behind?.open) {
+      points.busy(c, false);
+      points.end(c);
+    }
   }
   if (failed && !c.held) unqueue(c, null, true);
   if (!c.ended && !c.queue.length) holds.afterTurn(c);
@@ -1058,7 +1086,10 @@ async function sendNow(c: Chat, qid: string) {
   try {
     await points.cut(c);
     const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
-    if (r?.outcome === 'injected') emit(c, youOf(msg));
+    if (r?.outcome === 'injected') {
+      behind.steered(c);
+      emit(c, youOf(msg));
+    }
     else if (c.busy) c.queue.unshift(msg);
     else prompt(c, msg).catch(() => {});
   } catch (e: any) {

@@ -96,7 +96,7 @@ export function answerOf(c: Chat, qid: string | null, full: boolean) {
     }
   }
   const turn = part.find((e) => e.type === 'turn');
-  const status = turn ? (turn.stopReason === 'cancelled' ? 'stopped' : turn.stopReason === 'error' ? 'failed' : 'done') : part.some((e) => e.type === 'end') ? 'ended' : i < 0 ? 'none' : 'working';
+  const status = turn && end < 0 && turn.stopReason === 'end_turn' && c.behind?.resting ? 'working' : turn ? (turn.stopReason === 'cancelled' ? 'stopped' : turn.stopReason === 'error' ? 'failed' : 'done') : part.some((e) => e.type === 'end') ? 'ended' : i < 0 ? 'none' : 'working';
   const failed = turn?.stopReason === 'error' && turn.text ? `\n\n[it failed: ${turn.text}]` : '';
   const at = evs[i], you = at?.type === 'you' ? at : null, from = you?.from;
   return { status, all: text.trim() + failed, qid: you ? you.qid : null, asked: you ? you.text : '', sentBy: !from ? 'the user' : from === 'cli' || from === 'amethyst' ? from : codeOf(from) };

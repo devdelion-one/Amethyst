@@ -176,8 +176,9 @@ function forward(w: Worker, ev: any) {
     if (ask) agents.dropAsk(parent, ask);
     return;
   }
+  if (ev.type === 'turn' && ev.behind) return;
   for (const u of mirror(w.v, ev)) agents.emitSub(parent, u);
-  if (ev.type === 'turn' || ev.type === 'end') {
+  if (ev.type === 'turn' || ev.type === 'rest' || ev.type === 'end') {
     const model = (live.get(w.id) as Live | undefined)?.model;
     if (model) agents.emitSub(parent, { sessionUpdate: 'tool_call_update', toolCallId: w.v.call, _meta: { sub: { agent: true, model } } });
     for (const ask of w.asks.values()) agents.dropAsk(parent, ask);

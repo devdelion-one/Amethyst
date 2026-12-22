@@ -7,6 +7,7 @@ import { configDir } from './transcripts.ts';
 import * as live from '../base/live.ts';
 import * as accts from '../base/accounts.ts';
 import * as spares from './spares.ts';
+import { atWork } from './behind.ts';
 import type { Account, Share } from '../base/accounts.ts';
 import { logErr, readOwn, replaceSync } from '../base/util.ts';
 import { caseKey, WIN } from '../base/paths.ts';
@@ -298,7 +299,7 @@ const forgetSignIn = (key?: string) => {
 };
 
 const awake = (c: Chat) => c.agent === 'claude' && !c.quiet && c.kept && !c.asleep && !c.ended;
-const answering = (c: Chat) => awake(c) && (c.busy || (c.queue.length && !c.held));
+const answering = (c: Chat) => awake(c) && (atWork(c) || (c.queue.length && !c.held));
 function switched(am = 1) {
   if (am === 1) {
     spares.clearSpares();

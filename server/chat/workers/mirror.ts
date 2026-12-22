@@ -62,6 +62,7 @@ function mirrored(v: View, ev: U): U[] {
     if (r === 'error' || r === 'refusal') return ended(v, 'failed', [v.text.trim(), ev.text].filter(Boolean).join('\n\n') || 'it failed');
     return ended(v, 'done', v.text.trim());
   }
+  if (t === 'rest') return ended(v, 'done', v.text.trim());
   if (t === 'status' && ev.state === 'error') return ended(v, 'failed', String(ev.text || 'it could not start'));
   if (t === 'end') return ended(v, 'stopped', v.text.trim() || String(ev.why || ''));
   return [];

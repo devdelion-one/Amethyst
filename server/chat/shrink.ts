@@ -1,3 +1,4 @@
+import { count } from './behind.ts';
 import { firstLine } from '../base/util.ts';
 import { updateOf } from './chatlog.ts';
 import { heldText } from './statusline.ts';
@@ -93,7 +94,7 @@ export async function summarize(c: Chat, from: string, to: string, target: any) 
   return { ...got, next: left ? left.to : target, end };
 }
 export function napMarked(c: Chat, nap: (c: Chat) => void) {
-  if (!c.napAfter || c.ended) return;
+  if (!c.napAfter || c.ended || count(c)) return;
   c.napAfter = false;
   c.hydrated = true;
   nap(c);

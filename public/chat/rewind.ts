@@ -18,6 +18,7 @@ type RewindCtx = {
   can: () => AgentCan;
   name: () => string;
   busy: () => boolean;
+  behind: () => number;
   rewound: (box: Line, key?: string | null) => { rows: HTMLElement[]; prevAi: string | null };
   put: (text: string) => void;
   focus: () => void;
@@ -69,10 +70,11 @@ undoer('rewind', {
   },
 });
 
-export function createRewind({ tab, can, name, busy, rewound, put, focus }: RewindCtx) {
+export function createRewind({ tab, can, name, busy, behind, rewound, put, focus }: RewindCtx) {
   async function rewind(box: Line, over: Element = box) {
     if (!can().rewind) return refuse(over, { title: `${name()} chats can't go back` });
     if (busy()) return refuse(over, { title: `${name()} is working`, line: 'Stop it first, then go back' });
+    if (behind()) return refuse(over, { title: 'Its agents are still running', line: `Wait for them, or ask ${name()} to stop them, then go back` });
     const id = tab().chat;
     const plan = pref('rewind:files') ? await api('POST', '/api/agent/rewind', { id, messageId: box.aiBefore || null }).catch((e) => ({ none: e.message })) : { none: 'Bring files back when you go back in a chat is off, in Settings, Agents and chat, Providers and tools.' };
     const copied = !can().fork && !!box.aiBefore, short = shortAgent(name());

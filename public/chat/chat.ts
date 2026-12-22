@@ -1224,7 +1224,8 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     return done;
   }
 
-  const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, rewound: (box: Line, key?: string | null) => rewound(box, key), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
+  const behind = () => (agentOf(tab) === 'claude' ? subs.running() : 0);
+  const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, behind, rewound: (box: Line, key?: string | null) => rewound(box, key), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
   const stopTurn = () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;
@@ -1385,6 +1386,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
     const refuse = (line: string) => tell(at, { title: `Can't continue with ${agentName(to)} yet`, line, ms: 3500 });
     if (!tab.chat || ended || starter) return refuse('This chat has not started.');
     if (busy || asks.size) return refuse('Wait for this turn to end, or stop it, then continue with another agent.');
+    if (behind()) return refuse('Wait for its agents to finish, or ask it to stop them, then continue with another agent.');
     let shrink: boolean | undefined;
     if (!shrinkOn && pref('chat:handoffAsk') && canShrink()) {
       const elig = await quietly(api('GET', `/api/agent/shrink/can?id=${encodeURIComponent(tab.chat)}`), null);

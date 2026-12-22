@@ -1,6 +1,7 @@
 import * as live from '../base/live.ts';
 import * as quota from './quota.ts';
 import * as agysubs from './agysubs.ts';
+import * as behind from './behind.ts';
 import type { Chat, Core } from './chat.ts';
 
 const AGY_QUIET = Math.max(20, Number(process.env.MIND_AGY_QUIET_MS) || 1500), AGY_WAKE = 45000;
@@ -45,7 +46,7 @@ function limitHeld(c: Chat, u: any) {
 }
 function heldTurn(c: Chat, ev: any) {
   const text = c.agyQuota || c.limitHit;
-  if (!text) return ev;
+  if (!text) return behind.mark(c, ev);
   c.agyQuota = c.limitHit = '';
   quota.hit(c);
   return { ...ev, stopReason: 'error', text };
