@@ -1,5 +1,6 @@
 import { ask } from '../base/dialog.ts';
-import { offClasses, popMenu } from '../base/controls.ts';
+import { bands, fileManager, ICONS, menuHead, miRow, offClasses, popMenu } from '../base/controls.ts';
+import { showPath } from '../base/follow.ts';
 import { api, atLaunch, levelKey } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
 import { $, setSave, showErr, store, baseName } from '../base/util.ts';
@@ -53,6 +54,9 @@ const whose = (w: Scope, kind: string) => {
 const row = (w: Scope, abs: string, name: string, hint = '', del = '', about = '', kind = '') =>
   `<div class="su-r" data-su-open="${esc(abs)}" title="${esc([abs, about, `${whose(w, kind) ? whose(w, kind) + ' ' : ''}Click to open it.`].filter(Boolean).join('\n'))}"${about || whose(w, kind) ? '' : ' data-tip-mono'}>${tag(w)}<span class="nm">${esc(name)}</span>${hint ? `<span class="d">${esc(hint)}</span>` : ''}${del}</div>`;
 const delBtn = (attrs: string, what: string) => `<button class="su-x" ${attrs} aria-label="remove ${esc(what)}">×</button>`;
+const delFile = (kind: 'instructions' | 'config', w: Scope, abs: string) => delBtn(`data-su="del-file" data-su-k="${kind}" data-su-w="${w}" data-su-abs="${esc(abs)}" data-su-n="${esc(baseName(abs))}"`, baseName(abs));
+const ruleRow = (w: Scope) => (r: any) => row(w, r.abs, r.name, 'rule', delBtn(`data-su="del-rule" data-su-w="${w}" data-su-n="${esc(r.name)}"`, `rule ${r.name}`), '', 'rules');
+const memBtn = (f: any) => delBtn(`data-su="del-mem" data-su-n="${esc(f.name)}"`, `memory ${f.name}`);
 const make = (w: Scope, attrs: string, word: string, where = '') =>
   `<div class="su-r su-make" ${attrs}>${tag(w)}<span class="nm">${esc(word)}</span>${where ? `<span class="d">${esc(where)}</span>` : ''}</div>`;
 const none = (w: Scope, word: string) => `<div class="su-r su-none">${tag(w)}<span class="nm">${esc(word)}</span></div>`;
@@ -65,10 +69,10 @@ function section(key: string, count: number, acts: string, rows: string) {
 }
 
 function instructions(i: any) {
-  const file = (w: Scope, f: any) => (f.exists ? row(w, f.abs, baseName(f.abs), '', '', '', 'instructions') : make(w, `data-su="file" data-su-w="${f.which}" data-su-f="${esc(baseName(f.abs))}"`, `create ${baseName(f.abs)}`));
+  const file = (w: Scope, f: any) => (f.exists ? row(w, f.abs, baseName(f.abs), '', delFile('instructions', w, f.abs), '', 'instructions') : make(w, `data-su="file" data-su-w="${f.which}" data-su-f="${esc(baseName(f.abs))}"`, `create ${baseName(f.abs)}`));
   const g = i.instructions.find((f: any) => f.which === 'global'), p = i.instructions.find((f: any) => f.which === 'project');
-  const gRules = (i.rules || []).map((r: any) => row('global', r.abs, r.name, 'rule', '', '', 'rules'));
-  const pRules = (i.projectRules || []).map((r: any) => row('project', r.abs, r.name, 'rule', '', '', 'rules'));
+  const gRules = (i.rules || []).map(ruleRow('global'));
+  const pRules = (i.projectRules || []).map(ruleRow('project'));
   const rows = [g ? file('global', g) : '', ...gRules, p ? file('project', p) : none('project', i.project ? 'none for this agent' : 'open a project to see its own'), ...pRules];
   const n = (g?.exists ? 1 : 0) + gRules.length + (p?.exists ? 1 : 0) + pRules.length;
   const tip = i.ruleScopes?.project ? 'new rule' : 'new rule, for every project';
@@ -76,10 +80,10 @@ function instructions(i: any) {
 }
 function memory(i: any) {
   const m = i.memory;
-  if (m.global) return section('memory', m.files.length, '', m.files.length ? m.files.map((f: any) => row('global', f.abs, f.name, '', '', m.note)).join('') : none('global', m.note));
+  if (m.global) return section('memory', m.files.length, '', m.files.length ? m.files.map((f: any) => row('global', f.abs, f.name, '', memBtn(f), m.note)).join('') : none('global', m.note));
   if (!m.dir) return section('memory', 0, '', none('project', m.note || (i.project ? 'not known for this agent yet' : 'open a project to see its memory')));
   const clear = m.files.length ? `<button class="su-clear" data-su="clear">clear</button>` : '';
-  const rows = m.files.map((f: any) => row('project', f.abs, f.name, f.name === 'MEMORY.md' ? 'the index' : '', delBtn(`data-su="del-mem" data-su-n="${esc(f.name)}"`, `memory ${f.name}`), '', 'memory')).join('');
+  const rows = m.files.map((f: any) => row('project', f.abs, f.name, f.name === 'MEMORY.md' ? 'the index' : '', memBtn(f), '', 'memory')).join('');
   const first = m.files.length ? '' : make('project', 'data-su="file" data-su-w="memory"', 'create memory', 'MEMORY.md');
   return section('memory', m.files.length, clear + plus('data-su="memory"', 'new memory, for this project'), first + rows);
 }
@@ -100,7 +104,7 @@ function agents(i: any) {
 function config(i: any) {
   const list = i.configs || [];
   if (!list.length) return '';
-  const item = (c: any) => (c.exists ? row(c.which, c.abs, baseName(c.abs), c.label, '', c.about) : make(c.which, `data-su="file" data-su-w="${c.which}" data-su-k="${esc(c.kind)}" data-su-f="${esc(baseName(c.abs))}"`, `create ${baseName(c.abs)}`, c.label));
+  const item = (c: any) => (c.exists ? row(c.which, c.abs, baseName(c.abs), c.label, delFile('config', c.which, c.abs), c.about) : make(c.which, `data-su="file" data-su-w="${c.which}" data-su-k="${esc(c.kind)}" data-su-f="${esc(baseName(c.abs))}"`, `create ${baseName(c.abs)}`, c.label));
   const rows = list.map(item);
   if (!i.project) rows.push(none('project', 'open a project to see its own'));
   const n = list.filter((c: any) => c.exists).length;
@@ -184,6 +188,7 @@ function pickScope(b: HTMLElement, hasGlobal: boolean, hasProject: boolean, fn: 
   popMenu(r.left, r.bottom + 4, `<button class="mi" data-w="global">for every project</button><button class="mi" data-w="project">for this project</button>`, (m) => fn(m.dataset.w as Scope));
 }
 
+const reach = (b: HTMLElement) => (b.dataset.suW === 'global' ? 'Every project uses it.' : 'Only this project uses it.');
 const ACTS: Record<string, (b: HTMLElement) => unknown> = {
   'skill-where': (b: HTMLElement) => pickScope(b, !!U.info?.skills?.global?.dir, !!U.info?.skills?.project?.dir, newSkill),
   'agent-where': (b: HTMLElement) => pickScope(b, !!U.info?.agents?.global?.dir, !!U.info?.agents?.project?.dir, newAgent),
@@ -201,7 +206,9 @@ const ACTS: Record<string, (b: HTMLElement) => unknown> = {
   'del-skill': (b: HTMLElement) => takeOut(`Remove the skill “${b.dataset.suN}”?`, 'Its whole folder goes to the archive.', { kind: 'skill', where: b.dataset.suW, name: b.dataset.suN }, `skill ${b.dataset.suN}`),
   'del-agent': (b: HTMLElement) => takeOut(`Remove the agent “${b.dataset.suN}”?`, 'Its file goes to the archive.', { kind: 'agent', where: b.dataset.suW, name: b.dataset.suN }, `agent ${b.dataset.suN}`),
   'del-plugin': (b: HTMLElement) => takeOut(`Remove the plugin “${b.dataset.suN}”?`, 'Its whole folder goes to the archive.', { kind: 'plugin', where: b.dataset.suW, name: b.dataset.suN }, `plugin ${b.dataset.suN}`),
-  'del-mem': (b: HTMLElement) => takeOut(`Remove “${b.dataset.suN}” from memory?`, 'It goes to the archive, and its line leaves MEMORY.md.', { kind: 'memory', name: b.dataset.suN }, b.dataset.suN!),
+  'del-rule': (b: HTMLElement) => takeOut(`Remove the rule “${b.dataset.suN}”?`, `${reach(b)} Its file goes to the archive.`, { kind: 'rule', where: b.dataset.suW, name: b.dataset.suN }, `rule ${b.dataset.suN}`),
+  'del-file': (b: HTMLElement) => takeOut(`Remove ${b.dataset.suN}?`, `${reach(b)} The file goes to the archive.`, { kind: b.dataset.suK, where: b.dataset.suW, abs: b.dataset.suAbs }, b.dataset.suN!),
+  'del-mem': (b: HTMLElement) => takeOut(`Remove “${b.dataset.suN}” from memory?`, b.dataset.suN === 'MEMORY.md' ? 'The index goes to the archive. The other memories stay.' : 'It goes to the archive, and its line leaves MEMORY.md.', { kind: 'memory', name: b.dataset.suN }, b.dataset.suN!),
   clear: () => takeOut("Clear this project's memory?", 'All its memory files go to the archive, MEMORY.md too.', { kind: 'memories' }, "this project's memory"),
 };
 
@@ -227,6 +234,24 @@ panel.addEventListener('click', (e: MouseEvent) => {
   if (h) return fold(h.dataset.suFold!);
   const r = (e.target as Element).closest<HTMLElement>('[data-su-open]');
   if (r) openExternal(r.dataset.suOpen!);
+});
+panel.addEventListener('contextmenu', (e: MouseEvent) => {
+  const r = (e.target as Element).closest<HTMLElement>('[data-su-open]');
+  if (!r) return;
+  e.preventDefault();
+  const abs = r.dataset.suOpen!, del = r.querySelector<HTMLElement>('.su-x');
+  const actions =
+    miRow('data-sum="open"', ICONS.page, 'open') +
+    miRow('data-sum="show"', ICONS.reveal, `show in ${fileManager()}`, '', 'Opens the folder that holds this file, with the file selected.') +
+    miRow('data-sum="copy"', ICONS.copy, 'copy path', '', "Copies the file's full path.") +
+    (del ? miRow('data-sum="remove"', ICONS.archive, 'remove…', '', 'Asks first: move it to the archive, or delete it forever.') : '');
+  popMenu(e.clientX, e.clientY, menuHead(ICONS.setup, r.querySelector('.nm')!.textContent!) + bands({ actions }), (b) => {
+    const k = b.dataset.sum;
+    if (k === 'open') openExternal(abs);
+    else if (k === 'show') showPath(abs);
+    else if (k === 'copy') navigator.clipboard?.writeText(abs).then(() => setSave('copied ' + abs), () => setSave('could not copy', true));
+    else if (k === 'remove' && del) ACTS[del.dataset.su!](del);
+  });
 });
 addEventListener('focus', refreshSetup);
 offClasses('setup:off', 'setup');

@@ -370,7 +370,7 @@ const ROUTES: Routes = {
     await fsp.writeFile(index, `${old}${old && !old.endsWith('\n') ? '\n' : ''}- [${n}](${file})\n`);
     return { abs };
   },
-  'POST /api/setup/remove': async ({ agent, kind, where, name, forever }, _q, root: string | null, _p, _R, am = 1) => {
+  'POST /api/setup/remove': async ({ agent, kind, where, name, abs: listed, forever }, _q, root: string | null, _p, _R, am = 1) => {
     const a = agentOf(agent, am);
     if (kind === 'skill') {
       const n = nameOf(name), w = whereOf(where);
@@ -402,8 +402,23 @@ const ROUTES: Routes = {
       if (!found) throw new HttpError(404, 'no such plugin');
       return { ok: true, ...(await takeOut(found, `${agent} plugin ${n}`, !!forever)) };
     }
-    if (!a.memory) throw new HttpError(400, 'this agent keeps no memory files');
-    const dir = a.memory(needRoot(root));
+    if (kind === 'rule') {
+      const n = nameOf(name), w = whereOf(where), dirFn = a.rules?.[w];
+      if (!dirFn) throw new HttpError(400, 'this agent has no rules folder');
+      const abs = path.join(dirFn(w === 'project' ? needRoot(root) : root!), n);
+      if (!n.toLowerCase().endsWith(extOf(a.ruleFile)) || !(await statOf(abs))?.isFile()) throw new HttpError(404, 'no such rule');
+      return { ok: true, ...(await takeOut(abs, `${agent} rule ${n}`, !!forever)) };
+    }
+    if (kind === 'instructions' || kind === 'config') {
+      const w = whereOf(where), at = w === 'project' ? needRoot(root) : root!;
+      const files = kind === 'config' ? (a.configs || []).flatMap((c) => c.paths[w]?.(at) || []) : a.instructions[w]?.(at) || [];
+      const abs = files.find((p) => p === listed);
+      if (!abs || !(await statOf(abs))?.isFile()) throw new HttpError(404, 'no such file');
+      return { ok: true, ...(await takeOut(abs, `${agent} ${w} ${path.basename(abs)}`, !!forever)) };
+    }
+    if (!a.memory && !(kind === 'memory' && a.globalMemory)) throw new HttpError(400, 'this agent keeps no memory files');
+    const dir = a.memory ? a.memory(needRoot(root)) : await firstDir(a.globalMemory!());
+    if (!dir) throw new HttpError(404, 'no memory here');
     if (kind === 'memories') {
       if (!(await statOf(dir))?.isDirectory()) throw new HttpError(404, 'no memory here');
       return { ok: true, ...(await takeOut(dir, `${agent} memory ${path.basename(root!)}`, !!forever)) };
