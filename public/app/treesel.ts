@@ -2,6 +2,7 @@ import { agentWord } from '../base/agents.ts';
 import { ICONS, markBadge } from '../base/controls.ts';
 import { dirIcon, fileIcon, fileTint, nameHtml } from '../base/filelook.ts';
 import { DEFAULT, GLYPH } from '../base/kinds.ts';
+import { isPlace } from '../base/files.ts';
 import { S, dirGem, hexOr, levelKey, matches, styleMark, tintOf, within } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { chatOn, pref } from '../base/prefs.ts';
@@ -27,7 +28,7 @@ export function pick(path: string | null) {
   S.picked = path;
 }
 let anchor: string | null = null;
-const isRoot = (key: string) => S.dirs.get(key)?.kind === 'root';
+const isRoot = (key: string) => S.dirs.get(key)?.kind === 'root' || isPlace(key);
 export function mark(key: string | null, how: string, rows: string[] = []): boolean {
   if (how === 'clear' || how === 'one') {
     S.marked = new Set(how === 'one' ? [key!] : []);
@@ -61,7 +62,7 @@ const foldButton = (loc: string, has: unknown, filter = true) => (has ? `<b clas
 const hid = (name: unknown) => (String(name).startsWith('.') ? 'hid' : '');
 const ROW_CLS: Record<string, string> = { root: 'root-ti', folder: 'tf' };
 
-export type TreeRow = { key: string; depth: number; html: () => string };
+export type TreeRow = { key: string; depth: number; note?: boolean; html: () => string };
 
 function fileRow(t: Note, depth: number, lit: string | null | undefined): string {
   const drag = `data-th="${esc(t.path)}" draggable="true" data-drag="file:${esc(t.path)}"`;
@@ -69,11 +70,18 @@ function fileRow(t: Note, depth: number, lit: string | null | undefined): string
 }
 
 function folderRow(c: Folder, depth: number, top: boolean, filter = true): string {
-  const tip = top && c.path ? ` title="${esc(`${c.path}
+  const place = isPlace(c.loc) ? S.data?.elsewhere?.find((p) => p.loc === c.loc) : null;
+  const tip = place ? ` title="${esc(c.missing ? `${place.path}\nThis folder isn't there now. It comes back when its drive or folder does.` : `${place.path}\nWhere this folder is on disk.`)}" data-tip-mono` : top && c.path ? ` title="${esc(`${c.path}
 Where this folder is on disk.`)}" data-tip-mono` : '';
-  const attrs = `data-drop="${esc(c.loc)}" ${c.kind !== 'root' && !top ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
-  return `<div class="ti ${ROW_CLS[c.kind]} ${S.ctx === c.loc && (!S.marked.size || S.marked.has(c.loc)) ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'root' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${markBadge(styleMark(c))}</div>`;
+  const end = place ? `<span class="n" style="flex:none">${esc(c.missing ? 'not found' : holderOf(place.path))}</span>` : '';
+  const attrs = place ? `data-drop="${esc(c.loc)}"` : `data-drop="${esc(c.loc)}" ${c.kind !== 'root' && !top ? 'data-fold' : ''} ${c.loc === '' ? '' : `draggable="true" data-drag="dir:${esc(c.loc)}"`}`;
+  return `<div class="ti ${ROW_CLS[c.kind]} ${c.missing ? 'hid' : ''} ${S.ctx === c.loc && (!S.marked.size || S.marked.has(c.loc)) ? 'on' : ''} ${marked(c.loc) ? 'sel' : ''}" data-dir="${esc(c.loc)}"${tip} ${attrs} style="--d:${depth};--bc:${esc(tintOf(c))}">${foldButton(c.loc, c.thoughts.length || c.kids.length, filter)}${c.kind === 'root' && c.path ? `<i class="sq">${dirGem(c)}</i>` : `<i class="sq" style="${top ? '--ic:var(--bc)' : hexOr(c.meta?.color, null) ? `--ic:${esc(col(c.meta!.color as string))}` : ''}">${dirIcon(isOpen(c.loc, filter))}</i>`}<span class="nm">${esc(c.name)}</span>${c.path && !agentsOf(parentOf(c.path) + '/').length ? agentMark(c.path + '/') : ''}${end}${markBadge(styleMark(c))}</div>`;
 }
+function holderOf(path: string): string {
+  const up = path.replace(/[\\/][^\\/]+$/, ''), drive = /^[a-z]:/i.exec(up)?.[0];
+  return up === drive ? up + '\\' : up.length <= 12 || !drive ? up.slice(0, 12) : `${drive}\\…`;
+}
+const AWAY_LINE = '<div class="ti note-ti hr-away" style="--d:0;box-shadow:inset 0 1px var(--line);border-radius:0;background:none"><b class="tg"></b><span class="nm">from elsewhere</span></div>';
 
 let kept = '';
 export const keepShown = (path: string) => (kept = path);
@@ -87,11 +95,14 @@ export function treeRows(root: Folder, filter = true): TreeRow[] {
     const at = out.length;
     out.push({ key: 'd:' + c.loc, depth, html: () => folderRow(c, depth, c === root, filter) });
     if (!isOpen(c.loc, filter) || depth > 40) return;
-    for (const k of c.kids) folder(k, depth + 1);
+    for (const k of c.kids) if (!isPlace(k.loc)) folder(k, depth + 1);
     files(c.thoughts, depth + 1);
     if (filter && S.query && c !== root && out.length === at + 1 && kept !== c.loc && !kept.startsWith(c.loc + '/')) return void (out.length = at);
   };
   folder(root, 0);
+  const places = root.loc === '' ? root.kids.filter((k) => isPlace(k.loc)) : [], at = out.length;
+  for (const k of places) folder(k, 0);
+  if (out.length > at) out.splice(at, 0, { key: 'n:away', depth: 0, note: true, html: () => AWAY_LINE });
   return out;
 }
 
@@ -102,6 +113,7 @@ export function sidePic(focusIcon: string): string {
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('CLAUDE.md')}</span>${agentTag('claude')}</div>`,
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('plan.md')}</span>${markBadge(1)}</div>`,
     `<div class="ti tt" style="--d:1"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('README.md')}</span></div>`,
+    AWAY_LINE,
   ].join('');
   return `<aside class="box hr-side" id="side"><span class="bt">Explorer</span><button class="x" id="tree-fold">${ICONS.foldAll}</button><button class="x" id="tree-focus">${focusIcon}</button><input id="search" placeholder="search (/)" readonly tabindex="-1"><div id="tree" class="hr-area">${rows}</div></aside>`;
 }

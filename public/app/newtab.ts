@@ -2,7 +2,8 @@ import { fileCard } from './textfile.ts';
 import { hideMenu, ICONS, rowIcons } from '../base/controls.ts';
 import { onExtColors } from '../base/filelook.ts';
 import { sortable } from '../base/sortable.ts';
-import { atWs, gemOf, isImage, projectOf, rawUrl, S } from '../base/model.ts';
+import { inAway } from '../base/files.ts';
+import { absOf, atWs, gemOf, isImage, pathShown, projectOf, rawUrl, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { col } from '../base/theme.ts';
@@ -32,7 +33,7 @@ function recentList() {
   recentOf = atWs() ? null : S.data;
   const recent = atWs() ? [] : [...S.thoughts.values()].sort((a, b) => b.touched - a.touched).slice(0, 16);
   if (!recent.length) return (recentListHtml = '');
-  const home = projectOf(S.pid)?.path || '', root = home.split(/[\\/]+/).filter(Boolean), sep = sepOf(home);
+  const sep = sepOf(projectOf(S.pid)?.path || '');
   const day0 = new Date().setHours(0, 0, 0, 0), DAY = 864e5;
   const dayOf = (ms: number) => (ms >= day0 ? 'today' : ms >= day0 - DAY ? 'yesterday' : ms >= day0 - 6 * DAY ? 'earlier this week' : 'older');
   const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -43,8 +44,8 @@ function recentList() {
     return `${d.toLocaleDateString([], { weekday: 'short' })} ${hm(d)}`;
   };
   const row = (t: Note, day: string) => {
-    const segs = [...root, ...(t.dir ? t.dir.split('/') : [])], near = segs.pop() || '', at = segs.length ? `${segs.join(sep)}${sep}` : '';
-    const tip = t.path.includes('/') ? ` title="${esc(`${t.path}\nWhere this file is in the project.`)}" data-tip-mono` : '';
+    const segs = (absOf(t.dir) || '').split(/[\\/]+/).filter(Boolean), near = segs.pop() || '', at = segs.length ? `${segs.join(sep)}${sep}` : '';
+    const tip = t.path.includes('/') ? ` title="${esc(`${pathShown(t.path)}\n${inAway(t.path) ? 'Where this file is on disk.' : 'Where this file is in the project.'}`)}" data-tip-mono` : '';
     return `<button class="nt-row" data-ntopen="${esc(t.path)}"${tip} style="--tc:${esc(col(t.color))}"><i class="gl">${gemOf(t)}</i><span class="tt">${esc(t.title)}</span><span class="pv"><bdi>${esc(at)}<span class="near">${esc(near)}</span>${sep}</bdi></span><span class="when">${when(t.touched, day)}</span></button>`;
   };
   const groups = new Map<string, Note[]>();
@@ -110,9 +111,8 @@ function readOnly(el: HTMLElement, t: Tab, th: Note | undefined) {
   if (!t.path) return (el.innerHTML = `<p class="phint">a new ${t.type}, click to write</p>`);
   if (!th) return (el.innerHTML = `<p class="phint">This file isn't here any more (moved or archived).</p>`);
   if (th.file) {
-    const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, '');
     const pic = isImage(th.path) ? `<img class="pboard" src="${rawUrl(th.path, th.mtime)}" alt="" draggable="false">` : '';
-    return (el.innerHTML = fileCard(root ? `${root}\\${th.path.split('/').join('\\')}` : th.path, { size: th.size, pic }));
+    return (el.innerHTML = fileCard(absOf(th.path) ?? th.path, { size: th.size, pic }));
   }
   const head = `<p class="phint">click to write here</p><h1 style="--tc:${esc(col(th.color))}"><i class="gl">${gemOf(th)}</i>${esc(th.title)}</h1>`;
   el.innerHTML = head + `<img class="pboard" src="${rawUrl(th.path, th.mtime)}" alt="" draggable="false">`;

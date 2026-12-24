@@ -24,7 +24,7 @@ const TRAYS: Record<string, [string, string]> = {
   agent: ['Agents', 'New agent starts in the dashboard, at its right end.'],
   make: ['Create', 'The tools from here on start at the bottom of the rail, above the site button.'],
   quick: ['Quick tools', ''],
-  ue: ['Unreal', 'Only while Unreal Engine 5 support is on, in Settings, Unreal, in a project with a .uproject.'],
+  ue: ['Unreal', 'Only while Unreal Engine 5 support is on, in Settings, Unreal.'],
   win: ['Windows', ''],
 };
 const liveRows = (g: Tray) => g.rows.filter((r) => !r.when || r.when()).sort((a, b) => (g.g === 'modes' ? modeOrder().indexOf(a.id) - modeOrder().indexOf(b.id) : 0));

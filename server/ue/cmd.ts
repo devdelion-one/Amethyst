@@ -4,6 +4,7 @@ import { HttpError } from '../base/http.ts';
 import { guard, samePath as sameDir } from '../base/paths.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import { network } from '../base/open.ts';
+import { absIn } from '../base/elsewhere.ts';
 import * as nameIndex from './nameindex.ts';
 import * as make from './make.ts';
 import * as link from './link.ts';
@@ -341,7 +342,7 @@ const CMD_ROUTES: Routes = {
     if (hasFile) {
       const rel = guard(String(body.file).trim());
       if (!rel) throw new HttpError(400, 'file path required');
-      const abs = path.join(root!, rel);
+      const abs = absIn(root!, rel);
       try {
         script = await fs.promises.readFile(abs, 'utf8');
       } catch {

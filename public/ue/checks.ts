@@ -1,4 +1,6 @@
 import { addChecker, checksChanged } from '../base/checkers.ts';
+import { inAway } from '../base/files.ts';
+import { relIn } from '../base/links.ts';
 import { api, projectOf, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { onPref, pref } from '../base/prefs.ts';
@@ -81,8 +83,8 @@ function placeBuild(text: string, abs: string | null, list = build.list, marks =
 }
 
 export async function askAgent(p: BuildProblem) {
-  const root = norm(projectOf(S.pid)?.path || ''), file = p.file.replace(/\\/g, '/');
-  const rel = root && norm(file).startsWith(root + '/') ? file.slice(root.length + 1) : file;
+  const file = p.file.replace(/\\/g, '/'), inside = relIn(file, projectOf(S.pid)?.path);
+  const rel = inside && !inAway(inside) ? inside : file;
   const what = p.sev === 'error' ? 'error' : 'warning';
   const who = await page.toChat?.({ text: `Fix this build ${what}${p.code ? ' ' + p.code : ''}: ${p.text}`, from: p.line ? `${rel}:${p.line}` : rel });
   if (who) setSave(`build ${what} added to ${who}: write what you want, then send`);
@@ -241,12 +243,11 @@ function remember(abs: string, list: Rpc[]) {
 }
 
 async function readHead(abs: string) {
-  const key = norm(abs), root = projectOf(S.pid)?.path || '', file = abs.replace(/\\/g, '/');
+  const key = norm(abs), rel = relIn(abs, projectOf(S.pid)?.path);
   const h = heads.get(key);
   if (h?.busy) return;
   heads.set(key, { names: h?.names || new Map(), sig: h?.sig || '', at: Date.now(), busy: true });
-  const inside = root && key.startsWith(norm(root) + '/');
-  const text = inside ? ((await quietly(api('GET', '/api/file?path=' + encodeURIComponent(file.slice(norm(root).length + 1))), null)) as { content?: string } | null)?.content || '' : '';
+  const text = rel ? ((await quietly(api('GET', '/api/file?path=' + encodeURIComponent(rel)), null)) as { content?: string } | null)?.content || '' : '';
   remember(abs, rpcs(text));
 }
 

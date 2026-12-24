@@ -10,6 +10,7 @@ import { span } from '../base/hitch.ts';
 import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
+import { mention } from '../base/model.ts';
 import { showErr, folderName, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
@@ -100,7 +101,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
   let reading = 0, read: Promise<unknown> = Promise.resolve();
 
   const hasDraft = () => !!(input.value.trim() || refs.length || picks.length || reading);
-  const refText = () => picks.map((p) => p.text + '\n\n').join('') + refs.map((r) => '@' + r + ' ').join('');
+  const refText = () => picks.map((p) => p.text + '\n\n').join('') + refs.map((r) => mention(r) + ' ').join('');
   const canSend = () => {
     const stop = busy() && !hasDraft(), s = $<HTMLButtonElement>('[data-ch="send"]')!;
     $('[data-ch="stop"]')!.hidden = !stop;
@@ -266,7 +267,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       }
       const item = (other: boolean) => (p: string) => {
         const dir = p.endsWith('/'), bare = dir ? p.slice(0, -1) : p, k = bare.lastIndexOf('/'), name = bare.slice(k + 1);
-        return { insert: '@' + p + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic">${fileIcon()}</i>` };
+        return { insert: mention(p) + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic">${fileIcon()}</i>` };
       };
       const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'}, ${c.status}`, color: c.color }));
       const found: SugItem[] = [...mine.map(item(false)), ...others.slice(0, 200 - mine.length).map(item(true))];

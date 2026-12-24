@@ -1,5 +1,5 @@
-import type { FileInfo, TreeNode } from '../../public/base/types.ts';
-import { BOARD_EXT, MAX_PATHS, TEXT_EXT } from '../../public/base/files.ts';
+import type { FileInfo, Place, TreeNode } from '../../public/base/types.ts';
+import { BOARD_EXT, inAway, isPlace, MAX_PATHS, TEXT_EXT } from '../../public/base/files.ts';
 import { readFile } from 'fs/promises';
 import { HttpError, ID, limiter, newId, raw as fileReply } from './http.ts';
 import { show } from './open.ts';
@@ -46,7 +46,14 @@ function fileName(s: unknown) {
   return n;
 }
 
-export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk, unread = '') {
+export interface Elsewhere {
+  hidden(): Promise<Map<string, string>>;
+  pick(dir: unknown, but?: string): Promise<string>;
+  loc(abs: string): string;
+}
+const NOWHERE: Elsewhere = { hidden: async () => new Map(), pick: async () => Promise.reject(new HttpError(400, 'this place takes no folders from elsewhere')), loc: () => '' };
+
+export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, data: Disk = disk, unread = '', away: Elsewhere = NOWHERE) {
   const fold = (s: string) => (disk.caseless ? s.toLowerCase() : s);
   const same = (a: string, b: string) => fold(a) === fold(b);
   const isDir = async (rel: string) => !!(await disk.stat(rel))?.dir;
@@ -189,6 +196,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
   let hideCache: { at: number; cfg: HideConfig; hide: Rule; show: Rule } = { at: -1, cfg: { gitignore: false, hidden: [], shown: [] }, hide: () => false, show: () => false };
   let gitCache: { at: number; test: Rule } = { at: -1, test: () => false };
   const gitDirRule = gitignore('.git', disk.caseless);
+  let awayRules: Map<string, Rule> | null = null;
   let activeRule: Rule = () => false;
   const cleanHide = (l: unknown): string[] => (Array.isArray(l) ? l : []).map((n) => String(n).trim()).filter((n) => n && n.length <= 200 && !/[\r\n]/.test(n)).slice(0, 200);
   async function hideConfig(): Promise<HideConfig> {
@@ -207,6 +215,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     tree.forget();
     hideCache.at = -1;
     gitCache.at = -1;
+    awayRules = null;
     rules = null;
     return ignores().catch(() => {});
   }
@@ -225,10 +234,16 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
       const gat = (await disk.stat('.gitignore'))?.mtime || 0;
       if (gat !== gitCache.at) gitCache = { at: gat, test: gat ? gitignore(await disk.read('.gitignore'), disk.caseless) : () => false };
     }
+    awayRules ??= new Map([...(await away.hidden())].map(([loc, text]) => [loc, gitignore(text, disk.caseless)]));
+    const from = awayRules;
     const { cfg, hide, show } = hideCache;
     const gi = gitCache.test;
     const test: Ignored = (rel, dir) => {
       if (show(rel, dir)) return false;
+      if (inAway(rel)) {
+        const i = rel.indexOf('/');
+        return i > 0 && (!!from.get(rel.slice(0, i))?.(rel.slice(i + 1), dir) || hide(rel, dir));
+      }
       if (cfg.gitignore && (gitDirRule(rel, dir) || gi(rel, dir))) return true;
       return hide(rel, dir);
     };
@@ -236,7 +251,10 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return test;
   }
   const leftOut = (name: string, rel: string, dir: boolean, ignored: Ignored) => IGNORE.has(name) || ignored(rel, dir);
-  const hiddenTop = (rel: string) => activeRule(rel.split('/')[0], true);
+  const hiddenTop = (rel: string) => {
+    const parts = rel.split('/');
+    return inAway(rel) ? parts.length > 2 && activeRule(parts.slice(0, 2).join('/'), true) : activeRule(parts[0], true);
+  };
   const listed = async (rel: string) => (await disk.list(rel)).sort((a, b) => a.name.localeCompare(b.name));
 
   const slots = limiter(8);
@@ -367,6 +385,23 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return { path: dest, title: titleOf(baseName(dest)) };
   }
 
+  const places = (): Place[] => (Array.isArray(meta.elsewhere) ? meta.elsewhere : []);
+  let placesHeard: () => void = () => {};
+  async function setPlaces(list: Place[]) {
+    meta.elsewhere = list;
+    if (!list.length) delete meta.elsewhere;
+    await saveMeta();
+    tree.changed(null);
+    await rulesChanged();
+    search.touched(null);
+    placesHeard();
+  }
+  async function addPlace(dir: unknown) {
+    const abs = await away.pick(dir), loc = away.loc(abs);
+    await setPlaces([...places(), { loc, path: abs }]);
+    return loc;
+  }
+
   const ROUTES: Record<string, (...a: any[]) => any> = {
     'GET /api/raw': async (_, q) => {
       const p = await disk.real!(guard(q.get('path')));
@@ -377,7 +412,28 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
 
     'POST /api/archive/show': async () => show(store.abs('')),
 
-    'GET /api/tree': async () => ({ root: await scan(''), order: meta.order, layout: meta.layout, dirs: meta.dirs, pins: cleanPins(meta.pins), marks: cleanMarks(meta.marks) }),
+    'GET /api/tree': async () => ({ root: await scan(''), order: meta.order, layout: meta.layout, dirs: meta.dirs, pins: cleanPins(meta.pins), marks: cleanMarks(meta.marks), elsewhere: await Promise.all(places().map(async (p) => ({ loc: p.loc, path: p.path, ...((await disk.stat(p.loc))?.dir ? {} : { missing: true }) }))) }),
+
+    'POST /api/elsewhere': async ({ path: dir }) => {
+      if (broken) throw unsaved();
+      return { path: await addPlace(dir) };
+    },
+
+    'POST /api/elsewhere/move': async ({ loc, path: dir }) => {
+      if (!places().some((p) => p.loc === loc)) throw new HttpError(404, 'not in the explorer');
+      const abs = await away.pick(dir, String(loc));
+      await setPlaces(places().map((p) => (p.loc === loc ? { loc: p.loc, path: abs } : p)));
+      return { path: loc };
+    },
+
+    'POST /api/elsewhere/remove': async ({ loc }) => {
+      if (!places().some((p) => p.loc === loc)) throw new HttpError(404, 'not in the explorer');
+      const inside = (p: unknown) => typeof p === 'string' && (p === loc || p.startsWith(loc + '/'));
+      meta.pins = cleanPins(meta.pins).filter((p) => p.kind !== 'file' || !inside(p.path));
+      if (meta.ue && inside(meta.ue.uproject)) meta.ue = cleanUe({ engine: meta.ue.engine });
+      await setPlaces(places().filter((p) => p.loc !== loc));
+      return { ok: true };
+    },
 
     'PUT /api/pins': async ({ pins }) => {
       if (!Array.isArray(pins)) throw new HttpError(400, 'pins must be a list');
@@ -477,7 +533,8 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     },
 
     'POST /api/dir': async ({ path: rel }) => {
-      const clean = String(rel || '').split('/').map(fileName).filter(Boolean).join('/');
+      const parts = String(rel || '').split('/');
+      const clean = parts.map((n, i) => (!i && parts.length > 1 && isPlace(n) ? n : fileName(n))).filter(Boolean).join('/');
       if (!clean) throw new HttpError(400, 'name required');
       await disk.mkdir(guard(clean));
       return { path: clean };
@@ -706,5 +763,5 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return changed;
   }
 
-  return { ROUTES, disk, walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, giveMeta, takeMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
+  return { ROUTES, places, addPlace, onPlaces: (fn: () => void) => void (placesHeard = fn), disk, walkFiles, skips, hiddenTop, rulesChanged, search, tree, saveMeta, giveMeta, takeMeta, fresh, pruneGone, get meta() { return meta; }, get broken() { return broken; } };
 }

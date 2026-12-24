@@ -19,7 +19,7 @@ import { drawProblems } from './log.ts';
 import { paintButton } from './rail.ts';
 import { acts, attach, call, cfg, clickOpens, countOf, guarded, guardSig, here, hooks, host, keepName, lcOn, live, load, nameKey, paint, placeNow, st, took, ueBus, UEKEY, W, where, whyLine } from './uestate.ts';
 import type { Run } from './uestate.ts';
-import { boxState, hideWindow, makeWin, paintWin, setTab, showWindow, tabKey, winKey, winShown } from './window.ts';
+import { boxState, hideWindow, makeWin, paintWin, pickUproject, setTab, showWindow, tabKey, winKey, winShown } from './window.ts';
 async function act(action: string, force = false) {
   if (!st.info || st.info.why) return showWindow();
   const { t, config } = cfg();
@@ -120,6 +120,8 @@ async function openHere(abs: string, line: number) {
 export function ueClick(e?: Event) {
   if (!pref('ue:on') || !S.pid) return;
   if (live(st.run)) return showWindow('out');
+  const btn = (e?.target as Element | null)?.closest?.('button');
+  if (btn && (st.info?.why === 'none' || st.info?.why === 'pick')) return pickUproject(btn.getBoundingClientRect());
   if (!st.info || st.info.why) return showWindow();
   if ((e?.target as Element | null)?.closest?.('.ue-ed')) return buildEditor();
   if (st.run?.state === 'failed' && !winShown()) return showWindow('problems');

@@ -7,6 +7,7 @@ import { exists } from './util.ts';
 import { isImage, PICTURES } from './mime.ts';
 import { MAX_TEXT, knownBinary } from './tree.ts';
 import { realInside, touch } from './disk.ts';
+import { absIn, baseIn, relIn } from './elsewhere.ts';
 import { moveAcross } from './archive.ts';
 import { network } from './open.ts';
 import { projectRoot } from './workspaces.ts';
@@ -67,9 +68,9 @@ channel('path', (file, out) => watchExt(file, out));
 async function intoProject(W: Ws, project: unknown, dir: unknown) {
   if (!project) throw new HttpError(400, 'which project?');
   const R = projectRoot(W, String(project));
-  const into = path.resolve(R.ROOT, String(dir)), top = path.relative(R.ROOT, into).split(path.sep)[0];
-  if (!within(into, R.ROOT) || top === DOT || top === '.git') throw new HttpError(400, 'outside the project');
-  await realInside(R.ROOT, into);
+  const base = baseIn(R.ROOT, String(dir)), into = absIn(R.ROOT, String(dir)), top = path.relative(base, into).split(path.sep)[0];
+  if (path.isAbsolute(String(dir)) || !within(into, base) || top === DOT || top === '.git') throw new HttpError(400, 'outside the project');
+  await realInside(base, into);
   if (!(await fsp.stat(into).catch(() => null))?.isDirectory()) throw new HttpError(404, 'no such folder');
   return { R, into };
 }
@@ -117,7 +118,7 @@ export const WS_ROUTES: Routes = {
     if (!project) throw new HttpError(400, 'which project?');
     const { abs } = await extFile(p);
     const R = projectRoot(W, String(project));
-    if (within(abs, R.ROOT)) throw new HttpError(400, 'it is in that project already');
+    if (relIn(R.ROOT, abs) != null) throw new HttpError(400, 'it is in that project already');
     const to = await freeName(R.ROOT, abs);
     const { left } = await moveAcross(abs, to);
     return { path: path.basename(to), left };
@@ -128,7 +129,7 @@ export const WS_ROUTES: Routes = {
     const { R, into } = await intoProject(W, project, dir);
     const to = await freeName(into, abs);
     await fsp.copyFile(abs, touch(to), fs.constants.COPYFILE_EXCL);
-    return { path: path.relative(R.ROOT, to).split(path.sep).join('/') };
+    return { path: relIn(R.ROOT, to) };
   },
 
   'POST /api/paste': async ({ items = [], abs = [], project, dir = '', cut = false }, _, W: Ws) => {
@@ -136,9 +137,9 @@ export const WS_ROUTES: Routes = {
     if (cut && abs.length) throw new HttpError(400, 'only files of a project are cut');
     const sources: { src: string; from?: ReturnType<typeof projectRoot> }[] = [];
     for (const it of items) {
-      const from = projectRoot(W, String(it.project)), root = from.ROOT, src = path.resolve(root, String(it.path));
+      const from = projectRoot(W, String(it.project)), rel = String(it.path), root = baseIn(from.ROOT, rel), src = absIn(from.ROOT, rel);
       const first = path.relative(root, src).split(path.sep)[0];
-      if (!it.path || !within(src, root) || first === DOT || first === '.git') throw new HttpError(400, 'outside the project');
+      if (!it.path || path.isAbsolute(rel) || samePath(src, root) || !within(src, root) || first === DOT || first === '.git') throw new HttpError(400, 'outside the project');
       sources.push({ src, from });
     }
     for (const p of abs) {
@@ -147,7 +148,6 @@ export const WS_ROUTES: Routes = {
       sources.push({ src: path.normalize(p) });
     }
     const made: string[] = [], left: string[] = [];
-    const rel = (root: string, p: string) => path.relative(root, p).split(path.sep).join('/');
     for (const { src, from } of sources) {
       if (!(await fsp.stat(src).catch(() => null))) throw new HttpError(404, `not on the disk: ${src}`);
       if (within(into, src)) throw new HttpError(400, `can't copy “${path.basename(src)}” into itself`);
@@ -155,9 +155,9 @@ export const WS_ROUTES: Routes = {
       if (cut && from) {
         const r = await moveAcross(src, to);
         if (r.left) left.push(r.left);
-        await R.takeMeta(rel(R.ROOT, to), await from.giveMeta(rel(from.ROOT, src)));
+        await R.takeMeta(relIn(R.ROOT, to)!, await from.giveMeta(relIn(from.ROOT, src)!));
       } else await fsp.cp(src, touch(to), { recursive: true, errorOnExist: true, force: false });
-      made.push(rel(R.ROOT, to));
+      made.push(relIn(R.ROOT, to)!);
     }
     return { paths: made, ...(left.length ? { left: left.join(', ') } : {}) };
   },

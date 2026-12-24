@@ -1,5 +1,6 @@
 import { fnKeys, setFnKey } from './binds.ts';
-import { BOARD_EXT, sortOf } from './files.ts';
+import { BOARD_EXT, inAway, sortOf } from './files.ts';
+import { absIn } from './links.ts';
 import { DEFAULT, gem, gemKind } from './kinds.ts';
 import { pref } from './prefs.ts';
 import { col, mix, theme } from './theme.ts';
@@ -24,10 +25,18 @@ export const imgUrl = (rel: string): string => {
 };
 export const isImage = (path: string): boolean => sortOf(path) === 'image' && !BOARD_EXT.test(path);
 export const pageUrl = (path: string): string | null => {
-  const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, '');
-  return window.amethyst?.webview && root && ['page', 'pdf'].includes(sortOf(path)) ? fileUrl(`${root}/${path}`) : null;
+  const abs = absOf(path);
+  return window.amethyst?.webview && abs && ['page', 'pdf'].includes(sortOf(path)) ? fileUrl(abs) : null;
 };
-export const dirLabel = (loc: string): string => (loc ? loc.split('/').join(' › ') : atWs() ? 'the workspace' : S.dirs.get('')?.name || 'the project');
+export function absOf(rel: string): string | null {
+  const root = projectOf(S.pid)?.path;
+  if (!root) return null;
+  const abs = absIn(root, rel);
+  return root.includes('\\') ? abs.replace(/\//g, '\\') : abs;
+}
+export const pathShown = (rel: string): string => (inAway(rel) ? (absOf(rel) ?? rel) : rel);
+export const mention = (rel: string): string => '@' + (inAway(rel) ? (absOf(rel) ?? rel).replace(/\\/g, '/') : rel);
+export const dirLabel = (loc: string): string => (loc ? (inAway(loc) ? loc.slice(1) : loc).split('/').join(' › ') : atWs() ? 'the workspace' : S.dirs.get('')?.name || 'the project');
 
 export async function api(method: string, url: string, body?: unknown, pid = S.pid, wid = S.wid): Promise<any> {
   const r = await fetch(url, {

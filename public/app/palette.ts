@@ -1,5 +1,6 @@
 import { reveal } from './tree.ts';
-import { api, S } from '../base/model.ts';
+import { isPlace } from '../base/files.ts';
+import { api, pathShown, S } from '../base/model.ts';
 import { goTo, resumeChat, setMode } from './modes.ts';
 import { openExternal } from './tabs.ts';
 import { fileNamed } from './newfile.ts';
@@ -85,7 +86,7 @@ function treeRows() {
       rest: claude ? `${t.path} project` : t.path,
       touched: t.touched,
       path: t.path,
-      html: () => `${noteIcon(t)}<span class="nm">${nameMarked(t.title)}</span><span class="pa">${esc(claude ? ['project', t.dir].filter(Boolean).join(', ') : t.dir)}</span>`,
+      html: () => `${noteIcon(t)}<span class="nm">${nameMarked(t.title)}</span><span class="pa">${esc(claude ? ['project', t.dir].filter(Boolean).join(', ') : pathShown(t.dir))}</span>`,
       run: (side: boolean) => openFile(t.path, side),
     };
   });
@@ -96,7 +97,7 @@ function treeRows() {
       rest: c.path,
       path: c.path,
       dir: key,
-      html: () => `<i class="gl"${c.meta?.color ? ` style="--ic:${esc(col(c.meta.color as string))}"` : ''}>${dirIcon(false)}</i><span class="nm">${marked(c.name, q ? c.name.toLowerCase().indexOf(q) : -1, q.length)}</span><span class="pa">${esc(c.parent)}</span>`,
+      html: () => `<i class="gl"${c.meta?.color ? ` style="--ic:${esc(col(c.meta.color as string))}"` : ''}>${dirIcon(false)}</i><span class="nm">${marked(c.name, q ? c.name.toLowerCase().indexOf(q) : -1, q.length)}</span><span class="pa">${esc(isPlace(c.path) ? pathShown(c.path) : pathShown(c.parent || ''))}</span>`,
       run: (side: boolean) => {
         if (side) setMode('editor');
         reveal(c.path);
@@ -190,7 +191,7 @@ function textRows(h: Hit): Row[] {
   const t = S.thoughts.get(h.path);
   const name = baseName(h.path), dir = h.path.split('/').slice(0, -1).join('/');
   const go = (line: number) => (side: boolean) => openFile(h.path, side, line);
-  const rows: Row[] = [{ name, rest: h.path, path: h.path, cls: 'fh', html: () => `${t ? noteIcon(t) : pageIcon()}<span class="nm">${nameHtml(name)}</span><span class="pa">${esc(dir)}</span>`, run: go(h.lines[0].line) }];
+  const rows: Row[] = [{ name, rest: h.path, path: h.path, cls: 'fh', html: () => `${t ? noteIcon(t) : pageIcon()}<span class="nm">${nameHtml(name)}</span><span class="pa">${esc(pathShown(dir))}</span>`, run: go(h.lines[0].line) }];
   for (const l of h.lines) rows.push({ name, rest: h.path, cls: 'ln', html: () => `<b class="no">${l.line}</b><code>${marked(l.text, l.at, q.length)}</code>`, run: go(l.line) });
   if (h.more) rows.push({ name, rest: h.path, cls: 'more', html: () => `${plural(h.more, 'more line')} in ${esc(name)}`, run: go(h.next) });
   return rows;

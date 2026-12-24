@@ -6,7 +6,7 @@ import { esc } from '../base/text.ts';
 import { store } from '../base/util.ts';
 import { upFirst } from '../base/words.ts';
 
-type TopRow = { k: string; id: string; label: string; sel: string; icon: () => string; fixed?: boolean; when?: () => boolean; d?: string; tip?: string; why?: () => string };
+type TopRow = { k: string; id: string; label: string; sel: string; icon: () => string; fixed?: boolean; when?: () => boolean; d?: string; tip?: string };
 type TopPre = { rows: (grip?: boolean) => string; pick: (b: HTMLElement) => boolean; move: [string, (keys: string[]) => unknown] };
 export type TopRowRef = { k: string; id: string; sel: string };
 type TopOpts = { tray?: string; head?: string; acts?: string; opts?: string; buttons?: string; pick?: [string, string]; onPick?: (b: HTMLElement) => unknown; onShow?: (r: { k?: string; id?: string; sel?: string; pin?: string }) => unknown; count?: (r: TopRowRef) => number | null; onPut?: (r: TopRowRef) => unknown };
@@ -53,7 +53,7 @@ const rowOn = (r: TopRow) => (r.id ? !savedOff(r.k, r.id) : !!saved(r.k));
 const live = (rows: TopRow[]) => rows.filter((r) => !r.when || r.when()).sort((a, b) => (a.k === 'modesHidden' && b.k === 'modesHidden' ? modeOrder().indexOf(a.id) - modeOrder().indexOf(b.id) : 0));
 export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
   const row = (r: TopRow, g: (typeof TOPBAR)[number]) => {
-    const say = r.why?.() || r.tip || (r.id ? PREFS[r.k].tips?.[r.id] : PREFS[r.k].desc) || r.d || '';
+    const say = r.tip || (r.id ? PREFS[r.k].tips?.[r.id] : PREFS[r.k].desc) || r.d || '';
     const countFn = o.count || copyHook.count;
     const n = o.tray ? null : countFn(r);
     const on = rowOn(r) || !!r.fixed;
@@ -111,13 +111,9 @@ const railPick = (b: HTMLElement) => 'railside' in b.dataset && (setPref('rail:r
 const railActs: { rows: () => string; pick: (b: HTMLElement, at: number | null) => unknown } = { rows: () => '', pick: () => {} };
 export const railActions = (rows: () => string, pick: (b: HTMLElement, at: number | null) => unknown) => Object.assign(railActs, { rows, pick });
 export const topBarRows = (g: string, pre: TopPre) => void (TOPBAR.find((t) => t.g === g)!.pre = pre);
-export function registerTopGroup(g: string, opts: { why?: Record<string, () => string>; acts?: () => string; onAct?: (b: HTMLElement) => unknown }) {
+export function registerTopGroup(g: string, opts: { acts?: () => string; onAct?: (b: HTMLElement) => unknown }) {
   const grp = TOPBAR.find((x) => x.g === g);
   if (!grp) return;
-  if (opts.why) for (const [k, fn] of Object.entries(opts.why)) {
-    const row = grp.rows.find((r) => r.k === k);
-    if (row) row.why = fn;
-  }
   if (opts.acts) grp.acts = opts.acts;
   if (opts.onAct) grp.onAct = opts.onAct;
 }

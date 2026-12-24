@@ -6,9 +6,9 @@ import type { TreeRow } from './treesel.ts';
 import { onSize } from '../base/measure.ts';
 import { pref } from '../base/prefs.ts';
 import { onExtColors } from '../base/filelook.ts';
-import { atWs, dirLabel, projectOf, S, within } from '../base/model.ts';
+import { absOf, atWs, dirLabel, S, within } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { $, joinPath, sepOf, setSave, uid } from '../base/util.ts';
+import { $, setSave, uid } from '../base/util.ts';
 import { gem } from '../base/kinds.ts';
 import { unfoldTo } from './tabs.ts';
 import { on, send, WIN } from '../base/windows.ts';
@@ -34,7 +34,7 @@ export function renderTree() {
   const top = treeTop();
   lines = top ? treeRows(top) : [];
   const cut = S.cut;
-  if (cut) lines.push({ key: 'n', depth: 1, html: () => `<div class="ti note-ti" style="--d:1"><b class="tg"></b><span class="nm">a big folder: the first ${cut.toLocaleString()} things show</span></div>` });
+  if (cut) lines.push({ key: 'n', depth: 1, note: true, html: () => `<div class="ti note-ti" style="--d:1"><b class="tg"></b><span class="nm">a big folder: the first ${cut.toLocaleString()} things show</span></div>` });
   drawRows();
   placeDraft();
   renderFoldButton();
@@ -106,7 +106,7 @@ function patchRows(want: Want[]) {
   if (had && had !== document.activeElement && had.isConnected && treeBox.contains(had)) had.focus({ preventScroll: true });
 }
 
-export const rowPaths = (): string[] => lines.filter((r) => r.key !== 'n').map((r) => r.key.slice(2));
+export const rowPaths = (): string[] => lines.filter((r) => !r.note).map((r) => r.key.slice(2));
 
 export function treeRow(key: string): HTMLElement | null {
   const got = drawn.get(key)?.el;
@@ -120,13 +120,13 @@ export function treeRow(key: string): HTMLElement | null {
 }
 
 export function treeNear(r: HTMLElement, step: 'up' | 'down' | 'home' | 'end' | 'parent' | 'child'): HTMLElement | undefined {
-  const last = lines.findLastIndex((x) => x.key !== 'n'), k = keyOf.get(r), i = k == null ? -1 : lines.findIndex((x) => x.key === k);
+  const last = lines.findLastIndex((x) => !x.note), k = keyOf.get(r), i = k == null ? -1 : lines.findIndex((x) => x.key === k);
   let j = -1;
   if (step === 'home') j = 0;
   else if (step === 'end') j = last;
   else if (i < 0) return undefined;
-  else if (step === 'up') j = i - 1;
-  else if (step === 'down') j = i + 1;
+  else if (step === 'up') j = lines[i - 1]?.note ? i - 2 : i - 1;
+  else if (step === 'down') j = lines[i + 1]?.note ? i + 2 : i + 1;
   else if (step === 'parent') j = lines.slice(0, i).findLastIndex((x) => x.depth < lines[i].depth);
   else if (step === 'child') j = lines[i + 1]?.depth > lines[i].depth ? i + 1 : -1;
   return j >= 0 && j <= last ? (treeRow(lines[j].key) ?? undefined) : undefined;
@@ -296,9 +296,8 @@ export function foldAll(close: boolean) {
 $('#tree-fold').addEventListener('click', () => foldAll(!$('#tree-fold').dataset.unfold));
 
 export function copyPath(path: string, rel = false) {
-  const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, ''), win = !!root && sepOf(root) === '\\';
-  const p = win ? path.split('/').join('\\') : path;
-  const text = rel || !root ? p : path ? joinPath(root, p) : root;
+  const abs = absOf(path);
+  const text = rel || !abs ? (abs?.includes('\\') ? path.split('/').join('\\') : path) : abs;
   navigator.clipboard?.writeText(text).then(() => setSave('copied ' + text), () => setSave(text));
 }
 let revealing: string | null = null;

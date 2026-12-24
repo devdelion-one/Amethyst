@@ -15,7 +15,7 @@ import { wsxHeadPic, wxRow } from './wsx.ts';
 export const FILES_LEAD = "The explorer, the folders it hides, the editor's tabs, source control and the archive. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.";
 
 const SEL: Record<string, string> = {
-  focusBtn: '#tree-focus', foldAll: '#tree-fold', agentMarks: '.ag-mk', 'filestyle:on': '.fs-mk',
+  focusBtn: '#tree-focus', foldAll: '#tree-fold', 'explorer:away': '.hr-away', agentMarks: '.ag-mk', 'filestyle:on': '.fs-mk',
   'tabdirty:on': '.tab[data-dirty]', 'tbar:off:split': '.hr-split', 'tbar:off:gclose': '[data-gclose]', 'txbar:off:preview': '.tx-pv', 'txbar:off:move': '.tx-move',
   'scm:off:ai': '[data-gact="ai"]', 'scm:off:model': '.sc-mod', 'scm:off:push': '[data-gact="push"]', 'scm:off:last': '.sc-last', 'scm:off:remote': '.sc-remote', 'scm:off:check': '.hr-chk', 'scm:off:pull': '.hr-io', 'scm:off:sync': '[data-gact="sync"]', 'scm:off:pr': '.sc-pr', 'scm:off:who': '.sc-by', 'scm:off:history': '.sc-hh', 'scm:off:stashes': '.sc-sh', 'scm:off:parts': '.df-part', 'git:worktrees': '.sc-wh', 'gh:notify': '.notice',
   'archive:off:show': '.arc-disk',
@@ -27,7 +27,7 @@ const sel = (a: At) => (a.key === 'explorer:guides' ? (a.place === 'wsx' ? '.hr-
 const one = (key: string, place: string): Row => ({ id: key, key, at: [{ key, place }] });
 const items = (key: string, ids: string[], place: string | ((id: string) => string)): Row[] => ids.map((id) => ({ id: `${key}:${id}`, key, at: [{ key, place: typeof place === 'string' ? place : place(id), id }] }));
 const guidesRow = (): Row => ({ id: 'explorer:guides', key: 'explorer:guides', tail: 'Folders still indent.', at: [{ key: 'explorer:guides', place: 'explorer' }, { key: 'explorer:guides', place: 'wsx' }] });
-const exRows = (): Row[] => [one('focusBtn', 'explorer'), one('foldAll', 'explorer'), guidesRow(), one('agentMarks', 'explorer'), one('filestyle:on', 'explorer')];
+const exRows = (): Row[] => [one('focusBtn', 'explorer'), one('foldAll', 'explorer'), one('explorer:away', 'explorer'), guidesRow(), one('agentMarks', 'explorer'), one('filestyle:on', 'explorer')];
 const tabRows = (): Row[] => [one('tabdirty:on', 'tabbar'), ...items('tbar:off', ['split', 'gclose'], 'tabbar'), ...items('txbar:off', ['preview', 'move'], 'txbar')];
 const scmRows = (): Row[] => [...items('scm:off', ['ai', 'model', 'push', 'last', 'remote', 'check', 'pull', 'sync', 'pr', 'who', 'history', 'stashes', 'parts'], (id) => (id === 'parts' ? 'diff' : 'scm')), one('git:worktrees', 'scm'), one('gh:notify', 'ghnote')];
 const arRows = (): Row[] => items('archive:off', ['show'], 'archive');

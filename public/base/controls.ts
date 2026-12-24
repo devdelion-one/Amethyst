@@ -636,7 +636,7 @@ export const ROW_IC: Record<string, () => string> = {
   'switch:wkOn': () => workGem(), edWork: () => modeGem('editor'),
   'deck:markShow': () => ICONS.mark1, 'deck:noteShow': () => ICONS.note,
   foldAll: () => ICONS.foldAll, winSize: () => ICONS.window, 'win:every': () => ICONS.pin,
-  'explorer:guides': () => ICONS.guides,
+  'explorer:guides': () => ICONS.guides, 'explorer:away': () => ICONS.reveal,
   'wsx:off:new': () => ICONS.newFile, 'wsx:off:dir': () => ICONS.newFolder, 'wsx:off:fold': () => ICONS.foldAll, 'wsx:off:load': () => ICONS.reset,
   'setup:off:tag': () => ICONS.tag, 'setup:off:count': () => '<b class="tb-tx">3</b>', 'setup:off:account': () => ICONS.person, 'setup:off:add': () => '<b class="tb-tx">+</b>', 'setup:off:clear': () => ICONS.archive,
   'archive:off:show': () => ICONS.reveal, 'web:off:undo': () => ICONS.undo, 'web:off:reset': () => ICONS.defLayout, 'web:off:fit': () => ICONS.fit, 'web:off:home': () => ICONS.center, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),

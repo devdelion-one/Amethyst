@@ -40,6 +40,13 @@ export interface Tree {
   dirs: Record<string, Record<string, unknown>>;
   pins?: Pin[];
   marks?: Record<string, number>;
+  elsewhere?: Place[];
+}
+
+export interface Place {
+  loc: string;
+  path: string;
+  missing?: boolean;
 }
 
 export interface Note extends FileInfo {

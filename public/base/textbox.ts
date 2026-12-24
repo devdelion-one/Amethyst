@@ -3,7 +3,7 @@ import { chipCopy, chipX, copy, fileTag, imgTag, notPicture, readB64 } from './c
 import { findBar } from './findbar.ts';
 import { imgHover, viewImage } from './images.ts';
 import { FILE_EXT, IMG_MD, LINK_RE, imgLink, linkAt, outKeys, outTo, relIn, withHint } from './links.ts';
-import { S, api, imgUrl, projectOf } from './model.ts';
+import { S, api, imgUrl, mention, projectOf } from './model.ts';
 import { refuse } from './notify.ts';
 import { esc } from './text.ts';
 import { onCodeSize } from './theme.ts';
@@ -479,7 +479,7 @@ const atData = [
       if (!m) return null;
       const q = m.text.slice(1).toLowerCase(), first = (t: { name: string }) => (t.name.toLowerCase().startsWith(q) ? 0 : 1);
       const fit = [...S.thoughts.values(), ...[...S.dirs.values()].filter((d) => d.path).map((d) => ({ path: d.path + '/', name: d.name }))].filter((t) => t.path.toLowerCase().includes(q)).sort((a, b) => first(a) - first(b) || a.path.localeCompare(b.path));
-      return { from: m.from, filter: false, options: fit.slice(0, 50).map((t) => ({ label: '@' + t.path, apply: '@' + t.path + ' ' })) };
+      return { from: m.from, filter: false, options: fit.slice(0, 50).map((t) => ({ label: '@' + t.path, apply: mention(t.path) + ' ' })) };
     },
   },
 ];

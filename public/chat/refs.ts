@@ -6,7 +6,7 @@ import { copy } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
 import { imgLink, splitLine, target } from '../base/links.ts';
 import { follow as followLink, isPicture, outside, showPath } from '../base/follow.ts';
-import { edShown, levelKey, S } from '../base/model.ts';
+import { edShown, levelKey, mention, S } from '../base/model.ts';
 import { fullPath } from '../base/chattext.ts';
 import type { ChatCtx } from '../base/chattext.ts';
 import { setSave } from '../base/util.ts';
@@ -76,7 +76,7 @@ export function createRefs({ el, log, pid, where, openFile }: RefsCtx) {
       if (k === 'out') return outside(t!.kind === 'web' ? t!.url! : t!.abs!);
       if (k === 'show') return page.reveal(t!.rel!);
       if (k === 'win') return showPath(t!.abs!);
-      text(k === 'path' ? (t?.kind === 'web' || t?.kind === 'mail' ? t.url! : fullPath(rel, where(pid()))) : kind === 'img' ? imgLink(rel) : '@' + rel);
+      text(k === 'path' ? (t?.kind === 'web' || t?.kind === 'mail' ? t.url! : fullPath(rel, where(pid()))) : kind === 'img' ? imgLink(rel) : mention(rel));
     });
   }
   log.addEventListener('copy', (e) => {

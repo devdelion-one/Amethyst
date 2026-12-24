@@ -9,13 +9,13 @@ import { page } from '../base/page.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { tail } from './tail.ts';
 import { esc } from '../base/text.ts';
-import { $, store } from '../base/util.ts';
+import { $, baseName, parentOf, showErr, store } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 import { askAgent } from './checks.ts';
 import { UE_CONFIGS } from './configs.ts';
 import { changeEngines } from './engines.ts';
 import { below, catMenu, drawElog, drawProblems, logf, paintElogBar, readLog, refreshElog } from './log.ts';
-import { acts, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, host, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, label, live, lcOn, load, noteNow, paint, placeNow, progress, setWin, st, UE_ICON, UEKEY, W } from './uestate.ts';
+import { acts, call, changed, cfg, choose, countOf, desk, engineName, footNow, guarded, guardSig, host, I_AGAIN, I_BOLT, I_CFG, I_ENG, I_ERR, I_EXT, I_FILES, I_FILT, I_MORE, I_PLAY, I_STOP, I_WARN, label, live, lcOn, load, lookAgain, noteNow, paint, placeNow, progress, setWin, st, UE_ICON, UEKEY, uprojectLabel, W } from './uestate.ts';
 import type { Win } from './uestate.ts';
 
 export const ueHead = (pop: boolean) => fwHead('Build', UE_ICON, winX('–', `data-uehide aria-label="${pop ? 'minimize' : 'hide'}"`) + winX('×', 'data-uex title="Close&#10;A running build goes on." aria-label="close"'), '<span class="qt-pj"></span>');
@@ -129,7 +129,7 @@ async function onClick(e: MouseEvent) {
     return acts.act(w?.action || 'build', true);
   }
   if (d.uesay === 'nowarn') return (store.set('ue:warn', null), paint());
-  if (d.uesay === 'uproject') return pickUproject();
+  if (d.uesay === 'uproject') return pickUproject(below(b));
   if (d.uesay === 'engine') return engineMenu(b);
   if (d.uesay === 'useeng') return useEngine(st.info!.engine!.dir);
   if (d.uesay === 'openproj') return acts.openAt(st.info!.path);
@@ -168,10 +168,10 @@ function cfgMenu(b: Element) {
   if (!i?.targets?.length) return;
   let html = '<div class="ml">Configuration (Win64)</div>';
   for (const x of i.targets) for (const c of (UE_CONFIGS as Record<string, string[]>)[x.type]) html += `<button class="mi" data-uecfg="${esc(x.name)}|${c}">${x.name === t?.name && c === config ? '✓' : '&nbsp;&nbsp;'} ${esc(label(x, c))}<span class="d">${esc(x.name)}</span></button>`;
-  html += `<div class="sep"></div><button class="mi" data-ueup>.uproject: ${esc(i.uproject)}<span class="d">${st.choice.uproject ? 'chosen' : 'found'}, click to choose another</span></button>`;
+  html += `<div class="sep"></div><button class="mi" data-ueup>Unreal project: ${esc(uprojectLabel(i.uproject))}<span class="d">click to choose another</span></button>`;
   const r = below(b);
   popMenu(r.left, r.bottom + 2, html, (m) => {
-    if ('ueup' in m.dataset) return pickUproject();
+    if ('ueup' in m.dataset) return setTimeout(() => pickUproject(r));
     const [target, c] = m.dataset.uecfg!.split('|');
     choose({ target, config: c });
   });
@@ -202,9 +202,29 @@ async function pickEngine() {
   const dir = desk?.pickFolder ? await desk.pickFolder({ title: 'the Unreal Engine folder (the one with Engine in it)', defaultPath: st.info?.engine?.dir || '' }) : await ask({ title: 'Unreal Engine folder', text: 'Its full path: the folder with Engine in it.', value: st.info?.engine?.dir || '', placeholder: 'E:\\Unreal Engine\\UE_5.7' });
   if (dir) useEngine(String(dir), { engine: String(dir) }, true);
 }
-export async function pickUproject() {
-  const v = await ask({ title: 'which .uproject?', text: "Its path from the project's folder; empty: the one at the top.", value: st.choice.uproject || '', placeholder: 'Game/Game.uproject', blank: true });
-  if (v != null) choose({ uproject: String(v).trim() });
+const useProject = (uproject: string) => choose({ uproject, target: '', config: '' });
+async function linkElsewhere() {
+  const title = 'the folder with the .uproject';
+  const dir = desk?.pickFolder ? await desk.pickFolder({ title }) : await ask({ title, text: 'Its full path.', placeholder: 'D:\\GameEngine2' });
+  if (!dir) return;
+  try {
+    const r: { uproject: string } = await call('POST', '/api/ue/link', { dir: String(dir).trim() });
+    await useProject(r.uproject);
+  } catch (e) {
+    showErr(e);
+  }
+}
+export function pickUproject(at: { left: number; bottom: number }) {
+  const i = st.info, cur = (i?.uproject || '').toLowerCase();
+  let html = '<div class="ml">Unreal project</div>';
+  html += (i?.found || []).map((f) => `<button class="mi" data-uelink="${esc(f)}">${f.toLowerCase() === cur ? '✓' : '&nbsp;&nbsp;'} ${esc(baseName(f).replace(/\.uproject$/i, ''))}<span class="d">${esc(uprojectLabel(parentOf(f)))}</span></button>`).join('') || '<div class="ml">None found here</div>';
+  html += '<div class="sep"></div><button class="mi" data-uelinkaway title="Choose another folder&#10;Pick a folder with a .uproject, on any drive. It also shows in the explorer.">choose another folder…</button><button class="mi" data-uelinkagain>look again</button>';
+  popMenu(at.left, at.bottom + 2, html, (m) => {
+    const d = m.dataset;
+    if ('uelinkaway' in d) return linkElsewhere();
+    if ('uelinkagain' in d) return lookAgain();
+    useProject(d.uelink!);
+  });
 }
 
 

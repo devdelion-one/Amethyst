@@ -1,4 +1,5 @@
-import { MAX_PATHS } from '../base/files.ts';
+import { isPlace, MAX_PATHS } from '../base/files.ts';
+import { setPlaces } from '../base/links.ts';
 import { HOME, S, api, atLaunch, atWs, colorOf, levelKey, projectOf, showPid } from '../base/model.ts';
 import type { FileInfo, Folder, Note, Tree, TreeNode } from '../base/types.ts';
 import { byTitle, caseKey, parentOf, quietly, showErr } from '../base/util.ts';
@@ -147,6 +148,8 @@ function noteOf(f: FileInfo, dir = parentOf(f.path)): Note {
 
 function build(d: Tree) {
   S.data = d;
+  setPlaces(S.pid ? projectOf(S.pid)?.path : '', d.elsewhere);
+  const lost = new Set((d.elsewhere || []).filter((p) => p.missing).map((p) => p.loc));
   S.thoughts.clear();
   S.dirs.clear();
   const box = (props: Partial<Folder> & Pick<Folder, 'kind' | 'path' | 'loc' | 'name'>): Folder => ({ thoughts: [], kids: [], parent: null, ...props });
@@ -156,7 +159,7 @@ function build(d: Tree) {
   const walk = (n: TreeNode, into: Folder) => {
     for (const f of n.files) into.thoughts.push(noteOf(f, into.loc));
     for (const c of n.dirs) {
-      const k = box({ kind: 'folder', path: c.path, loc: c.path, name: c.name, parent: into.loc, meta: (dirMeta[c.path] ||= {}) });
+      const k = box({ kind: 'folder', path: c.path, loc: c.path, name: isPlace(c.path) ? c.name.slice(1) : c.name, parent: into.loc, meta: (dirMeta[c.path] ||= {}), ...(lost.has(c.path) ? { missing: true } : {}) });
       S.dirs.set(c.path, k);
       into.kids.push(k);
       walk(c, k);

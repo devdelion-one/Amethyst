@@ -72,10 +72,9 @@ export function archiveAt(sub: string) {
   return to && fs.existsSync(path.join(to, sub)) ? path.join(to, sub) : path.join(archiveDir(), sub);
 }
 const ARCHIVE_SUB = /(^agent setup| [0-9a-f]{8})(\.moving\d*)?$/;
-export function archiveStore(dir: string): ArchiveStore {
+export function archiveStore(dir: string, own: { real: (rel: string, own?: boolean) => Promise<string> } = nodeDisk(dir)): ArchiveStore {
   const sub = `${path.basename(dir) || 'root'} ${crypto.createHash('sha1').update(WIN ? dir.toLowerCase() : dir).digest('hex').slice(0, 8)}`;
   const at = () => nodeDisk(archiveAt(sub));
-  const own = nodeDisk(dir);
   return {
     abs: (r: string) => at().abs(r),
     read: (r: string) => at().read(r),

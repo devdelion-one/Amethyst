@@ -1,15 +1,15 @@
-import { newFolder, removeAsked, renameDir, renameFile, togglePin } from './actions.ts';
+import { addPlace, findPlace, newFolder, removeAsked, removePlace, renameDir, renameFile, togglePin } from './actions.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, chip, fileManager, flyFocus, focusInMenu, ICONS, keepMenu, menuHead, menuQuery, menuQueryAll, onMenu, onMenuClose, popMenu } from '../base/controls.ts';
 import { dragKeys } from './treesel.ts';
 import { pickStyle, styleRows } from './filestyle.ts';
 import { pref } from '../base/prefs.ts';
 import { bound, show } from '../base/binds.ts';
-import { api, gemOf, imgUrl, isPinned, edShown, mode, pageUrl, S } from '../base/model.ts';
+import { api, atWs, gemOf, imgUrl, isPinned, edShown, mode, pageUrl, S } from '../base/model.ts';
 import { copyPicture } from '../base/images.ts';
 import { isPicture } from '../base/follow.ts';
 import { attachToChat } from './modes.ts';
-import { sortOf } from '../base/files.ts';
+import { inAway, isPlace, sortOf } from '../base/files.ts';
 import { copyPath } from './tree.ts';
 import { newFile, newInTab } from './newfile.ts';
 import { setSave, showErr } from '../base/util.ts';
@@ -72,12 +72,17 @@ function opens(x: Target): Row[] {
   return isPage(x) ? ['as', ...rows] : rows;
 }
 
+const lost = (x: Target) => isPlace(x.path) && !!S.dirs.get(x.path)?.missing;
 function rowsOf(x: Target): Row[] {
+  const place = isPlace(x.path), away = inAway(x.path);
+  const drop: Row = { label: 'remove from explorer', icon: 'x', key: 'del', tip: 'Remove from explorer\nTakes the folder off this list. Nothing on disk changes.', run: (t) => removePlace(t.path) };
+  if (lost(x)) return [{ label: 'find it again…', icon: 'reveal', tip: 'Find it again\nPick where the folder is now.', run: (t) => findPlace(t.path) }, { label: 'copy path', icon: 'copy', run: (t) => copyPath(t.path) }, '-', drop];
   const rows: Row[] = [
     { label: 'new file…', icon: 'newFile', run: (t) => (!edShown() ? floatMake('text', '', t.dir) : newFile(t.dir)) },
     { label: 'new board', icon: 'newBoard', run: (t) => newInTab('board', null, t.dir) },
     { label: 'new folder…', icon: 'newFolder', run: (t) => newFolder(t.dir) },
   ];
+  if (x.kind === 'project' && !atWs() && pref('explorer:away')) rows.push({ label: 'add a folder from elsewhere…', icon: 'reveal', tip: 'Add a folder from elsewhere\nShows a folder from another place or drive below this project. It stays where it is.', run: () => addPlace() });
   if (folder(x) || x.kind === 'project') rows.push(...createRows(x.dir).map((r) => ({ ...r, key: show(bound(UE_KEY[r.icon])) })));
   const focus = folder(x) || x.kind === 'project' ? focusItem(x.dir) : null;
   if (focus) rows.push('-', { label: focus.label === 'unfocus' ? 'show the whole project' : 'show only this folder', icon: '', svg: focus.svg, tip: focus.tip, run: focus.run });
@@ -86,14 +91,15 @@ function rowsOf(x: Target): Row[] {
     if (mode() === 'orch') rows.push({ label: 'add to chat', icon: 'toChat', key: 'ctrl right-click', run: (t) => attachToChat(t.path) });
   }
   rows.push('-');
-  if (file(x) || folder(x)) rows.push({ label: 'rename…', icon: 'rename', key: 'f2', run: (t) => (file(t) ? renameFile(t.path) : renameFolder(t)) });
+  if (!place && (file(x) || folder(x))) rows.push({ label: 'rename…', icon: 'rename', key: 'f2', run: (t) => (file(t) ? renameFile(t.path) : renameFolder(t)) });
   rows.push({ label: 'copy path', icon: 'copy', run: (t) => copyPath(t.path) });
-  if (x.kind !== 'project') rows.push({ label: 'copy relative path', icon: 'copy', run: (t) => copyPath(t.path, true) });
+  if (x.kind !== 'project' && !away) rows.push({ label: 'copy relative path', icon: 'copy', run: (t) => copyPath(t.path, true) });
   if (file(x) && isPicture(x.path)) rows.push({ label: 'copy image', icon: 'copy', run: (t) => copyPicture(imgUrl(t.path)).then(() => setSave('copied the image'), () => setSave('could not copy', true)) });
   rows.push({ label: `show in ${fileManager()}`, icon: 'reveal', run: (t) => api('POST', '/api/reveal', { path: t.path }).catch(showErr) });
-  if ((file(x) || folder(x)) && !S.wsEditor) rows.push('-', { label: file(x) ? "show the file's history" : "show the folder's history", icon: 'git', run: (t) => fileHistory(t.path) });
-  if (file(x) && !S.wsEditor) rows.push({ label: 'show who changed each line', icon: 'git', run: (t) => fileBlame(t.path) });
-  if (file(x) || folder(x)) rows.push('-', { label: 'archive…', icon: 'archive', key: 'del', run: (t) => removeAsked(t.path) });
+  if ((file(x) || folder(x)) && !away && !S.wsEditor) rows.push('-', { label: file(x) ? "show the file's history" : "show the folder's history", icon: 'git', run: (t) => fileHistory(t.path) });
+  if (file(x) && !away && !S.wsEditor) rows.push({ label: 'show who changed each line', icon: 'git', run: (t) => fileBlame(t.path) });
+  if (place) rows.push('-', drop);
+  else if (file(x) || folder(x)) rows.push('-', { label: 'archive…', icon: 'archive', key: 'del', run: (t) => removeAsked(t.path) });
   if (file(x)) rows.push('-', { label: isPinned(pinOf(x)) ? 'unpin' : 'pin', icon: 'pin', run: (t) => togglePin(pinOf(t)) });
   if ((file(x) || folder(x)) && !S.wsEditor) {
     const k = file(x) ? 'file' : 'dir';
@@ -123,7 +129,7 @@ function targetOf(el: MenuTarget | null | undefined): Target | undefined {
 export function renameRow(el: HTMLElement) {
   const x = targetOf(el);
   if (x && file(x)) renameFile(x.path);
-  else if (x && folder(x)) renameFolder(x);
+  else if (x && folder(x) && !isPlace(x.path)) renameFolder(x);
 }
 
 function headOf(x: Target) {

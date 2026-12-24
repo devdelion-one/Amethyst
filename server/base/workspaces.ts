@@ -13,6 +13,7 @@ import { openRoot } from './routes.ts';
 import { cleanName } from './meta.ts';
 import { folderArg, makeFolder, nodeDisk, onTouch, touch } from './disk.ts';
 import { archiveStore } from './archive.ts';
+import { hiddenAway, keepFor, locFor, newPlace, projectDisk, relIn } from './elsewhere.ts';
 
 const fsp = fs.promises;
 export type Root = ReturnType<typeof openRoot> & { ROOT: string };
@@ -35,9 +36,8 @@ export const homeRoot = () => HOME_ROOT;
 const roots = new Map<string, Root>();
 onTouch((p) => {
   for (const R of roots.values()) {
-    const rel = path.relative(R.ROOT, p);
-    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) R.tree.changed(rel.split(path.sep).join('/'));
-    else if (!rel) R.tree.changed(null);
+    const rel = relIn(R.ROOT, p);
+    if (rel != null) R.tree.changed(rel || null);
   }
 });
 export function rootAt(dir: string): Root {
@@ -50,7 +50,9 @@ export function rootAt(dir: string): Root {
     } catch (e) {
       if (!isEnoent(e)) unread = (e as Error).message;
     }
-    const R = Object.assign(openRoot(nodeDisk(dir), saved, archiveStore(dir), nodeDisk(data), unread), { ROOT: dir });
+    const disk = projectDisk(dir), away = { hidden: () => hiddenAway(dir), pick: (to: unknown, but?: string) => newPlace(dir, to, but), loc: (abs: string) => locFor(dir, abs) };
+    const R = Object.assign(openRoot(disk, saved, archiveStore(dir, disk), nodeDisk(data), unread, away), { ROOT: dir });
+    keepFor(dir, () => R.meta);
     if (R.broken) console.error(`${path.join(data, 'meta.json')} ${unread ? "can't be read" : "doesn't parse"} (${R.broken}): it is not saved until it is fixed`);
     setTimeout(() => R.pruneGone().catch((e) => logErr('workspaces.pruneGone', e)), 5000).unref();
     roots.set(key, R);

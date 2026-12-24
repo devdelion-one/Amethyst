@@ -1,6 +1,7 @@
 import { bound, is, show } from '../base/binds.ts';
 import { ask } from '../base/dialog.ts';
 import { addBarPart, addCodePart } from '../base/codeparts.ts';
+import { relIn } from '../base/links.ts';
 import { api, atWs, S } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
@@ -189,8 +190,8 @@ async function install() {
 async function openFrame(f: Frame | null) {
   if (!f) return;
   if (!f.source || !f.file) return tell(here(), { title: 'No source for this frame', line: f.module ? `${f.module} has no file here` : '', ms: 2500 });
-  const root = fold(rootOf()), file = fold(f.file);
-  if (root && file.startsWith(root + '/')) await page.openInTab(f.file.replace(/\\/g, '/').slice(root.length + 1), { preview: true });
+  const rel = relIn(f.file, rootOf());
+  if (rel) await page.openInTab(rel, { preview: true });
   else await page.openFiles([f.file], { preview: true });
   goLineOf(f.file, f.line);
 }

@@ -32,7 +32,7 @@ export const I_WARN = svg('<path d="M8 2.4L14 13H2Z" fill="none" stroke="current
 
 export type Engine = { id: string; dir: string; how?: string; from?: string };
 export type Target = { name: string; type: string };
-export type Info = { uproject: string; path: string; name: string; assoc: string; engine: Engine | null; targets: Target[]; engines: Engine[]; why: string | null; detail: string; ok: boolean };
+export type Info = { uproject: string; path: string; name: string; assoc: string; engine: Engine | null; targets: Target[]; engines: Engine[]; found: string[]; why: string | null; detail: string; ok: boolean };
 export type Problem = { sev: string; file: string; line: number; col: number; code: string; text: string; n: number };
 export type Uht = { state: string; why: string; last: { at: number; ms: number; state: string; messages: { sev: string; file: string; line: number; col: number; code: string; text: string }[]; manifest: string } | null };
 export type Choice = { uproject?: string; engine?: string; target?: string; config?: string; [k: string]: string | undefined };
@@ -179,6 +179,7 @@ export const clock = (ms: number) => {
 };
 export const countOf = (sev: string) => st.problems.filter((p) => p.sev === sev).length;
 
+export const uprojectLabel = (rel: string) => rel.replace(/^>/, '');
 export function whyText(): Note | null {
   const i = st.info;
   if (st.err) return { title: st.err };
@@ -186,7 +187,8 @@ export function whyText(): Note | null {
   const pj = i.name || st.where?.name || 'this project', eng = [['engine', 'choose the engine…']];
   return ({
     os: { title: 'Unreal builds are Windows only for now' },
-    none: { title: 'No Unreal project here', text: `No .uproject in this folder${st.choice.uproject ? ` (chosen: ${st.choice.uproject})` : ''}.`, btns: [['uproject', 'choose .uproject…']] },
+    none: { title: 'No Unreal project here', text: st.choice.uproject ? `${uprojectLabel(st.choice.uproject)} isn't there any more.` : 'No .uproject in this project or in the folders added to it.', btns: [['uproject', 'choose Unreal project…']] },
+    pick: { title: 'Which Unreal project?', text: `There are ${i.found?.length || 0} here: ${(i.found || []).map(uprojectLabel).join(', ')}.`, btns: [['uproject', 'choose Unreal project…', 'primary']] },
     'bad-json': { title: `${i.uproject} doesn't read`, text: `It isn't valid JSON: ${i.detail}`, btns: [['openproj', 'open it']] },
     'no-engine': { title: `Engine ${i.assoc || '(none named)'} isn't installed`, text: `${i.uproject} asks for it (EngineAssociation).`, btns: eng },
     'not-engine': { title: 'That engine folder has no Build.bat', text: `No Engine\\Build\\BatchFiles\\Build.bat in ${i.engine?.dir}.`, btns: eng },
@@ -232,7 +234,7 @@ export function progress() {
 export function footNow(): Foot {
   const i = st.info, r = st.run, f = { cls: '', mark: '', word: '', time: '', what: '', tip: '', counts: false };
   if (!i) return { ...f, cls: st.err ? 'warn' : '', mark: st.err ? '!' : '', word: st.err ? 'No answer' : 'Looking…' };
-  if (i.why) return { ...f, cls: i.why === 'none' || i.why === 'os' ? 'idle' : 'warn', mark: i.why === 'none' || i.why === 'os' ? '○' : '!', word: i.why === 'none' || i.why === 'os' ? 'Not Unreal' : i.why === 'no-targets' ? 'No C++' : 'Set up' };
+  if (i.why) return { ...f, cls: i.why === 'none' || i.why === 'os' ? 'idle' : 'warn', mark: i.why === 'none' || i.why === 'os' ? '○' : '!', word: i.why === 'none' || i.why === 'os' ? 'Not Unreal' : i.why === 'no-targets' ? 'No C++' : i.why === 'pick' ? 'Choose' : 'Set up' };
   const edWhat = st.ed.playing ? ', playing in the editor' : st.ed.linked ? ', editor linked' : st.ed.open ? ', editor open' : '';
   if (!r) return { ...f, cls: 'idle', mark: '○', word: 'Ready', what: `${i.name}, ${engineName(i.engine)}${edWhat}` };
   const what = r.action === 'generate' ? 'project files' : r.action === 'livecoding' ? `${r.target} in the open editor` : `${r.target}, ${label(i.targets.find((t) => t.name === r.target), r.config)}`;
@@ -306,7 +308,9 @@ export async function load(again = false) {
     st.choice = ue || {};
     const info = await call('POST', '/api/ue/find', { uproject: st.choice.uproject, engine: st.choice.engine, again });
     if (key !== st.key) return;
+    const moved = !!st.info && st.info.path !== info.path;
     st.info = info;
+    if (moved) listen();
     st.err = '';
     rememberUnreal(key, unreal(info));
   } catch (e) {
@@ -387,26 +391,32 @@ export function attach(where: Where | null) {
   hooks.all();
   hooks.elog();
   if (!key) return paint();
-  const stopUe = follow({ ue: true }, onEvent, { pid: where!.pid, wid: where!.wid, failed: (m) => ((st.err = m), paint()) });
-  const stopFiles = host.watchFiles ? follow({ files: true }, onFiles, { pid: where!.pid, wid: where!.wid }) : null;
-  st.stop = () => (stopUe(), stopFiles?.());
+  listen();
   load();
 }
+function listen() {
+  const { pid, wid } = st.where!;
+  st.stop?.();
+  st.ed = NO_ED;
+  const stopUe = follow({ ue: true }, onEvent, { pid, wid, failed: (m) => ((st.err = m), paint()) });
+  const stopFiles = host.watchFiles ? follow({ files: true }, onFiles, { pid, wid }) : null;
+  st.stop = () => (stopUe(), stopFiles?.());
+}
 function onFiles(e: { all?: boolean; paths?: string[] }) {
-  const chosen = (st.choice.uproject || '').replace(/\\/g, '/').toLowerCase();
-  const hit = (p: string) => (/^[^/\\]+\.uproject$/i.test(p) && !chosen) || p.replace(/\\/g, '/').toLowerCase() === chosen;
+  const hit = (p: string) => /\.uproject$/i.test(p);
   if (e.all || !e.paths || e.paths.some(hit)) load();
   headersChanged(e.paths);
 }
 function headersChanged(paths: string[] = []) {
-  if (paths.some((p) => /^(Source|Plugins)[\\/].+\.(h|hh|hpp|hxx|inl)$/i.test(p)) && pref('ue:on') && pref('ue:uht') && st.info && !st.info.why) quietly(call('POST', '/api/ue/uht', { uproject: st.choice.uproject, engine: st.choice.engine, soon: true }));
+  const base = (st.info?.uproject || '').replace(/[^/]*$/, '');
+  if (paths.some((p) => p.startsWith(base) && /^(Source|Plugins)[\\/].+\.(h|hh|hpp|hxx|inl)$/i.test(p.slice(base.length))) && pref('ue:on') && pref('ue:uht') && st.info && !st.info.why) quietly(call('POST', '/api/ue/uht', { uproject: st.choice.uproject, engine: st.choice.engine, soon: true }));
 }
 onFileSaved((e) => e.pid === st.where?.pid && headersChanged([e.path]));
 export async function lookAgain() {
   await load(true);
   const i = st.info, name = i?.name || st.where?.name || 'this project';
-  if (i && unreal(i)) return tell(null, { title: `${name}: Unreal`, line: 'its buttons are in the rail', ms: 2500 });
-  tell(null, { title: 'No Unreal project here', line: st.choice.uproject ? `no ${st.choice.uproject}` : "no .uproject in this project's top folder", ms: 3000 });
+  if (i && unreal(i)) return tell(null, { title: `${name}: Unreal`, line: i.why === 'pick' ? 'more than one is here: click the Unreal build button to choose' : 'its buttons are ready', ms: 2500 });
+  tell(null, { title: 'No Unreal project here', line: st.choice.uproject ? `no ${uprojectLabel(st.choice.uproject)}` : 'no .uproject in it or in the folders added to it', ms: 3000 });
 }
 export const clickOpens = () => !!pref('ue:clickeditor') && !st.ed.open;
 export const where = () => ({ uproject: st.choice.uproject, engine: st.choice.engine });

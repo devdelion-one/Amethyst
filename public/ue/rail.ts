@@ -8,13 +8,14 @@ import { $, store } from '../base/util.ts';
 import { paintBtn } from '../base/railbtn.ts';
 import { upFirst, plural } from '../base/words.ts';
 import { UE_CONFIGS } from './configs.ts';
-import { acts, cfg, choose, clickOpens, clock, countOf, guarded, host, I_AGAIN, I_BOLT, I_CFG, I_EXT, I_FILES, I_MORE, I_PLAY, I_STOP, I_WIN, isUnreal, label, lcOn, live, lookAgain, st, UE_ICON, UEKEY, UEWINKEY } from './uestate.ts';
+import { acts, cfg, choose, clickOpens, clock, countOf, guarded, host, I_AGAIN, I_BOLT, I_CFG, I_EXT, I_FILES, I_MORE, I_PLAY, I_STOP, I_WIN, label, lcOn, live, lookAgain, st, UE_ICON, UEKEY, UEWINKEY } from './uestate.ts';
 import { pickUproject, showWindow, winShown } from './window.ts';
 
 function buttonTip() {
   const i = st.info, r = st.run;
   if (!i) return st.err ? `Unreal build\n${st.err}` : 'Unreal build\nLooking for the project.';
-  if (i.why === 'none') return 'Unreal build\nNo Unreal project here: this folder has no .uproject.';
+  if (i.why === 'none') return 'Choose an Unreal project\nNone is found here. Click to pick one, in this project or in any other folder.';
+  if (i.why === 'pick') return 'Choose an Unreal project\nThere is more than one here. Click to pick the one to build and open.';
   if (i.why === 'os') return 'Unreal build\nUnreal builds work on Windows only for now.';
   if (i.why === 'bad-json') return "Unreal build\nThe .uproject can't be read. Click to see why.";
   if (i.why === 'no-engine') return `Unreal build\nEngine ${i.assoc || '?'} is not found. Click to choose its folder.`;
@@ -33,12 +34,12 @@ function buttonTip() {
 
 export function paintButton() {
   if (!$('#btn-ue') || !host.hasRail) return;
-  const no = !pref('ue:on') || !isUnreal(), winOff = no || !pref('ue:winbtn'), off = no || !pref('ue:btn');
+  const no = !pref('ue:on') || !S.pid, winOff = no || !pref('ue:winbtn'), off = no || !pref('ue:btn');
   paintBtn('btn-uewin', 'off', (b) => b.classList.toggle('off', winOff));
   const i = st.info, r = st.run, why = i?.why;
   const { t, config } = cfg();
   const cls = !i ? '' : why === 'none' || why === 'os' ? 'none' : why && why !== 'no-targets' ? 'warn' : live(r) ? 'run' : r?.state === 'ok' ? 'ok' : r?.state === 'failed' ? 'fail' : r?.state === 'cancelled' ? 'stop' : '';
-  const cf = !i ? '…' : why === 'none' || why === 'os' ? 'not Unreal' : why && why !== 'no-targets' ? 'set up' : why ? 'no C++' : guarded() ? 'Restart' : lcOn() ? 'Live' : label(t, config, true);
+  const cf = !i ? '…' : why === 'os' ? 'not Unreal' : why === 'none' || why === 'pick' ? 'choose' : why && why !== 'no-targets' ? 'set up' : why ? 'no C++' : guarded() ? 'Restart' : lcOn() ? 'Live' : label(t, config, true);
   const stHtml = live(r) ? `<i class="ue-ring"></i><span class="ue-tm">${clock(Date.now() - r!.started)}</span>` : cls === 'ok' ? '✓' : cls === 'fail' ? `✕ ${countOf('error')}` : cls === 'stop' ? '✕' : cls === 'warn' ? '!' : '';
   const ed = `<span class="ue-ed" title="${esc(edTip())}">${I_EXT}${st.ed.open ? '<i class="ue-edot"></i>' : ''}</span>`;
   const html = `${UE_ICON}<span class="ue-cf">${cfHtml(cf)}</span><span class="ue-st">${stHtml}</span>${ed}`;
@@ -56,6 +57,10 @@ export function paintButton() {
     if (b.matches(':hover')) b.title = buttonTip();
   });
 }
+const chooseLater = (b: Element) => {
+  const r = b.getBoundingClientRect();
+  setTimeout(() => pickUproject(r));
+};
 export const ueTip = () => buttonTip();
 const cfHtml = (cf: string) => {
   const m = cf.match(/^(.+?)( (?:Editor|Client|Server|Program))$/);
@@ -111,6 +116,7 @@ Builds ${x.name} as ${label(x, c)}.`)}"`, I_CFG, esc(label(x, c)));
     }
     if (d.uenew) return acts.create?.(d.uenew);
     if (d.ueact === 'window') return showWindow();
+    if (d.ueact === 'uproject') return chooseLater(b);
     if (d.ueact === 'debug') return page.debug('editor');
     if (d.ueact === 'editor') return acts.openEditor();
     if (d.ueact === 'cancel') return acts.cancel();
@@ -125,11 +131,9 @@ Builds ${x.name} as ${label(x, c)}.`)}"`, I_CFG, esc(label(x, c)));
 registerMenuIcon('ue', () => I_WIN);
 rowIcons({ 'ue:btn': () => UE_ICON, 'ue:winbtn': () => I_WIN, 'ue:off:editor': () => I_EXT, 'ue:off:play': () => I_PLAY, 'ue:off:more': () => I_MORE, 'ue:off:refresh': () => I_AGAIN, 'ue:off:asfile': () => ICONS.tab });
 if (host.hasRail) {
-  const why = () => (st.key && !isUnreal() ? 'hidden: no .uproject here' : '');
   registerTopGroup('ue', {
-    why: { 'ue:btn': why, 'ue:winbtn': why },
-    acts: () => (S.pid ? `<button class="mi" data-tbact="ue" data-ue="again">look for Unreal again<span class="d">the top folder</span></button><button class="mi" data-tbact="ue" data-ue="uproject">choose .uproject…<span class="d">one in a subfolder</span></button>` : ''),
-    onAct: (b) => (b.dataset.ue === 'uproject' ? pickUproject() : lookAgain()),
+    acts: () => (S.pid ? `<button class="mi" data-tbact="ue" data-ue="again">look for Unreal again</button><button class="mi" data-tbact="ue" data-ue="uproject">choose Unreal project…</button>` : ''),
+    onAct: (b) => (b.dataset.ue === 'uproject' ? chooseLater(b) : lookAgain()),
   });
 }
 export const ueBtnPic = () => `${UE_ICON}<span class="ue-cf">…</span><span class="ue-st"></span>`;

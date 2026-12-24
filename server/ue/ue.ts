@@ -2,6 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { HttpError } from '../base/http.ts';
 import { guard, samePath as sameDir } from '../base/paths.ts';
+import { folderArg } from '../base/disk.ts';
+import { absIn, relIn } from '../base/elsewhere.ts';
+import { rootAt } from '../base/workspaces.ts';
 import { specDocs, specs } from './specs.ts';
 import * as names from './known.ts';
 import * as nameIndex from './nameindex.ts';
@@ -86,6 +89,15 @@ const ROUTES: Routes = {
     return { ok: true };
   },
   'POST /api/ue/find': async ({ uproject, engine, again }, _, root: string | null) => find(root, { uproject, engine }, !!again),
+  'POST /api/ue/link': async ({ dir }, _, root: string | null) => {
+    if (!root) throw new HttpError(400, 'an Unreal project is linked inside a project');
+    const abs = folderArg(dir);
+    const name = (await fs.promises.readdir(abs).catch(() => [] as string[])).find((f) => /\.uproject$/i.test(f));
+    if (!name) throw new HttpError(400, `no .uproject in ${abs}: pick the folder that has it`);
+    const rel = relIn(root, abs) ?? (await rootAt(root).addPlace(abs));
+    clearFindCache(root);
+    return { uproject: rel ? `${rel}/${name}` : name };
+  },
   'POST /api/ue/run': async (body, _, root: string | null) => start(root, body),
   'POST /api/ue/cancel': async (_, __, root: string | null) => cancel(root),
   'POST /api/ue/editor': async (body, _, root: string | null) => openEditor(root, body),
@@ -108,7 +120,7 @@ const ROUTES: Routes = {
     const r = await find(root, { uproject, engine });
     if (!root || !r.engine || r.why) return { why: r.why || 'none', list: [] };
     const projDir = path.dirname(r.path);
-    return { why: null, ...(await names.parents(r.engine.dir, projDir, { q: String(q || ''), dir: path.relative(projDir, path.join(root, guard(String(dir || '')))) })) };
+    return { why: null, ...(await names.parents(r.engine.dir, projDir, { q: String(q || ''), dir: path.relative(projDir, absIn(root, guard(String(dir || '')))) })) };
   },
   'POST /api/ue/templates': async ({ uproject, engine }, _, root: string | null) => {
     const r = await find(root, { uproject, engine });

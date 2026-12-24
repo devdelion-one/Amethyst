@@ -1,4 +1,5 @@
 import { ask } from '../base/dialog.ts';
+import { isPlace } from '../base/files.ts';
 import { dragKeys, mark } from './treesel.ts';
 import { api, countOf, dirLabel, isPinned, mode, S, samePin, soloOf, toEditor, within } from '../base/model.ts';
 import { setLayout } from './load.ts';
@@ -116,11 +117,13 @@ undoer('files', {
   redo: (d) => runOps(d, false),
 });
 
+const STAYS = { title: 'A folder from elsewhere stays where it is', line: 'Only the files and folders in it move' };
 export async function moveItem(key: string, to: string) {
   const t = S.thoughts.get(key);
   const c = !t && S.dirs.get(key);
   if (!t && !c) return;
   if (c && !c.path) return refuse(document.body, { title: 'The project folder stays where it is' });
+  if (isPlace(key)) return refuse(document.body, STAYS);
   if (!S.dirs.has(to)) return;
   if ((t ? t.dir : (c as Folder).parent) === to) return;
   if (c && within(to, key)) return refuse(document.body, { title: `Can't put “${c.name}” inside itself` });
@@ -199,6 +202,7 @@ export async function moveMany(keys: string[], to: string) {
     const t = S.thoughts.get(k), c = !t && S.dirs.get(k);
     if (!t && !c) continue;
     if (c && !c.path) skip.push('the project folder');
+    else if (isPlace(k)) skip.push(`“${(c as Folder).name}”, it stays where it is`);
     else if (c && within(to, k)) skip.push(`“${c.name}” into itself`);
     else if ((t ? t.dir : (c as Folder).parent) !== to) go.push(k);
   }
@@ -368,7 +372,56 @@ export async function renameFile(path: string) {
   });
 }
 
+const placeAt = (loc: string) => S.data?.elsewhere?.find((p) => p.loc === loc);
+async function pickPlace(title: string, was = ''): Promise<string | null> {
+  const desk = window.amethyst;
+  const dir = desk?.pickFolder ? await desk.pickFolder({ title, defaultPath: was }) : await ask({ title, text: 'The full path of the folder.', value: was, placeholder: 'D:\\GameEngine2' });
+  return String(dir || '').trim() || null;
+}
+export async function addPlace() {
+  const path = await pickPlace('Add a folder from elsewhere');
+  if (!path) return;
+  try {
+    const r: { path: string } = await api('POST', '/api/elsewhere', { path });
+    await page.reload();
+    page.reveal(r.path);
+    setSave(`added ${dirLabel(r.path)} to the explorer`);
+  } catch (e) {
+    showErr(e);
+  }
+}
+export async function findPlace(loc: string) {
+  const path = await pickPlace(`Where is ${dirLabel(loc)} now?`, placeAt(loc)?.path);
+  if (!path) return;
+  try {
+    await api('POST', '/api/elsewhere/move', { loc, path });
+  } catch (e) {
+    showErr(e);
+  }
+  await page.reload();
+}
+export async function removePlace(loc: string) {
+  const at = placeAt(loc);
+  if (!at) return;
+  const a = await ask({ title: `Remove “${dirLabel(loc)}” from the explorer?`, text: `Nothing on disk changes: the folder stays at ${at.path}.`, choices: [{ label: 'remove', value: true, main: true }] });
+  if (!a) return;
+  const o = S.open?.path;
+  if (o?.startsWith(loc + '/')) {
+    await page.flushNow();
+    page.closeEditorNow();
+  }
+  try {
+    await api('POST', '/api/elsewhere/remove', { loc });
+    if (S.ctx === loc || S.ctx.startsWith(loc + '/')) S.ctx = '';
+    setSave(`removed ${dirLabel(loc)} from the explorer`);
+  } catch (e) {
+    showErr(e);
+  }
+  await page.reload();
+}
+
 export async function removeAsked(path: string) {
+  if (isPlace(path)) return removePlace(path);
   const keys = dragKeys(path).filter((k) => S.thoughts.has(k) || S.dirs.get(k)?.path);
   if (keys.length > 1) return removeMany(keys);
   const t = S.thoughts.get(path), d = !t && S.dirs.get(path);

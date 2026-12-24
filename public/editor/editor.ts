@@ -11,7 +11,7 @@ import { pastedImages } from '../base/chips.ts';
 import { span } from '../base/hitch.ts';
 import { follow, here, linkMenu } from '../base/follow.ts';
 import { fileLinks, imgLink, imgsIn, linkAt } from '../base/links.ts';
-import { api, dirLabel, imgUrl, levelKey, projectOf, S } from '../base/model.ts';
+import { absOf, api, dirLabel, imgUrl, levelKey, S } from '../base/model.ts';
 import { col } from '../base/theme.ts';
 import { record, undoer } from '../base/undo.ts';
 import { $, ago, onSelEnd, quietly, saved, setSave, showErr, store, unsaved, baseName } from '../base/util.ts';
@@ -441,8 +441,8 @@ const pad = createPad($('#ed-pad'), {
     record('sketch', 'changed the sketch board', { before: was, after: o.content }, 'sketch');
   },
   onShow(rel: string) {
-    const root = projectOf(S.pid)?.path?.replace(/[\\/]+$/, '');
-    if (root) api('POST', '/api/show-path', { path: `${root}\\${rel.split('/').join('\\')}` }).catch(showErr);
+    const abs = absOf(rel);
+    if (abs) api('POST', '/api/show-path', { path: abs }).catch(showErr);
   },
 });
 

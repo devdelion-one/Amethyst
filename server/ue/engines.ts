@@ -7,6 +7,8 @@ import { guard, samePath as sameDir, WIN } from '../base/paths.ts';
 import { UE_CONFIGS as CONFIGS } from '../../public/ue/configs.ts';
 import { network } from '../base/open.ts';
 import * as asks from './ask.ts';
+import { absIn, chosenUproject } from '../base/elsewhere.ts';
+import { unrealProjects } from './projects.ts';
 import * as gate from '../base/runs.ts';
 import { fakeEngines, fakeEnginesRaw, hasFakeUbt } from './host.ts';
 
@@ -28,6 +30,7 @@ interface Found {
   engine: Engine | null;
   targets: Target[];
   engines: Engine[];
+  found: string[];
   why: string | null;
   detail: string;
   ok: boolean;
@@ -46,7 +49,7 @@ function clearFindCache(root?: string) {
   if (!root) return void findCache.clear();
   for (const [k, v] of findCache) if (sameDir(v.root, root)) findCache.delete(k);
 }
-const cloneFound = (f: Found): Found => ({ ...f, targets: [...f.targets], engines: [...f.engines] });
+const cloneFound = (f: Found): Found => ({ ...f, targets: [...f.targets], engines: [...f.engines], found: [...f.found] });
 
 let addedFile = '';
 let okFile = '';
@@ -147,7 +150,8 @@ function chosenDir(engine: unknown) {
   return dir.replace(/[\\/]+$/, '');
 }
 
-async function find(root: string | null, { uproject = '', engine = '' }: { uproject?: string; engine?: string } = {}, again = false): Promise<Found> {
+async function find(root: string | null, { uproject: asked = '', engine = '' }: { uproject?: string; engine?: string } = {}, again = false): Promise<Found> {
+  const uproject = asked || (root ? chosenUproject(root) : '');
   const cacheKey = root ? `${path.normalize(root).toLowerCase()}|${uproject}|${engine}|${fakeEnginesRaw()}|${hasFakeUbt() ? '1' : '0'}` : '';
   if (cacheKey && !again) {
     const hit = findCache.get(cacheKey);
@@ -158,12 +162,20 @@ async function find(root: string | null, { uproject = '', engine = '' }: { uproj
     return f;
   };
   const all = await engines(again);
-  const r: Found = { uproject: '', path: '', name: '', assoc: '', engine: null, targets: [], engines: all, why: null, detail: '', ok: false };
+  const r: Found = { uproject: '', path: '', name: '', assoc: '', engine: null, targets: [], engines: all, found: [], why: null, detail: '', ok: false };
   if (!WIN && !hasFakeUbt()) return store({ ...r, why: 'os' });
   if (!root) return { ...r, why: 'none' };
-  const rel = uproject ? guard(String(uproject)) : (await fs.promises.readdir(root).catch(() => [])).find((f) => /\.uproject$/i.test(f));
-  if (!rel || !/\.uproject$/i.test(rel)) return store({ ...r, why: 'none' });
-  const full = path.join(root, rel);
+  r.found = await unrealProjects(root);
+  const top = r.found.filter((f) => !f.includes('/'));
+  const rel = uproject ? guard(String(uproject)) : top[0] ?? (r.found.length === 1 ? r.found[0] : '');
+  if (!rel && r.found.length) return store({ ...r, why: 'pick' });
+  if (!/\.uproject$/i.test(rel)) return store({ ...r, why: 'none' });
+  let full: string;
+  try {
+    full = absIn(root, rel);
+  } catch {
+    return store({ ...r, why: 'none' });
+  }
   Object.assign(r, { uproject: rel.replace(/\\/g, '/'), path: full, name: path.basename(rel).replace(/\.uproject$/i, '') });
   let json: any;
   try {
@@ -221,7 +233,7 @@ async function askOk(root: string | null, body: any, f: Found, title: string, wa
 const editorTarget = (f: Found, name?: string) => f.targets.find((x) => x.name === name && x.type === 'Editor') || f.targets.find((x) => x.type === 'Editor') || null;
 
 const FIND_WHY: Record<string, string> = {
-  none: 'this folder has no .uproject: amethyst ue project <Name> makes one',
+  none: 'this project has no .uproject: amethyst ue project <Name> makes one',
   'no-targets': 'this project has no Source/*.Target.cs to build',
   os: 'the Unreal commands work on Windows only for now',
   'bad-json': "the .uproject isn't valid JSON",
@@ -230,8 +242,9 @@ const FIND_WHY: Record<string, string> = {
   refused: 'the user said not now to this engine for this project: ask them before trying again',
   ...Object.fromEntries(Object.entries(gate.SAID).map(([k, v]) => [`run-${k}`, v])),
 };
-type Why = { why?: string | null; assoc?: string; detail?: string; engine?: Engine | null };
+type Why = { why?: string | null; assoc?: string; detail?: string; engine?: Engine | null; found?: string[] };
 function sayWhy(f: Why) {
+  if (f.why === 'pick') return `there is more than one Unreal project here (${(f.found || []).join(', ')}): the user picks one with the Unreal build button in Amethyst`;
   if (f.why === 'unlisted') return `Amethyst doesn't know the engine in ${f.engine?.dir}: add it in Amethyst's Unreal settings first`;
   if (f.why === 'no-engine') return `the .uproject asks for engine "${f.assoc}", which Amethyst doesn't know: add that engine in Amethyst's Unreal settings`;
   return (FIND_WHY[f.why || ''] || f.why || 'the Unreal project is not ready') + (f.detail ? `: ${f.detail}` : '');

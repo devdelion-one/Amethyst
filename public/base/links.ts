@@ -1,4 +1,5 @@
-import { sortOf } from './files.ts';
+import { inAway, sortOf } from './files.ts';
+import type { Place } from './types.ts';
 
 export interface Target {
   kind: 'web' | 'mail' | 'heading' | 'path';
@@ -76,11 +77,27 @@ const decode = (s: string) => {
   }
 };
 
+let away: { root: string; list: Place[] } = { root: '', list: [] };
+export const setPlaces = (root: string | undefined, list: Place[] = []) => void (away = { root: slashes(root), list });
+function under(a: string, r: string): string | null {
+  const k = winPath(r) ? (x: string) => x.toLowerCase() : (x: string) => x;
+  return k(a) === k(r) ? '' : k(a).startsWith(k(r) + '/') ? a.slice(r.length + 1) : null;
+}
 export function relIn(abs: string | null | undefined, root: string | null | undefined): string | null {
   const a = slashes(abs), r = slashes(root);
   if (!r) return null;
-  const k = winPath(r) ? (x: string) => x.toLowerCase() : (x: string) => x;
-  return k(a) === k(r) ? '' : k(a).startsWith(k(r) + '/') ? a.slice(r.length + 1) : null;
+  const rel = under(a, r);
+  if (rel != null || r !== away.root) return rel;
+  for (const p of away.list) {
+    const rest = under(a, slashes(p.path));
+    if (rest != null) return rest ? `${p.loc}/${rest}` : p.loc;
+  }
+  return null;
+}
+export function absIn(root: string | null | undefined, rel: string): string {
+  const r = slashes(root);
+  const at = inAway(rel) && r === away.root ? away.list.find((p) => rel === p.loc || rel.startsWith(p.loc + '/')) : null;
+  return at ? slashes(at.path) + rel.slice(at.loc.length) : rel ? `${r}/${rel}` : r;
 }
 
 export function linkLook(t: { kind: string; dir?: boolean; rel?: string | null; abs?: string } | null | undefined, root = ''): string {
@@ -124,7 +141,7 @@ export function target(href: unknown, { root = '', base = '', has = () => false,
     if (floorOf(from)) rel = relIn((abs = clean(q)) ?? '', r);
     else {
       rel = clean(q, 0);
-      abs = r ? clean(r + '/' + q) : rel ?? q;
+      abs = r ? clean(rel != null && inAway(rel) ? absIn(r, rel) : r + '/' + q) : rel ?? q;
     }
     if (abs == null) continue;
     if (known(rel)) return out(abs, rel);
