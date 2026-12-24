@@ -10,7 +10,7 @@ import { follow as followLink, here, linkMenu, openDefault, showPath } from '../
 import { span } from '../base/hitch.ts';
 import { imgLink, imgsIn } from '../base/links.ts';
 import { markdown } from '../base/markdown.ts';
-import { S, api, atWs, imgUrl, levelKey, projectOf, sizeOf } from '../base/model.ts';
+import { S, absOf, api, atWs, imgUrl, levelKey, pathShown, sizeOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { selHide, selShow } from '../base/quote.ts';
@@ -83,10 +83,7 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
   let unpref = null as (() => void) | null, stopped = false;
   let keepHist = null as (() => void) | null;
   let marks = null as ReturnType<typeof reviewMarks> | null;
-  const absNow = () => {
-    const root = projectOf(S.pid)?.path;
-    return ext ? tab.abs! : root ? root.replace(/[\\/]+$/, '') + '/' + tab.path : null;
-  };
+  const absNow = () => (ext ? tab.abs! : absOf(tab.path!));
 
   const state = (t: string) => ($('.tx-state').textContent = t);
   const text = () => view?.state.doc.toString() ?? '';
@@ -410,7 +407,7 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
     }
   });
 
-  $('.tx-path').textContent = file;
+  $('.tx-path').textContent = ext ? file : pathShown(file);
   if (ext) {
     Object.assign($('.tx-path'), { title: file }).setAttribute('data-tip-mono', '');
     unfollow = follow({ path: file }, (e) => {
