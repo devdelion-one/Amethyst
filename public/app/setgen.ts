@@ -7,12 +7,11 @@ import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './timer.ts';
 import { dockPic } from './setdock.ts';
-import { phoneHtml, phoneRows } from './setphone.ts';
 import { addPart, box, draftFields, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 import { andList } from '../base/words.ts';
 
-export const GEN_LEAD = 'Closing and starting, the timer, the welcome page, launch tips and phone remote control.';
+export const GEN_LEAD = 'Closing and starting, the timer, the welcome page and launch tips.';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const at = (key: string, place: string, o: Partial<At> = {}): At => ({ key, place, on: () => true, ...o });
@@ -100,15 +99,14 @@ function example(a: At) {
   return '';
 }
 
-addPart({ rows: () => [...closeRows(), timerRow(), ...welcomeRows(), ...phoneRows()], example, home: 'general' });
+addPart({ rows: () => [...closeRows(), timerRow(), ...welcomeRows()], example, home: 'general' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function genHtml() {
   const close = closeRows();
   return (close.length ? box('gclose', 'Closing and starting', rows(close), 'Only in the desktop app.') : '') +
     box('gtimer', 'Timer', rows([timerRow()])) +
-    box('gwelcome', 'Welcome page and tips', rows(welcomeRows())) +
-    box('gphone', 'Phone remote control', phoneHtml(), 'A page your phone opens over your home Wi-Fi after you pair it here.');
+    box('gwelcome', 'Welcome page and tips', rows(welcomeRows()));
 }
 
 export function genClick(t: Element): boolean {

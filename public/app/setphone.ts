@@ -4,15 +4,16 @@ import { qrSvg } from '../base/qr.ts';
 import { agoLong, quietly, showErr } from '../base/util.ts';
 import { api } from '../base/model.ts';
 import { esc } from '../base/text.ts';
-import { rowHtml } from './setstd.ts';
+import { addPart, box, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 
 type Phone = { id: string; name: string; paired: number; seen: number };
 type State = { on: boolean; listening: boolean; port: number; alerts: boolean; addresses: string[]; code: { url: string; until: number } | null; phones: Phone[] };
 
-const ON = 'Your paired phones can see and control your chats over this Wi-Fi.', OFF = 'Only this PC can see your chats.';
-const ALERTS_ON = 'While its page is open, your phone shows a strip and chimes when any chat needs you.', ALERTS_OFF = 'Your phone shows which chats need you only in its list.';
-const DESC = "For your home Wi-Fi: the connection isn't encrypted. Windows asks once whether Amethyst may use the network. Allow private networks only.";
+export const REMOTE_LEAD = 'Pair the Amethyst iPhone app or a phone browser over your Wi-Fi or Tailscale to check and answer chats away from your desk.';
+const ON = 'Your paired phones can see and control your chats over this Wi-Fi or Tailscale.', OFF = 'Only this PC can see your chats.';
+const ALERTS_ON = 'Your phone notifies you when any chat needs you.', ALERTS_OFF = 'Your phone shows which chats need you only in its list.';
+const DESC = 'For your local Wi-Fi or Tailscale network. Windows asks once whether Amethyst may use the network. Allow private networks only.';
 const FORGET = 'They have to pair again. Nothing on this PC is deleted.';
 
 let st: State | null = null, asked = false, timer = 0;
@@ -55,10 +56,10 @@ const codeHtml = (s: State) => (s.code
 const paired = (k: number) => (!k ? 'No phone is paired yet.' : k === 1 ? '1 phone is paired.' : `${k} phones are paired.`);
 const pairRow = (s: State): Row => ({
   id: 'g:rpair', key: 'g:rpair', sw: 'none', plain: true, noPic: true, noReset: true,
-  own: { label: 'Pair a phone', desc: "Scan the code with your phone's camera while it is on the same Wi-Fi.", find: 'pair a phone code QR' },
+  own: { label: 'Pair a phone', desc: "Scan the code in the Amethyst iPhone app or with your phone's camera on the same Wi-Fi or Tailscale.", find: 'pair a phone code QR' },
   at: [at('g:rpair')],
   state: () => (s.code ? 'A pairing code is shown. It works once, for 5 minutes.' : paired(s.phones.length)),
-  note: () => "Scan the code with your phone's camera while it is on the same Wi-Fi.",
+  note: () => "Scan the code in the Amethyst iPhone app or with your phone's camera on the same Wi-Fi or Tailscale.",
   btn: { label: s.code ? 'new code' : 'pair a phone', tip: 'Pair a phone\nShows a code to scan. It works once, for 5 minutes.', run: (el) => void act('/api/remote/code', {}, el) },
 });
 const phonesRow = (s: State): Row => ({
@@ -99,4 +100,7 @@ export function phoneRows(): Row[] {
   return rows;
 }
 
+addPart({ rows: phoneRows, example: () => '', home: 'remote' });
+
 export const phoneHtml = (): string => phoneRows().map((r) => rowHtml(r) + (r.id === 'g:rpair' && st ? codeHtml(st) : '')).join('');
+export const remoteHtml = (): string => box('gphone', 'Phone remote control', phoneHtml(), 'Pair the Amethyst iPhone app or your phone browser over Wi-Fi or Tailscale.');
