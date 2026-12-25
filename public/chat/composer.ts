@@ -17,14 +17,14 @@ import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
 import type { FmtBox } from '../base/fmt.ts';
 import { litOnHover } from '../base/roving.ts';
-import { chatsHere, looksLikeCode } from '../base/drive.ts';
+import { agentsHere, chatsHere, looksLikeCode } from '../base/drive.ts';
 import { agentShort, createPickers } from './pickers.ts';
 import type { Picker } from './pickers.ts';
 
 type Pick = { text: string; label?: string; title?: string };
 type Chip = { key: string; path?: string; label?: string; title?: string; text?: string };
 type Caret = { from: number; to: number; text: string };
-type SugItem = { insert: string; label: string; desc: string; run?: string | false; mark?: string; other?: boolean; icon?: string; path?: string; color?: string };
+type SugItem = { insert: string; label: string; desc: string; run?: string | false; mark?: string; other?: boolean; icon?: string; path?: string; color?: string; agent?: string; prefix?: boolean };
 type ComposerInput = HTMLElement & {
   value: string;
   placeholder: string;
@@ -270,16 +270,28 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
         const dir = p.endsWith('/'), bare = dir ? p.slice(0, -1) : p, k = bare.lastIndexOf('/'), name = bare.slice(k + 1);
         return { insert: mention(p) + ' ', path: p, label: name + (dir ? '/' : ''), desc: bare.slice(0, k + 1), mark: agentMark(p), other, icon: dir ? `<i class="ch-sic">${dirIcon(false)}</i>` : `<i class="ch-sic">${fileIcon()}</i>` };
       };
+      const usedMine = mine.filter((p) => isUsed.has(p)).map(item(false));
+      const freshMine = mine.filter((p) => !isUsed.has(p)).map(item(false));
+      const otherFiles = others.slice(0, 200 - mine.length).map(item(true));
+      const ags: SugItem[] = agentsHere(m[2]);
+      const agPre = ags.filter((a) => a.prefix), agSub = ags.filter((a) => !a.prefix);
       const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'}, ${c.status}`, color: c.color }));
-      const found: SugItem[] = [...mine.map(item(false)), ...others.slice(0, 200 - mine.length).map(item(true))];
-      sugItems = looksLikeCode(m[2]) ? [...chats, ...found] : [...found.filter((f) => !f.other), ...chats, ...found.filter((f) => f.other)];
+      sugItems = looksLikeCode(m[2])
+        ? [...chats, ...usedMine, ...agPre, ...freshMine, ...agSub, ...otherFiles]
+        : !q
+          ? [...usedMine, ...ags, ...freshMine, ...chats, ...otherFiles]
+          : [...usedMine, ...agPre, ...freshMine, ...chats, ...agSub, ...otherFiles];
     } else return hideSug();
     sugFrom = before.length - m![2].length - 1;
     if (!sugItems.length) return hideSug();
     sugWord = word!;
-    sug.innerHTML = sugItems.map((s, i) => s.color ? `<button type="button" class="ch-schat" data-sug="${i}" style="--gem-c:${esc(s.color)}"><span class="dk-code">${esc(s.label)}</span><b>${esc(s.desc)}</b></button>` : s.icon != null
-      ? `<button type="button" class="ch-sf${s.other ? ' other' : ''}" data-sug="${i}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sd"><bdi>${esc(s.desc)}</bdi></span>` : ''}${s.mark || ''}</button>`
-      : `<button type="button" class="${s.other ? 'other' : ''}" data-sug="${i}"><b>${esc(s.label)}</b>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}${s.mark || ''}</button>`).join('');
+    sug.innerHTML = sugItems.map((s, i) => s.color
+      ? `<button type="button" class="ch-schat" data-sug="${i}" style="--gem-c:${esc(s.color)}"><span class="dk-code">${esc(s.label)}</span><b>${esc(s.desc)}</b></button>`
+      : s.agent
+        ? `<button type="button" class="ch-sagent" data-sug="${i}" data-agent="${esc(s.agent)}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sad">${esc(s.desc)}</span>` : ''}</button>`
+        : s.icon != null
+          ? `<button type="button" class="ch-sf${s.other ? ' other' : ''}" data-sug="${i}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sd"><bdi>${esc(s.desc)}</bdi></span>` : ''}${s.mark || ''}</button>`
+          : `<button type="button" class="${s.other ? 'other' : ''}" data-sug="${i}"><b>${esc(s.label)}</b>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}${s.mark || ''}</button>`).join('');
     sug.hidden = false;
     if (!isLifted(sug)) lift(sug, () => box, { side: 'up', match: true, away: hideSug });
     lightSug(Math.min(sugAt, sugItems.length - 1));

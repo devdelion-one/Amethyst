@@ -1,11 +1,125 @@
+import { AGENT_MENTION_RE, agentChipHtml, formatMentionBody } from '../base/agentmentions.ts';
+import type { AgentMention } from '../base/agentmentions.ts';
+import { chipX } from '../base/chips.ts';
+import { bands, menuHead, miRow, popMenu } from '../base/controls.ts';
+import { effortsForAgent, knownAgentMention } from '../base/drive.ts';
 import { fmtKey } from '../base/fmt.ts';
 import { span } from '../base/hitch.ts';
+import { icon } from '../base/icon.ts';
 import { IMG_MD } from '../base/links.ts';
+import { esc } from '../base/text.ts';
+import { TOOL_IC } from '../base/tools.ts';
 import { cm, fileChips, imgChips, pathChips, quoteChips } from '../base/textbox.ts';
 import type { ChipActs, Lib } from '../base/textbox.ts';
 import { showErr } from '../base/util.ts';
-import type { Compartment } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
+import type { Compartment, Range as Ranged } from '@codemirror/state';
+import type { Decoration, DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
+
+function deleteChip(view: EditorView, el: Element, len: number) {
+  try {
+    const from = view.posAtDOM(el);
+    let to = from + len;
+    const after = view.state.sliceDoc(to, to + 1);
+    const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
+    if (after === ' ' && (from === 0 || before === ' ')) to++;
+    view.dispatch({ changes: { from, to }, userEvent: 'delete' });
+    view.focus();
+  } catch {}
+}
+
+function agentChips(L: Lib, acts: ChipActs) {
+  class Chip extends L.WidgetType {
+    declare hit: AgentMention;
+    declare rawBody: string;
+    declare len: number;
+    constructor(hit: AgentMention, rawBody: string, len: number) {
+      super();
+      this.hit = hit;
+      this.rawBody = rawBody;
+      this.len = len;
+    }
+    eq(o: Chip) {
+      return o.hit.token === this.hit.token && o.hit.label === this.hit.label && o.hit.effort === this.hit.effort && o.hit.run === this.hit.run && o.rawBody === this.rawBody && o.len === this.len;
+    }
+    toDOM(view: EditorView) {
+      const t = document.createElement('template');
+      t.innerHTML = agentChipHtml(this.hit, chipX);
+      const el = t.content.firstChild as HTMLElement;
+      el.addEventListener('mousedown', (e) => {
+        if (e.button === 2 || (e.target as Element).closest('.chip-x')) e.preventDefault();
+      });
+      el.addEventListener('click', (e) => {
+        if (!(e.target as Element).closest('.chip-x')) return;
+        deleteChip(view, el, this.len);
+      });
+      el.addEventListener('contextmenu', (e) => {
+        if (view.state.readOnly) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const hit = this.hit;
+        const pickRow = (attrs: string, on: boolean, label: string, tip: string, ic = '') =>
+          `<button class="mi pick chk${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}" data-shut ${attrs} title="${esc(tip)}">${ic ? `<i class="tb-ic">${ic}</i>` : ''}<span class="mi-n">${esc(label)}</span></button>`;
+        const runRows =
+          pickRow('data-ag-run="subagent"', hit.run !== 'chat', 'subagent in this chat', 'Subagent in this chat\nRuns inside this chat and brings its answer back here.', icon('subs')) +
+          pickRow('data-ag-run="chat"', hit.run === 'chat', 'full chat in Orchestration', 'Full chat in Orchestration\nStarts a visible chat of its own in Orchestration that stays open.', icon('subWin'));
+        const list = [...effortsForAgent(hit.agent)];
+        if (hit.effort && !list.some((o) => o.value === hit.effort)) list.push({ value: hit.effort, name: hit.effort[0].toUpperCase() + hit.effort.slice(1) });
+        const effortRows =
+          pickRow('data-ag-effort=""', !hit.effort, 'agent default', "Agent default\nUses the agent's default thinking effort.") +
+          list.map((o) => pickRow(`data-ag-effort="${esc(o.value)}"`, hit.effort === o.value, o.name.toLowerCase(), `${o.name}\nRuns this mention at ${o.name.toLowerCase()} thinking effort.`)).join('');
+        const removeRow = miRow('data-ag-remove data-shut', icon('close'), 'remove mention', '', 'Takes this mention out of your message.');
+        const title = hit.model ? `${hit.agentWord}: ${hit.label}` : hit.agentWord;
+        const html = menuHead(TOOL_IC[hit.agent] || '', title, hit.color ? `color:${hit.color}` : '') + bands({ pick: [['run as', runRows], ['effort', effortRows]], actions: removeRow });
+        popMenu(e.clientX, e.clientY, html, (b) => {
+          if ('agRemove' in b.dataset) return deleteChip(view, el, this.len);
+          if (b.dataset.agRun == null && b.dataset.agEffort == null) return;
+          try {
+            const from = view.posAtDOM(el);
+            if (view.state.sliceDoc(from, from + this.len) !== '@' + this.rawBody) return;
+            const run = b.dataset.agRun != null ? (b.dataset.agRun === 'chat' ? 'chat' : 'subagent') : (hit.run || 'subagent');
+            const effort = b.dataset.agEffort != null ? (b.dataset.agEffort || undefined) : hit.effort;
+            const insert = '@' + formatMentionBody(this.rawBody, { effort, run });
+            view.dispatch({ changes: { from, to: from + this.len, insert }, userEvent: 'input' });
+            view.focus();
+          } catch {}
+        });
+      });
+      return el;
+    }
+  }
+  const re = new RegExp(AGENT_MENTION_RE.source, AGENT_MENTION_RE.flags);
+  const build = (v: EditorView) => {
+    const doc = v.state.doc, sel = v.state.selection.main, out: Ranged<Decoration>[] = [];
+    let done = 0;
+    for (const { from: vf, to: vt } of v.visibleRanges) {
+      for (let n = Math.max(doc.lineAt(vf).number, done + 1), end = doc.lineAt(vt).number; n <= end; n++) {
+        done = n;
+        const line = doc.line(n);
+        for (const m of line.text.matchAll(re)) {
+          const from = line.from + (m.index ?? 0), to = from + 1 + m[1].length;
+          const next = to < doc.length ? doc.sliceString(to, to + 1) : '';
+          if (v.hasFocus && sel.empty && sel.head > from && sel.head <= to && (!next || !/\s/.test(next))) continue;
+          const hit = knownAgentMention(m[1], acts.known);
+          if (!hit) continue;
+          out.push(L.Decoration.replace({ widget: new Chip(hit, m[1], 1 + m[1].length) }).range(from, to));
+        }
+      }
+    }
+    return L.Decoration.set(out, true);
+  };
+  return L.ViewPlugin.fromClass(
+    class {
+      declare decorations: DecorationSet;
+      constructor(v: EditorView) {
+        this.decorations = build(v);
+      }
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.selectionSet || u.focusChanged || u.viewportChanged) this.decorations = build(u.view);
+      }
+    },
+    { decorations: (p) => p.decorations, provide: (p) => L.EditorView.atomicRanges.of((v) => v.plugin(p)?.decorations ?? L.Decoration.none) },
+  );
+}
 
 export function chatBox(host: HTMLElement & { takes?: ((e: DragEvent) => boolean) | null }, { label, acts }: { label: string; acts: ChipActs }) {
   let view = null as EditorView | null, L = null as Lib | null, comp = null as { ed: Compartment; ph: Compartment } | null, text = '', sel = [0, 0], want = false, off = false, hint = '';
@@ -45,6 +159,7 @@ export function chatBox(host: HTMLElement & { takes?: ((e: DragEvent) => boolean
     }),
     imgChips(L!, acts),
     fileChips(L!, acts),
+    agentChips(L!, acts),
     pathChips(L!, acts),
     quoteChips(L!, acts),
   ];

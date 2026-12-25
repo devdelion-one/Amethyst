@@ -1132,6 +1132,13 @@ button.ch-from:hover { color: var(--text-strong); }
 .ch-sf .ch-sd { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-size: var(--fs-xs); }
 .ch-sf .ch-sd bdi { direction: ltr; unicode-bidi: isolate; }
 .ch-sf .ag-mk { margin-left: auto; }
+.ch-sug .ch-sagent { gap: 6px; }
+.ch-sug .ch-sagent .ch-saic { flex: none; display: grid; place-items: center; width: 14px; height: 14px; }
+.ch-sug .ch-sagent .ch-saic .ic { width: 12px; height: 12px; }
+.ch-sug .ch-sagent b { flex: none; font: 500 var(--fs-sm) var(--font); color: var(--text-strong); }
+.ch-sug .ch-sagent .ch-sad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
+.ch-sug .ch-sagent.on :is(.ch-saic, b) { color: var(--flip-ink) !important; }
+.ch-sug .ch-sagent.on .ch-sad { color: color-mix(in srgb, var(--flip-ink) 72%, transparent); }
 @container (max-width: 760px) {
   .ch-minor .ch-val { display: none; }
 }
@@ -2224,6 +2231,13 @@ body.dragging .th { pointer-events: none; }
 :is(.img-chip, .quote-chip):hover .in { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .quote-chip .in:not(:has(> .chip-x)) { padding-left: 6px; }
 :is(.img-chip, .quote-chip).sel .in { box-shadow: inset 0 0 0 1px var(--accent); }
+.agent-chip .in { gap: 4px; padding: 0 6px 0 5px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--ag-c, var(--text)) 14%, transparent); color: var(--text-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ag-c, var(--text)) 28%, transparent); }
+.agent-chip:hover .in { background: color-mix(in srgb, var(--ag-c, var(--text)) 22%, transparent); }
+.agent-chip .in:has(> .chip-x) { padding-left: 2px; }
+.agent-chip .ag-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; color: var(--ag-c, var(--text-dim)); }
+.agent-chip .ag-ic .ic { width: 11px; height: 11px; }
+.agent-chip .ag-nm { font-weight: 500; }
+.agent-chip .ag-meta { color: var(--text-dim); font-size: var(--fs-2xs); font-weight: 400; }
 .img-chip .in img { flex: none; width: 14px; height: 14px; border-radius: var(--r-mark); object-fit: cover; }
 .img-chip .in > span { overflow: hidden; text-overflow: ellipsis; }
 .chip-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; min-height: 0; margin-right: -2px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-dim); cursor: pointer; }

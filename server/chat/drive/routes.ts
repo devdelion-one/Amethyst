@@ -55,7 +55,7 @@ async function createChat(body: any, root: string, pid: string, R: unknown, am =
   if (draft && !text) throw new HttpError(400, 'draft: give the text to put in its box');
   const by = nameFor(who, body.by);
   if (text && !draft && !mayAnswer(who)) heldText(text);
-  const r = await startChat({ who, agent: String(body.agent || 'claude'), root: s.root, pid: s.pid, R, am: n, q, by: by || null, worktree: body.worktree === true, model: body.model, mode: body.mode });
+  const r = await startChat({ who, agent: String(body.agent || 'claude'), root: s.root, pid: s.pid, R, am: n, q, by: by || null, worktree: body.worktree === true, model: body.model, effort: body.effort, mode: body.mode });
   const notes = r.notes;
   const place = spotOf(body.set) || (follow ? { orch: true } : null);
   if (place || n !== (who?.am || am)) await setOwner({ id: r.id, to: n, place, go: follow }, who?.am || am).catch((e) => logErr('drive.owner', e));

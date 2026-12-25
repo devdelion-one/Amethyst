@@ -36,9 +36,20 @@ export function optionsOf(c: Chat) {
   return list;
 }
 
-const pickFrom = <T extends { name: string }>(list: T[], word: string, key: (x: T) => string) => {
+export const pickFrom = <T extends { name: string }>(list: T[], word: string, key: (x: T) => string) => {
   const w = word.trim().toLowerCase();
-  return list.find((x) => key(x).toLowerCase() === w) || list.find((x) => x.name.toLowerCase() === w) || list.find((x) => x.name.toLowerCase().startsWith(w));
+  if (!w) return undefined;
+  const segs = (s: string) => s.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean);
+  return (
+    list.find((x) => key(x).toLowerCase() === w) ||
+    list.find((x) => x.name.toLowerCase() === w) ||
+    list.find((x) => key(x).toLowerCase().startsWith(w)) ||
+    list.find((x) => x.name.toLowerCase().startsWith(w)) ||
+    list.find((x) => segs(key(x)).includes(w)) ||
+    list.find((x) => segs(x.name).includes(w)) ||
+    list.find((x) => key(x).toLowerCase().includes(w)) ||
+    list.find((x) => x.name.toLowerCase().includes(w))
+  );
 };
 
 const putOption = (c: Chat, o: { id: string; mode: boolean }, value: string) => (o.mode ? modeJob(c.id, value) : configJob(c.id, { id: o.id, value }));

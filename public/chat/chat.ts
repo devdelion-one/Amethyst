@@ -47,7 +47,7 @@ import type { Line, Step } from './steps.ts';
 import type { AskLine } from './cards.ts';
 import { checkPaths, imgChip, imgInText, imgSrc, linkPath, logPics, recheck, shaped } from './shape.ts';
 import { linkRoots } from './linkroots.ts';
-import { fromTag } from '../base/drive.ts';
+import { fromTag, youAgentMentions } from '../base/drive.ts';
 
 import { createRefs } from './refs.ts';
 import { pastChatsPopup } from './pastchats.ts';
@@ -621,7 +621,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   function youText(t: string) {
     let h = '', at = 0;
     const file = (l: { from: number; to: number; rel: string }) => ({ ...l, html: `<span class="ch-lk lk lk-note" draggable="true" data-drag="link:${esc(l.rel)}" data-chopen="${esc(l.rel)}" title="${esc(withHint(shownPath(l.rel)))}" data-tip-out="${esc(outTo())}" data-tip-keys="${outKeys()}" data-tip-mono>${esc(t.slice(l.from, l.to))}</span>` });
-    const pieces = [...fileLinks(t, isLink).map(file), ...imgsIn(t).map((i) => ({ ...i, html: imgInText(i.rel, pid()) })), ...youLinks(t, where(pid())), ...quotePieces(t, { quote: quoteChip })];
+    const pieces = [...fileLinks(t, isLink).map(file), ...imgsIn(t).map((i) => ({ ...i, html: imgInText(i.rel, pid()) })), ...youAgentMentions(t, isLink), ...youLinks(t, where(pid())), ...quotePieces(t, { quote: quoteChip })];
     for (const l of pieces.sort((a, b) => a.from - b.from)) {
       if (l.from < at) continue;
       h += esc(t.slice(at, l.from)) + l.html;

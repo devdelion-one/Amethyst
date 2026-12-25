@@ -10,6 +10,8 @@ Chats started by Amethyst are not told about Amethyst's commands, so your agent 
 
 > Run a Claude Opus subagent with `amethyst agent run claude` to double-check this migration.
 
+You can also mention an agent or model directly in your message box with `@` (for example, `Have @Astra review it and @Neon build it`). Typing `@` lists enabled agents (`@Claude`, `@Codex`, `@Antigravity`, `@Cursor`, `@Copilot`, `@Grok`) and their models alongside your files and open chat codes. Right-clicking an `@Agent` or `@Model` chip in the message box lets you pick its thinking effort or switch it from a subagent to a full chat in Orchestration. When you send a message containing `@Agent` or `@Model` mentions, Amethyst passes delegation instructions to the active chat so it runs those subagents or chats in sequence or parallel and brings their results back into the conversation. This requires **Chats can drive other chats** to be enabled in **Settings -> Agents -> Amethyst tools**.
+
 You can also run `amethyst help agent` from a terminal to see the full command help.
 
 ## Commands

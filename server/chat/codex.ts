@@ -8,6 +8,7 @@ import * as points from './checkpoints.ts';
 import * as quota from './quota.ts';
 import * as tails from './tails.ts';
 import * as subs from './subs.ts';
+import { delegatedText } from './mentions.ts';
 import { imageFile, keepGenerated } from './images.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
 import { caseKey, WIN } from '../base/paths.ts';
@@ -396,7 +397,7 @@ export function codexAgent(k: Kit) {
   }
   async function turn(c: Chat, msg: Queued, carried: { text: string } | null) {
     points.busy(c, true);
-    const input = inputOf(msg, carried, k.home(c));
+    const input = inputOf({ ...msg, text: delegatedText(c, msg, k.home(c)) }, carried, k.home(c));
     const done = new Promise<any>((resolve) => (c.turnDone = resolve));
     const mode = presetOf(c, c.codexMode || 'default') || presetOf(c, 'default');
     const params: any = { threadId: c.sessionId, input, ...permsOf(c) };

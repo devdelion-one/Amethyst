@@ -17,6 +17,7 @@ export const ACTIONS: Act[] = [
     args: [
       { name: 'agent', type: 'string', about: 'claude (the default), codex, antigravity, cursor, copilot or grok' },
       { name: 'model', type: 'string', about: 'A model it offers, e.g. opus or sonnet (amethyst chat options lists them)' },
+      { name: 'effort', type: 'string', about: 'An effort it offers, e.g. low, medium or high' },
       { name: 'mode', type: 'string', about: 'A mode it offers that asks, e.g. default or plan' },
       { name: 'worktree', type: 'boolean', about: 'Work in its own git worktree (made with its first message)' },
       { name: 'set', type: 'string', about: 'Where to show it: orch (Orchestration, the default), or an editor layout (ed:<id>, or ed:new for a new one)' },

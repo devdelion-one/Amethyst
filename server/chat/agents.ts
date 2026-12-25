@@ -24,6 +24,7 @@ import * as shrink from './shrink.ts';
 import * as context from './context.ts';
 import * as worktree from './worktree.ts';
 import * as reports from './report.ts';
+import { delegatedText } from './mentions.ts';
 import { claudeAgent, claudeFix } from './claude.ts';
 import { codexAgent, CLIENT, elicitReply } from './codex.ts';
 import { heldText } from './statusline.ts';
@@ -933,7 +934,8 @@ async function rewindSwap(token: string) {
   writeLog(c);
   u.state = now;
 }
-function blocksOf(c: Chat, { text, images, ctx }: Queued, carried?: string | null) {
+function blocksOf(c: Chat, msg: Queued, carried?: string | null) {
+  const { images, ctx } = msg, text = delegatedText(c, msg, home(c));
   const link = (rel: string, at = c.cwd) => ({ type: 'resource_link', uri: pathToFileURL(path.join(at, rel)).href, name: rel });
   const out: any[] = text ? [{ type: 'text', text: text.replace(/^\/clear(?=\s|$)/, ' $&') }] : [];
   if (carried) out[text.startsWith('/') ? 'push' : 'unshift']({ type: 'text', text: carried });
