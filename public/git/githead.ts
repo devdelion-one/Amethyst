@@ -1,11 +1,12 @@
 import { filesChanged } from '../app/actions.ts';
 import { ask } from '../base/dialog.ts';
 import { ICONS, popMenu } from '../base/controls.ts';
-import { quietly, store } from '../base/util.ts';
+import { api, S } from '../base/model.ts';
+import { quietly, setSave, showErr, store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { isOff } from '../base/prefs.ts';
 import { plural } from '../base/words.ts';
-import { G, panel, doing, post, say, pickRepo, okWhileWorking, gapi, repoInfo } from './gitstate.ts';
+import { G, panel, doing, post, say, pickRepo, okWhileWorking, gapi, repoInfo, load, onNeedAccount } from './gitstate.ts';
 import { seeCame } from './githistory.ts';
 import { page } from '../base/page.ts';
 import { setHtml } from './gitfiles.ts';
@@ -26,6 +27,40 @@ const moved = (r: any) => {
   filesChanged();
   if (r.from && r.to && r.from !== r.to) Object.assign(G, { came: { from: r.from.slice(0, 12), to: r.to.slice(0, 12) }, fix: G.fix || 'came' });
 };
+
+export async function askRepoAccount(opts: { project?: string; remote?: string; forClone?: boolean } = {}): Promise<{ account: string; syncIdentity: boolean } | null> {
+  const data = await quietly(api('GET', '/api/gh/accounts?fresh=1'), null);
+  const accounts: string[] = data?.accounts?.length ? data.accounts : repoInfo()?.ghAccounts || [];
+  if (!accounts.length) {
+    try {
+      const r = await api('POST', '/api/git/login');
+      say(r.opened ? 'Sign in in the window that opened, then try again.' : `Sign in from a terminal: ${r.cmd}`);
+    } catch (e) {
+      showErr(e);
+    }
+    return null;
+  }
+  const pj = opts.project || S.projects?.find((p) => p.id === S.pid)?.name || G.info?.name || 'this project';
+  const rem = opts.remote || G.info?.remote?.label || 'github.com';
+  const cur = (G.info?.ghAccount || '').toLowerCase();
+  const mainIdx = Math.max(0, accounts.findIndex((a) => a.toLowerCase() === cur));
+  const ans = await ask({
+    title: `Which GitHub account is for ${pj}?`,
+    text: `Remote: *${rem}*. Saved in this project's git config, so chats, terminals and source control won't ask again.`,
+    tick: "Also set this project's commit name and email to match",
+    tickOn: data?.syncIdentity !== false,
+    choices: accounts.map((a, idx) => ({ label: a, value: a, main: idx === mainIdx })),
+  });
+  if (!ans) return null;
+  if (!opts.forClone) {
+    await gapi('POST', '/api/gh/account', { account: ans.value, syncIdentity: ans.tick });
+    G.pr = null;
+    setSave(`GitHub account: ${ans.value}`);
+  }
+  return { account: ans.value, syncIdentity: ans.tick };
+}
+
+onNeedAccount(async () => !!(await askRepoAccount()));
 
 export async function moveCommits() {
   const name = await ask({ title: 'Move your commits to a new branch', text: `${plural(repoInfo().ahead, 'commit')} leave ${repoInfo().branch} for the new branch; ${repoInfo().branch} goes back to where the remote has it. Then publish the branch.`, placeholder: 'its name, e.g. fix-login' });
@@ -69,13 +104,35 @@ export const NET = {
   },
   remotes: (btn: HTMLElement) => {
     const b = btn.getBoundingClientRect(), i = repoInfo(), list = i.remotes || [];
+    const accts = i.ghAccounts || [], cur = i.ghAccount || '';
+    const acctBand = i.remote?.github && accts.length
+      ? `<div class="tb-rule">GitHub account${accts.length > 1 ? ` · ${accts.length} signed in` : ''}</div>` +
+        accts.map((a) => {
+          const isCur = a.toLowerCase() === cur.toLowerCase();
+          const sel = isCur ? ' style="background:var(--sel);color:var(--text-strong);border-radius:var(--r-sm);box-shadow:none"' : '';
+          const chk = isCur ? '<span style="position:absolute;left:8px;top:4px;font-weight:600">✓</span>' : '';
+          return `<button class="mi pick"${sel} role="menuitemradio" aria-checked="${isCur}" data-grm="acct" data-gacct="${esc(a)}">${chk}${esc(a)}${isCur ? '<span class="d">this project</span>' : ''}</button>`;
+        }).join('') +
+        `<button class="mi" data-grm="login">+ sign in to another…<span class="d">terminal</span></button>`
+      : '';
     const html =
-      (i.remote?.web ? `<div class="ml">${esc(i.remote.label)}</div><button class="mi" data-grm="web">open it in the browser</button><div class="sep"></div>` : '<div class="ml">remotes</div>') +
+      (i.remote?.web ? `<div class="ml">${esc(i.remote.label)}</div><button class="mi" data-grm="web">open it in the browser</button>${acctBand}<div class="sep"></div>` : `<div class="ml">remotes</div>${acctBand ? acctBand + '<div class="sep"></div>' : ''}`) +
       list.map((x) => `<button class="mi" data-grm="one" data-gname="${esc(x.name)}">${esc(x.name)}<span class="d">${esc(x.label)}</span></button>`).join('') +
       `<div class="sep"></div><button class="mi" data-grm="add">+ add a remote…<span class="d">another copy to fetch from</span></button>`;
     popMenu(b.left, b.bottom + 4, html, async (el: HTMLElement) => {
       const what = el.dataset.grm, name = el.dataset.gname || '';
       if (what === 'web') return Object.assign(document.createElement('a'), { href: i.remote!.web, target: '_blank', rel: 'noopener' }).click();
+      if (what === 'acct') {
+        const to = el.dataset.gacct || '';
+        if (!to || to.toLowerCase() === cur.toLowerCase()) return;
+        G.pr = null;
+        return doing(`switching to ${to}…`, post('/api/gh/account', { account: to }), () => setSave(`GitHub account: ${to}`));
+      }
+      if (what === 'login') {
+        return doing('opening the GitHub sign-in…', post('/api/git/login'), (r: any) => {
+          G.note = r.opened ? 'Sign in in the window that opened, then come back here.' : `Sign in from a terminal: ${r.cmd}`;
+        });
+      }
       if (what === 'add') {
         const n = await ask({ title: 'Add a remote', text: 'A name for it: upstream is the usual one for the project you forked from.', value: list.some((x) => x.name === 'upstream') ? '' : 'upstream', placeholder: 'upstream' });
         const u = n && (await ask({ title: `The address of ${n}`, text: 'Git fetches its branches right away.', placeholder: 'https://github.com/owner/repo' }));
@@ -95,6 +152,7 @@ export const NET = {
       });
     });
   },
+  account: () => void askRepoAccount().then((ok) => ok && load()),
   openpr: () => G.pr?.n && page.openPr(G.pr.n),
   newpr: () => page.newPr(),
   repos: (btn: HTMLElement) => {
@@ -105,6 +163,7 @@ export const NET = {
 };
 
 const FIX: Record<string, [string, string, string]> = {
+  account: ['account', 'pick account', 'Pick account\nChoose which GitHub account this project uses.'],
   login: ['login', 'sign in', 'Sign in\nOpens the GitHub sign-in, then come back here.'],
   pull: ['down', 'pull', 'Pull\nGets the remote\u2019s commits, so you can push again.'],
   lease: ['lease', 'push over it', 'Push over it\nReplaces the remote\u2019s old version of the branch with yours. It asks first.'],

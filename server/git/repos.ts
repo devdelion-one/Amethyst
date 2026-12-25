@@ -6,6 +6,7 @@ import os from 'os';
 import { git, gitLong, must, placeOf, forgetPlace } from '../base/gitcli.ts';
 import { hasGit, repoDir } from '../base/gitdiff.ts';
 import { gh, ghState } from '../base/ghcli.ts';
+import { ghAccounts, ghSyncIdentity, matchOwnerAccount, setRepoAccount } from '../base/ghaccounts.ts';
 import { worktreesOf, removeWorktree } from '../base/worktrees.ts';
 import { remoteOf, remotes, said } from '../base/gitrepo.ts';
 import type { GitFile, RepoStatus } from './status.ts';
@@ -207,9 +208,17 @@ const ROUTES: Routes = {
     const dir = path.resolve(base, String(into ?? '').trim() || own);
     if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new HttpError(409, `${dir} is there already and not empty: pick another folder.`);
     const had = fs.existsSync(dir), look = !free(body);
+    const accounts = await ghAccounts();
+    const picked = typeof body?.account === 'string' && /^[\w.-]{1,39}$/.test(body.account.trim()) ? body.account.trim() : '';
+    const acct = picked || matchOwnerAccount(u, accounts);
+    const cloneCfg = acct ? ['-c', `credential.https://github.com.username=${acct}`] : [];
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    const r = await gitLong(path.dirname(dir), ['clone', '--progress', look ? '--no-checkout' : '--recurse-submodules', '--', u, dir], { what: 'cloning', key: dir, idle: 5 * 60e3 });
+    const r = await gitLong(path.dirname(dir), [...cloneCfg, 'clone', '--progress', look ? '--no-checkout' : '--recurse-submodules', '--', u, dir], { what: 'cloning', key: dir, idle: 5 * 60e3, quiet: accounts.length >= 2 });
+    if (r.code && !acct && accounts.length >= 2 && /Cannot prompt|failed to execute prompt script|could not read Username|Authentication failed|terminal prompts disabled/i.test(r.err + '\n' + r.out)) {
+      throw new HttpError(409, 'Pick which GitHub account to clone this repository with.', { fix: 'account' });
+    }
     must(r);
+    if (acct) await setRepoAccount(dir, acct, { syncIdentity: ghSyncIdentity() }).catch(() => {});
     if (look) {
       try {
         await keepOut(body, dir, '', 'HEAD');

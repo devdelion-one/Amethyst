@@ -5,6 +5,7 @@ import { HttpError } from '../base/http.ts';
 import { git, gitLong, must } from '../base/gitcli.ts';
 import { badBranch, branchOf, githubOf, hasRef, needsRepo, NO_WINDOW, remoteUrls, said } from '../base/gitrepo.ts';
 import { gh, ghState } from '../base/ghcli.ts';
+import { ghAccounts, onAccountChange, repoAccount } from '../base/ghaccounts.ts';
 import { filesOf, bothSides } from '../base/gitdiff.ts';
 import { branchWorktree } from '../base/worktrees.ts';
 import { nameFor } from '../base/branchnames.ts';
@@ -45,8 +46,19 @@ async function ghRun(cwd: string, args: string[], timeout = 60e3) {
 }
 const ghJson = async (cwd: string, args: string[]) => JSON.parse((await ghRun(cwd, args)) || 'null');
 
-let me = '';
-const login = async (cwd: string) => (me ||= (await gh(cwd, ['api', 'user', '--jq', '.login'], { timeout: 20e3 })).out.trim());
+const logins = new Map<string, string>();
+const login = async (cwd: string) => {
+  const key = (await repoAccount(cwd)) || '_';
+  const had = logins.get(key);
+  if (had) return had;
+  const who = (await gh(cwd, ['api', 'user', '--jq', '.login'], { timeout: 20e3 })).out.trim();
+  if (who) logins.set(key, who);
+  return who;
+};
+onAccountChange(() => {
+  logins.clear();
+  listed.clear();
+});
 
 type Check = { name: string; state: 'pass' | 'fail' | 'running' | 'skip'; url: string; workflow: string };
 function checkOf(c: any): Check {
@@ -207,13 +219,13 @@ const ASK = `Write a pull request title and description for the branch below.
 
 const ROUTES: Routes = {
   'GET /api/gh/where': async (_b, _q, root: string | null) => {
-    const state = await ghState();
-    if (!root) return { gh: state, repo: null };
+    const [state, accounts] = await Promise.all([ghState(), ghAccounts()]);
+    if (!root) return { gh: state, repo: null, account: '', accounts };
     try {
-      const t = await target(root);
-      return { gh: state, ...t, login: state === 'in' ? await login(root) : '' };
+      const [t, account] = await Promise.all([target(root), repoAccount(root)]);
+      return { gh: state, ...t, account, accounts, login: state === 'in' ? await login(root) : '' };
     } catch (e) {
-      return { gh: state, repo: null, why: (e as Error).message };
+      return { gh: state, repo: null, account: await repoAccount(root), accounts, why: (e as Error).message };
     }
   },
   'GET /api/gh/prs': async (_b, q, root: string | null) => {

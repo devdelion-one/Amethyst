@@ -9,4 +9,5 @@ export const recordExplorer = (line: string): Promise<{ ok: true }> | null => {
   return file ? fs.promises.appendFile(file, line).then(() => ({ ok: true as const })) : null;
 };
 export const fakeGh = () => process.env.MIND_FAKE_GH || '';
+export const fakeGhAccounts = () => process.env.MIND_FAKE_GH_ACCOUNTS || '';
 export const fakeTerminal = (id: 'claude' | 'antigravity') => (id === 'claude' ? process.env.MIND_FAKE_CLAUDE : process.env.MIND_FAKE_AGY) || '';

@@ -23,6 +23,7 @@ interface AskOpts {
   choices?: Choice[] | null;
   pick?: [number, number] | null;
   tick?: string | null;
+  tickOn?: boolean;
   tick2?: string | null;
   label?: string;
   about?: string;
@@ -60,7 +61,7 @@ export function ask(o: Plain & Given<'tick'> & { confirm?: boolean }): Promise<{
 export function ask(o: Plain & Absent<'tick'> & { confirm: true }): Promise<boolean>;
 export function ask(o: Plain & { tick: string | null; confirm: true }): Promise<{ tick: boolean } | boolean | null>;
 export function ask(o: Plain & Absent<'tick'> & { confirm?: false }): Promise<string | null>;
-export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: Omit<AskOpts, 'choices'> & { choices?: readonly Choice[] | null }): Promise<unknown> {
+export function ask({ title, text = '', warn = '', safe = '', code, value = '', placeholder = '', confirm = false, choices = null, pick = null, tick = null, tickOn = false, tick2 = null, label = '', about = '', folder = null, blank = false, list = null, checks = null, ticks = null, menu = null, end = null, main = null, held = false, cancelLabel, signal }: Omit<AskOpts, 'choices'> & { choices?: readonly Choice[] | null }): Promise<unknown> {
   if (signal?.aborted) return Promise.resolve(choices || tick || menu ? null : confirm ? false : null);
   return new Promise((resolve) => {
     const m = modalEl();
@@ -102,7 +103,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     let box: HTMLInputElement | null = null, box2: HTMLInputElement | null = null;
     if (tick) {
       confirm = true;
-      row.insertAdjacentHTML('beforebegin', `<label class="tick"><input type="checkbox"> ${esc(tick)}</label>`);
+      row.insertAdjacentHTML('beforebegin', `<label class="tick"><input type="checkbox"${tickOn ? ' checked' : ''}> ${esc(tick)}</label>`);
       added.push(above());
       box = above().firstElementChild as HTMLInputElement;
       if (tick2) {

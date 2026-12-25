@@ -40,6 +40,8 @@ export type RepoInfo = {
   fetchedAt: number | null;
   fetchError: string;
   gh: string | null;
+  ghAccount?: string;
+  ghAccounts?: string[];
   chats?: Chat[];
 };
 export type NoRepo = { repo?: false; available?: boolean; git?: boolean; project?: boolean; why?: string; error?: string } & { [K in Exclude<keyof RepoInfo, 'repo'>]?: undefined };
@@ -279,6 +281,11 @@ function watch() {
   }, 700);
 }
 
+let pickAccountHook: (() => Promise<boolean>) | null = null;
+export const onNeedAccount = (fn: () => Promise<boolean>) => {
+  pickAccountHook = fn;
+};
+
 export async function doing(word: string, call: () => Promise<any>, after?: (r: any, key: string | null) => unknown) {
   if (G.busy) return;
   const key = G.key;
@@ -290,6 +297,25 @@ export async function doing(word: string, call: () => Promise<any>, after?: (r: 
     Object.assign(G, { note: r?.error || r?.line || '', err: !!r?.error, fix: r?.fix || '', detail: r?.detail || '' });
     after?.(r, key);
   } catch (e: any) {
+    if (e?.fix === 'account' && pickAccountHook) {
+      Object.assign(G, { busy: '', progress: '', long: false });
+      clearTimeout(poll);
+      draw();
+      if (await pickAccountHook()) {
+        Object.assign(G, { busy: word, note: '', err: false, fix: '', detail: '', progress: '', long: false });
+        draw();
+        watch();
+        try {
+          const r2 = await call();
+          Object.assign(G, { note: r2?.error || r2?.line || '', err: !!r2?.error, fix: r2?.fix || '', detail: r2?.detail || '' });
+          after?.(r2, key);
+          return;
+        } catch (e2: any) {
+          Object.assign(G, { note: e2.message, err: true, fix: e2.fix || '', detail: e2.detail || '' });
+          return;
+        }
+      }
+    }
     Object.assign(G, { note: e.message, err: true, fix: e.fix || '', detail: e.detail || '' });
   } finally {
     Object.assign(G, { busy: '', progress: '', long: false });

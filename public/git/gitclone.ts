@@ -4,6 +4,7 @@ import { popMenu } from '../base/controls.ts';
 import { quietly, setSave, showErr, joinPath } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
+import { askRepoAccount } from './githead.ts';
 
 type Mine = { name: string; private: boolean; at: number; desc: string };
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
@@ -36,7 +37,22 @@ export async function cloneRepo(name: string, into: string) {
   try {
     let c;
     try {
-      c = await api('POST', '/api/git/clone', { url: name, into, add: false });
+      try {
+        c = await api('POST', '/api/git/clone', { url: name, into, add: false });
+      } catch (err: any) {
+        if (err?.fix !== 'account') throw err;
+        done = true;
+        clearTimeout(poll);
+        const picked = await askRepoAccount({ project: nameOf(name), remote: name, forClone: true });
+        if (!picked) {
+          setSave('');
+          return;
+        }
+        done = false;
+        setSave(`cloning ${nameOf(name)}…`);
+        watch();
+        c = await api('POST', '/api/git/clone', { url: name, into, add: false, account: picked.account });
+      }
     } finally {
       done = true;
       clearTimeout(poll);

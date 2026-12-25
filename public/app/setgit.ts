@@ -1,17 +1,21 @@
 import { ask } from '../base/dialog.ts';
 import { cleanExt, EXT_DEFAULTS, extColors, setExtColors } from '../base/filelook.ts';
+import { pjMark } from '../base/kinds.ts';
 import { api, S } from '../base/model.ts';
 import { appSettings, putSettings } from '../base/appsettings.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
-import { setSave, showErr, store } from '../base/util.ts';
+import { col } from '../base/theme.ts';
+import { quietly, setSave, showErr, store } from '../base/util.ts';
 import { AGENT_IDS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
+import { andList } from '../base/words.ts';
 import { addPart, box, draftFields, rowHtml } from './setstd.ts';
 import type { At, Choice, Item, Pick, Row } from './setstd.ts';
 
-export const GIT_LEAD = 'Where new files go, how the explorer opens and shows names, the archive, this project\'s branch names, what opens outside Amethyst and the settings file.';
+export const GIT_LEAD = 'Where new files go, how the explorer opens and shows names, the archive, what opens outside Amethyst and the settings file.';
+export const GH_SET_LEAD = 'Which GitHub account each project in this workspace uses, commit author matching and this project\'s branch names.';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const redraw = () => page.renderSettings();
@@ -258,16 +262,150 @@ const exRows = (): Row[] => [followRow(), linkRow(), pickRow('explorer:ext'), ex
 const archRows = (): Row[] => [openArchRow(), archDirRow()];
 const bnRows = (): Row[] => (S.pid ? BN.map(bnRow) : []);
 
-addPart({ rows: () => [...newRows(), ...exRows(), ...archRows(), ...bnRows(), ...outsideRows(), ...fileRows()], example: () => '', home: 'files' });
+type GhProjectRow = { id: string; name: string; color: string | null; repo: boolean; remote: string; https: boolean; account: string };
+type GhAccountsData = { accounts: string[]; syncIdentity: boolean; projects: GhProjectRow[] };
+let ghState: { key: string; loading: boolean; at: GhAccountsData | null } = { key: '', loading: false, at: null };
+
+function loadGhAccounts(fresh = false) {
+  const key = `${S.wid || ''}|${(S.projects || []).map((p) => p.id).join(',')}`;
+  if (!fresh && ghState.key === key && (ghState.at || ghState.loading)) return ghState.at;
+  ghState = { key, loading: true, at: ghState.key === key ? ghState.at : null };
+  quietly(api('GET', fresh ? '/api/gh/accounts?fresh=1' : '/api/gh/accounts'), null).then((r: GhAccountsData | null) => {
+    if (ghState.key !== key) return;
+    ghState = { key, loading: false, at: r || { accounts: [], syncIdentity: true, projects: [] } };
+    redraw();
+  });
+  return ghState.at;
+}
+
+async function setProjectAccount(pid: string, name: string, account: string) {
+  const d = ghState.at;
+  const hit = d?.projects.find((p) => p.id === pid);
+  if (hit && hit.account.toLowerCase() === account.toLowerCase()) return;
+  try {
+    await api('POST', '/api/gh/account', { pid, account });
+    if (hit) hit.account = account;
+    if (pid === S.pid) page.gitRefresh?.();
+    setSave(`${name}: GitHub account ${account}`);
+    redraw();
+  } catch (e) {
+    showErr(e);
+  }
+}
+
+async function setSyncIdentity(on: boolean) {
+  try {
+    const r = await api('POST', '/api/gh/account', { syncIdentity: on });
+    if (ghState.at) ghState.at.syncIdentity = !!r.syncIdentity;
+    setSave(`Match commit author and gh CLI: ${on ? 'on' : 'off'}`);
+    redraw();
+  } catch (e) {
+    showErr(e);
+  }
+}
+
+async function signInAnother() {
+  try {
+    const r = await api('POST', '/api/git/login');
+    setSave(r.opened ? 'Sign in in the window that opened, then come back here.' : `Sign in from a terminal: ${r.cmd}`);
+    const onFocus = () => {
+      window.removeEventListener('focus', onFocus);
+      loadGhAccounts(true);
+    };
+    window.addEventListener('focus', onFocus);
+  } catch (e) {
+    showErr(e);
+  }
+}
+
+const ghProjectsRow = (): Row => ({
+  id: 'gh:projects', key: 'gh:projects', sw: 'none', plain: true, noPic: true, noReset: true,
+  own: {
+    label: 'Projects in this workspace',
+    desc: "New projects match their remote URL's owner automatically when possible.",
+    find: 'github account per project credentials user login switch',
+  },
+  at: [at('gh:projects', 'f-none')],
+  state: () => {
+    const d = loadGhAccounts();
+    if (!d) return 'Reading GitHub accounts in this workspace.';
+    const accts = d.accounts, gitPjs = d.projects.filter((p) => p.repo);
+    if (!accts.length) return 'No GitHub account is signed in on this PC yet.';
+    const who = `${accts.length === 1 ? '1 account' : `${accts.length} accounts`} signed in (${andList(accts)}).`;
+    const pjs = gitPjs.length ? `${gitPjs.length === 1 ? '1 project' : `${gitPjs.length} projects`} in git.` : 'No project in this workspace is in git yet.';
+    return `${who} ${pjs}`;
+  },
+  note: () => "New projects match their remote URL's owner automatically when possible.",
+  btn: {
+    label: '+ sign in to another…',
+    tip: 'Sign in to GitHub\nOpens GitHub sign-in in a terminal window.',
+    run: () => void signInAnother(),
+  },
+  list: () => {
+    const d = loadGhAccounts();
+    if (!d) return [];
+    const accts = d.accounts;
+    return d.projects.filter((p) => p.repo).map((p): Item => {
+      const cur = accts.find((a) => a.toLowerCase() === (p.account || '').toLowerCase()) || p.account || '';
+      const choices = (): Choice[] => {
+        const list = cur && !accts.some((a) => a.toLowerCase() === cur.toLowerCase()) ? [cur, ...accts] : accts;
+        return list.map((a): Choice => [a, a, `Use ${a} in ${p.name}'s git config.`]);
+      };
+      const pc = p.color ? col(p.color) : 'var(--text-dim)';
+      const tint = ` style="--pc:${esc(pc)}${p.color ? `;color:${esc(col(p.color))}` : ''}"`;
+      return {
+        id: p.id,
+        name: p.name,
+        sub: p.remote ? `github.com/${p.remote}` : p.account ? `uses ${p.account} (no GitHub remote yet)` : 'no GitHub remote yet',
+        look: `<span${tint}>${pjMark()}</span>`,
+        ...(choices().length
+          ? {
+              pick: {
+                get: () => cur,
+                set: (v) => void setProjectAccount(p.id, p.name, v),
+                choices,
+              },
+            }
+          : {}),
+      };
+    });
+  },
+});
+
+const SYNC_ON = "Sets local user.name, noreply user.email and GH_TOKEN when you pick a project's account.";
+const SYNC_OFF = "Only git push, pull and fetch credentials use the project's account; commit author and gh CLI stay global.";
+const ghSyncRow = (): Row => ({
+  id: 'gh:sync', key: 'gh:sync', sw: 'onoff', plain: true, noPic: true,
+  own: {
+    label: "Match commit author and gh CLI to each project's account",
+    desc: 'Keeps commits and pull requests under the same GitHub account as pushes.',
+    find: 'commit author email user.name user.email gh cli token sync identity',
+  },
+  at: [at('gh:sync', 'f-none', { on: () => loadGhAccounts()?.syncIdentity !== false, set: (v) => void setSyncIdentity(v), def: true })],
+  state: () => (loadGhAccounts()?.syncIdentity !== false ? SYNC_ON : SYNC_OFF),
+  alt: () => (loadGhAccounts()?.syncIdentity !== false ? SYNC_OFF : SYNC_ON),
+  note: () => 'Keeps commits and pull requests under the same GitHub account as pushes.',
+  reset: () => void setSyncIdentity(true),
+  changed: () => !!ghState.at && !ghState.at.syncIdentity,
+});
+
+const ghRows = (): Row[] => [ghProjectsRow(), ghSyncRow()];
+
+addPart({ rows: () => [...newRows(), ...exRows(), ...archRows(), ...outsideRows(), ...fileRows()], example: () => '', home: 'files' });
+addPart({ rows: () => [...ghRows(), ...bnRows()], example: () => '', home: 'git' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function gitHtml() {
   return box('fnew', 'New files', rows(newRows()), 'Making a new file when no folder is picked in the explorer.') +
     box('fex', 'Explorer', rows(exRows()), 'The file tree, as a column beside the page or on top of it.') +
     box('farch', 'Archive', rows(archRows()), 'Where the things you archive go, to bring back later. Press 4 to open it.') +
-    box('fbn', 'Branch names in this project', S.pid ? rows(bnRows()) : '<div class="cc-help" data-bn-none>Open a project to set its branch names.</div>', 'The names Amethyst gives new branches in the project you are in. Each project keeps its own.') +
     box('fout', 'Opening things outside Amethyst', rows(outsideRows()), 'Web links and files that Amethyst hands to another program.') +
     box('ffile', 'Settings file', rows(fileRows()), 'Every setting in one file, to move them to another PC.');
+}
+
+export function ghSetHtml() {
+  return box('fgh', 'GitHub account per project', rows(ghRows()), 'Each project stores its own account in .git/config — changing it here or in Source Control updates the same setting.') +
+    box('fbn', 'Branch names in this project', S.pid ? rows(bnRows()) : '<div class="cc-help" data-bn-none>Open a project to set its branch names.</div>', 'The names Amethyst gives new branches in the project you are in. Each project keeps its own.');
 }
 
 const busy = new Set<string>();

@@ -7,6 +7,7 @@ import { HttpError } from './http.ts';
 import { logErr } from './util.ts';
 import { NONE, cachedGuards, withFlags } from './gitconfig.ts';
 import type { Guards } from './gitconfig.ts';
+import { ensureRepoAccount } from './ghaccounts.ts';
 
 export interface Place {
   top: string;
@@ -17,7 +18,7 @@ export interface Place {
 type RunOpts = { timeout?: number; quiet?: boolean; env?: Record<string, string>; input?: string };
 type LongOpts = { what: string; idle?: number; quiet?: boolean; env?: Record<string, string>; key?: string };
 
-type Ran = { out: string; err: string; code: number; missing: boolean; timedOut: boolean; stopped?: boolean; guarded?: string[] };
+type Ran = { out: string; err: string; code: number; missing: boolean; timedOut: boolean; stopped?: boolean; guarded?: string[]; needsAccount?: boolean };
 const envOf = (quiet: boolean, env: Record<string, string>, g: Guards = NONE) => {
   const e: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...g.env, ...env };
   if (quiet) e.GCM_INTERACTIVE = 'never';
@@ -60,9 +61,20 @@ async function guardsAt(cwd: string, env?: Record<string, string>): Promise<Guar
     throw e;
   }
 }
+const NET_GIT = new Set(['fetch', 'pull', 'push', 'ls-remote', 'submodule']);
+const AUTH_ASK = /Cannot prompt because user interactivity has been disabled|failed to execute prompt script|could not read Username|Authentication failed|terminal prompts disabled|Invalid username or password|HTTP 401/i;
+async function netAccount(cwd: string, cmd: string) {
+  if (!NET_GIT.has(cmd)) return null;
+  return ensureRepoAccount(cwd).catch(() => null);
+}
+function tagAccount(r: Ran, acc: Awaited<ReturnType<typeof netAccount>>): Ran {
+  if (r.code && acc?.needsPick && AUTH_ASK.test(r.err + '\n' + r.out)) r.needsAccount = true;
+  return r;
+}
 async function git(cwd: string, args: string[], o?: RunOpts) {
-  const g = await guardsAt(cwd, o?.env);
-  return run('git', [...QUOTE, ...withFlags(g, args)], cwd, o, g);
+  const [g, acc] = await Promise.all([guardsAt(cwd, o?.env), netAccount(cwd, args[0])]);
+  const opts = acc && acc.accounts.length >= 2 && !o?.quiet ? { ...o, quiet: true } : o;
+  return tagAccount(await run('git', [...QUOTE, ...withFlags(g, args)], cwd, opts, g), acc);
 }
 
 const MAX_KEPT = 4 * 1024 * 1024;
@@ -106,8 +118,9 @@ function runLong(cmd: string, args: string[], cwd: string, { what, idle = 120e3,
   });
 }
 async function gitLong(cwd: string, args: string[], o: LongOpts) {
-  const g = await guardsAt(cwd, o.env);
-  return runLong('git', [...QUOTE, ...withFlags(g, args)], cwd, o, g);
+  const [g, acc] = await Promise.all([guardsAt(cwd, o.env), netAccount(cwd, args[0])]);
+  const opts = acc && acc.accounts.length >= 2 && !o.quiet ? { ...o, quiet: true } : o;
+  return tagAccount(await runLong('git', [...QUOTE, ...withFlags(g, args)], cwd, opts, g), acc);
 }
 function doingIn(cwd: string) {
   const job = longs.get(keyOf(cwd));
@@ -141,6 +154,7 @@ function reasonOf(r: Ran, what: string): Reason {
   if (/gpg failed to sign|signing failed|failed to sign the data|Load key .* (incorrect passphrase|invalid format)|No secret key|cannot run gpg/i.test(all)) return { line: 'Git could not sign the commit: the signing key is locked or missing. Unlock it (commit once from a terminal), then try again.' };
   if (/\[rejected\]|non-fast-forward|fetch first/i.test(all)) return { line: 'The remote has commits this PC does not have yet: pull first.', fix: 'pull' };
   if (/Not possible to fast-forward|diverg/i.test(all)) return { line: 'This branch and the remote both have new commits: pull with a rebase or a merge.', fix: 'choose' };
+  if (r.needsAccount) return { line: 'Pick which GitHub account this project uses.', fix: 'account' };
   const denied = /Permission to (\S+?)(?:\.git)? denied to (\S+?)\./.exec(all);
   if (denied) return { line: `${denied[2]} can't push to ${denied[1]}: fork it to push to your own copy, then open a pull request from there.`, fix: 'fork' };
   if (/Authentication failed|could not read Username|terminal prompts disabled|Permission denied \(publickey\)|Invalid username or password|HTTP 401|returned error: 403/i.test(all)) return { line: 'The remote did not accept the sign-in. Sign in to GitHub (or push once from a terminal), then try again.', fix: 'login' };

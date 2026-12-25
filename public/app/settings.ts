@@ -8,7 +8,7 @@ import { CHAT_LEAD, chatPartsHtml, ctrlpHtml } from './setchat.ts';
 import { LIST_LEAD, listHtml } from './setlist.ts';
 import { fitLooks, homeOf, ownChanged, railHtml, resetItem, resetRow, selectRow, stdClick, stdHover, stdInit, stdKeys } from './setstd.ts';
 import { GEN_LEAD, genClick, genHtml, genInit } from './setgen.ts';
-import { GIT_LEAD, gitHtml, gitInit } from './setgit.ts';
+import { GH_SET_LEAD, ghSetHtml, GIT_LEAD, gitHtml, gitInit } from './setgit.ts';
 import { LOOK_LEAD, lookClick, lookHtml, lookInit } from './setlook.ts';
 import { ACCESS_LEAD, accessHtml } from './setaccess.ts';
 import { CODE_LEAD, codeClick, codeHtml, codeInit, codeMount } from './setcode.ts';
@@ -247,7 +247,8 @@ const SECTIONS: Sec[] = [
   {
     id: 'files', name: 'Files and editor', icon: '<path d="M4 1.5h5l3.5 3.5v9.5h-8.5z"/><path d="M9 1.5v3.5h3.5"/>',
     subs: () => [
-      { id: 'files', label: 'Files and git', name: 'Files and editor › Files and git', lead: GIT_LEAD, html: gitHtml },
+      { id: 'files', label: 'Files', name: 'Files and editor › Files', lead: GIT_LEAD, html: gitHtml },
+      { id: 'git', label: 'Git and GitHub', name: 'Files and editor › Git and GitHub', lead: GH_SET_LEAD, html: ghSetHtml },
       showSub('files', 'Files and editor', 'Explorer'),
       showSub('edit', 'Files and editor', 'Editing'),
       showSub('links', 'Files and editor', 'Links and chips'),

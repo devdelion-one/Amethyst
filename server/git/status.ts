@@ -6,6 +6,7 @@ import { git, must, why, placeOf, forgetPlace, guardsAt } from '../base/gitcli.t
 import type { Place } from '../base/gitcli.ts';
 import type { remoteOf } from '../base/gitrepo.ts';
 import { ghSeen, ghState } from '../base/ghcli.ts';
+import { ensureRepoAccount, ghAccounts, onAccountChange, repoAccount } from '../base/ghaccounts.ts';
 import { forgetWorktrees } from '../base/worktrees.ts';
 import { needsRepo, remotes } from '../base/gitrepo.ts';
 
@@ -46,6 +47,8 @@ export interface RepoStatus extends Found {
   fetchedAt: number | null;
   fetchError: string;
   gh: string | null;
+  ghAccount: string;
+  ghAccounts: string[];
 }
 export type Status = NoRepo | RepoStatus;
 
@@ -188,6 +191,8 @@ async function status(cwd: string, { fetch = false } = {}) {
   const k = known.get(cwd);
   if (!k || Date.now() - k.at >= KEEP) return read(cwd, fetch);
   k.st.gh = ghSeen();
+  k.st.ghAccount = await repoAccount(cwd);
+  k.st.ghAccounts = await ghAccounts();
   ghState();
   if (fetch && k.st.remote && k.st.upstream) placeOf(cwd).then((place) => place && fetchNow(place, cwd), () => {});
   return k.st;
@@ -228,6 +233,7 @@ function forget(cwd: string) {
   drop(cwd);
   forgetWorktrees(cwd);
 }
+onAccountChange((cwd) => forget(cwd));
 const done = <T>(cwd: string, out: T) => {
   forget(cwd);
   return out;
@@ -353,7 +359,8 @@ async function readStatus(cwd: string, fetch: boolean): Promise<Status> {
     const mode = (await git(cwd, ['config', '--get', 'pull.rebase'])).out.trim().toLowerCase();
     pull = { pullMode: !mode ? null : mode === 'false' ? 'merge' : 'rebase' };
   }
-  const out = Object.assign(st, { remote, remotes: all, ...under, state, pushed, canUndo, ...pull, stashes: stashCount(place), fetchedAt: fetchedAt(place), fetchError: fetchErrors.get(place.top) || '', gh: ghSeen() });
+  const acc = await ensureRepoAccount(cwd);
+  const out = Object.assign(st, { remote, remotes: all, ...under, state, pushed, canUndo, ...pull, stashes: stashCount(place), fetchedAt: fetchedAt(place), fetchError: fetchErrors.get(place.top) || '', gh: ghSeen(), ghAccount: acc.account, ghAccounts: acc.accounts });
   ghState();
   if (fetch && remote && st.upstream) fetchNow(place, cwd);
   return out;
