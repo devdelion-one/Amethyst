@@ -631,13 +631,16 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   }
   function youBox(t = '', images: { path: string }[] = [], ctx: { lines?: number; path: string } | null = null, hand: Hand | null = null, at = 0) {
     closeSteps();
+    if (hand) {
+      line('hof-cap hof-cap-hand', `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}<span class="hof-route"><b>${esc(agentName(hand.from))}</b><span class="hof-arr">→</span><b>${esc(agentName(hand.to))}</b></span><span class="hof-tag">Context handoff</span><span class="grow"></span><span class="hof-act">Inspect${icon('chev')}</span></button>`);
+    }
     const b = line('ch-msg ch-you', '');
     b.raw = t;
     b.at = at;
     b.aiBefore = lastAi;
     const lines = ctx?.lines ? `, ${plural(ctx.lines, 'line')}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
-    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}${hand ? `<button type="button" class="ch-hand" data-hand="${esc(JSON.stringify({ ...hand, at }))}" aria-expanded="false" title="${esc(handTip(hand.to, false))}">${icon('agent')}with the chat so far, from ${esc(agentName(hand.from))}</button>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
+    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
     return b;
   }
@@ -810,14 +813,15 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   }
 
   const kTok = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'K' : String(n));
-  function shrunkLine(ev: Extract<ChatEvent, { type: 'shrink' }>) {
-    const from = esc(ev.from || 'the old model'), to = esc(ev.to);
-    if (ev.state === 'failed') return `Couldn't summarize the chat on ${from}${ev.text ? ' (' + esc(ev.text) + ')' : ''}, so ${to} got the whole chat.`;
-    if (ev.state === 'stopped') return `Stopped summarizing, so ${to} got the whole chat.`;
-    const size = ev.before == null ? '' : ev.after != null ? `: ${kTok(ev.before)} → ${kTok(ev.after)} tokens` : `: it was ${kTok(ev.before)} tokens`;
-    const saved = ev.file ? `. The <span class="ch-lk lk lk-note" data-chopen="${esc(ev.file)}" title="${esc(`${ev.file}
-The whole chat from before it was summarized. Click to open it.`)}" data-tip-mono>full chat is saved</span>.` : '.';
-    return `Summarized the chat on ${from}, now on ${to}${size}${saved}`;
+  let liveShrink: HTMLElement | null = null;
+  function shrunkCapsule(ev: Extract<ChatEvent, { type: 'shrink' }>) {
+    const from = esc(ev.from || 'previous model'), to = esc(ev.to);
+    if (ev.state === 'failed') return `${icon('shrink')}<span class="hof-route"><b>${from}</b><span class="hof-arr">→</span><b>${to}</b></span><span class="hof-sub">Couldn't summarize${ev.text ? ' (' + esc(ev.text) + ')' : ''}, sent full chat</span>`;
+    if (ev.state === 'stopped') return `${icon('shrink')}<span class="hof-route"><b>${from}</b><span class="hof-arr">→</span><b>${to}</b></span><span class="hof-sub">Stopped summarizing, sent full chat</span>`;
+    const pct = ev.before && ev.after != null && ev.before > ev.after ? ` -${Math.round((1 - ev.after / ev.before) * 100)}%` : '';
+    const delta = ev.before == null ? '' : ev.after != null ? `<span class="hof-delta">${kTok(ev.before)} → ${kTok(ev.after)}${pct}</span>` : `<span class="hof-delta">${kTok(ev.before)} tokens</span>`;
+    const saved = ev.file ? `<span class="grow"></span><button type="button" class="hof-link" data-chopen="${esc(ev.file)}" title="${esc(`${ev.file}\nThe whole chat from before it was summarized. Click to open it.`)}" data-tip-mono>Full archive</button>` : '';
+    return `${icon('shrink')}<span class="hof-route"><b>${from}</b><span class="hof-arr">→</span><b>${to}</b></span>${delta}${saved}`;
   }
   const updateCard = () => line('ch-update ch-ai', `<b>Update Claude Code to continue</b><p>The Claude Code on this PC is too old for Amethyst.</p><ol><li>Open a terminal. A terminal tab here works.</li><li>Run this command and wait for it to finish:<div class="md-code"><div class="md-codebar"><span>terminal</span><button type="button" data-copy>copy</button></div><pre>claude update</pre></div></li><li>Come back here and start a new chat.</li></ol>`);
 
@@ -885,7 +889,7 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       state(ev.line || 'working on its own…');
     } else if (ev.type === 'switch') {
       closeSteps();
-      line('ch-switch', `<span>continued with ${esc(agentName(ev.to))}, ${esc(agentName(ev.from))}'s session is kept</span>`);
+      line('hof-cap ch-switch', `${icon('agent')}<span class="hof-route"><b>${esc(agentName(ev.from))}</b><span class="hof-arr">→</span><b>${esc(agentName(ev.to))}</b></span><span class="hof-sub">${esc(agentName(ev.from))}'s session kept</span>`);
       everywhere('.ch-you [data-edit]').forEach((b) => b.remove());
     } else if (ev.type === 'quota') {
       limit.event(ev);
@@ -898,10 +902,17 @@ The whole chat from before it was summarized. Click to open it.`)}" data-tip-mon
       if (ev.state === 'start') {
         setBusy(true);
         state('summarizing the chat…');
+        liveShrink?.remove();
+        liveShrink = line('hof-cap live ch-shrunk', `${icon('shrink')}<span class="hof-route"><b>${esc(ev.from || 'Context')}</b><span class="hof-arr">→</span><b>${esc(ev.to)}</b></span><span class="hof-sub">Summarizing context…</span>`);
       } else {
         setBusy(false);
         state('ready');
-        line(ev.state === 'failed' ? 'ch-note err ch-shrunk' : 'ch-note ch-shrunk', shrunkLine(ev));
+        const cls = ev.state === 'failed' ? 'hof-cap err ch-shrunk' : 'hof-cap ch-shrunk';
+        if (liveShrink?.isConnected) {
+          liveShrink.className = cls;
+          liveShrink.innerHTML = shrunkCapsule(ev);
+          liveShrink = null;
+        } else line(cls, shrunkCapsule(ev));
       }
     } else if (ev.type === 'wtstep') {
       state(stepWord(ev.step, agentOf(tab)));

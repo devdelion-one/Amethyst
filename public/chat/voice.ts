@@ -148,12 +148,84 @@ type Rec = { stop: () => Promise<Blob | null>; drop: () => void };
 let rec: { btn: HTMLElement; r: Rec; box: Box; at: number } | null = null;
 let working: HTMLElement | null = null;
 
-async function record(onChunk?: (f: Float32Array) => void): Promise<Rec> {
+const DOTS = 28;
+let stripStop = () => {};
+let stripEl: HTMLElement | null = null;
+let stripDots: HTMLElement[] = [];
+let stripLevels: number[] = [];
+
+function stripOf(btn: HTMLElement) {
+  return btn.closest('.ch-input')?.querySelector<HTMLElement>('.ch-voicestrip') || null;
+}
+function fmtSec(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function showStrip(btn: HTMLElement, box: Box) {
+  hideStrip();
+  const el = stripOf(btn);
+  if (!el) return;
+  stripEl = el;
+  stripLevels = Array(DOTS).fill(0);
+  const t0 = Date.now();
+  el.classList.remove('tidying');
+  el.innerHTML = `<i class="vs-dot"></i><span class="vs-lbl">Listening…</span><span class="vs-wave" aria-hidden="true">${'<i></i>'.repeat(DOTS)}</span><span class="vs-tm">0:00</span><button type="button" class="vs-stop" aria-label="stop listening"><i class="vs-sq"></i>Stop</button>`;
+  el.hidden = false;
+  stripDots = [...el.querySelectorAll<HTMLElement>('.vs-wave > i')];
+  const tm = el.querySelector<HTMLElement>('.vs-tm');
+  el.querySelector('.vs-stop')?.addEventListener('click', () => micClick(btn, box));
+  stripStop = every(500, () => {
+    if (tm) tm.textContent = fmtSec(Date.now() - t0);
+  });
+}
+function pushLevel(rms: number) {
+  if (!stripEl || stripEl.hidden || stripEl.classList.contains('tidying')) return;
+  const v = Math.min(1, Math.pow(rms * 9, 0.72));
+  stripLevels.push(v);
+  if (stripLevels.length > DOTS) stripLevels.shift();
+  for (let i = 0; i < stripDots.length; i++) {
+    const n = stripLevels[i] || 0;
+    const h = Math.round(2 + n * 11);
+    const d = stripDots[i];
+    d.style.height = h + 'px';
+    d.classList.toggle('hi', n > 0.52);
+    d.classList.toggle('mid', n > 0.16 && n <= 0.52);
+  }
+}
+function tidyStrip(btn: HTMLElement) {
+  stripStop();
+  stripStop = () => {};
+  const el = stripEl || stripOf(btn);
+  if (!el || el.hidden) return;
+  el.classList.add('tidying');
+  const lbl = el.querySelector<HTMLElement>('.vs-lbl');
+  if (lbl) lbl.textContent = 'Tidying…';
+  const stop = el.querySelector<HTMLButtonElement>('.vs-stop');
+  if (stop) stop.disabled = true;
+}
+function hideStrip() {
+  stripStop();
+  stripStop = () => {};
+  if (stripEl) {
+    stripEl.hidden = true;
+    stripEl.classList.remove('tidying');
+    stripEl.innerHTML = '';
+  }
+  stripEl = null;
+  stripDots = [];
+}
+
+async function record(onChunk?: (f: Float32Array) => void, onLevel?: (rms: number) => void): Promise<Rec> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   const ctx = new AudioContext({ sampleRate: 16000 });
-  const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(onChunk ? 512 : 4096, 1, 1), parts: Float32Array[] = [];
+  const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(onChunk ? 512 : 1024, 1, 1), parts: Float32Array[] = [];
   node.onaudioprocess = (e) => {
     const f = new Float32Array(e.inputBuffer.getChannelData(0));
+    if (onLevel) {
+      let sum = 0;
+      for (const x of f) sum += x * x;
+      onLevel(Math.sqrt(sum / f.length));
+    }
     if (onChunk) onChunk(f);
     else parts.push(f);
   };
@@ -228,6 +300,7 @@ function put(box: Box, at: number, text: string) {
 
 async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
   lit(btn, false);
+  tidyStrip(btn);
   btn.classList.add('busy');
   working = btn;
   try {
@@ -240,6 +313,7 @@ async function finish(btn: HTMLElement, box: Box, at: number, r: Rec) {
     tell(btn, { title: "Can't turn it into text", line: String((e as Error).message || e), ms: 3500 });
   } finally {
     btn.classList.remove('busy');
+    hideStrip();
     working = null;
   }
 }
@@ -322,6 +396,7 @@ function hear(L: Live, f: Float32Array) {
   let sum = 0;
   for (const x of f) sum += x * x;
   const rms = Math.sqrt(sum / f.length), now = Date.now();
+  pushLevel(rms);
   L.floor = rms < L.floor ? rms : L.floor * 0.995 + rms * 0.005;
   if (rms > Math.max(0.012, L.floor * 2.5)) L.loud = now;
   L.queue.push(pcmOf(f));
@@ -350,10 +425,12 @@ async function endLive(L: Live, keep: boolean) {
   L.off();
   lit(L.btn, false);
   if (!keep || !L.id) {
+    hideStrip();
     if (live === L) live = null;
     if (L.id) quietly(api('POST', '/api/voice/live/stop', { id: L.id }), null);
     return;
   }
+  tidyStrip(L.btn);
   L.btn.classList.add('busy');
   working = L.btn;
   try {
@@ -368,6 +445,7 @@ async function endLive(L: Live, keep: boolean) {
     tell(L.btn, { title: "Can't turn it into text", line: String((e as Error).message || e), ms: 3500 });
   } finally {
     L.btn.classList.remove('busy');
+    hideStrip();
     working = null;
     if (live === L) live = null;
   }
@@ -383,6 +461,7 @@ async function startLive(btn: HTMLElement, box: Box) {
   }
   live = L;
   lit(btn, true);
+  showStrip(btn, box);
   const typed = () => {
     const v = L.box.value;
     if (v === L.own) return;
@@ -432,9 +511,10 @@ export async function micClick(btn: HTMLElement, box: Box) {
   if (liveOn()) return startLive(btn, box);
   const at = box.selectionStart ?? box.value.length;
   try {
-    const r = await record();
+    const r = await record(undefined, pushLevel);
     rec = { btn, r, box, at };
     lit(btn, true);
+    showStrip(btn, box);
   } catch (e) {
     micError(btn, e);
   }
@@ -457,6 +537,7 @@ function dropRec() {
   if (!rec) return;
   rec.r.drop();
   lit(rec.btn, false);
+  hideStrip();
   rec = null;
 }
 onPref('chat:mic', () => {

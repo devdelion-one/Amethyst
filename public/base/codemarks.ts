@@ -201,10 +201,10 @@ const looks = (L: Lib) =>
     '.cm-pm-note-warning': note('var(--warn)'),
     '.cm-pm-note-info': { color: 'var(--text-dim)' },
     '.cm-tooltip.cm-tooltip-lint': { padding: '0', maxWidth: '520px' },
-    '.cm-diagnostic': { padding: '6px 10px', marginLeft: '0', borderLeft: '3px solid var(--line)', fontFamily: 'var(--font)', fontSize: 'var(--fs-sm)', whiteSpace: 'pre-wrap' },
-    '.cm-diagnostic-error': { borderLeftColor: 'var(--danger)' },
-    '.cm-diagnostic-warning': { borderLeftColor: 'var(--warn)' },
-    '.cm-diagnostic-info, .cm-diagnostic-hint': { borderLeftColor: 'var(--text-dim)' },
+    '.cm-diagnostic': { padding: '6px 10px', marginLeft: '0', borderRadius: 'var(--r-sm)', fontFamily: 'var(--font)', fontSize: 'var(--fs-sm)', whiteSpace: 'pre-wrap' },
+    '.cm-diagnostic-error': { backgroundColor: 'color-mix(in srgb, var(--danger) 10%, transparent)', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent)' },
+    '.cm-diagnostic-warning': { backgroundColor: 'color-mix(in srgb, var(--warn) 10%, transparent)', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--warn) 28%, transparent)' },
+    '.cm-diagnostic-info, .cm-diagnostic-hint': { backgroundColor: 'color-mix(in srgb, var(--text-dim) 8%, transparent)', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--text-dim) 22%, transparent)' },
     '.cm-diagnosticSource': { color: 'var(--text-dim)', fontSize: '0.85em', marginTop: '2px' },
     '.cm-diagnosticAction': { font: 'inherit', backgroundColor: 'var(--hover)', color: 'var(--accent)', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '1px 8px', margin: '6px 6px 0 0', cursor: 'pointer' },
   });
@@ -212,7 +212,7 @@ const looks = (L: Lib) =>
 const cardLook = (L: Lib) =>
   L.EditorView.theme({
     '.cm-tooltip-hover:has(.cm-hovercard)': { padding: '0' },
-    '.cm-hovercard': { padding: 'var(--tip-pad)', borderLeft: '3px solid var(--accent)', fontFamily: 'var(--font)', fontSize: 'var(--fs-sm)', maxWidth: '520px', whiteSpace: 'normal', overflowWrap: 'break-word' },
+    '.cm-hovercard': { padding: 'var(--tip-pad)', borderRadius: 'var(--r-sm)', fontFamily: 'var(--font)', fontSize: 'var(--fs-sm)', maxWidth: '520px', whiteSpace: 'normal', overflowWrap: 'break-word' },
     '.cm-hovercard-title': { color: 'var(--text-dim)', fontSize: '0.85em', marginBottom: '2px' },
     '.cm-hovercard-code': { fontFamily: 'var(--mono)', fontSize: 'var(--code-size, 0.95em)', whiteSpace: 'pre-wrap', margin: '2px 0 4px' },
     '.cm-hovercard-text': { whiteSpace: 'pre-wrap' },

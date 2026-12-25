@@ -59,28 +59,35 @@ function chatHtml(p: HandParts) {
   return out.join('');
 }
 
-function readHtml(p: HandParts, c: ChatCtx) {
-  const to = esc(p.to), from = esc(p.from);
-  const where = [`<div class="hof-chips">${chip(p.cwd, c, false)}${p.rules ? chip(p.rules, c) : ''}</div>`];
-  if (p.wt) where.push(`<span class="hof-line">This is a git worktree on branch ${esc(p.wt.branch)}: it was told to work here, not in the main folder.</span>`);
-  if (p.rules) where.push(`<span class="hof-line">It was told to read the project's rules first.</span>`);
-  const parts = [sec('Where it works', where.join(''))];
+type HandTab = 'overview' | 'transcript' | 'raw';
+
+function overviewHtml(p: HandParts, c: ChatCtx) {
+  const meta: string[] = [`<div class="hof-m"><span class="hof-k">Workspace</span><div class="hof-chips">${chip(p.cwd, c, false)}</div></div>`];
+  if (p.wt) meta.push(`<div class="hof-m"><span class="hof-k">Branch</span><span class="hof-mv">${esc(p.wt.branch)}</span></div>`);
+  else if (p.rules) meta.push(`<div class="hof-m"><span class="hof-k">Rules</span><div class="hof-chips">${chip(p.rules, c)}</div></div>`);
+  if (p.saved) meta.push(`<div class="hof-m"><span class="hof-k">Full archive</span><div class="hof-chips">${chip(p.saved, c)}</div></div>`);
+  const parts = [`<div class="hof-meta">${meta.join('')}</div>`];
+  if (p.wt && p.rules) parts.push(sec('Rules', `<div class="hof-chips">${chip(p.rules, c)}</div>`));
   if (p.firstAsk) parts.push(sec('Original ask', `<p class="hof-sum">${esc(p.firstAsk)}</p>`));
-  if (p.files.length) parts.push(sec('Files the chat changed', `<div class="hof-chips">${p.files.map((f) => chip(f, c)).join('')}</div>${p.filesMore ? `<span class="hof-line">and ${p.filesMore} more</span>` : ''}`));
+  if (p.files.length) parts.push(sec('Files changed', `<div class="hof-chips">${p.files.map((f) => chip(f, c)).join('')}</div>${p.filesMore ? `<span class="hof-line">and ${p.filesMore} more</span>` : ''}`));
   if (p.failures?.length) parts.push(sec('Unresolved failures', `<div class="hof-chat">${p.failures.map((f) => `<div class="hof-st">${esc(f)}</div>`).join('')}</div>`));
-  if (p.plan.length) parts.push(sec('The last plan', `<div class="hof-plan">${p.plan.map((e) => `<div class="${e.done ? 'dn' : e.now ? 'nw' : 'td'}"><span class="hof-pm">${e.done ? '✓' : e.now ? '◐' : '○'}</span>${esc(e.text)}</div>`).join('')}</div>`));
-  if (p.earlier) parts.push(sec(`Earlier, ${from}'s own summary`, `<p class="hof-sum">${esc(p.earlier)}</p>`));
-  parts.push(sec(p.since ? `The chat since ${to} last took part` : 'The chat', p.chat.length ? `<div class="hof-chat">${chatHtml(p)}</div>` : `<span class="hof-line">Nothing happened in the chat since ${to} last took part.</span>`));
-  const foot = p.saved ? `<div class="hof-foot">${p.cut ? 'Long parts were cut short. ' : ''}The whole chat is saved in ${chip(p.saved, c)}, and ${to} was told to read it if it needs more.</div>` : '';
-  return parts.join('') + foot;
+  if (p.plan.length) parts.push(sec('Plan', `<div class="hof-plan">${p.plan.map((e) => `<div class="${e.done ? 'dn' : e.now ? 'nw' : 'td'}"><span class="hof-pm">${e.done ? '✓' : e.now ? '◐' : '○'}</span>${esc(e.text)}</div>`).join('')}</div>`));
+  if (p.earlier) parts.push(sec(`${esc(p.from)}'s summary`, `<p class="hof-sum">${esc(p.earlier)}</p>`));
+  return parts.join('');
 }
 
-export function handCard(r: HandReply, c: ChatCtx, raw = false) {
-  const p = r.parts, to = esc(p.to);
-  const seg = `<span class="seg hof-seg" role="radiogroup" aria-label="how to show it"><button type="button" class="chip${raw ? '' : ' on'}" role="radio" aria-checked="${!raw}" data-hand-view="read">Read</button><button type="button" class="chip${raw ? ' on' : ''}" role="radio" aria-checked="${raw}" data-hand-view="raw">Exact text</button></span>`;
-  const head = `<div class="hof-hd">${icon('agent')}<b>What ${to} was given</b><span class="grow"></span>${seg}<button type="button" class="hof-ib" data-hand-copy aria-label="copy the exact text">${icon('copy')}</button><button type="button" class="hof-ib" data-hand-x aria-label="close">×</button></div>`;
-  const lead = `<p class="hof-lead">${to} had none of ${esc(p.from)}'s session, so this went ahead of your message. It was told to check the files itself, since they may have changed.</p>`;
-  return `${head}${raw ? `<pre class="hof-raw">${esc(r.text)}</pre>` : lead + readHtml(p, c)}`;
+function transcriptHtml(p: HandParts) {
+  const title = p.since ? `Since ${esc(p.to)} last took part` : 'Carried conversation';
+  return sec(title, p.chat.length ? `<div class="hof-chat hof-scroll">${chatHtml(p)}</div>` : `<span class="hof-line">Nothing happened in the chat since ${esc(p.to)} last took part.</span>`);
+}
+
+export function handCard(r: HandReply, c: ChatCtx, view: HandTab = 'overview') {
+  const p = r.parts, to = esc(p.to), from = esc(p.from);
+  const tab = (id: HandTab, label: string) => `<button type="button" class="chip${view === id ? ' on' : ''}" role="radio" aria-checked="${view === id}" data-hand-view="${id}">${label}</button>`;
+  const seg = `<span class="seg hof-seg" role="radiogroup" aria-label="how to show it">${tab('overview', 'Overview')}${tab('transcript', 'Transcript')}${tab('raw', 'Exact text')}</span>`;
+  const head = `<div class="hof-hd">${icon('agent')}<b>${from} → ${to}</b><span class="grow"></span>${seg}<button type="button" class="hof-ib" data-hand-copy aria-label="copy the exact text">${icon('copy')}</button><button type="button" class="hof-ib" data-hand-x aria-label="close">${icon('close')}</button></div>`;
+  const body = view === 'raw' ? `<pre class="hof-raw">${esc(r.text)}</pre>` : view === 'transcript' ? transcriptHtml(p) : overviewHtml(p, c);
+  return `${head}<div class="hof-bd">${body}</div>`;
 }
 
 export function createHands({ log, st, chat, agent, where }: HandsCtx) {
@@ -98,24 +105,25 @@ export function createHands({ log, st, chat, agent, where }: HandsCtx) {
   function markHand(chip: HTMLElement, open: boolean) {
     const h = JSON.parse(chip.dataset.hand!);
     chip.classList.toggle('on', open);
+    chip.closest('.hof-cap')?.classList.toggle('open', open);
     chip.setAttribute('aria-expanded', String(open));
     chip.title = handTip(h.to, open);
   }
   function foldHand(card: HTMLElement, focus = true) {
-    const chip = handChip(card), msg = card.previousElementSibling;
+    const chip = handChip(card), host = card.previousElementSibling;
     const fold = () => {
       card.remove();
       if (!chip) return;
       markHand(chip, false);
       if (focus) chip.focus({ preventScroll: true });
     };
-    if (msg) handStill(msg, fold);
+    if (host) handStill(host, fold);
     else fold();
   }
   async function toggleHand(chip: HTMLElement) {
-    const msg = chip.closest<HTMLElement>('.ch-you');
-    if (!msg) return;
-    const had = msg.nextElementSibling as HTMLElement | null;
+    const host = chip.closest<HTMLElement>('.hof-cap, .ch-you');
+    if (!host) return;
+    const had = host.nextElementSibling as HTMLElement | null;
     if (had?.classList.contains('hof')) return foldHand(had);
     if (chip.dataset.busy) return;
     const h: Hand & { at: number } = JSON.parse(chip.dataset.hand!);
@@ -128,14 +136,14 @@ export function createHands({ log, st, chat, agent, where }: HandsCtx) {
     } finally {
       delete chip.dataset.busy;
     }
-    if (!msg.isConnected || (msg.nextElementSibling as HTMLElement | null)?.classList.contains('hof')) return;
+    if (!host.isConnected || (host.nextElementSibling as HTMLElement | null)?.classList.contains('hof')) return;
     const card = document.createElement('div');
     card.className = 'hof';
     card.setAttribute('role', 'region');
     card.setAttribute('aria-label', `what ${agentName(h.to)} was given`);
     hands.set(card, r);
     card.innerHTML = handCard(r, where());
-    handStill(msg, () => msg.after(card));
+    handStill(host, () => host.after(card));
     markHand(chip, true);
   }
   function handStill(at: Element, fn: () => void) {
@@ -145,18 +153,18 @@ export function createHands({ log, st, chat, agent, where }: HandsCtx) {
     st.settle();
     log.scrollTop += at.getBoundingClientRect().top - y;
   }
-  function handView(card: HTMLElement, raw: boolean) {
+  function handView(card: HTMLElement, view: HandTab) {
     const r = hands.get(card);
     if (!r) return;
     handStill(card, () => {
-      card.innerHTML = handCard(r, where(), raw);
-      card.querySelector<HTMLElement>(`[data-hand-view="${raw ? 'raw' : 'read'}"]`)?.focus({ preventScroll: true });
+      card.innerHTML = handCard(r, where(), view);
+      card.querySelector<HTMLElement>(`[data-hand-view="${view}"]`)?.focus({ preventScroll: true });
     });
   }
   function click(b: HTMLElement) {
     const d = b.dataset;
     if (d.hand != null) return void toggleHand(b), true;
-    if (d.handView) return handView(b.closest<HTMLElement>('.hof')!, d.handView === 'raw'), true;
+    if (d.handView) return handView(b.closest<HTMLElement>('.hof')!, (d.handView === 'raw' ? 'raw' : d.handView === 'transcript' ? 'transcript' : 'overview') as HandTab), true;
     if (d.handCopy != null) return void copy(hands.get(b.closest<HTMLElement>('.hof')!)?.text || '', b), true;
     if (d.handX != null) return foldHand(b.closest<HTMLElement>('.hof')!), true;
     return false;

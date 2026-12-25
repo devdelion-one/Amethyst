@@ -75,6 +75,8 @@ const MODE_GEMS: Record<string, { d: string; a: string }> = {
   code: { d: 'M0.8 1.2H15.2V10.2H0.8ZM6.2 3.2L2.8 5.7L6.2 8.2V6.6L4.8 5.7L6.2 4.8ZM9.8 3.2V4.8L11.2 5.7L9.8 6.6V8.2L13.2 5.7Z', a: 'M0.8 11.6H9.6V14.8H0.8ZM11.0 11.6H15.2V14.8H11.0Z' },
   image: { d: 'M0.8 1.2H15.2V9.8H0.8ZM3.4 3.2H6.0V5.8H3.4Z', a: 'M0.8 14.8V11.2L5.2 7.2L9.2 11.0L11.6 8.8L15.2 12.0V14.8Z' },
   folder: { d: 'M0.8 4.8H15.2V14.8H0.8Z', a: 'M0.8 1.4H7.4V3.6H0.8Z' },
+  scratch: { d: 'M0.8 5.4H15.2V14.8H0.8ZM3.2 7.6H12.8V9.2H3.2ZM3.2 10.8H9.8V12.4H3.2Z', a: 'M0.8 1.2H4.6V4.0H0.8ZM6.1 1.2H9.9V4.0H6.1ZM11.4 1.2H15.2V4.0H11.4Z' },
+  pwsh: { d: 'M0.8 1.2H15.2V10.0H0.8ZM3.2 2.8H5.3L8.1 5.6L4.3 8.4H2.2L5.8 5.6ZM8.6 6.8H12.8V8.4H8.6Z', a: 'M0.8 11.5H11.4V14.8H0.8ZM12.8 11.5H15.2V14.8H12.8Z' },
 };
 export const SHORTCUT_ICONS = ['file', 'browser', 'preview', 'code', 'image', 'folder'] as const;
 export const modeGem = (kind: string): string => {

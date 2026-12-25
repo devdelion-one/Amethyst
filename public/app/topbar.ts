@@ -7,7 +7,7 @@ import { store } from '../base/util.ts';
 import { upFirst } from '../base/words.ts';
 
 type TopRow = { k: string; id: string; label: string; sel: string; icon: () => string; fixed?: boolean; when?: () => boolean; d?: string; tip?: string };
-type TopPre = { rows: (grip?: boolean) => string; pick: (b: HTMLElement) => boolean; move: [string, (keys: string[]) => unknown] };
+type TopPre = { rows: (grip?: boolean, put?: { label: string; count: (k: string) => number | null }) => string; pick: (b: HTMLElement) => boolean; move: [string, (keys: string[]) => unknown] };
 export type TopRowRef = { k: string; id: string; sel: string };
 type TopOpts = { tray?: string; head?: string; acts?: string; opts?: string; buttons?: string; pick?: [string, string]; onPick?: (b: HTMLElement) => unknown; onShow?: (r: { k?: string; id?: string; sel?: string; pin?: string }) => unknown; count?: (r: TopRowRef) => number | null; onPut?: (r: TopRowRef) => unknown };
 const shownBtn = (sel: string) => () => !atWs() && !document.querySelector(sel)?.hasAttribute('hidden');
@@ -18,10 +18,9 @@ export const TOPBAR: { g: string; name: string; sel: string; icon?: () => string
     { k: 'act:off', id: 'git', label: 'source control', sel: '#btn-git', icon: rowIc('act:off:git'), when: () => !atWs() },
     { k: 'act:off', id: 'github', label: 'GitHub', sel: '#btn-github', icon: rowIc('act:off:github'), when: () => !atWs() },
     { k: 'act:off', id: 'agent setup', label: 'agent setup', sel: '#btn-setup', icon: rowIc('act:off:agent setup'), when: () => !atWs() },
-    { k: 'act:off', id: 'site', label: 'site', sel: '#btn-site', icon: rowIc('act:off:site') },
   ] },
   { g: 'modes', name: 'modes', sel: '#switch', icon: () => ICONS.modes, rows: [
-    { k: 'modesHidden', id: 'editor', label: 'editor', sel: '#switch .sets[data-kind=editor]', icon: rowIc('modesHidden:editor'), fixed: true },
+    { k: 'modesHidden', id: 'editor', label: 'editor', sel: '#switch .sets[data-kind=editor]', icon: rowIc('modesHidden:editor') },
     { k: 'modesHidden', id: 'orch', label: 'orchestration', sel: '#switch .sets[data-kind=orch]', icon: rowIc('modesHidden:orch'), when: () => !atWs() },
     { k: 'modesHidden', id: 'term', label: 'terminals', sel: '#switch .sets[data-kind=term]', icon: rowIc('modesHidden:term') },
   ] },
@@ -61,7 +60,7 @@ export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
     const html = topRow(on, `data-tk="${r.k}" data-ti="${r.id}"${say ? ` title="${esc(upFirst(r.label))}&#10;${esc(say)}"` : ''}`, r.icon(), esc(r.label), badge, r.fixed);
     const putLabel = o.onPut ? '+ here' : '+ copy';
     const putTip = o.onPut ? `Add another copy\nPuts one more ${r.label} here. Right-click any copy to remove it.` : `Add another copy\nPuts one more ${r.label} on the rail. Right-click any copy to remove it.`;
-    const putBtn = n != null && n >= 1 ? `<button class="tb-open sub" data-tk="${r.k}" data-ti="${r.id}" data-put title="${esc(putTip)}">${putLabel}</button>` : '';
+    const putBtn = n != null ? `<button class="tb-open sub" data-tk="${r.k}" data-ti="${r.id}" data-put title="${esc(putTip)}">${putLabel}</button>` : '';
     const open = r.sel && pref('barmenu:open') ? openBtn(r.k, r.id, r.sel, esc(r.label)) : '';
     const acts = putBtn || open ? `<span class="tb-acts">${putBtn}${open}</span>` : '';
     if (acts) return { html: actRow(r.id ? `${r.k}:${r.id}` : r.k, html, acts, !!g.move), grip: !!g.move };
@@ -71,8 +70,10 @@ export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
   const flat = (g: (typeof TOPBAR)[number]) => live(g.rows).map((r) => row(r, { ...g, move: undefined }).html).join('');
   let html: string;
   if (!o.tray) {
+    const countFn = o.count || copyHook.count;
+    const prePut = { label: o.onPut ? '+ here' : '+ copy', count: (k: string) => countFn({ k: 'quick', id: k, sel: '' }) };
     const band = (name: string, gs: string[]) => {
-      const inner = TOPBAR.filter((g) => gs.includes(g.g)).map((g) => flat(g) + (g.pre?.rows(false) || '')).join('');
+      const inner = TOPBAR.filter((g) => gs.includes(g.g)).map((g) => flat(g) + (g.pre?.rows(false, prePut) || '')).join('');
       return inner ? subLabel(name) + inner : '';
     };
     const tools = TOPBAR.map((g) => g.g).filter((g) => g !== 'strip' && g !== 'modes');
@@ -94,6 +95,7 @@ export function topBarMenu(x: number, y: number, o: TopOpts = {}) {
     if ('use' in d) return useBtn(b, null);
     if (!o.tray && dashPick(b)) return;
     if (!o.tray && railPick(b)) return;
+    if (!o.tray && d.qput) return (o.onPut || copyHook.put)({ k: 'quick', id: d.qput, sel: '' });
     if (!o.tray && d.qpin && !b.classList.contains('on')) o.onShow?.({ pin: d.qpin });
     if (!o.tray && TOPBAR.some((g) => g.pre?.pick(b))) return;
     if (d.tbact) return TOPBAR.find((g) => g.g === d.tbact)?.onAct?.(b);

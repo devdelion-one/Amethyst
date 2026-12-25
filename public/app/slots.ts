@@ -34,8 +34,8 @@ function saveDash(at: Spots) {
 const kindOf = (ref: string) => ref.slice(0, ref.indexOf(':'));
 export const baseOf = (ref: string) => ref.split('~')[0];
 export const isCopy = (ref: string) => ref.includes('~');
-const COPYABLE = ['btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:sketch', 'btn:scratch', 'btn:more', 'btn:newchat', 'btn:win', 'btn:pins', 'btn:ue', 'btn:uewin'];
-export const copyable = (ref: string) => COPYABLE.includes(baseOf(ref)) || kindOf(ref) === 'orch';
+const COPYABLE = ['btn:index', 'btn:git', 'btn:github', 'btn:setup', 'btn:site', 'btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:sketch', 'btn:scratch', 'btn:more', 'btn:newchat', 'btn:win', 'btn:pins', 'btn:ue', 'btn:uewin'];
+export const copyable = (ref: string) => COPYABLE.includes(baseOf(ref)) || ['editor', 'orch', 'term'].includes(kindOf(ref)) || isPin(baseOf(ref));
 const copyRefs = () => [...new Set([...Object.keys(spots()), ...Object.keys(dashSpots())])].filter(isCopy);
 export function withCopies(all: SlotView[]) {
   const out = [...all];
@@ -79,7 +79,6 @@ const RAIL: [string, string, 't' | 'b', string][] = [
   ['btn:git', '#btn-git', 't', 'strip'],
   ['btn:github', '#btn-github', 't', 'strip'],
   ['btn:setup', '#btn-setup', 't', 'strip'],
-  ['btn:site', '#btn-site', 'b', 'strip'],
   ['btn:win', '#btn-win', 'b', 'win'],
   ['btn:pins', '#btn-pins', 'b', 'win'],
   ['btn:ue', '#btn-ue', 'b', 'ue'],
@@ -92,7 +91,7 @@ const RAIL: [string, string, 't' | 'b', string][] = [
   ['btn:more', '#btn-more', 'b', 'make'],
   ['btn:newchat', '#btn-newchat', 'b', 'agent'],
 ];
-const WS_BTNS = ['btn:index', 'btn:site', 'btn:win', 'btn:ue', 'btn:uewin'];
+const WS_BTNS = ['btn:index', 'btn:win', 'btn:ue', 'btn:uewin'];
 export const refOfSel = (sel: string) => RAIL.find((x) => x[1] === sel)?.[0] || '';
 export const railSel = (ref: string) => RAIL.find((x) => x[0] === baseOf(ref))?.[1] || '';
 const elOf = (ref: string) => $<HTMLElement>(railSel(ref));
@@ -361,7 +360,7 @@ function nearest(sf: Surf, p: number) {
   return best;
 }
 
-const FOLD = ['btn:pins', 'btn:win', 'btn:scratch', 'btn:sketch', 'btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:quick', 'btn:more', 'btn:uewin', 'btn:ue', 'orch', 'btn:newchat', 'term', 'editor', 'btn:setup', 'btn:github', 'btn:git', 'btn:index', 'btn:site'];
+const FOLD = ['btn:pins', 'btn:win', 'btn:scratch', 'btn:sketch', 'btn:qterm', 'btn:qpwsh', 'btn:qagent', 'btn:quick', 'btn:more', 'btn:uewin', 'btn:ue', 'orch', 'btn:newchat', 'term', 'editor', 'btn:setup', 'btn:github', 'btn:git', 'btn:index'];
 function fit(views: SlotView[], at: Spots, n: number, x = false) {
   const rank = new Map(views.map((v, p) => {
     const i = FOLD.indexOf(isPin(v.ref) ? 'btn:quick' : isBtn(v.ref) ? baseOf(v.ref) : v.kind);

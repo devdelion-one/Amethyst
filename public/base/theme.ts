@@ -28,7 +28,7 @@ export const THEMES: Record<string, Theme> = {
     ui: { bg: '#26262a', text: '#e2e2e7', strong: '#ffffff', dim: '#8f8f99', line: '#3a3a40', accent: '#a47dff' },
     tokens: {
       ground: '#141416', bg: '#26262a', chrome: '#1f1f23', bar: '#1f1f23', raised: '#2e2e33', hover: '#323237', line: '#3a3a40',
-      text: '#e2e2e7', 'text-strong': '#ffffff', 'text-dim': '#8f8f99', 'text-faint': '#5c5c64',
+      text: '#e2e2e7', 'text-strong': '#ffffff', 'text-dim': '#8f8f99', 'text-faint': '#7a7a85',
       accent: '#a47dff', 'on-accent': '#000000', danger: '#ff596b', warn: '#fcc100', ask: '#ff5a64', ok: '#40d868', 'on-ask': '#000000',
       float: '0 0 0 1px #44444a, 0 18px 44px rgb(0 0 0 / .6)',
     },
@@ -40,7 +40,7 @@ export const THEMES: Record<string, Theme> = {
     ui: { bg: '#f2f2f4', text: '#232327', strong: '#0f0f12', dim: '#686871', line: '#d4d4d9', accent: '#6a22f0' },
     tokens: {
       ground: '#d6d6db', bg: '#f2f2f4', chrome: '#e9e9ec', bar: '#e9e9ec', raised: '#fafafb', hover: '#e1e1e5', line: '#d4d4d9',
-      text: '#232327', 'text-strong': '#0f0f12', 'text-dim': '#686871', 'text-faint': '#a0a0a8',
+      text: '#232327', 'text-strong': '#0f0f12', 'text-dim': '#686871', 'text-faint': '#7b7b86',
       accent: '#6a22f0', 'on-accent': '#ffffff', danger: '#c8243f', warn: '#a87300', ask: '#d92b38', ok: '#0a8a3a', 'on-ask': '#ffffff',
       float: '0 0 0 1px #c4c4ca, 0 18px 44px rgb(20 20 30 / .22)',
     },
@@ -51,8 +51,8 @@ THEMES.ash = {
   label: 'ash dark',
   ui: { bg: '#232427', text: '#d4d4d8', strong: '#f2f2f4', dim: '#8c8e94', line: '#44464b', accent: '#9fb0c2' },
   tokens: {
-    ground: '#3a3c41', veil: '#18191b', tray: '#131417', bg: '#232427', chrome: '#1d1e21', bar: '#1d1e21', raised: '#2a2b2f', hover: '#2e3034', line: '#44464b',
-    text: '#d4d4d8', 'text-strong': '#f2f2f4', 'text-dim': '#8c8e94', 'text-faint': '#5f6166',
+    ground: '#16171a', veil: '#18191b', tray: '#131417', bg: '#232427', chrome: '#1d1e21', bar: '#1d1e21', raised: '#2a2b2f', hover: '#2e3034', line: '#44464b',
+    text: '#d4d4d8', 'text-strong': '#f2f2f4', 'text-dim': '#8c8e94', 'text-faint': '#7d7f86',
     accent: '#9fb0c2', 'on-accent': '#1a1b1d', work: '#66bdda', danger: '#ee6773', warn: '#eabe51', ask: '#ff5a64', ok: '#7bc389', 'on-ask': '#000000', 'done-tint': '#40d868',
     float: '0 0 0 1px #3d3f44, 0 18px 44px rgb(0 0 0 / .55)',
   },
@@ -64,7 +64,7 @@ THEMES['ash-light'] = {
   ui: { bg: '#e4e5e8', text: '#2e3034', strong: '#141518', dim: '#606369', line: '#c9cbcf', accent: '#4f6378' },
   tokens: {
     ground: '#b5b7bc', bg: '#e4e5e8', chrome: '#dadbdf', bar: '#dadbdf', raised: '#eeeff1', hover: '#d4d5d9', line: '#c9cbcf',
-    text: '#2e3034', 'text-strong': '#141518', 'text-dim': '#606369', 'text-faint': '#94979c',
+    text: '#2e3034', 'text-strong': '#141518', 'text-dim': '#606369', 'text-faint': '#75787f',
     accent: '#4f6378', 'on-accent': '#ffffff', work: '#1c7697', danger: '#af3344', warn: '#936c00', ask: '#d92b38', ok: '#347a41', 'on-ask': '#ffffff',
     float: '0 0 0 1px #a9abb0, 0 18px 44px rgb(20 22 26 / .25)',
   },
@@ -74,8 +74,8 @@ THEMES.slate = {
   label: 'slate dark',
   ui: { bg: '#383a3f', text: '#dcdde1', strong: '#f6f6f8', dim: '#979aa1', line: '#4a4d53', accent: '#8e9eb1' },
   tokens: {
-    ground: '#26282c', bg: '#383a3f', chrome: '#2f3136', bar: '#2f3136', raised: '#404247', hover: '#424449', line: '#4a4d53',
-    text: '#dcdde1', 'text-strong': '#f6f6f8', 'text-dim': '#979aa1', 'text-faint': '#6b6e75',
+    ground: '#26282c', bg: '#383a3f', chrome: '#2f3136', bar: '#2f3136', raised: '#43464d', hover: '#4b4e56', line: '#555861',
+    text: '#dcdde1', 'text-strong': '#f6f6f8', 'text-dim': '#979aa1', 'text-faint': '#91949c',
     accent: '#8e9eb1', 'on-accent': '#26282c', work: '#67b7d3', danger: '#ec7380', warn: '#e1b752', ask: '#ff5a64', ok: '#77be85', 'on-ask': '#000000', 'done-tint': '#40d868',
     float: '0 0 0 1px #52555b, 0 18px 44px rgb(0 0 0 / .45)',
   },
@@ -88,7 +88,7 @@ THEMES['slate-light'] = {
   ui: { bg: '#d3d6db', text: '#1d2025', strong: '#0d0f12', dim: '#4f545b', line: '#bbbfc5', accent: '#3d5b7c' },
   tokens: {
     ground: '#bdc1c7', bg: '#d3d6db', chrome: '#cacdd2', bar: '#cacdd2', raised: '#dcdfe3', hover: '#c5c9ce', line: '#bbbfc5',
-    text: '#1d2025', 'text-strong': '#0d0f12', 'text-dim': '#4f545b', 'text-faint': '#7f848b',
+    text: '#1d2025', 'text-strong': '#0d0f12', 'text-dim': '#4f545b', 'text-faint': '#646971',
     accent: '#3d5b7c', 'on-accent': '#ffffff', work: '#1a6788', danger: '#9c2838', warn: '#7e5c00', ask: '#c8303a', ok: '#2c6839', 'on-ask': '#ffffff',
     float: '0 0 0 1px #a6abb3, 0 18px 44px rgb(15 20 30 / .28)',
   },
@@ -100,7 +100,7 @@ THEMES.paper = {
   ui: { bg: '#f8f2e5', text: '#27231c', strong: '#110e09', dim: '#72695a', line: '#dcd3bf', accent: '#6a22f0' },
   tokens: {
     ground: '#ddd4c0', bg: '#f8f2e5', chrome: '#f0e9d9', bar: '#f0e9d9', raised: '#fdfaf2', hover: '#e6decc', line: '#dcd3bf',
-    text: '#27231c', 'text-strong': '#110e09', 'text-dim': '#72695a', 'text-faint': '#a59d8e',
+    text: '#27231c', 'text-strong': '#110e09', 'text-dim': '#72695a', 'text-faint': '#807768',
     accent: '#6a22f0', 'on-accent': '#ffffff', danger: '#c41f3e', warn: '#a36d00', ask: '#d92b38', ok: '#2a7f22', 'on-ask': '#ffffff',
     float: '0 0 0 1px #b8ad96, 0 18px 44px rgb(60 45 20 / .28)',
   },
@@ -336,8 +336,14 @@ export function codeVars(name: string, lang: string): Record<string, string> {
   return v;
 }
 function applyCode() {
-  const root = document.documentElement, flat = greyed(current, 'code'), t = THEMES[current];
+  const root = document.documentElement, flat = greyed(current, 'code'), t = THEMES[current], light = !!t.light;
   for (const [k, v] of Object.entries(codeVars(current, 'all'))) root.style.setProperty(k, flat && !k.endsWith('-b') && !k.endsWith('-i') ? (/-(comment|operator)$/.test(k) ? t.ui.dim : t.ui.text) : v);
+  root.style.setProperty('--ed-text', flat ? t.ui.text : mix(t.ui.text, t.ui.bg, light ? 0.08 : 0.14));
+  root.style.setProperty('--md-heading', flat ? t.ui.strong : fit(light ? '#255c99' : '#6aa4d9', t, 'function'));
+  root.style.setProperty('--md-strong', flat ? t.ui.strong : fit(light ? '#255c99' : '#6aa4d9', t, 'function'));
+  root.style.setProperty('--md-code', flat ? t.ui.text : fit(light ? '#a14d2c' : '#ce9178', t, 'string'));
+  root.style.setProperty('--md-code-bg', 'transparent');
+  root.style.setProperty('--md-link', flat ? t.ui.text : fit(light ? '#1f6fb2' : '#58a6ff', t, 'function'));
   const base = codeVars(current, 'all');
   const css = CODE_LANGS.map((l) => {
     const own = Object.entries(codeVars(current, l.id)).filter(([k, v]) => base[k] !== v);

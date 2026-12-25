@@ -7,10 +7,11 @@ import { $ } from '../base/util.ts';
 import { drawBtn } from '../base/railbtn.ts';
 import { colorRows, pickColor } from './btncolor.ts';
 import { allRefs, railViews, redrawSwitch, shownRefs, useSlotCopy } from './modes.ts';
+import { toggleQuickPin } from './quick.ts';
 import { baseOf, copyable, dropCopy, isCopy, newCopy, onHomed, placeAt, placedOf, railSel, refOfSel } from './slots.ts';
 
 const SURF = ':is(#switch, #dash > .slots)';
-const baseRef = (r: TopRowRef) => (r.k === 'modesHidden' ? railViews().find((v) => v.kind === r.id && !isCopy(v.ref))?.ref || '' : refOfSel(r.sel));
+const baseRef = (r: TopRowRef) => (r.k === 'quick' ? `pin:${r.id}` : r.k === 'modesHidden' ? railViews().find((v) => v.kind === r.id && !isCopy(v.ref))?.ref || '' : refOfSel(r.sel));
 const shown = (ref: string) => !!railViews().find((v) => v.ref === ref)?.shown;
 
 function count(r: TopRowRef) {
@@ -22,6 +23,7 @@ function put(r: TopRowRef, at: { s: number; side: 'rail' | 'dash' } | null) {
   const base = baseRef(r);
   if (!shown(base)) {
     if (at) placeAt(base, at.s, allRefs(), shownRefs(), at.side);
+    if (r.k === 'quick') return toggleQuickPin(r.id);
     return r.id ? setOff(r.k, r.id, false) : setPref(r.k, true);
   }
   const ref = newCopy(base), refs = [...allRefs(), ref], on = shownRefs();
@@ -32,6 +34,7 @@ useSlotCopy({ count, put });
 
 function hide(ref: string) {
   const base = baseOf(ref);
+  if (base.startsWith('pin:')) return toggleQuickPin(base.slice(4));
   if (!base.startsWith('btn:')) return setOff('modesHidden', base.slice(0, base.indexOf(':')), true);
   const r = TOPBAR.flatMap((g) => g.rows).find((x) => x.sel === railSel(base));
   if (r) r.id ? setOff(r.k, r.id, true) : setPref(r.k, false);

@@ -180,7 +180,6 @@ export const ICONS: Record<string, string> = {
   editor: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 7h15M7 7v9.5"/></svg>',
   projects: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg>',
   workspaces: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 14 5 8 8 2 5Z"/><path d="M2 8l6 3 6-3M2 11l6 3 6-3"/></svg>',
-  site: '<i class="ic site-ic" aria-hidden="true"></i>',
   git: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4.5" r="2"/><circle cx="6" cy="15.5" r="2"/><circle cx="14" cy="6.5" r="2"/><path d="M6 6.5v7M14 8.5c0 3.5-8 2.5-8 5"/></svg>',
   pr: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5.5" cy="4.5" r="2"/><circle cx="5.5" cy="15.5" r="2"/><circle cx="14.5" cy="15.5" r="2"/><path d="M5.5 6.5v7M14.5 13.5V8.5a3 3 0 0 0-3-3H9M11 3.5l-2 2 2 2"/></svg>',
   setup: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M10 6.2l1.1 2.7 2.7 1.1-2.7 1.1-1.1 2.7-1.1-2.7-2.7-1.1 2.7-1.1z"/></svg>',
@@ -546,6 +545,8 @@ export const subLabel = (name: string) => `<div class="ml tb-rule sublbl">${esc(
 type Bands = { actions?: string; options?: string; buttons?: string; pick?: [string, string] | [string, string][]; other?: string };
 export const bands = ({ actions, options, buttons, pick, other }: Bands): string =>
   ([['actions', actions], ['options', options], ['buttons', buttons], ...(Array.isArray(pick?.[0]) ? (pick as [string, string][]) : [pick as [string, string] | undefined]).map((p) => [p?.[0] || '', p?.[1]]), ['other', other]] as [string, string | undefined][]).map(([n, h]) => (h ? band(n) + h : '')).join('');
+export const foldBands = (html: string, open: boolean, attr = 'data-mfold'): string =>
+  !html ? '' : `${open ? html : ''}<div class="sep"></div><button class="mi m-fold${open ? ' open' : ''}" ${attr} aria-expanded="${open}"><i class="tb-ic">${ICONS.chevDown}</i><span class="mi-n">${open ? 'show less' : 'more'}</span></button>`;
 export const chip = (text: string | string[]): string => {
   const keys = ([] as string[]).concat(text).filter(Boolean);
   return keys.length ? `<span class="kc">${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span>` : '';
@@ -628,9 +629,9 @@ export const ROW_IC: Record<string, () => string> = {
   'bar:off:usage': () => ICONS.usage, 'bar:off:timer': () => gem('timer'), 'bar:off:windows': () => ICONS.window, 'bar:off:update': () => ICONS.update, 'bar:off:hitch': () => ICONS.bug, 'bar:off:clips': () => ICONS.clip, 'forget:on': () => ICONS.bang,
   'chrow:off:attach': () => icon('image'), 'chrow:off:usage': () => ICONS.usageRing, 'chat:worktree': () => icon('branch'), 'chat:wtStrip': () => icon('branch'), 'chat:quota': () => icon('clock'), 'chrow:off:mode': () => icon('default'), 'chat:mic': () => icon('mic'), 'chat:hint': () => ICONS.at, 'chat:shrinkRow': () => icon('shrink'),
   'tbar:off:split': () => ICONS.splitRow, 'tbar:off:gclose': () => ICONS.x,
-  'act:off:explorer': () => ICONS.explorer, 'act:off:git': () => ICONS.git, 'act:off:github': () => ICONS.pr, 'act:off:agent setup': () => ICONS.setup, 'act:off:site': () => ICONS.site,
-  'drafts:off:scratch': () => gem('scratch'), 'drafts:off:sketch': () => gem('sketch'),
-  'qterm:off:term': () => gem('term'), 'qterm:off:pwsh': () => gem('term') + '<b class="qk-tag">ps</b>', 'qterm:off:agent': () => gem('ai'), 'qterm:off:newchat': () => gem('ai') + '<b class="qk-tag">+</b>',
+  'act:off:explorer': () => ICONS.explorer, 'act:off:git': () => ICONS.git, 'act:off:github': () => ICONS.pr, 'act:off:agent setup': () => ICONS.setup,
+  'drafts:off:scratch': () => modeGem('scratch'), 'drafts:off:sketch': () => gem('sketch'),
+  'qterm:off:term': () => gem('term'), 'qterm:off:pwsh': () => modeGem('pwsh'), 'qterm:off:agent': () => gem('ai'), 'qterm:off:newchat': () => gem('ai') + '<b class="qk-tag">+</b>',
   'barend:off:more': () => ICONS.newAny, 'barend:off:pins': () => ICONS.pin, 'barend:off:win': () => ICONS.window,
   'modesHidden:editor': () => modeGem('editor'), 'modesHidden:orch': () => modeGem('orch'), 'modesHidden:term': () => modeGem('term'),
   'switch:wkOn': () => workGem(), edWork: () => modeGem('editor'),

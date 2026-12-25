@@ -120,13 +120,19 @@ const moreTip = () => {
 };
 bindBtn('btn-more', (b) => b.addEventListener('mouseover', moreTip));
 moreTip();
-const quickRows = (grip = true) => {
+const quickRows = (grip = true, put?: { label: string; count: (k: string) => number | null }) => {
   const on = pinned();
   const make = (k: string) => `<button class="tb-open" data-qmake="${k}" title="${esc(`Create ${MAKE[k][1]}
 Makes a new one now, pinned or not.`)}">create</button>`;
   return quickOrder().map((k) => {
-    const row = topRow(on.includes(k), `data-qpin="${k}"${rowTip(k)}`, icon(k), esc(MAKE[k][1]));
-    return pref('barmenu:open') ? actRow(k, row, make(k), grip) : grip ? gripRow(k, row) : row;
+    const n = put?.count(k) ?? null;
+    const badge = n != null && n >= 2 ? `<span class="tb-n" title="${n} copies on screen">×${n}</span>` : '';
+    const row = topRow(on.includes(k), `data-qpin="${k}"${rowTip(k)}`, icon(k), esc(MAKE[k][1]), badge);
+    const putTip = put?.label === '+ here' ? `Add another copy\nPuts one more ${MAKE[k][1]} here. Right-click any copy to remove it.` : `Add another copy\nPuts one more ${MAKE[k][1]} on the rail. Right-click any copy to remove it.`;
+    const putBtn = n != null && put ? `<button class="tb-open sub" data-qput="${k}" title="${esc(putTip)}">${put.label}</button>` : '';
+    const open = pref('barmenu:open') ? make(k) : '';
+    const acts = putBtn || open ? `<span class="tb-acts">${putBtn}${open}</span>` : '';
+    return acts ? actRow(k, row, acts, grip) : grip ? gripRow(k, row) : row;
   }).join('');
 };
 const pinQuick = (b: HTMLElement) => {
@@ -137,7 +143,7 @@ const pinQuick = (b: HTMLElement) => {
   setPinned(pinned().includes(k) ? pinned().filter((p) => p !== k) : [...pinned(), k]);
   return true;
 };
-topBarRows('make', { rows: (grip = true) => (grip ? `<div class="tb-ords" data-mv="qk">${quickRows()}</div>` : quickRows(false)), pick: pinQuick, move: ['qk', (keys) => setQuickOrder(keys)] });
+topBarRows('make', { rows: (grip = true, put) => (grip ? `<div class="tb-ords" data-mv="qk">${quickRows(true, put)}</div>` : quickRows(false, put)), pick: pinQuick, move: ['qk', (keys) => setQuickOrder(keys)] });
 function makeMenu(x: number, y: number) {
   const rows = quickRows();
   topBarMenu(x, y, {

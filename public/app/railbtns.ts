@@ -16,7 +16,7 @@ import { ueBtnPic, ueMenu, ueTip, ueWinTip } from '../ue/rail.ts';
 import { ueClick } from '../ue/ue.ts';
 import { I_WIN } from '../ue/uestate.ts';
 import { showWindow } from '../ue/window.ts';
-import { gem } from '../base/kinds.ts';
+import { gem, modeGem } from '../base/kinds.ts';
 import { shows } from './tabs.ts';
 import { page } from '../base/page.ts';
 import { tell } from '../base/notify.ts';
@@ -41,7 +41,6 @@ act($('#btn-index'), 'explorer', 'explorer');
 act($('#btn-git'), 'git', 'source control');
 act($('#btn-github'), 'pr', 'GitHub');
 act($('#btn-setup'), 'setup', 'agent setup');
-act($('#btn-site'), 'site', 'site');
 act($('#btn-settings'), 'settings', 'settings');
 const actTitle = (sel: string, what: string, id: string) => paintBtn($(sel).id, 'title', (b) => {
   b.title = what;
@@ -50,11 +49,11 @@ const actTitle = (sel: string, what: string, id: string) => paintBtn($(sel).id, 
 });
 actTitle('#btn-index', "Explorer\nThe project's files and folders.", 'explorerKey');
 actTitle('#btn-git', 'Source control\nCommit, push and switch branches.', 'gitKey');
-$('#btn-index').addEventListener('click', () => toggleIndex());
-$('#btn-git').addEventListener('click', () => toggleGit());
-$('#btn-github').addEventListener('click', () => toggleGithub());
-$('#btn-setup').addEventListener('click', () => toggleSetup());
-const STRIP = [['explorer', '#btn-index'], ['git', '#btn-git'], ['github', '#btn-github'], ['agent setup', '#btn-setup'], ['site', '#btn-site']];
+bindBtn('btn-index', (b) => b.addEventListener('click', () => toggleIndex()));
+bindBtn('btn-git', (b) => b.addEventListener('click', () => toggleGit()));
+bindBtn('btn-github', (b) => b.addEventListener('click', () => toggleGithub()));
+bindBtn('btn-setup', (b) => b.addEventListener('click', () => toggleSetup()));
+const STRIP = [['explorer', '#btn-index'], ['git', '#btn-git'], ['github', '#btn-github'], ['agent setup', '#btn-setup']];
 const paintStrip = () => STRIP.forEach(([k, sel]) => ($(sel).hidden = isOff('act:off', k)));
 paintStrip();
 onPref('act:off', () => {
@@ -125,7 +124,7 @@ for (const [k, [word, tip]] of Object.entries(PADS)) {
     b.dataset.tipKeys = `${k}:show or hide`;
   });
   paintBtn(id, 'act', (b) => {
-    b.innerHTML = gem(k);
+    b.innerHTML = k === 'scratch' ? modeGem('scratch') : gem(k);
     b.setAttribute('aria-label', word);
   });
   title();
@@ -135,10 +134,10 @@ for (const [k, [word, tip]] of Object.entries(PADS)) {
   });
 }
 
-const QT: Record<string, string[]> = { term: ['terminal', '', 'quickTerm'], pwsh: ['PowerShell', '<b class="qk-tag">ps</b>', 'quickPwsh'] };
+const QT: Record<string, string[]> = { term: ['terminal', '', 'quickTerm'], pwsh: ['PowerShell', '', 'quickPwsh'] };
 for (const [kind, [name, tag, bind]] of Object.entries(QT)) {
   paintBtn('btn-q' + kind, 'act', (b) => {
-    b.innerHTML = gem('term') + tag;
+    b.innerHTML = kind === 'pwsh' ? modeGem('pwsh') : gem('term') + tag;
     b.setAttribute('aria-label', 'quick ' + name);
     b.hidden = !PROG[kind as keyof typeof PROG];
     b.title = `Quick ${name}\nShows the project's quick ${name} from anywhere. Hidden, it keeps running.`;
@@ -258,16 +257,15 @@ export function railBtnPic(ref: string): string {
   if (k === 'btn:git') return `<button id="btn-git">${ICONS.git}</button>`;
   if (k === 'btn:github') return `<button id="btn-github">${ICONS.pr}</button>`;
   if (k === 'btn:setup') return `<button id="btn-setup">${ICONS.setup}</button>`;
-  if (k === 'btn:site') return `<a id="btn-site">${ICONS.site}</a>`;
   if (k === 'btn:win') return `<button id="btn-win">${ICONS.window}</button>`;
   if (k === 'btn:pins') return `<button id="btn-pins">${ICONS.pin}</button>`;
   if (k === 'btn:ue') return `<button id="btn-ue">${ueBtnPic()}</button>`;
   if (k === 'btn:uewin') return `<button id="btn-uewin">${I_WIN}</button>`;
   if (k === 'btn:qagent') return `<button id="btn-qagent">${gem('ai')}</button>`;
-  if (k === 'btn:qpwsh') return `<button id="btn-qpwsh">${gem('term')}<b class="qk-tag">ps</b></button>`;
+  if (k === 'btn:qpwsh') return `<button id="btn-qpwsh">${modeGem('pwsh')}</button>`;
   if (k === 'btn:qterm') return `<button id="btn-qterm">${gem('term')}</button>`;
   if (k === 'btn:sketch') return `<button id="btn-sketch">${gem('sketch')}</button>`;
-  if (k === 'btn:scratch') return `<button id="btn-scratch">${gem('scratch')}</button>`;
+  if (k === 'btn:scratch') return `<button id="btn-scratch">${modeGem('scratch')}</button>`;
   if (k === 'btn:more') return `<button id="btn-more">${ICONS.newAny}</button>`;
   if (k === 'btn:newchat') return `<button id="btn-newchat">${ncInner()}</button>`;
   return '';

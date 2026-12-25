@@ -77,6 +77,7 @@ export const wtStripLive = (branch: string, base: string, note = '') => `${icon(
 export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<form class="ch-input">
       ${chat ? `<button type="button" class="ch-jump" data-ch="jump" hidden>${icon('down')}<span>new</span></button>
       <div class="ch-queue" hidden></div><div class="ch-wtstrip" hidden></div><div class="ch-quota" hidden></div>` : ''}
+      <div class="ch-voicestrip" hidden></div>
       <div class="ch-box">
       <div class="ch-sug" hidden></div><div class="ch-pop" role="listbox" hidden></div>
       <div class="ch-refs" hidden></div>
