@@ -2,8 +2,10 @@ import { icon } from '../base/icon.ts';
 import { api } from '../base/model.ts';
 import { showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
-import { answersOf, askCard, fieldsOf, inputHtml, readyOf } from '../base/asks.ts';
+import { answersOf, askCard, fieldsOf, inputHtml, isDestructiveAsk, readyOf } from '../base/asks.ts';
 import type { Field } from '../base/asks.ts';
+import { diffText } from '../base/chattext.ts';
+import { inIosApp, postIos } from '../base/ios.ts';
 import { tell } from '../base/notify.ts';
 import { bound, show } from '../base/binds.ts';
 import { heldKey, onScreen, watchKeys } from '../base/settle.ts';
@@ -49,15 +51,18 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     dock.hidden = false;
     return row;
   }
+  const armTimers = new WeakMap<HTMLButtonElement, number>();
+  const isRejectOpt = (kind: string, name: string) => kind === 'reject_once' || kind === 'reject_always' || /^(?:deny|reject|cancel|no)$/i.test(name.trim());
   function ask(ev: AskEvent) {
     if (ev.form) return askForm(ev);
     const tc = ev.toolCall || {}, t = tools.get(tc.toolCallId), { q, what, why, input: args } = askCard(ev, t?.data);
-    const opts = ev.options.map((o: { kind: string; optionId: string; name: string }, i: number) => `<button type="button" class="${o.kind === 'allow_once' ? 'p' : ''}" data-opt="${esc(o.optionId)}"><span class="n">${i + 1}</span>${esc(o.name)}</button>`).join('');
+    const opts = ev.options.map((o: { kind: string; optionId: string; name: string }, i: number) => `<button type="button" class="${o.kind === 'allow_once' ? 'p' : ''}${isRejectOpt(o.kind, o.name) ? ' rej' : ''}" data-opt="${esc(o.optionId)}" data-kind="${esc(o.kind || '')}"><span class="n">${i + 1}</span>${esc(o.name)}</button>`).join('');
     const holder = { diffs: (tc.content || []).filter((c: Part) => c.type === 'diff') };
-    const files = holder.diffs.map((c: Part) => `<div class="ch-fileline"><span class="ch-file lk-chip lk lk-file" data-chopen="${esc(c.path)}">${icon('file')}${esc(c.path)}</span>${diffBtn(holder, c)}</div>`).join('');
+    const files = holder.diffs.map((c: Part) => `<div class="ch-filewrap"><div class="ch-fileline"><span class="ch-file lk-chip lk lk-file" data-chopen="${esc(c.path)}">${icon('file')}${esc(c.path)}</span>${diffBtn(holder, c)}<button type="button" class="ch-mini ph-diff-btn" data-ph-diff="${holder.diffs.indexOf(c)}">diff</button></div><pre class="ch-diff ph-inline-diff" hidden></pre></div>`).join('');
     const row = place(`<div class="ask-h"><span class="q">${q}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</div><pre class="ask-cmd">${esc(what)}${inputHtml(args)}</pre>${files}<div class="row">${opts}</div>`, { askId: ev.ask, what, toolId: tc.toolCallId });
     row.diffs = holder.diffs;
     row.dataset.ask = '';
+    row.dataset.danger = isDestructiveAsk(q, what) ? '1' : '';
     if (t) t.row.hidden = true;
     asks.set(ev.ask, row);
     watchKeys(row, '[data-opt]');
@@ -165,6 +170,20 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
     return false;
   }
   function click(d: DOMStringMap, b: HTMLButtonElement) {
+    if (d.phDiff != null) {
+      const row = b.closest<AskLine>('[data-ask]')!;
+      const c = row.diffs?.[+d.phDiff];
+      const pre = b.closest('.ch-filewrap')?.querySelector<HTMLElement>('.ph-inline-diff');
+      if (c && pre) {
+        pre.hidden = !pre.hidden;
+        if (!pre.hidden && !pre.dataset.ready) {
+          pre.innerHTML = diffText(c.oldText, c.newText);
+          pre.dataset.ready = '1';
+        }
+        b.textContent = pre.hidden ? 'diff' : 'hide diff';
+      }
+      return true;
+    }
     if (d.pick != null) {
       if (b.closest('.ask-q')) pickChoice(b);
       return true;
@@ -173,19 +192,51 @@ export function createCards({ line, state, tools, asks, dock, chat, backToEnd, i
       const row = b.closest<AskLine>('[data-ask]')!;
       b.disabled = true;
       backToEnd();
-      api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, content: formAnswers(row) }).catch((err) => {
-        formReady(row);
-        showErr(err);
-      });
+      const id = chat();
+      api('POST', '/api/agent/answer', { id, ask: row.askId, content: formAnswers(row) })
+        .then(() => {
+          if (inIosApp()) postIos('haptic', { kind: 'success' });
+          window.dispatchEvent(new CustomEvent('am:answered', { detail: { id, ask: row.askId } }));
+        })
+        .catch((err) => {
+          formReady(row);
+          showErr(err);
+        });
       return true;
     }
     if (d.opt) {
       const row = b.closest<AskLine>('[data-ask]')!;
+      if (document.documentElement.classList.contains('phone') && row.dataset.danger === '1' && !b.classList.contains('rej')) {
+        if (!b.classList.contains('ph-arm')) {
+          b.dataset.orig = b.innerHTML;
+          b.textContent = 'Tap again to run';
+          b.classList.add('ph-arm');
+          if (inIosApp()) postIos('haptic', { kind: 'warning' });
+          const timer = window.setTimeout(() => {
+            b.classList.remove('ph-arm');
+            if (b.dataset.orig != null) b.innerHTML = b.dataset.orig;
+            armTimers.delete(b);
+          }, 3000);
+          armTimers.set(b, timer);
+          return true;
+        }
+        const timer = armTimers.get(b);
+        if (timer) clearTimeout(timer);
+        armTimers.delete(b);
+        b.classList.remove('ph-arm');
+        if (b.dataset.orig != null) b.innerHTML = b.dataset.orig;
+      }
       backToEnd();
-      api('POST', '/api/agent/answer', { id: chat(), ask: row.askId, optionId: d.opt }).catch(showErr);
+      const id = chat();
+      api('POST', '/api/agent/answer', { id, ask: row.askId, optionId: d.opt })
+        .then(() => {
+          if (inIosApp()) postIos('haptic', { kind: 'success' });
+          window.dispatchEvent(new CustomEvent('am:answered', { detail: { id, ask: row.askId } }));
+        })
+        .catch(showErr);
       return true;
     }
     return false;
   }
-  return { ask, answered, key, sel: '[data-opt],[data-pick],[data-send-answer]', click, toQuestion, wantQuestion };
+  return { ask, answered, key, sel: '[data-opt],[data-pick],[data-send-answer],[data-ph-diff]', click, toQuestion, wantQuestion };
 }

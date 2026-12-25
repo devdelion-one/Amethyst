@@ -62,3 +62,7 @@ export function answersOf(fields: Field[], valueOf: (f: Field) => any): Record<s
 }
 
 export const readyOf = (fields: Field[], got: Record<string, unknown>): boolean => fields.every((f) => f.other || f.key in got || f.key + '_custom' in got || !(f.required || fields.some((x) => x.key === f.key + '_custom')));
+
+const DESTRUCTIVE = /\b(?:rm\s+-[a-z]*(?:r[a-z]*f|f[a-z]*r)[a-z]*|reset\s+--hard|push\s+[^\n]*(?:--force\b|-f\b)|clean\s+-[a-z]*f[a-z]*|drop\s+(?:table|database|schema)|truncate\s+table)\b/i;
+
+export const isDestructiveAsk = (q = '', what = ''): boolean => q === 'Delete this?' || DESTRUCTIVE.test(what);

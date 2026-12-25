@@ -97,7 +97,7 @@ export function createLanes({ el, bar, form, log, flow, st, line, timeline, tool
     st.settle();
     if (st.atEnd()) st.pin(true);
   }
-  const openLane = (id: string) => (pref('subagents:open') === 'win' ? page.activity?.(chat(), id) : showSub(id));
+  const openLane = (id: string) => (!document.documentElement.classList.contains('phone') && pref('subagents:open') === 'win' ? page.activity?.(chat(), id) : showSub(id));
   function relane() {
     el.classList.toggle('sa-open', subsChat() || sideOn());
     lanes.forEach(laneMode);

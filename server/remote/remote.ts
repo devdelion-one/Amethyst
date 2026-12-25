@@ -49,6 +49,13 @@ const ALLOW = new Set([
   'GET /api/git',
   'GET /api/git/repos',
   'GET /api/remote/me',
+  'POST /api/voice/state',
+  'POST /api/voice/text',
+  'POST /api/voice/live/warm',
+  'POST /api/voice/live/start',
+  'POST /api/voice/live/feed',
+  'POST /api/voice/live/watch',
+  'POST /api/voice/live/stop',
 ]);
 const FOLLOWS = new Set(['c', 'f', 'chat', 'agents', 'tools', 'stop', 'scope']);
 const phoneCtx = new AsyncLocalStorage<Phone>();
@@ -117,7 +124,7 @@ function phoneOf(h: IncomingHttpHeaders): Phone | null {
 }
 const nameOf = (ua: string) => {
   const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Windows/.test(ua) ? 'Windows PC' : /Mac OS/.test(ua) ? 'Mac' : 'Phone';
-  const browser = /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
+  const browser = /AmethystApp/.test(ua) ? 'Amethyst' : /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
   return `${device}, ${browser}`;
 };
 export const allows = (key: string) => ALLOW.has(key);
@@ -222,7 +229,7 @@ export const ROUTES: Routes = {
   'GET /api/remote/me': async () => {
     const phone = phoneCtx.getStore();
     if (!phone) throw new HttpError(404, 'no such endpoint');
-    return { name: phone.name, alerts: st.alerts };
+    return { name: phone.name, alerts: st.alerts, addresses: addresses().map(urlOf) };
   },
   'GET /api/remote/state': async () => state(),
   'POST /api/remote/on': async ({ on }) => {

@@ -50,7 +50,8 @@ function execIO(cmd: string, out: string | null | undefined, run: boolean | unde
 }
 export function cmdPic(cmd: string, why: string, out: string, run: boolean) {
   const { fills, put } = holes();
-  const shape = `<details open><summary class="row"><span class="v">${VERB.execute}</span><span class="o"><span>${esc(why)}</span></span><span class="m"></span></summary><div class="more">${execIO(cmd, out, run, put, true)}</div></details>`;
+  const openAttr = typeof document === 'object' && document.documentElement.classList.contains('phone') ? '' : ' open';
+  const shape = `<details${openAttr}><summary class="row"><span class="v">${VERB.execute}</span><span class="o"><span>${esc(why)}</span></span><span class="m"></span></summary><div class="more">${execIO(cmd, out, run, put, true)}</div></details>`;
   return `<div class="ch-tool st s-${run ? 'run' : 'done'} k-execute">${filled(shape, fills)}</div>`;
 }
 function cmdOut(t: Step, u: any) {
@@ -171,7 +172,8 @@ export function paintStep(t: Step, { here, fits, pop = false }: { here: ChatCtx;
   if (t.row.className !== cls) t.row.className = cls;
   const popBtn = pop && cmd ? `<button type="button" class="ch-pop" data-cmd-pop="${esc(d.toolCallId || '')}" title="Open in Agent activity\nShows this command's whole output in the chat's Agent activity. It stays there after the command ends.">${icon('subWin')}</button>` : '';
   const shape = `<details><summary class="row"><span class="v">${verb}</span><span class="o">${what}</span>${t.row.diffs!.length === 1 ? diffBtn(t.row, t.row.diffs![0]) : ''}${popBtn}<span class="m"></span></summary>${detail || raw ? `<div class="more">${detail}${raw}</div>` : ''}</details>`;
-  if (shape !== t.row.shape || !patchStep(t.row, fills, fits)) buildStep(t.row, shape, fills, fits, d.kind === 'execute');
+  const phone = document.documentElement.classList.contains('phone');
+  if (shape !== t.row.shape || !patchStep(t.row, fills, fits)) buildStep(t.row, shape, fills, fits, !phone && d.kind === 'execute');
   t.row.fills = fills;
   const m = t.row.querySelector<HTMLElement>(':scope > details > summary > .m')!, tip = live ? slotTip(t) : '';
   if (m.innerHTML !== slot) m.innerHTML = slot;

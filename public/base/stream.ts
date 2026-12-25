@@ -14,7 +14,7 @@ const RETRY_BASE = 1000, RETRY_MAX = 30000;
 const shared = typeof SharedWorker === 'function';
 let c = uid();
 const follows = new Map<string, Follow>();
-let src: MessagePort | EventSource | null = null, open = false, down = false;
+let src: MessagePort | EventSource | null = null, open = false, down = false, lastRx = 0;
 let reconnect: ReturnType<typeof setTimeout> | 0 = 0, downTries = 0;
 
 function send(f: string, x: Follow) {
@@ -83,15 +83,41 @@ function connect() {
     return;
   }
   const es = (src = new EventSource('/api/stream?c=' + c));
-  es.onopen = () => opened(c);
+  es.onopen = () => {
+    lastRx = Date.now();
+    opened(c);
+  };
   es.onmessage = (m) => {
+    lastRx = Date.now();
     const t = performance.now(), { f, e } = JSON.parse(m.data);
     got(f, e, m.data.length, t);
   };
+  es.addEventListener('ping', () => {
+    lastRx = Date.now();
+  });
   es.onerror = () => {
     open = false;
     if (es.readyState === EventSource.CLOSED) lost();
   };
+}
+
+export function resyncStream() {
+  if (shared || !follows.size) return;
+  const es = src as EventSource | null;
+  if (es && es.readyState === EventSource.OPEN && Date.now() - lastRx < 20e3) return;
+  open = false;
+  downTries = 0;
+  clearTimeout(reconnect || undefined);
+  reconnect = 0;
+  if (es) es.close();
+  src = null;
+  connect();
+}
+
+if (!shared && typeof document === 'object') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resyncStream();
+  });
 }
 
 function bye() {

@@ -82,8 +82,8 @@ function stream(c: string | null, req: IncomingMessage, res: ServerResponse) {
   pages.set(id, page);
   if (!write(page, ': on\n\n')) return;
   ping = setInterval(() => {
-    write(page, ': ping\n\n');
-  }, 25e3);
+    write(page, 'event: ping\ndata: 1\n\n');
+  }, 15e3);
   req.on('close', () => page.close());
   if (typeof res.on === 'function') {
     res.on('close', () => page.close());

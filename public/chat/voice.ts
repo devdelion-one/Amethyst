@@ -1,5 +1,6 @@
 import { api } from '../base/model.ts';
 import { icon } from '../base/icon.ts';
+import { inIosApp, iosMicCancel, iosMicStart, iosMicStop, onIosVoice } from '../base/ios.ts';
 import { land, lift, onOutside } from '../base/lift.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
@@ -485,7 +486,64 @@ async function startLive(btn: HTMLElement, box: Box) {
   }
 }
 
+let iosRec: { btn: HTMLElement; box: Box; at: number; ins: string; off: () => void } | null = null;
+
+function putIos(r: { box: Box; at: number; ins: string }, raw: string) {
+  const t = raw.trim();
+  const box = r.box, v = box.value, a = r.at, b = r.at + r.ins.length;
+  const before = t && a > 0 && !/\s/.test(v[a - 1]) ? ' ' : '', after = t && b < v.length && !/\s/.test(v[b]) ? ' ' : '';
+  const ins = t ? before + t + after : '';
+  r.ins = ins;
+  box.focus();
+  box.setRangeText(ins, a, b);
+  box.setSelectionRange?.(a + ins.length, a + ins.length);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 export async function micClick(btn: HTMLElement, box: Box) {
+  if (inIosApp()) {
+    if (iosRec) {
+      const cur = iosRec;
+      if (cur.btn === btn) {
+        lit(btn, false);
+        btn.classList.add('busy');
+        iosMicStop();
+        return;
+      }
+      cur.off();
+      lit(cur.btn, false);
+      iosRec = null;
+      iosMicCancel();
+    }
+    const at = box.selectionStart ?? box.value.length;
+    const cur: { btn: HTMLElement; box: Box; at: number; ins: string; off: () => void } = { btn, box, at, ins: '', off: () => {} };
+    cur.off = onIosVoice((ev) => {
+      if (iosRec !== cur) return;
+      if (ev.kind === 'partial' && ev.text != null) putIos(cur, ev.text);
+      else if (ev.kind === 'final') {
+        if (ev.text != null) putIos(cur, ev.text);
+        cur.off();
+        btn.classList.remove('busy');
+        lit(btn, false);
+        iosRec = null;
+      } else if (ev.kind === 'error') {
+        tell(btn, { title: "Can't turn it into text", line: ev.error || 'Try again in a moment', ms: 3500 });
+        cur.off();
+        btn.classList.remove('busy');
+        lit(btn, false);
+        iosRec = null;
+      } else if (ev.kind === 'end') {
+        cur.off();
+        btn.classList.remove('busy');
+        lit(btn, false);
+        iosRec = null;
+      }
+    });
+    iosRec = cur;
+    lit(btn, true);
+    iosMicStart({ model: model(), lang: lang(), live: liveOn() });
+    return;
+  }
   if (working) return;
   if (live) {
     const L = live;
@@ -533,6 +591,13 @@ document.addEventListener('focusin', warmUp);
 document.addEventListener('pointerover', warmUp);
 
 function dropRec() {
+  if (iosRec) {
+    iosRec.off();
+    iosRec.btn.classList.remove('busy');
+    lit(iosRec.btn, false);
+    iosRec = null;
+    iosMicCancel();
+  }
   if (live) endLive(live, false);
   if (!rec) return;
   rec.r.drop();

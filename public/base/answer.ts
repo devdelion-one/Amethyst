@@ -1,4 +1,5 @@
-import { answersOf, fieldsOf, inputHtml, readyOf } from './asks.ts';
+import { answersOf, fieldsOf, inputHtml, isDestructiveAsk, readyOf } from './asks.ts';
+import { inIosApp, postIos } from './ios.ts';
 import { api } from './model.ts';
 import { tell } from './notify.ts';
 import { esc } from './text.ts';
@@ -12,9 +13,11 @@ const opt = (n: number | string, text: string, data: string, cls = '') => `<butt
 const words = (o: { const: unknown; title?: string; description?: string }) => `${esc(o.title ?? String(o.const))}${o.description && o.description !== o.title ? `<span class="d">${esc(o.description)}</span>` : ''}`;
 const foot = (send: boolean) => `<div class="dk-afoot"><button type="button" class="dk-ago" data-dk-goto>open chat ↗</button>${send ? '<button type="button" class="dk-asend" data-dk-send disabled>send answer</button>' : '<span></span>'}</div>`;
 
+const isRejectOpt = (kind?: string, name = '') => kind === 'reject_once' || kind === 'reject_always' || /^(?:deny|reject|cancel|no)$/i.test(name.trim());
+
 function allowHtml(k: Exclude<Ask, { form: object }>) {
   const files = k.files.length ? `<div class="dk-afiles">${k.files.map((f) => `<div class="dk-afile"><span class="p">${esc(f.path)}</span><span class="df">${f.add ? `<b class="a">+${f.add}</b>` : ''}${f.del ? ` <b class="r">−${f.del}</b>` : ''}${f.fresh ? ', new' : ''}</span></div>`).join('')}</div>` : '';
-  const opts = k.options.map((o, i) => opt(i + 1, esc(o.name), `data-dk-opt="${esc(o.optionId)}"`, o.kind === 'allow_once' ? ' p' : '')).join('');
+  const opts = k.options.map((o, i) => opt(i + 1, esc(o.name), `data-dk-opt="${esc(o.optionId)}" data-dk-kind="${esc(o.kind || '')}"`, `${o.kind === 'allow_once' ? ' p' : ''}${isRejectOpt(o.kind, o.name) ? ' dk-aopt-rej' : ''}`)).join('');
   return `<div class="dk-aq">${esc(k.q)}${k.why ? `<span class="why">${esc(k.why)}</span>` : ''}</div><pre class="dk-acmd">${esc(k.what)}${inputHtml(k.input)}</pre>${files}<div class="dk-aopts">${opts}</div>${foot(false)}`;
 }
 
@@ -38,23 +41,39 @@ export function answers(open: (id: string) => unknown) {
     const k: Ask = a.ask!, el = document.createElement('div');
     el.className = 'dk-ask';
     el.dataset.tip = '';
+    el.dataset.danger = !k.form && isDestructiveAsk(k.q, k.what) ? '1' : '';
     const fields = k.form ? fieldsOf(k.form.schema) : null;
     el.innerHTML = k.form ? formHtml(k, fields!) : allowHtml(k);
     const partOf = (f: Field) => [...el.querySelectorAll<HTMLElement>('.dk-apart')].find((p) => p.dataset.k === f.key);
     const got = () => answersOf(fields!, (f) => (f.choices ? [...partOf(f)!.querySelectorAll<HTMLElement>('.dk-aopt.sel')].map((b) => +b.dataset.dkPick!) : partOf(f)!.querySelector('input')!.value));
     const sendBtn = el.querySelector('[data-dk-send]') as HTMLButtonElement;
     let busy = false;
+    let armed: HTMLButtonElement | null = null;
+    let armT = 0;
+    const disarm = () => {
+      clearTimeout(armT);
+      if (!armed) return;
+      const t = armed.querySelector('.t');
+      if (t && armed.dataset.orig != null) t.textContent = armed.dataset.orig;
+      armed.classList.remove('dk-arm');
+      armed = null;
+    };
     const ready = () => sendBtn && (sendBtn.disabled = busy || !readyOf(fields!, got()));
     const post = (body: Record<string, unknown>) => {
       busy = true;
       el.classList.add('sending');
       ready();
-      api('POST', '/api/agent/answer', { id: a.id, ask: k.id, ...body }).catch((err) => {
-        busy = false;
-        el.classList.remove('sending');
-        ready();
-        tell(el, { title: 'Not answered', line: err.message || String(err), ms: 3000 });
-      });
+      api('POST', '/api/agent/answer', { id: a.id, ask: k.id, ...body })
+        .then(() => {
+          if (inIosApp()) postIos('haptic', { kind: 'success' });
+          window.dispatchEvent(new CustomEvent('am:answered', { detail: { id: a.id, ask: k.id } }));
+        })
+        .catch((err) => {
+          busy = false;
+          el.classList.remove('sending');
+          ready();
+          tell(el, { title: 'Not answered', line: err.message || String(err), ms: 3000 });
+        });
     };
     const send = () => !busy && readyOf(fields!, got()) && post({ content: got() });
     el.addEventListener('click', (e) => {
@@ -62,7 +81,23 @@ export function answers(open: (id: string) => unknown) {
       if (!b || busy) return;
       const d = b.dataset;
       if (d.dkGoto != null) return open(a.id);
-      if (d.dkOpt) return post({ optionId: d.dkOpt });
+      if (d.dkOpt) {
+        if (document.documentElement.classList.contains('phone') && el.dataset.danger === '1' && !b.classList.contains('dk-aopt-rej')) {
+          if (b !== armed) {
+            disarm();
+            const t = b.querySelector('.t');
+            b.dataset.orig = t?.textContent || '';
+            if (t) t.textContent = 'Tap again to run';
+            b.classList.add('dk-arm');
+            armed = b;
+            if (inIosApp()) postIos('haptic', { kind: 'warning' });
+            armT = window.setTimeout(disarm, 3000);
+            return;
+          }
+          disarm();
+        }
+        return post({ optionId: d.dkOpt });
+      }
       if (d.dkSend != null) return send();
       if (d.dkPick != null) {
         const f = fields!.find((x) => x.key === (b.closest('.dk-apart') as HTMLElement).dataset.k);
