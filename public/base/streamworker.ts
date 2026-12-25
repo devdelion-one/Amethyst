@@ -9,13 +9,24 @@ const early = new Map<string, { at: number; list: unknown[] }>();
 const KEEP = 10e3;
 let es: EventSource | null = null, open = false;
 
-const all = (m: unknown) => ports.forEach((_, p) => p.postMessage(m));
+function send(port: MessagePort, m: unknown) {
+  try {
+    port.postMessage(m);
+    return true;
+  } catch {
+    leave(port);
+    return false;
+  }
+}
+const all = (m: unknown) => {
+  for (const p of [...ports.keys()]) send(p, m);
+};
 function connect() {
   es = new EventSource('/api/stream?c=' + c);
   es.onopen = () => ((open = true), all({ t: 'open', c }));
   es.onmessage = (m) => {
     const { f, e } = JSON.parse(m.data), msg = { t: 'e', f, e, n: m.data.length }, o = owner.get(f);
-    if (o) return o.port.postMessage(msg);
+    if (o) return void send(o.port, msg);
     const now = Date.now();
     for (const [k, v] of early) if (now - v.at > KEEP) early.delete(k);
     const q = early.get(f) || { at: now, list: [] };
@@ -39,8 +50,14 @@ function drop(f: string, tell: boolean) {
   if (tell && open) fetch('/api/stream', { method: 'POST', headers: { 'x-mind-workspace': o.wid, 'x-mind-project': '', 'content-type': 'application/json' }, body: JSON.stringify({ c, f, stop: true }) }).catch(() => {});
 }
 function leave(port: MessagePort) {
-  for (const f of ports.get(port) || []) drop(f, true);
+  const list = [...(ports.get(port) || [])];
   ports.delete(port);
+  for (const f of list) drop(f, true);
+  if (!ports.size && es) {
+    es.close();
+    es = null;
+    open = false;
+  }
 }
 
 onconnect = ({ ports: [port] }) => {
@@ -48,12 +65,16 @@ onconnect = ({ ports: [port] }) => {
     if (d.t === 'join') {
       ports.set(port, ports.get(port) || new Set());
       if (!es) connect();
-      else if (open) port.postMessage({ t: 'open', c });
+      else if (open) send(port, { t: 'open', c });
     } else if (d.t === 'follow') {
+      if (owner.has(d.f)) drop(d.f, false);
+      let set = ports.get(port);
+      if (!set) ports.set(port, (set = new Set()));
       owner.set(d.f, { port, wid: d.wid });
-      ports.get(port)?.add(d.f);
-      for (const m of early.get(d.f)?.list || []) port.postMessage(m);
+      set.add(d.f);
+      const list = early.get(d.f)?.list || [];
       early.delete(d.f);
+      for (const m of list) if (!send(port, m)) break;
     } else if (d.t === 'stop') drop(d.f, false);
     else if (d.t === 'bye') leave(port);
   };

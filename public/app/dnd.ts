@@ -1,14 +1,13 @@
 import { copyIn, moveDir, moveItem, moveMany, newFolder, placeFolder, placeThought } from './actions.ts';
 import { dragKeys, isOpen } from './treesel.ts';
-import { web } from '../minds/minds.ts';
 import { levelKey, S, within } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { TYPES } from './tabs.ts';
 import { newFile, newInTab } from './newfile.ts';
 import { closeMenu, inMenu } from '../base/controls.ts';
 
-function createAt(kind: string, to: string | null | undefined, pos?: { x: number; y: number }) {
-  if (kind === 'folder') return newFolder(to ?? '', pos);
+function createAt(kind: string, to: string | null | undefined) {
+  if (kind === 'folder') return newFolder(to ?? '');
   if (kind === 'text' || TYPES[kind]?.ext) return newFile(to ?? null, null, TYPES[kind]?.ext);
   return newInTab('board', null, to ?? '');
 }
@@ -68,11 +67,9 @@ function intoItself(src: string, drop: string | undefined) {
   return '';
 }
 
-const overWeb = (e: DragEvent) => S.dragging?.startsWith('new:') && (e.target as HTMLElement).closest?.('.web');
 const notForRows = () => S.dragging?.startsWith('link:');
 const osRow = (e: DragEvent) => (!S.dragging && window.amethyst?.pathOf && e.dataTransfer?.types.includes('Files') && (e.target as HTMLElement).closest?.<HTMLElement>('[data-drop]')) || null;
 document.addEventListener('dragleave', (e) => {
-  if ((e.target as HTMLElement).classList?.contains('web')) web.dropAt(null);
   if (!e.relatedTarget && !S.dragging) clearOver();
 });
 document.addEventListener('dragover', (e) => {
@@ -84,12 +81,6 @@ document.addEventListener('dragover', (e) => {
     return void os.classList.add('over');
   }
   if (!S.dragging) return;
-  if (overWeb(e)) {
-    e.preventDefault();
-    clearOver();
-    web.dropAt(e);
-    return;
-  }
   const spot = spotOf(e, S.dragging);
   clearOver();
   if (spot) {
@@ -111,14 +102,6 @@ document.addEventListener('drop', async (e) => {
     e.preventDefault();
     clearOver();
     return copyIn([...e.dataTransfer!.files].map((f) => window.amethyst!.pathOf(f)).filter(Boolean), os.dataset.drop!);
-  }
-  if (overWeb(e)) {
-    e.preventDefault();
-    const kind = S.dragging!.slice(4), hit = web.dropAt(e);
-    web.dropAt(null);
-    S.dragging = null;
-    document.body.classList.remove('dragging');
-    return createAt(kind, hit!.dir, hit!.at);
   }
   const spot = spotOf(e, S.dragging);
   if (spot) {

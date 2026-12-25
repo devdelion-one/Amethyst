@@ -15,7 +15,6 @@ import './copies.ts';
 import './keys.ts';
 import './dnd.ts';
 import '../usage/usage.ts';
-import '../clips/clips.ts';
 import './keyhelp.ts';
 import './runask.ts';
 import '../welcome/welcome.ts';
@@ -29,11 +28,10 @@ import './shortcuts.ts';
 import { openDash } from '../dash/dash.ts';
 import { archiveOpenNote, closeEditorNow, flushNow, openMoved, renderEditorMeta, replaceOpenBody, setOpenDir, whenSaved as whenEditorSaved } from '../editor/editor.ts';
 import { addProject, moveExt, openFiles, showWsEditor, switchLevel, switchWorkspace } from './levels.ts';
-import { web } from '../minds/minds.ts';
 import { whenSaved as whenTextsSaved } from './textfile.ts';
 import { warmCode } from '../base/textbox.ts';
 import { floatOpen } from './float.ts';
-import { levelKey, S, showPid } from '../base/model.ts';
+import { S, showPid } from '../base/model.ts';
 import { esc } from '../base/text.ts';
 import { addAgent, chatFromText, chatPlaces, chatTo, openSettings, paintSwitch, sendChat, showAgent } from './modes.ts';
 import { pooled } from '../chat/chat.ts';
@@ -79,10 +77,9 @@ window.addEventListener('beforeunload', (e) => {
 });
 window.addEventListener('pageshow', (e) => e.persisted && reload().catch(showErr));
 
-if (location.search.includes('debug')) window.mind = { S, web, tabs: tabsState, bound, pooled };
+if (location.search.includes('debug')) window.mind = { S, tabs: tabsState, bound, pooled };
 
 showPid();
-web.level(levelKey());
 loadTabsAndChats();
 hereIs(() => ({ w: S.wid, p: S.pid }));
 const takeFiles = async () => openFiles((await DESKTOP!.takeFiles()) || []);

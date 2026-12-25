@@ -293,7 +293,6 @@ const NAMED_AT: Record<string, string> = {
   hide: '[data-hide]',
   pinbox: '[data-pinbox]',
   'sc-kind': '[data-sc-kind]',
-  'forget-list': '[data-forget-list], [data-forget-color]',
 };
 export function settingsAt(at: string, opts?: { flash?: boolean; focus?: boolean; block?: ScrollLogicalPosition }) {
   const [sec, ...rest] = at.split(':'), line = rest.join(':');

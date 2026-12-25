@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
-import { samePath, WIN } from './paths.ts';
-import { HttpError } from './http.ts';
+import { pathKey, samePath, WIN } from './paths.ts';
+import { HttpError, limiter } from './http.ts';
 import { isEnoent, logErr } from './util.ts';
 import { git, why, must, placeOf } from './gitcli.ts';
 import { nameFor, chatSlug, slug } from './branchnames.ts';
@@ -61,17 +61,19 @@ async function readWorktrees(root: string) {
     const i = l.lastIndexOf(' ');
     return [l.slice(7, i).replace(/\.amethystbase$/i, ''), l.slice(i + 1)] as [string, string];
   }));
+  const limit = limiter(4);
   const [changed] = await Promise.all([
-    main?.path ? git(main.path, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } }).then((r) => countLines(r.out)) : 0,
-    ...list.map(async (w) => {
-    const from = (w.branch && bases.get(w.branch)) || base;
-    if (from !== base) w.base = from || undefined;
-    w.exists = !w.prunable && fs.existsSync(w.path);
-    w.ahead = from && w.branch ? parseInt((await git(root, ['rev-list', '--count', `${from}..${w.branch}`])).out, 10) || 0 : 0;
-    w.changes = w.exists ? countLines((await git(w.path, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } })).out) : 0;
-    w.inMain = !!from && !!w.branch && !w.ahead && !w.changes;
-    w.tip = w.branch ? (await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${w.branch}`])).out.trim() : '';
-  })]);
+    main?.path ? limit(() => git(main.path, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } }).then((r) => countLines(r.out))) : 0,
+    ...list.map((w) => limit(async () => {
+      const from = (w.branch && bases.get(w.branch)) || base;
+      if (from !== base) w.base = from || undefined;
+      w.exists = !w.prunable && (await fs.promises.access(w.path).then(() => true, () => false));
+      w.ahead = from && w.branch ? parseInt((await git(root, ['rev-list', '--count', `${from}..${w.branch}`])).out, 10) || 0 : 0;
+      w.changes = w.exists ? countLines((await git(w.path, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } })).out) : 0;
+      w.inMain = !!from && !!w.branch && !w.ahead && !w.changes;
+      w.tip = w.branch ? (await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${w.branch}`])).out.trim() : '';
+    })),
+  ]);
   return { base, main: main?.path || place.top, list, changed };
 }
 
@@ -104,7 +106,7 @@ async function snapshot(top: string) {
     must(await git(top, ['add', '-A', '--', '.'], { env, timeout: 120e3 }));
     return must(await git(top, ['write-tree'], { env })).trim();
   } finally {
-    fs.rmSync(index, { force: true });
+    await fs.promises.rm(index, { force: true }).catch(() => {});
   }
 }
 
@@ -128,101 +130,124 @@ function homeOf(top: string) {
   return home;
 }
 
+const repoLocks = new Map<string, { run: ReturnType<typeof limiter>; count: number }>();
+async function withRepoLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  let entry = repoLocks.get(key);
+  if (!entry) {
+    entry = { run: limiter(1), count: 0 };
+    repoLocks.set(key, entry);
+  }
+  entry.count++;
+  try {
+    return await entry.run(fn);
+  } finally {
+    entry.count--;
+    if (entry.count === 0 && repoLocks.get(key) === entry) repoLocks.delete(key);
+  }
+}
+
 async function makeWorktree(root: string, id: string, start: StartFrom = {}) {
   const place = await placeOf(root);
   if (!place) throw new HttpError(409, 'Worktrees need git: start git here in Source Control first.');
-  const head = (await git(root, ['rev-parse', '-q', '--verify', 'HEAD'])).out.trim();
-  if (!head) throw new HttpError(409, 'Worktrees need a first commit: commit once in Source Control first.');
-  const own = await branchOf(root);
-  const pick = typeof start.from === 'string' && start.from && start.from !== own ? start.from : '';
-  if (!own && !pick) throw new HttpError(409, "The project's folder isn't on a branch: switch to one in Source Control first.");
-  let from = head, base = own;
-  if (pick) {
-    const ref = /^[\w./-]{1,200}$/.test(pick) && !pick.includes('..') ? (await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${pick}^{commit}`])).out.trim() || (await git(root, ['rev-parse', '-q', '--verify', `refs/remotes/${pick}^{commit}`])).out.trim() : '';
-    if (!ref) throw new HttpError(409, `The branch ${pick} isn't there any more: pick another one on the strip above the message box.`);
-    from = ref;
-    base = pick;
-  }
-  const carry = !pick && !!start.carry;
-  await git(root, ['worktree', 'prune']);
-  const home = homeOf(place.top);
-  const safe = chatSlug(id), want = await nameFor('chat', root, { chat: id });
-  let dir = path.join(home, safe), branch = want;
-  for (let n = 2; fs.existsSync(dir) || !(await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${branch}`])).code; n++) {
-    dir = path.join(home, `${safe}-${n}`);
-    branch = `${want}-${n}`;
-  }
-  const r = await git(place.top, ['worktree', 'add', '-b', branch, dir, from], { timeout: 120e3 });
-  if (r.code) throw new HttpError(r.missing ? 424 : 409, `Couldn't make the worktree: ${why(r)}`);
-  if (pick) await git(root, ['config', `branch.${branch}.amethystBase`, pick]);
-  let carried = 0;
-  if (carry) {
-    try {
-      carried = await carryInto(place.top, dir, from);
-    } catch (e) {
-      await removeWorktree(root, dir).catch((err) => logErr('worktrees.rollback', err));
-      await git(root, ['branch', '-D', branch]);
-      throw e;
+  return withRepoLock(pathKey(place.common), async () => {
+    const head = (await git(root, ['rev-parse', '-q', '--verify', 'HEAD'])).out.trim();
+    if (!head) throw new HttpError(409, 'Worktrees need a first commit: commit once in Source Control first.');
+    const own = await branchOf(root);
+    const pick = typeof start.from === 'string' && start.from && start.from !== own ? start.from : '';
+    if (!own && !pick) throw new HttpError(409, "The project's folder isn't on a branch: switch to one in Source Control first.");
+    let from = head, base = own;
+    if (pick) {
+      const ref = /^[\w./-]{1,200}$/.test(pick) && !pick.includes('..') ? (await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${pick}^{commit}`])).out.trim() || (await git(root, ['rev-parse', '-q', '--verify', `refs/remotes/${pick}^{commit}`])).out.trim() : '';
+      if (!ref) throw new HttpError(409, `The branch ${pick} isn't there any more: pick another one on the strip above the message box.`);
+      from = ref;
+      base = pick;
     }
-  }
-  const copied = await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
-  const left = carry ? 0 : countLines((await git(place.top, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } })).out);
-  forgetWorktrees();
-  return { path: dir, cwd: path.join(dir, place.prefix), branch, base, from, copied, left, ...(carried ? { carried } : {}) };
+    const carry = !pick && !!start.carry;
+    await git(root, ['worktree', 'prune']);
+    const home = homeOf(place.top);
+    const safe = chatSlug(id), want = await nameFor('chat', root, { chat: id });
+    let dir = path.join(home, safe), branch = want;
+    for (let n = 2; fs.existsSync(dir) || !(await git(root, ['rev-parse', '-q', '--verify', `refs/heads/${branch}`])).code; n++) {
+      dir = path.join(home, `${safe}-${n}`);
+      branch = `${want}-${n}`;
+    }
+    const r = await git(place.top, ['worktree', 'add', '-b', branch, dir, from], { timeout: 120e3 });
+    if (r.code) throw new HttpError(r.missing ? 424 : 409, `Couldn't make the worktree: ${why(r)}`);
+    if (pick) await git(root, ['config', `branch.${branch}.amethystBase`, pick]);
+    let carried = 0;
+    if (carry) {
+      try {
+        carried = await carryInto(place.top, dir, from);
+      } catch (e) {
+        await removeWorktreeUnlocked(root, dir).catch((err) => logErr('worktrees.rollback', err));
+        await git(root, ['branch', '-D', branch]);
+        throw e;
+      }
+    }
+    const copied = await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
+    const left = carry ? 0 : countLines((await git(place.top, ['status', '--porcelain', '-uall'], { env: { GIT_OPTIONAL_LOCKS: '0' } })).out);
+    forgetWorktrees();
+    return { path: dir, cwd: path.join(dir, place.prefix), branch, base, from, copied, left, ...(carried ? { carried } : {}) };
+  });
 }
 
 async function branchWorktree(root: string, branch: string) {
   const place = await placeOf(root);
   if (!place) throw new HttpError(409, 'This project is not in git yet.');
-  await git(root, ['worktree', 'prune']);
-  const home = homeOf(place.top);
-  const safe = slug(branch.replace(/^[^/]+\/(?=.)/, (m) => (/^(origin|upstream)\//.test(m) ? '' : m)), 40) || 'branch';
-  let dir = path.join(home, safe);
-  for (let n = 2; fs.existsSync(dir); n++) dir = path.join(home, `${safe}-${n}`);
-  const r = await git(place.top, ['worktree', 'add', dir, branch], { timeout: 120e3 });
-  if (r.code) throw new HttpError(r.missing ? 424 : 409, /already (checked out|used by worktree)/i.test(r.err) ? `${branch} is open in another checkout already: a branch can be in one at a time.` : `Couldn't make the worktree: ${why(r)}`);
-  await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
-  forgetWorktrees();
-  return { path: dir, cwd: path.join(dir, place.prefix) };
+  return withRepoLock(pathKey(place.common), async () => {
+    await git(root, ['worktree', 'prune']);
+    const home = homeOf(place.top);
+    const safe = slug(branch.replace(/^[^/]+\/(?=.)/, (m) => (/^(origin|upstream)\//.test(m) ? '' : m)), 40) || 'branch';
+    let dir = path.join(home, safe);
+    for (let n = 2; fs.existsSync(dir); n++) dir = path.join(home, `${safe}-${n}`);
+    const r = await git(place.top, ['worktree', 'add', dir, branch], { timeout: 120e3 });
+    if (r.code) throw new HttpError(r.missing ? 424 : 409, /already (checked out|used by worktree)/i.test(r.err) ? `${branch} is open in another checkout already: a branch can be in one at a time.` : `Couldn't make the worktree: ${why(r)}`);
+    await copyIncluded(place.top, dir).catch((e) => (logErr('worktrees.copyIncluded', e), [] as string[]));
+    forgetWorktrees();
+    return { path: dir, cwd: path.join(dir, place.prefix) };
+  });
 }
 
-function unlink(dir: string) {
-  let names: string[] = [];
+async function unlink(dir: string): Promise<void> {
+  let entries: fs.Dirent[];
   try {
-    names = fs.readdirSync(dir);
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch {
     return;
   }
-  for (const n of names) {
-    const p = path.join(dir, n);
-    let st;
-    try {
-      st = fs.lstatSync(p);
-    } catch {
-      continue;
-    }
-    if (st.isSymbolicLink()) {
-      try {
-        fs.unlinkSync(p);
-      } catch {
+  for (const d of entries) {
+    const p = path.join(dir, d.name);
+    if (d.isSymbolicLink()) {
+      await fs.promises.unlink(p).catch(() => fs.promises.rmdir(p).catch(() => {}));
+    } else if (d.isDirectory()) {
+      let isLink = false;
+      if (WIN) {
         try {
-          fs.rmdirSync(p);
-        } catch {}
+          isLink = (await fs.promises.lstat(p)).isSymbolicLink();
+        } catch {
+          continue;
+        }
       }
-    } else if (st.isDirectory()) unlink(p);
+      if (isLink) {
+        await fs.promises.unlink(p).catch(() => fs.promises.rmdir(p).catch(() => {}));
+      } else {
+        await unlink(p);
+      }
+    }
   }
 }
 function retryGone(dir: string, n = 10) {
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
-      unlink(dir);
-      fs.rmSync(dir, { recursive: true, force: true });
+      await unlink(dir);
+      await fs.promises.rm(dir, { recursive: true, force: true });
     } catch {}
-    if (fs.existsSync(dir) && n > 1) retryGone(dir, n - 1);
+    const exists = await fs.promises.access(dir).then(() => true, () => false);
+    if (exists && n > 1) retryGone(dir, n - 1);
   }, 60e3).unref?.();
 }
 
-async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) => Promise<unknown> = async () => {}) {
+async function removeWorktreeUnlocked(root: string, dir: unknown, before: (w: Worktree) => Promise<unknown> = async () => {}) {
   const wts = await worktreesOf(root, { fresh: true });
   if (!wts) throw new HttpError(409, 'This project is not in git.');
   const w = wts.list.find((x) => samePath(x.path, path.resolve(String(dir || ''))));
@@ -232,11 +257,12 @@ async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) 
   await before(w);
   let held: string[] = [];
   if (w.exists) {
-    unlink(w.path);
+    await unlink(w.path);
     const r = await git(wts.main, ['worktree', 'remove', w.path], { timeout: 120e3 });
     if (r.code) {
-      if (fs.existsSync(w.path)) {
-        held = fs.readdirSync(w.path).slice(0, 5);
+      const exists = await fs.promises.access(w.path).then(() => true, () => false);
+      if (exists) {
+        held = (await fs.promises.readdir(w.path).catch(() => [] as string[])).slice(0, 5);
         if (!held.length) held = [path.basename(w.path)];
         retryGone(w.path);
       }
@@ -249,6 +275,12 @@ async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) 
   const kept = w.branch && (await git(wts.main, ['branch', '-d', w.branch])).code ? w.branch : null;
   forgetWorktrees();
   return { ok: true, kept, held, path: w.path };
+}
+
+async function removeWorktree(root: string, dir: unknown, before: (w: Worktree) => Promise<unknown> = async () => {}) {
+  const place = await placeOf(root);
+  if (!place) throw new HttpError(409, 'This project is not in git.');
+  return withRepoLock(pathKey(place.common), () => removeWorktreeUnlocked(root, dir, before));
 }
 
 export { worktreesOf, makeWorktree, branchWorktree, removeWorktree, setHome, forgetWorktrees, tagOf };

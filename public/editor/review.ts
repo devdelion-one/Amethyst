@@ -32,14 +32,14 @@ export function reviewView(chat: string, o: Opts) {
   const el = document.createElement('div');
   el.className = 'rv-view';
   el.tabIndex = -1;
-  el.innerHTML = `<div class="rv-top"><span class="rv-seg" role="tablist"><button type="button" role="tab" data-rv="part" data-p="review" title="To review&#10;The files this chat changed that you haven't kept yet.">To review<span class="rv-n"></span></button><button type="button" role="tab" data-rv="part" data-p="all" title="All of this chat&#10;What this chat changed, turn after turn, kept changes too.">All of this chat</button></span><span class="grow"></span><span class="rv-sum"></span><button type="button" class="ed-b" data-rv="reject" title="${TIPS.rejectAll}">Reject all</button><button type="button" class="ed-b pri" data-rv="keep" title="${TIPS.keepAll}">Keep all</button><button type="button" class="rv-ic" data-rv="dock" title="${o.docked ? 'Undock&#10;Back to a window of its own, on top.' : 'Dock&#10;Puts the review in a tab in the editor.'}" aria-label="${o.docked ? 'undock' : 'dock'}">${o.docked ? '⧉' : '⤢'}</button></div><div class="rv-find" hidden><input type="text" placeholder="Find in this review" spellcheck="false" autocomplete="off" aria-label="find in this review"><span class="rv-fn"></span><button type="button" class="rv-ic" data-rv="prev" title="Previous match&#10;Goes to the match before this one." data-tip-keys="=shift+enter:previous match" aria-label="previous match">↑</button><button type="button" class="rv-ic" data-rv="next" title="Next match&#10;Goes to the match after this one." data-tip-keys="=enter:next match" aria-label="next match">↓</button><button type="button" class="rv-ic" data-rv="unfind" title="Close&#10;Closes the find bar." data-tip-keys="=esc:close" aria-label="close find">${ICONS.wx}</button></div><div class="rv-body"></div>`;
+  el.innerHTML = `<div class="rv-top"><span class="rv-seg" role="tablist"><button type="button" role="tab" data-rv="part" data-p="review" title="To review&#10;The files this chat changed that you haven't kept yet.">To review<span class="rv-n"></span></button><button type="button" role="tab" data-rv="part" data-p="all" title="All of this chat&#10;What this chat changed, turn after turn, kept changes too.">All of this chat</button></span><span class="grow"></span><span class="rv-sum"></span><span class="rv-hunk" hidden><button type="button" class="rv-ic" data-rv="hprev" title="Previous change&#10;Jumps to the previous changed hunk." aria-label="previous change">↑</button><button type="button" class="rv-ic" data-rv="hnext" title="Next change&#10;Jumps to the next changed hunk." aria-label="next change">↓</button></span><button type="button" class="ed-b" data-rv="reject" title="${TIPS.rejectAll}">Reject all</button><button type="button" class="ed-b pri" data-rv="keep" title="${TIPS.keepAll}">Keep all</button><button type="button" class="rv-ic" data-rv="dock" title="${o.docked ? 'Undock&#10;Back to a window of its own, on top.' : 'Dock&#10;Puts the review in a tab in the editor.'}" aria-label="${o.docked ? 'undock' : 'dock'}">${o.docked ? '⧉' : '⤢'}</button></div><div class="rv-find" hidden><input type="text" placeholder="Find in this review" spellcheck="false" autocomplete="off" aria-label="find in this review"><span class="rv-fn"></span><button type="button" class="rv-ic" data-rv="prev" title="Previous match&#10;Goes to the match before this one." data-tip-keys="=shift+enter:previous match" aria-label="previous match">↑</button><button type="button" class="rv-ic" data-rv="next" title="Next match&#10;Goes to the match after this one." data-tip-keys="=enter:next match" aria-label="next match">↓</button><button type="button" class="rv-ic" data-rv="unfind" title="Close&#10;Closes the find bar." data-tip-keys="=esc:close" aria-label="close find">${ICONS.wx}</button></div><div class="rv-body"></div>`;
   const body = el.querySelector<HTMLElement>('.rv-body')!, findBar = el.querySelector<HTMLElement>('.rv-find')!, findIn = findBar.querySelector('input')!;
   let L: Lib | null = null, part: 'review' | 'all' = 'review', turns: Turn[] | null = null, stopped = false;
   const blocks = new Map<string, Block>();
   const byEl = new Map<Element, Block>();
   const openTurns = new Set<number>();
   let q = '', hits: { b: Block; at: number }[] = [], cur = 0, findFx: any = null;
-  let want: string | null = null, ready = false;
+  let want: string | null = null, ready = false, lastHunk: { key: string; pos: number } | null = null;
   const keepMounted = (b: Block) => !!(b.view?.hasFocus || (q && hits[cur]?.b === b));
   const io = new IntersectionObserver(
     (entries) => {
@@ -163,7 +163,7 @@ export function reviewView(chat: string, o: Opts) {
   }
 
   const mergeOf = (b: Block, folded: boolean) =>
-    L!.unifiedMergeView({ original: b.base, mergeControls: b.ro ? false : (controls(b) as any), gutter: true, highlightChanges: false, syntaxHighlightDeletions: true, allowInlineDiffs: false, ...(folded ? { collapseUnchanged: { margin: 3, minSize: 5 } } : {}) });
+    L!.unifiedMergeView({ original: b.base, mergeControls: b.ro ? false : (controls(b) as any), gutter: true, highlightChanges: true, syntaxHighlightDeletions: true, allowInlineDiffs: false, ...(folded ? { collapseUnchanged: { margin: 3, minSize: 5 } } : {}) });
   function mount(b: Block, base: string | null, now: string | null) {
     if (!L || stopped) return;
     b.base = base ?? '';
@@ -374,6 +374,7 @@ export function reviewView(chat: string, o: Opts) {
       })
       .join('');
     for (const t of turns) if (openTurns.has(t.n)) fillTurn(t);
+    paintTop();
   }
   function fillTurn(t: Turn) {
     const box = body.querySelector<HTMLElement>(`.rv-turn[data-n="${t.n}"] .rv-tb`);
@@ -402,7 +403,50 @@ export function reviewView(chat: string, o: Opts) {
     el.querySelectorAll<HTMLElement>('[data-rv="part"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.p === part)));
     const live = part === 'review' && rows.length > 0;
     el.querySelector('.rv-sum')!.innerHTML = live ? `${plural(rows.length, 'file')} <span class="ed-c">${counts(a, d)}</span>` : '';
+    el.querySelector<HTMLElement>('.rv-hunk')!.hidden = part === 'review' ? rows.length === 0 : !(turns && turns.length > 0);
     el.querySelectorAll<HTMLElement>('[data-rv="reject"], [data-rv="keep"]').forEach((b) => (b.hidden = !live));
+  }
+  function hunkTargets() {
+    const out: { b: Block; pos: number }[] = [];
+    for (const node of body.querySelectorAll('.rv-blk')) {
+      const b = byEl.get(node);
+      if (!b || b.bin || b.none || !b.open) continue;
+      const chunks = b.view && L ? L.getChunks(b.view.state)?.chunks || [] : [];
+      if (chunks.length) for (const c of chunks) out.push({ b, pos: c.fromB });
+      else if (!b.view) out.push({ b, pos: -1 });
+    }
+    return out;
+  }
+  function jumpHunk(dir: 1 | -1) {
+    const list = hunkTargets();
+    if (!list.length) return;
+    want = null;
+    let idx = lastHunk ? list.findIndex((t) => t.b.key === lastHunk!.key && t.pos === lastHunk!.pos) : -1;
+    if (idx >= 0) idx = (idx + dir + list.length) % list.length;
+    else {
+      const baseTop = body.getBoundingClientRect().top + 40;
+      if (dir > 0) {
+        idx = list.findIndex((t) => ((t.b.view && t.pos >= 0 ? t.b.view.coordsAtPos(t.pos)?.top : null) ?? t.b.el.getBoundingClientRect().top) > baseTop + 4);
+        if (idx < 0) idx = 0;
+      } else {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const t = list[i];
+          const top = (t.b.view && t.pos >= 0 ? t.b.view.coordsAtPos(t.pos)?.top : null) ?? t.b.el.getBoundingClientRect().top;
+          if (top < baseTop - 4) { idx = i; break; }
+        }
+        if (idx < 0) idx = list.length - 1;
+      }
+    }
+    const t = list[idx];
+    lastHunk = { key: t.b.key, pos: t.pos };
+    if (!t.b.view) {
+      body.scrollTo({ top: Math.max(0, body.scrollTop + t.b.el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8), behavior: 'smooth' });
+      ensureMounted(t.b, true);
+      return;
+    }
+    const c = t.pos >= 0 ? t.b.view.coordsAtPos(t.pos) : null;
+    if (c) body.scrollTo({ top: Math.max(0, body.scrollTop + c.top - body.getBoundingClientRect().top - 40), behavior: 'smooth' });
+    else if (t.pos >= 0) t.b.view.dispatch({ effects: L!.EditorView.scrollIntoView(t.pos, { y: 'center' }) });
   }
   function draw() {
     if (stopped) return;
@@ -436,12 +480,13 @@ export function reviewView(chat: string, o: Opts) {
     if (p === 'all' && turns) return drawAll().then(land);
     land();
   }
-  body.addEventListener('wheel', () => (want = null), { passive: true });
-  body.addEventListener('pointerdown', () => (want = null));
+  body.addEventListener('wheel', () => ((want = null), (lastHunk = null)), { passive: true });
+  body.addEventListener('pointerdown', () => ((want = null), (lastHunk = null)));
   el.addEventListener('keydown', (e) => ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key) && (want = null));
   function setPart(p: 'review' | 'all') {
     if (p === part) return;
     part = p;
+    lastHunk = null;
     for (const [k, b] of blocks) dropBlock(k, b);
     body.innerHTML = '';
     if (p === 'all') turns = null;
@@ -489,6 +534,10 @@ export function reviewView(chat: string, o: Opts) {
         return step(-1);
       case 'next':
         return step(1);
+      case 'hprev':
+        return jumpHunk(-1);
+      case 'hnext':
+        return jumpHunk(1);
       case 'unfind':
         return closeFind();
     }

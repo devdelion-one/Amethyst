@@ -1,11 +1,10 @@
 import { copyItems, pasteItems, removeAsked, selectDir, setSolo, togglePin } from './actions.ts';
 import { openThought } from '../editor/editor.ts';
 import { goUp, moveWsThoughts, newProject, newWorkspace, projectMenu, switchLevel, switchWorkspace, workspaceMenu } from './levels.ts';
-import { web } from '../minds/minds.ts';
 import { mode, S } from '../base/model.ts';
 import { attachToChat } from './modes.ts';
 import { openAskBox } from './askbox.ts';
-import { docTab, keepTab, openInTab, openView, pageTab, shows } from './tabs.ts';
+import { docTab, keepTab, openInTab, openView, pageTab } from './tabs.ts';
 import { renameRow, treeMenu } from './treemenu.ts';
 import { hereOf, openFile } from './open.ts';
 import { dragKeys, isOpen, keyTarget, mark, pick, setOpen } from './treesel.ts';
@@ -48,7 +47,6 @@ document.addEventListener('click', (e) => {
     if (tree && hereOf() === 'quick') return e.detail === 1 ? undefined : openFile(d.open!, 'quick');
     if (e.detail === 2 && tree) return keepTab((pageTab(d.open!) || docTab(d.open!))?.t.id as string);
     if (e.detail === 0 && tree) return openInTab(d.open!, { beside: docked });
-    if (shows('mind') && tree) web.zoomTo({ path: d.open! });
     return tabbed ? openInTab(d.open!, { beside: docked, preview: tree }) : openThought(d.open!);
   }
   if ('everything' in d) {
@@ -62,7 +60,7 @@ document.addEventListener('click', (e) => {
   }
   if ('dir' in d) {
     if (fromIndex(el)) setOpen(d.dir!, !isOpen(d.dir!));
-    selectDir(d.dir!, fromIndex(el), fromIndex(el));
+    selectDir(d.dir!, fromIndex(el));
     return refreshNewTabs();
   }
   if ('view' in d) return openView(d.view!);
@@ -90,7 +88,7 @@ document.addEventListener('contextmenu', (e) => {
   if (d.wssel) return workspaceMenu(d.wssel, e.clientX, e.clientY);
   if (d.pjsel) return projectMenu(d.pjsel, e.clientX, e.clientY);
   if (d.open) return openThought(d.open);
-  selectDir(d.dir!, false, false, true);
+  selectDir(d.dir!, false);
 });
 
 const depthOf = (r: HTMLElement) => +r.style.getPropertyValue('--d') || 0;

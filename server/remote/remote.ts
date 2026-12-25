@@ -31,7 +31,6 @@ const ALLOW = new Set([
   'POST /api/stream',
   'GET /api/keys',
   'GET /api/welcome',
-  'GET /api/forget',
   'GET /api/agents/usage',
   'GET /api/agent/edits',
   'POST /api/agent/warm',

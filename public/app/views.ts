@@ -1,4 +1,3 @@
-import { moveDir, moveItem, selectDir } from './actions.ts';
 import { narrowQ, sideHere, sideOver, sidePlace, sideShown } from './side.ts';
 import { barMenu, rowIcons } from '../base/controls.ts';
 import { keepShown } from './treesel.ts';
@@ -10,28 +9,26 @@ import { checkDisk, renderLinks, renderWhere } from '../editor/editor.ts';
 import { gitCount, gitShow, renderGit } from '../git/git.ts';
 import { renderSetup } from '../setup/setup.ts';
 import { ghNote, renderGithub } from '../github/ghpanel.ts';
-import { handle, runWeb, web } from '../minds/minds.ts';
 import { follow } from '../base/stream.ts';
 import { renderModes, syncOrchUnder } from './modes.ts';
 import { placeFiles } from '../orch/layout.ts';
 import { placeAll } from './places.ts';
 import { renderPins } from './pins.ts';
 import { paintSides, railRight, sideOf } from './railside.ts';
-import { api, atLaunch, atWs, dirGem, gemOf, levelKey, matches, mode, pjColor, projectOf, rawUrl, S, sizeOf, tintOf } from '../base/model.ts';
-import { load, patch, patchMeta, setLayout } from './load.ts';
-import { deselect, placePanels } from './panel.ts';
+import { api, atLaunch, atWs, dirGem, gemOf, levelKey, matches, mode, projectOf, rawUrl, S, sizeOf, tintOf } from '../base/model.ts';
+import { load, patch } from './load.ts';
+import { placePanels } from './panel.ts';
 import { col } from '../base/theme.ts';
-import { $, amKey, amTag, baseName, quietly, setSave, showErr } from '../base/util.ts';
+import { $, amKey, amTag, baseName, quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, NAMES } from '../base/kinds.ts';
 import { loadTabsAndChats, place } from './groups.ts';
 import { renderTree, revealWaiting } from './tree.ts';
 import { followNote, renderLaunch, renderStart } from './launch.ts';
 import { loadArchive } from './archive.ts';
-import { mindInUse, mindsShown, openQuick, prune, renamed, shows, TYPES } from './tabs.ts';
+import { prune, renamed, shows, TYPES } from './tabs.ts';
 import { on, POP, send, SOLO, WIN } from '../base/windows.ts';
 import { everyFrom, everyOn, paintEvery } from './every.ts';
-import type { Cb } from '../minds/paint.ts';
 import type { Folder, Note } from '../base/types.ts';
 import { dropGoneFocus } from '../focus/focus.ts';
 import { paintBtn } from '../base/railbtn.ts';
@@ -65,9 +62,7 @@ async function refresh(keep: () => boolean, job: Set<string> | null | undefined)
   if (back === 'full') back = await load(keep);
   if (back === null) return wantMore(job), false;
   if (back) {
-    web.level(levelKey());
     loadTabsAndChats();
-    sent = {};
   }
   if (atLaunch()) return render(), true;
   if (hits) {
@@ -142,7 +137,6 @@ export function layout(fit = true) {
   if (fit) fitOrch();
   for (const b of document.querySelectorAll('[data-view]')) b.classList.toggle('on', shows((b as HTMLElement).dataset.view!));
   const now = new Set(['archive'].filter(shows));
-  runWeb(mindsShown());
   if (now.has('archive') && !seen.has('archive')) loadArchive();
   seen = now;
 }
@@ -230,7 +224,6 @@ onSize($('#shell'), { name: 'orch.fit', read: readOrch, write: (f: OrchFit) => {
 narrowQ.addEventListener('change', () => layout());
 
 export function moved(from: string, to: string, tell = true) {
-  web.renamePath(from, to);
   renamed(from, to);
   if (tell) send('moved', { lvl: levelKey(), from, to });
 }
@@ -281,22 +274,6 @@ function draw() {
   span('render.list', renderList);
   span('render.where', renderWhere);
   span('render.here', renderHere);
-  span('render.web', toWeb);
-}
-
-let sent: any = {};
-function toWeb() {
-  const color = pjColor(projectOf(S.pid));
-  if (sent.data !== S.data || sent.color !== color) {
-    web.setData({ roots: S.roots, layout: S.data!.layout, color });
-    Object.assign(sent, { data: S.data, color });
-  }
-  const now = { open: S.open?.path ?? null, ctx: S.ctx };
-  const v: Record<string, any> = {};
-  for (const [k, x] of Object.entries(now)) if (!sent.view || sent.view[k] !== x) v[k] = x;
-  if (!sent.view || sent.view.query !== S.query || sent.view.hits !== S.hits) v.match = S.query ? (p: string) => matches(S.thoughts.get(p) ?? { title: '' }) : null;
-  sent.view = { ...now, query: S.query, hits: S.hits };
-  if (Object.keys(v).length) web.setView(v);
 }
 
 let filesOf: string | null = null, stopFiles: (() => void) | null = null, held: Held | null = null;
@@ -390,33 +367,6 @@ export function renderList() {
   $('#list').classList.toggle('single', S.solo != null);
 }
 
-const WEB: Cb = {
-  onOpen: (path) => openQuick(path),
-  onSelect: (dir) => selectDir(dir, false, false, true),
-  onBlank: () => deselect(),
-  onMove: async (path, dir, ring) => {
-    const t = S.thoughts.get(path), r = ring === 2 ? 2 : null;
-    if (t && (t.meta.pin || (t.meta.ring || null) !== r)) {
-      patchMeta('file', path, { pin: null, ring: r });
-      await api('PUT', '/api/meta', { path, kind: 'file', patch: { pin: null, ring: r } }).catch(showErr);
-    }
-    moveItem(path, dir);
-  },
-  onMoveDir: (path, to) => moveDir(path, to),
-  onLayout: (layout) => {
-    setLayout(layout);
-    api('PUT', '/api/layout', { layout }).catch(showErr);
-  },
-  onPin: (path, pin, ring) => {
-    const r = ring === 2 ? 2 : null;
-    patchMeta('file', path, { pin, ring: r });
-    api('PUT', '/api/meta', { path, kind: 'file', patch: { pin, ring: r } }).catch(showErr);
-    setSave(pin ? 'parked — drop it on a ring to orbit again' : r ? 'orbiting on the outer ring' : 'orbiting on the inner ring');
-  },
-  cams: new Map(),
-};
-handle(WEB, mindInUse);
-
 const searchHits = (q: string) => quietly(api('GET', '/api/search?q=' + encodeURIComponent(q)).then((r) => new Set<string>(r.paths)), new Set<string>());
 let searchTimer = 0, asking = false, wanted = '';
 
@@ -439,7 +389,6 @@ function drawSearch() {
   if (atLaunch() || atWs() || !S.data) return render();
   renderTree();
   renderList();
-  toWeb();
 }
 
 export function clearSearch() {

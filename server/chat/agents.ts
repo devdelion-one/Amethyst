@@ -354,6 +354,15 @@ const recheck = () => {
 
 
 const stateOf = (ev: Ev) => (ev.type === 'status' ? (ev.state === 'ready' ? 'ready' : null) : ev.type === 'worktree' ? 'worktree' : ev.type === 'shrinkMode' ? 'shrinkMode' : ev.type === 'update' && /^(available_commands|current_mode|config_option)_update$|^artifacts$/.test(ev.update?.sessionUpdate) ? ev.update.sessionUpdate : null);
+function fanOut(c: Chat, ev: Ev) {
+  for (const out of [...c.clients]) {
+    try {
+      out(ev);
+    } catch (e) {
+      logErr(`agents.emit(${c.agent}:${c.id})`, e);
+    }
+  }
+}
 function emit(c: Chat, ev: Ev, { pass = false } = {}) {
   if (ev.type === 'update' && ev.update?.sessionUpdate === 'agent_message_chunk' && !ev.update.messageId) {
     const prev = c.events.at(-1);
@@ -363,7 +372,7 @@ function emit(c: Chat, ev: Ev, { pass = false } = {}) {
   if (ev.type === 'update' && marks.length) ev.update = marks.reduce((u, fn) => fn(c, u), ev.update);
   if (pass) {
     ev.at = Date.now();
-    for (const out of c.clients) out(ev);
+    fanOut(c, ev);
     return;
   }
   if (!c.quiet) reports.report(c, ev);
@@ -379,7 +388,7 @@ function emit(c: Chat, ev: Ev, { pass = false } = {}) {
     c.state.set(kind, ev);
   }
   if (c.events.length > HISTORY) c.events.splice(0, c.events.length - HISTORY);
-  for (const out of c.clients) out(ev);
+  fanOut(c, ev);
   if (ev.type === 'you' && c.agent === 'antigravity') agysteps.clearFeedback(c, (update) => !c.ended && emit(c, { type: 'update', update }));
   if (!c.quiet) tellSeen(c, ev);
 }
@@ -516,9 +525,8 @@ function stop(c: Chat, why: string) {
   c.clients.clear();
   killTree(c.proc);
   setTimeout(() => {
-    chats.delete(c.id);
-    if (c.kept) chatlog.forget(c.id);
-  }, KEEP);
+    if (chats.get(c.id) === c) chats.delete(c.id);
+  }, KEEP).unref?.();
 }
 
 async function boot(c: Chat, a: AgentDef, how: How | null) {
@@ -707,9 +715,21 @@ function wake(c: Chat) {
   const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
-    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, nanoMode, nanoAspect, queue, held, quota: limit, quotaSent } = c;
+    const {
+      id, cwd, sessionId, events, state, clients, asks, cards, subs, images, named, mine, auto, spoke,
+      wt, wantWt, meta, sessions, carry, review, points: marks, plan, lastAi, forked, ctxSeen,
+      copilotAll, copilotModel, copilotEffort, grokMode, agySteps, agyQuota, said, rewinding,
+      pointsOff, cursorForce, claudeBaseCost, codexModel, codexEffort, codexMode, codexBase, codexUse,
+      nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, quotaAt, limitHit, napAfter, helper,
+    } = c;
     alias(wasId, id);
-    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
+    Object.assign(spare, {
+      id, cwd, sessionId, events, state, clients, asks, cards, subs, images, named, mine, auto, spoke,
+      wt, wantWt, meta, sessions, carry, review, points: marks, plan, lastAi, forked, ctxSeen,
+      copilotAll, copilotModel, copilotEffort, grokMode, agySteps, agyQuota, said, rewinding,
+      pointsOff, cursorForce, claudeBaseCost, codexModel, codexEffort, codexMode, codexBase, codexUse,
+      nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, quotaAt, limitHit, napAfter, helper, kept: true, hydrated: true,
+    });
     chats.set(id, spare);
     c = spare;
   }

@@ -17,10 +17,38 @@ const POP = location.pathname === '/qterm.html';
 const desk = window.amethyst;
 const WINOS = /Windows/.test(navigator.userAgent);
 const NAMES: Record<string, string> = { term: QT_KINDS.term.title, pwsh: QT_KINDS.pwsh.title };
-export const qtHead = (kind: string, pop: boolean) => fwHead(NAMES[kind], gem('term'), winX(ICONS.wmin, `data-qthide aria-label="${pop ? 'minimize' : 'hide'}"`) + winX(ICONS.wx, 'data-qtx title="Close&#10;Its shell ends; the next one starts fresh." aria-label="close"'));
+export type ShellId = 'shell' | 'cmd';
+export const SHELLS: { id: ShellId; label: string; title: string }[] = WINOS
+  ? [
+      { id: 'shell', label: 'PowerShell', title: 'PowerShell' },
+      { id: 'cmd', label: 'CMD', title: 'Command Prompt' },
+    ]
+  : [{ id: 'shell', label: 'Shell', title: 'terminal' }];
+const SHELL_KEY = 'qterm:shell';
+const DEFAULT_SHELL: ShellId = WINOS ? 'cmd' : 'shell';
+export function resolveShell(s?: string | null): ShellId {
+  if (s === 'pwsh' || s === 'powershell' || s === 'shell') return 'shell';
+  if (s === 'cmd' && WINOS) return 'cmd';
+  if (s === 'term') return DEFAULT_SHELL;
+  const saved = store.get(SHELL_KEY, null);
+  if (saved === 'shell' || (saved === 'cmd' && WINOS)) return saved;
+  return DEFAULT_SHELL;
+}
+const shellName = (id: ShellId) => SHELLS.find((s) => s.id === id)?.title || NAMES.term;
+const shellBar = (active: ShellId) =>
+  SHELLS.length > 1
+    ? `<span class="qt-shells" role="tablist" aria-label="shell">${SHELLS.map((s) => `<button type="button" class="chip qt-sh${s.id === active ? ' on' : ''}" role="tab" aria-selected="${s.id === active}" data-qtshell="${s.id}" title="${s.title}">${s.label}</button>`).join('')}</span>`
+    : '';
+export const qtHead = (kind: string, pop: boolean, active: ShellId = resolveShell()) =>
+  fwHead(
+    NAMES[kind] || NAMES.term,
+    gem('term'),
+    winX(ICONS.wmin, `data-qthide aria-label="${pop ? 'minimize' : 'hide'}"`) + winX(ICONS.wx, 'data-qtx title="Close&#10;Its shell ends; the next one starts fresh." aria-label="close"'),
+    shellBar(active),
+  );
 export const QKEYS: Record<string, string> = { term: 'quickTerm', pwsh: 'quickPwsh' };
 export const PROG: Record<string, string | null> = { term: WINOS ? 'cmd' : 'shell', pwsh: WINOS ? 'shell' : null };
-const KINDS = Object.keys(NAMES).filter((k) => PROG[k] && (!POP || k === new URLSearchParams(location.search).get('kind')));
+const KINDS = POP ? Object.keys(NAMES).filter((k) => PROG[k] && k === new URLSearchParams(location.search).get('kind')) : ['term'];
 
 const OWN = !!desk?.quickWindow;
 const here = () => (POP ? addrPlace() : { wid: S.wid, pid: S.pid });
@@ -28,25 +56,51 @@ const stKey = (kind: string) => `qterm:${kind}:${placeKey(here().wid, here().pid
 const isOpen = (kind: string) => (OWN ? outNow.includes(kind) : !!store.get(stKey(kind), false));
 const setOpen = (kind: string, on: boolean) => OWN || store.set(stKey(kind), on);
 let outNow: string[] = [];
+let popTag = amTag;
 
 type Cur = { key: string; ended: boolean; view: ReturnType<typeof createTerm> };
-type Win = { kind: string; el: HTMLElement; body: HTMLElement; pj: HTMLElement; cur: Cur | null; fr: { fit(): void } | null };
+type Win = { kind: string; shell: ShellId; el: HTMLElement; body: HTMLElement; cur: Cur | null; fr: { fit(): void } | null };
 const wins: Record<string, Win> = {};
-function makeWin(kind: string): Win {
+
+function paintShell(w: Win) {
+  for (const b of w.el.querySelectorAll<HTMLElement>('[data-qtshell]')) {
+    const on = b.dataset.qtshell === w.shell;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  if (POP) document.title = popTag + `${shellName(w.shell)} - Amethyst`;
+}
+
+function switchShell(w: Win, next: ShellId, focus = true) {
+  const shell = resolveShell(next);
+  store.set(SHELL_KEY, shell);
+  if (w.shell !== shell) {
+    w.shell = shell;
+    paintShell(w);
+    if (!w.el.hidden) attach(w, here());
+  } else if (w.cur?.ended && !w.el.hidden) {
+    freshIfEnded(w);
+    attach(w, here());
+  }
+  if (focus && !w.el.hidden) requestAnimationFrame(() => w.cur?.view.focus());
+}
+
+function makeWin(kind: string, shell: ShellId = resolveShell()): Win {
   const el = document.createElement('section');
   el.className = 'box qtwin';
   el.dataset.qt = kind;
   el.hidden = true;
-  el.setAttribute('aria-label', 'quick ' + NAMES[kind]);
-  el.innerHTML = `${qtHead(kind, POP)}<div class="qt-body"></div>${POP ? '' : RS}`;
+  el.setAttribute('aria-label', 'quick ' + (NAMES[kind] || NAMES.term));
+  el.innerHTML = `${qtHead(kind, POP, shell)}<div class="qt-body"></div>${POP ? '' : RS}`;
   ($('#app') || document.body).append(el);
-  const w = { kind, el, body: el.querySelector('.qt-body') as HTMLElement, pj: el.querySelector('.qt-name') as HTMLElement, cur: null, fr: null };
+  const w: Win = { kind, shell, el, body: el.querySelector('.qt-body') as HTMLElement, cur: null, fr: null };
   if (POP && (desk!.onSize as unknown)) desk!.onSize(sizeBar(el.querySelector('.fw-head')!, (k) => desk!.sizeWindow(k), kind === 'pwsh' ? 'pwsh' : 'qterm'));
   if (POP) dragWindow(el.querySelector('.fw-head')!);
   if (POP) document.documentElement.classList.add('wbar');
   el.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('[data-qthide],[data-qtx]') as HTMLElement;
+    const b = (e.target as HTMLElement).closest('[data-qtshell],[data-qthide],[data-qtx]') as HTMLElement;
     if (!b) return;
+    if ('qtshell' in b.dataset) return switchShell(w, b.dataset.qtshell as ShellId);
     if ('qthide' in b.dataset) return POP ? desk!.minimizeWindow() : hide(kind);
     restart(w);
   });
@@ -60,11 +114,11 @@ function makeWin(kind: string): Win {
 
 function attach(w: Win, { wid, pid }: { wid: string; pid: string }) {
   if (!pid) return;
-  const key = `${wid}|${pid}`;
+  const key = `${wid}|${pid}|${w.shell}`;
   if (w.cur?.key === key) return;
   w.cur?.view.detach();
   const cur = { key, ended: false } as Cur;
-  cur.view = createTerm({ program: PROG[w.kind], pid, wid, quick: true }, { ended: () => (cur.ended = true) });
+  cur.view = createTerm({ program: w.shell, pid, wid, quick: true }, { ended: () => (cur.ended = true) });
   w.cur = cur;
   w.body.replaceChildren(cur.view.el);
 }
@@ -76,7 +130,7 @@ function letGo(w: Win) {
 const freshIfEnded = (w?: Win) => w?.cur?.ended && letGo(w);
 
 async function restart(w: Win) {
-  if (!(await ask({ title: `close the ${NAMES[w.kind]}?`, text: 'its shell ends; the next one starts fresh', confirm: true }))) return;
+  if (w.cur && !w.cur.ended && !(await ask({ title: `close the ${shellName(w.shell)}?`, text: 'its shell ends; the next one starts fresh', confirm: true }))) return;
   w.cur?.view.stop();
   w.cur = null;
   w.body.replaceChildren();
@@ -89,28 +143,69 @@ function hide(kind: string) {
   page.layout();
 }
 
-export function toggleQuick(kind: string) {
-  if (POP || WIN !== 1 || !wins[kind] || !S.pid) return;
-  const open = isOpen(kind);
-  if (OWN) return desk.quickWindow(kind, open ? null : 'show');
-  if (!open) freshIfEnded(wins[kind]);
-  setOpen(kind, !open);
+export function openQterm(shell?: string) {
+  if (POP || WIN !== 1 || !wins.term || !S.pid) return;
+  const w = wins.term;
+  const target = shell ? resolveShell(shell) : resolveShell();
+  if (shell) {
+    store.set(SHELL_KEY, target);
+    if (w.shell !== target) {
+      w.shell = target;
+      paintShell(w);
+    }
+  }
+  if (OWN) return desk.quickWindow('term', 'show');
+  freshIfEnded(w);
+  setOpen('term', true);
   page.layout();
-  if (!open) requestAnimationFrame(() => wins[kind].cur?.view.focus());
+  requestAnimationFrame(() => w.cur?.view.focus());
+}
+
+export function toggleQuick(kind: string) {
+  if (POP || WIN !== 1 || !wins.term || !S.pid) return;
+  if (kind === 'pwsh' || kind === 'cmd') {
+    if (kind === 'pwsh' && !PROG.pwsh) return;
+    const target = resolveShell(kind);
+    const open = isOpen('term');
+    if (open && resolveShell() === target) {
+      if (OWN) return desk.quickWindow('term', null);
+      setOpen('term', false);
+      page.layout();
+      return;
+    }
+    return openQterm(target);
+  }
+  const w = wins.term;
+  const open = isOpen('term');
+  if (OWN) return desk.quickWindow('term', open ? null : 'show');
+  if (!open) {
+    w.shell = resolveShell();
+    paintShell(w);
+    freshIfEnded(w);
+  }
+  setOpen('term', !open);
+  page.layout();
+  if (!open) requestAnimationFrame(() => w.cur?.view.focus());
 }
 
 function placeQuick() {
   if (POP || WIN !== 1) return;
-  for (const kind of KINDS) {
-    const w = wins[kind], open = !!S.pid && isOpen(kind);
-    paintBtn('btn-q' + kind, 'on', (b) => b.classList.toggle('on', open));
-    const show = open && !OWN;
-    w.el.hidden = !show;
-    if (OWN && w.cur) letGo(w);
-    if (!show) continue;
-    attach(w, here());
-    w.fr?.fit();
+  const w = wins.term;
+  if (!w) return;
+  const open = !!S.pid && isOpen('term');
+  paintBtn('btn-qterm', 'on', (b) => b.classList.toggle('on', open));
+  if (PROG.pwsh) paintBtn('btn-qpwsh', 'on', (b) => b.classList.toggle('on', open && w.shell === 'shell'));
+  const show = open && !OWN;
+  w.el.hidden = !show;
+  if (OWN && w.cur) letGo(w);
+  if (!show) return;
+  const saved = resolveShell();
+  if (w.shell !== saved) {
+    w.shell = saved;
+    paintShell(w);
   }
+  attach(w, here());
+  w.fr?.fit();
 }
 onPlace(placeQuick);
 
@@ -120,13 +215,28 @@ if (POP) {
   const mountPop = (kind: string, place: { wid: string; pid: string }, am = 0) => {
     if (mounted || !PROG[kind]) return;
     mounted = true;
-    const w = makeWin(kind);
+    const initShell = kind === 'pwsh' ? resolveShell('shell') : resolveShell();
+    const w = makeWin(kind, initShell);
     w.el.hidden = false;
-    const tag = am ? (am > 1 ? `#${am} ` : '') : amTag;
-    document.title = tag + `${NAMES[kind]} - Amethyst`;
+    popTag = am ? (am > 1 ? `#${am} ` : '') : amTag;
+    paintShell(w);
     attach(w, place);
     w.cur?.view.focus();
-    addEventListener('keydown', (e) => is(e, QKEYS[kind]) && (e.preventDefault(), hide(kind)));
+    store.watch(/^qterm:shell$/, () => {
+      const next = resolveShell();
+      if (w.shell === next) return;
+      w.shell = next;
+      paintShell(w);
+      attach(w, here());
+    });
+    addEventListener('keydown', (e) => {
+      if (is(e, QKEYS.term)) return (e.preventDefault(), hide(kind));
+      if (PROG.pwsh && is(e, QKEYS.pwsh)) {
+        e.preventDefault();
+        if (w.shell === 'shell') hide(kind);
+        else switchShell(w, 'shell');
+      }
+    });
     addEventListener('focus', () => {
       freshIfEnded(w);
       if (!w.cur) attach(w, here());
@@ -147,7 +257,7 @@ if (POP) {
     });
   } else if (KINDS[0]) mountPop(KINDS[0], here());
 } else if (WIN === 1) {
-  KINDS.forEach(makeWin);
+  KINDS.forEach((k) => makeWin(k));
   import('../app/frame.ts').then(({ frame, preset }) => {
     for (const kind of KINDS) {
       const w = wins[kind];
@@ -163,5 +273,5 @@ if (POP) {
     desk.onQuickPop(fix);
     desk.quickWindow('term').then(fix);
   }
-  store.watch(/^qterm:(term|pwsh):/, () => page.layout());
+  store.watch(/^qterm:(term|shell)/, () => page.layout());
 }

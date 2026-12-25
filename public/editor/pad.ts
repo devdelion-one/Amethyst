@@ -8,6 +8,8 @@ import { isOff, onPref } from '../base/prefs.ts';
 import { COLORS as TINTS } from '../base/theme.ts';
 import { setSave, showErr, store, track, baseName } from '../base/util.ts';
 import { onSize } from '../base/measure.ts';
+import { createCanvas, flatToPoints, hitFlat, makeStroke, PAD, pointsBox, pointsToFlat, union } from './boardfile.ts';
+import type { Box, Camera } from './boardfile.ts';
 
 type Item = { id: string; type: string; x: number; y: number; w: number; h: number; path: string };
 type Stroke = { i: string; c: string; w: number; d: number[] };
@@ -36,8 +38,7 @@ export const padBarPic = () => padBarHtml().replace('data-pd="move"', 'data-pd="
 
 export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: () => void; onShow?: (rel: string) => void }) {
   let items: Item[] = [], strokes: Stroke[] = [];
-  const view = { x: 0, y: 0, z: 1 };
-  let needFit = true, tool = 'move', color = COLORS[0], size = SIZES[1], eraser = false, space = false, bg = BG0;
+  let needFit = true, tool = 'move', color = COLORS[0], size = SIZES[1], eraser = false, bg = BG0;
   const els = new Map<string, HTMLElement>();
 
   host.innerHTML = `
@@ -47,30 +48,25 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     <div class="pd-tools pd-paint" hidden>${COLORS.map((c) => `<button class="pd-c" data-pd-color="${c}" style="--c:${c}" aria-label="color"></button>`).join('')}${SIZES.map((s) => `<button class="pd-s" data-pd-size="${s}" aria-label="line width"><i style="--s:${s}px"></i></button>`).join('')}<button data-pd="eraser">eraser</button></div>
     <div class="pd-view" hidden></div>`;
   const q = (s: string) => host.querySelector(s) as HTMLElement;
-  const world = q('.pd-world'), ink = q('.pd-ink'), bar = q('.pd-bar'), tools = q('.pd-tools'), empty = q('.pd-empty'), big = q('.pd-view');
+  const world = q('.pd-world'), ink = q('.pd-ink') as unknown as SVGSVGElement, bar = q('.pd-bar'), tools = q('.pd-tools'), empty = q('.pd-empty'), big = q('.pd-view');
   host.tabIndex = -1;
 
-  const changed = () => onChange?.();
-  const byId = (i: string) => items.find((n) => n.id === i);
-  const toWorld = (cx: number, cy: number) => {
-    const r = host.getBoundingClientRect();
-    return [view.x + (cx - r.left) / view.z, view.y + (cy - r.top) / view.z];
-  };
-
-  function camera() {
-    const { x, y, z } = view, k = z < 0.25 ? 4 : 1;
+  function camera(cam: Camera) {
+    const { x, y, z } = cam, k = z < 0.25 ? 4 : 1;
     world.style.transform = `translate(${-x * z}px, ${-y * z}px) scale(${z})`;
     host.style.backgroundSize = `${GX * z * k}px ${GY * z * k}px`;
     host.style.backgroundPosition = `${-x * z}px ${-y * z}px`;
   }
-  const pathOf = (s: Stroke) => (s.d.length < 4 ? `M${s.d[0]} ${s.d[1]}l.01 0` : 'M' + s.d.reduce((a, v, i) => a + (i ? (i % 2 ? ' ' : ' L') : '') + v, ''));
-  function inkPath(s: Stroke, p = document.createElementNS('http://www.w3.org/2000/svg', 'path')) {
-    p.dataset.i = s.i;
-    p.setAttribute('d', pathOf(s));
-    p.setAttribute('stroke', s.c);
-    p.setAttribute('stroke-width', s.w as unknown as string);
-    return p;
-  }
+
+  const canvas = createCanvas({ stage: host, ink, zMin: ZMIN, zMax: ZMAX, smooth: false, minDist: 2, panClass: 'panning', spaceClass: 'hand', onView: camera });
+  const { cam } = canvas;
+  canvas.bindPinch();
+  canvas.bindWheel({ ignore: '.pd-view', smartPan: false });
+
+  const changed = () => onChange?.();
+  const byId = (i: string) => items.find((n) => n.id === i);
+  const inkPath = (s: Stroke, el?: SVGPathElement) => makeStroke({ pts: flatToPoints(s.d), color: s.c, width: s.w, smooth: false, id: s.i, el });
+
   function drawInk() {
     const old = new Map([...ink.children as HTMLCollectionOf<SVGPathElement>].map((p) => [p.dataset.i, p]));
     ink.replaceChildren(...strokes.map((s) => inkPath(s, old.get(s.i))));
@@ -113,18 +109,17 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     needFit = false;
-    const all = [...items, ...strokes.flatMap((s) => { const xs = s.d.filter((_, i) => !(i % 2)), ys = s.d.filter((_, i) => i % 2); return [{ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }]; })];
-    if (!all.length) Object.assign(view, { x: 0, y: 0, z: 1 });
-    else {
-      const x0 = Math.min(...all.map((n) => n.x)), y0 = Math.min(...all.map((n) => n.y)), x1 = Math.max(...all.map((n) => n.x + n.w)), y1 = Math.max(...all.map((n) => n.y + n.h));
-      const z = Math.min(1, Math.max(ZMIN, Math.min(w / (x1 - x0 + 120), h / (y1 - y0 + 120))));
-      Object.assign(view, { z, x: x0 - 60 / z, y: y0 - 60 / z });
-    }
-    camera();
+    cam.setSize(w, h);
+    const boxes: Box[] = [
+      ...items.map(({ x, y, w: iw, h: ih }) => ({ x, y, w: iw, h: ih })),
+      ...strokes.map((s) => pointsBox(flatToPoints(s.d))).filter((b): b is Box => !!b),
+    ];
+    cam.fit(boxes.length ? boxes.reduce(union) : null, PAD, { center: false });
   }
   onSize(host, { name: 'pad.size', live: true, write: () => needFit && fit() });
 
   function load(content: string, quiet = false) {
+    canvas.cancel();
     let d = null as any;
     try {
       d = JSON.parse(content);
@@ -157,9 +152,9 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
       const im = new Image();
       im.src = imgUrl(path);
       await im.decode().catch(() => {});
-      const w = THUMB / view.z, h = (im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w * 0.75);
-      const [px, py] = at || [view.x + host.clientWidth / 2 / view.z - w / 2, view.y + host.clientHeight / 2 / view.z - h / 2];
-      add({ type: 'image', x: px + k * 24 / view.z, y: py + k * 24 / view.z, w, h, path });
+      const w = THUMB / cam.z, h = (im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w * 0.75);
+      const [px, py] = at || [cam.x + host.clientWidth / 2 / cam.z - w / 2, cam.y + host.clientHeight / 2 / cam.z - h / 2];
+      add({ type: 'image', x: px + k * 24 / cam.z, y: py + k * 24 / cam.z, w, h, path });
       k++;
     }
   }
@@ -169,15 +164,6 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
   }
 
   const go = (e: PointerEvent, move: (ev: PointerEvent) => void, end: (ok: boolean, ev: PointerEvent) => void, esc?: () => boolean) => track(e, { move, end, esc });
-  function pan(e: PointerEvent) {
-    const x0 = e.clientX, y0 = e.clientY, vx = view.x, vy = view.y;
-    host.classList.add('panning');
-    go(e, (ev) => {
-      view.x = vx - (ev.clientX - x0) / view.z;
-      view.y = vy - (ev.clientY - y0) / view.z;
-      camera();
-    }, () => host.classList.remove('panning'));
-  }
   function drag(e: PointerEvent, n: Item) {
     const fx = n.x, fy = n.y, x0 = e.clientX, y0 = e.clientY;
     let moved = false;
@@ -186,8 +172,8 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     go(e, (ev) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
       moved = true;
-      n.x = fx + (ev.clientX - x0) / view.z;
-      n.y = fy + (ev.clientY - y0) / view.z;
+      n.x = fx + (ev.clientX - x0) / cam.z;
+      n.y = fy + (ev.clientY - y0) / cam.z;
       place(n);
     }, (ok) => {
       if (moved && !ok) {
@@ -200,7 +186,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
   function resize(e: PointerEvent, n: Item) {
     const x0 = e.clientX, w0 = n.w, h0 = n.h;
     go(e, (ev) => {
-      n.w = Math.max(MINW, w0 + (ev.clientX - x0) / view.z);
+      n.w = Math.max(MINW, w0 + (ev.clientX - x0) / cam.z);
       n.h = n.w * h0 / w0;
       place(n);
     }, (ok) => {
@@ -210,45 +196,46 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     }, () => true);
   }
   function paint(e: PointerEvent) {
-    const start = toWorld(e.clientX, e.clientY).map((v) => Math.round(v * 10) / 10);
     if (eraser) {
-      const r = 14 / view.z;
-      const wipe = (ev: PointerEvent) => {
-        const [x, y] = toWorld(ev.clientX, ev.clientY), kids = [...ink.children], keep: Stroke[] = [];
-        strokes.forEach((s, k) => (s.d.some((v, i) => !(i % 2) && Math.hypot(v - x, s.d[i + 1] - y) < r + s.w / 2) ? kids[k]?.remove() : keep.push(s)));
-        if (keep.length !== strokes.length) {
-          strokes = keep;
-          dirty = true;
-        }
-      };
+      const r = 14 / cam.z;
       let dirty = false;
-      wipe(e);
-      return go(e, wipe, () => dirty && changed());
+      return void canvas.erase(e, {
+        onAt(ev) {
+          const [x, y] = canvas.worldRaw(ev), kids = [...ink.children], keep: Stroke[] = [];
+          strokes.forEach((s, k) => (hitFlat(s.d, x, y, r + s.w / 2) ? kids[k]?.remove() : keep.push(s)));
+          if (keep.length !== strokes.length) {
+            strokes = keep;
+            dirty = true;
+          }
+        },
+        onEnd: () => dirty && changed(),
+      });
     }
-    const s = { i: id(), c: color, w: size, d: start };
-    strokes.push(s);
-    const p = ink.appendChild(inkPath(s));
-    let last = [e.clientX, e.clientY];
-    go(e, (ev) => {
-      if (Math.hypot(ev.clientX - last[0], ev.clientY - last[1]) < 2) return;
-      last = [ev.clientX, ev.clientY];
-      s.d.push(...toWorld(ev.clientX, ev.clientY).map((v) => Math.round(v * 10) / 10));
-      p.setAttribute('d', pathOf(s));
-    }, () => changed());
+    const strokeId = id();
+    canvas.draw(e, {
+      color,
+      width: size,
+      id: strokeId,
+      onEnd(_, pts) {
+        strokes.push({ i: strokeId, c: color, w: size, d: pointsToFlat(pts) });
+        changed();
+      },
+    });
   }
 
   host.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).closest('.pd-bar, .pd-tools, .pd-view')) return;
+    if (canvas.touchDown(e)) return;
     const it = (e.target as Element).closest<HTMLElement>('.pd-it'), n = it && byId(it.dataset.id!);
-    if (e.button === 1 || (e.button === 0 && space) || (e.button === 2 && !it)) {
+    if (e.button === 1 || (e.button === 0 && canvas.space()) || (e.button === 2 && !it)) {
       e.preventDefault();
-      return pan(e);
+      return void canvas.pan(e);
     }
     if (e.button !== 0 || (e.target as Element).closest('button')) return;
     e.preventDefault();
     host.focus();
     if (tool === 'paint') return paint(e);
-    if (!n) return pan(e);
+    if (!n) return void canvas.pan(e);
     if ((e.target as Element).closest('.pd-rs')) return resize(e, n);
     drag(e, n);
   });
@@ -278,22 +265,13 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
       else if (k === 'remove') (remove(n.id), changed());
     });
   });
-  host.addEventListener('wheel', (e) => {
-    if ((e.target as Element).closest('.pd-view')) return;
-    e.preventDefault();
-    const [wx, wy] = toWorld(e.clientX, e.clientY), r = host.getBoundingClientRect();
-    view.z = Math.min(ZMAX, Math.max(ZMIN, view.z * Math.exp(-e.deltaY * 0.0015)));
-    view.x = wx - (e.clientX - r.left) / view.z;
-    view.y = wy - (e.clientY - r.top) / view.z;
-    camera();
-  }, { passive: false });
   host.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') (space = true), host.classList.add('hand'), e.preventDefault();
+    if (e.code === 'Space') (canvas.setSpace(true), e.preventDefault());
     else if (e.key === 'Escape' && !big.hidden) (big.hidden = true), e.stopPropagation();
     else if (e.key === 'Escape' && tool === 'paint') (tool = 'move'), draw();
   });
-  host.addEventListener('keyup', (e) => e.code === 'Space' && ((space = false), host.classList.remove('hand')));
-  host.addEventListener('focusout', () => ((space = false), host.classList.remove('hand')));
+  host.addEventListener('keyup', (e) => e.code === 'Space' && canvas.setSpace(false));
+  host.addEventListener('focusout', () => canvas.setSpace(false));
   host.addEventListener('paste', (e) => {
     const files = pastedImages(e);
     if (!files.length) return;
@@ -305,7 +283,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     e.preventDefault();
-    addImages(files, toWorld(e.clientX, e.clientY)).catch(showErr);
+    addImages(files, canvas.worldRaw(e)).catch(showErr);
   });
 
   const onBar = (e: MouseEvent) => {
@@ -360,7 +338,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
   }
   big.addEventListener('click', () => (big.hidden = true));
 
-  camera();
+  cam.render();
   return { load, serialize, focus: () => host.focus() };
 }
 

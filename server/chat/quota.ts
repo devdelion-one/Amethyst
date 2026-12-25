@@ -26,6 +26,7 @@ export interface Quota {
 
 const TICK = 5e3, TYPING = 5e3, RETRY = 60e3, TEXT_MAX = 100000;
 const checking = new Set<string>();
+const armedAll = new Set<number>();
 let k: Core, read: Record<string, Read> = {}, post: Post;
 const wire = (kit: Core) => void (k = kit);
 function init(o: { read: Record<string, Read>; post: Post }) {
@@ -101,13 +102,17 @@ async function seek({ id }: Chat, said: number, acct: string | null, mine: strin
   if (!c?.held || who(c) !== mine) return;
   const resets = Math.max(said, lastReset(fullOf(c, list || [])));
   if (resets <= Date.now()) return clear(c);
-  c.quota = c.quota ? { ...c.quota, resets, next: resets } : { resets, on: false, who: mine, acct, next: resets, text: '', images: [], mark: '', typed: 0 };
+  const auto = isArmedAll(auth.amOf(c));
+  c.quota = c.quota ? { ...c.quota, resets, next: resets, on: c.quota.on || auto } : { resets, on: auto, who: mine, acct, next: resets, text: '', images: [], mark: '', typed: 0 };
   changed(c);
 }
 function began(c: Chat) {
   c.held = false;
   c.quotaAt = 0;
-  if (c.quota?.sending) c.quotaSent = c.quota.mark;
+  if (c.quota?.sending) {
+    c.quotaSent = c.quota.mark;
+    armedAll.delete(auth.amOf(c));
+  }
   clear(c);
 }
 
@@ -128,7 +133,19 @@ function set(c: Chat, { on, text, images: pics, mark }: Draft) {
   else c.saved();
   return { on: q.on };
 }
+const isArmedAll = (am = 1) => armedAll.has(am);
+function armAll(on: boolean, am = 1) {
+  if (!on) {
+    allOff(am);
+    return { on: false };
+  }
+  armedAll.add(am);
+  if (k) for (const c of k.chats()) if (!c.ended && c.quota && !c.quota.on && auth.amOf(c) === am) set(c, { on: true });
+  return { on: true };
+}
 function allOff(am: number) {
+  armedAll.delete(am);
+  if (!k) return;
   for (const c of k.chats()) if (c.quota?.on && auth.amOf(c) === am) set(c, { on: false });
 }
 
@@ -158,6 +175,7 @@ async function check(was: Chat, q: Quota) {
   q.sending = true;
   try {
     await post(c.id, q.text || q.images.length ? { text: q.text, images: q.images } : c.queue.length ? null : { text: 'Continue', images: [] });
+    armedAll.delete(auth.amOf(c));
   } catch (e) {
     const at = now(c.id);
     if (!at || at.quota !== q) return;
@@ -187,4 +205,4 @@ function restore(c: Chat, e: any) {
 }
 const queuedEvents = (c: Chat): Ev[] => c.queue.map((m) => ({ type: 'queued', qid: m.qid, text: m.text, images: pathsOf(m), ...(m.from ? { from: m.from } : {}), at: Date.now() }));
 
-export { wire, init, hit, began, set, clear, allOff, stateNow, kept, restore, queuedEvents };
+export { wire, init, hit, began, set, clear, allOff, armAll, isArmedAll, tick, stateNow, kept, restore, queuedEvents };

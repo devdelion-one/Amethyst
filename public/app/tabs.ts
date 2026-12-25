@@ -70,7 +70,6 @@ type Cell = [number, number, number, number, string | undefined, boolean];
 export type Where = () => TabGroup | null | undefined;
 
 export const TYPES: Record<string, TabKind> = {
-  mind: { label: 'mind', gem: 'core', key: '1', what: 'the web of everything here' },
   board: { label: 'board', gem: 'board', doc: true, key: 'b', what: 'a new board to draw on' },
   file: { label: 'file', gem: 'file', path: true },
   text: { label: 'file', gem: 'file', path: true, key: 'f', what: 'a new file: any name, any extension' },
@@ -91,7 +90,7 @@ export const TYPES: Record<string, TabKind> = {
   pane: { label: 'view', gem: 'file' },
 };
 
-export const NEWTAB = ['md', 'text', 'browser', AGENTS[0].tab, 'term', 'mind', 'board', 'txt', 'open', 'list', 'archive', 'scratch', 'sketch', ...AGENTS.slice(1).map((a) => a.tab)];
+export const NEWTAB = ['md', 'text', 'browser', AGENTS[0].tab, 'term', 'board', 'txt', 'open', 'list', 'archive', 'scratch', 'sketch', ...AGENTS.slice(1).map((a) => a.tab)];
 export const setNewTabOrder = (list: string[]) => store.set('newtab-order', list);
 export const tileOn = (k: string): boolean => !isChatTab(k) || chatOn(chatProgram(k));
 export const newTabOrder = () => {
@@ -149,12 +148,6 @@ export const fileTab = (th: Note) => tab(typeOf(th), th.path);
 export const activeGroup = () => groupById(W!.active) || groups()[0];
 export const shows = (type: string) => (type === 'settings' ? S.settingsOpen : !!W && groups().some((g) => shown(g)?.type === type));
 const onScreen = (id: string) => groups().some((g) => shown(g)?.id === id);
-export const mindsShown = () => (W ? groups().map(shown).filter((t) => t?.type === 'mind').map((t) => t!.id) : []);
-export function mindInUse() {
-  if (!W) return null;
-  const g = [activeGroup(), ...mru.map(groupById)].find((g) => shown(g)?.type === 'mind') || groups().find((g) => shown(g)?.type === 'mind');
-  return g ? shown(g)!.id : null;
-}
 
 export function placeBeside(target: TabNode, ng: TabGroup, side: string) {
   W!.root = beside(W!.root, target, ng, side) as TabNode;
@@ -461,7 +454,6 @@ export function activate(g: TabGroup, t: Tab) {
   return commit();
 }
 export function openView(type: string, into: TabGroup | null = null) {
-  if (type === 'web') type = 'mind';
   if (!W || !TYPES[type]) return;
   const own = into && groupById(into.g) && into.tabs.find((t) => t.type === type);
   if (own) return activate(into, own);

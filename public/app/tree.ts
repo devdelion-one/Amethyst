@@ -4,11 +4,13 @@ import { ICONS } from '../base/controls.ts';
 import { isOpen, keepShown, mark, pick, setOpen, treeRows } from './treesel.ts';
 import type { TreeRow } from './treesel.ts';
 import { onSize } from '../base/measure.ts';
-import { pref } from '../base/prefs.ts';
+import { pref, PREFS, setPref } from '../base/prefs.ts';
 import { onExtColors } from '../base/filelook.ts';
 import { absOf, atWs, dirLabel, S, within } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { $, setSave, uid } from '../base/util.ts';
+import { $, setSave, store, uid } from '../base/util.ts';
+import { crystalOf } from '../base/codes.ts';
+import { esc } from '../base/text.ts';
 import { gem } from '../base/kinds.ts';
 import { unfoldTo } from './tabs.ts';
 import { on, send, WIN } from '../base/windows.ts';
@@ -27,6 +29,63 @@ const view = { top: 0, h: 0, rh: 0 };
 const treeBox = $<HTMLElement>('#tree');
 const rowH = () => view.rh || 24;
 const draftKey = (n: Naming) => 'd:' + n.dir;
+
+export type TreeMark = { x?: string; by?: string[] };
+export type TreeMarkInput = Record<string, TreeMark> | readonly (TreeMark & { path: string })[] | null | undefined;
+
+const GIT_LABEL: Record<string, string> = { M: 'Modified', A: 'Added', D: 'Deleted', '?': 'Untracked', R: 'Renamed', C: 'Conflict' };
+const normPath = (p: string) => p.replace(/\\/g, '/').replace(/^\.\//, '');
+let treeMarks = new Map<string, TreeMark>();
+
+export const treeGitOn = (): boolean => (PREFS['tree:git'] ? !!pref('tree:git') : !!store.get('tree:git', false));
+export function setTreeGit(on: boolean) {
+  if (PREFS['tree:git']) setPref('tree:git', on);
+  else {
+    store.set('tree:git', on);
+    renderTree();
+  }
+}
+export function setTreeMarks(marks: TreeMarkInput) {
+  const next = new Map<string, TreeMark>();
+  if (Array.isArray(marks)) {
+    for (const m of marks) {
+      if (!m?.path) continue;
+      const by = m.by?.length ? [...new Set<string>(m.by)] : undefined;
+      if (m.x || by) next.set(normPath(m.path), { x: m.x, by });
+    }
+  } else if (marks && typeof marks === 'object') {
+    for (const [k, m] of Object.entries(marks as Record<string, TreeMark>)) {
+      if (!m) continue;
+      const by = m.by?.length ? [...new Set<string>(m.by)] : undefined;
+      if (m.x || by) next.set(normPath(k), { x: m.x, by });
+    }
+  }
+  treeMarks = next;
+  if (treeGitOn()) renderTree();
+}
+export const treeMarksOf = (path: string): TreeMark | undefined => treeMarks.get(normPath(path));
+
+function markHtml(path: string): string {
+  if (!treeGitOn()) return '';
+  const m = treeMarks.get(normPath(path));
+  if (!m) return '';
+  const dots = (m.by ?? []).slice(0, 3).map((id) => {
+    const c = crystalOf(id);
+    return `<i class="ti-dot" data-by="${esc(id)}" style="--dot:${esc(c.color)}" title="${esc(`Changed by ${c.code}`)}"></i>`;
+  }).join('');
+  const x = m.x ? `<span class="ti-gx x-${m.x === '?' ? 'U' : esc(m.x)}" data-gx="${esc(m.x)}" title="${esc(GIT_LABEL[m.x] || m.x)}">${esc(m.x)}</span>` : '';
+  return dots || x ? `<span class="ti-git">${dots}${x}</span>` : '';
+}
+
+function decorateRow(row: TreeRow): string {
+  const html = row.html();
+  if (!row.key.startsWith('f:')) return html;
+  const extra = markHtml(row.key.slice(2));
+  return extra && html.endsWith('</div>') ? html.slice(0, -6) + extra + '</div>' : html;
+}
+
+addEventListener('amethyst:gitmarks', (e) => setTreeMarks((e as CustomEvent<TreeMarkInput>).detail));
+store.watch('tree:git', () => renderTree());
 
 onExtColors(() => renderTree());
 export function renderTree() {
@@ -63,7 +122,7 @@ function drawRows(scrolled = false) {
   for (const [x, y] of spans) {
     if (x > at) pad(x - at);
     for (let i = x; i < y; i++) {
-      want.push({ key: lines[i].key, html: lines[i].html() });
+      want.push({ key: lines[i].key, html: decorateRow(lines[i]) });
       if (lines[i].key === name) want.push({ key: '#name', el: naming!.row });
     }
     at = y;

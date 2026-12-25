@@ -4,8 +4,7 @@ import { bands, colorRow, fileManager, focusInMenu, ICONS, inMenu, flyFocus, gri
 import { sortable } from '../base/sortable.ts';
 import { closeEditorNow, flushNow } from '../editor/editor.ts';
 import { decks } from '../decks/decks.ts';
-import { web } from '../minds/minds.ts';
-import { api, atLaunch, atWs, HOME, wsColor, levelKey, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
+import { api, atLaunch, atWs, HOME, wsColor, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
 import { hydrateTree, setWorkspacePins } from './load.ts';
 import { pjMark } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
@@ -42,7 +41,6 @@ function arrive() {
   setCtx('');
   setSolo(null);
   clearSearch();
-  web.level(levelKey());
   page.render();
 }
 

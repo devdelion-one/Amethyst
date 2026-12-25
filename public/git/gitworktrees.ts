@@ -49,12 +49,12 @@ async function wtRemove(w: Wt | undefined, btn: HTMLElement) {
   doing('removing the worktree…', post('/api/git/worktree/remove', { path: w.path }));
 }
 
-export const WTS_HTML = `<div class="sc-split" title="Resize&#10;Drag to give the worktrees or the changes more room."></div>
+export const WTS_HTML = `<div class="sc-split sc-wsplit" title="Resize&#10;Drag to give the worktrees or the changes more room."></div>
       <button type="button" class="sc-fh sc-wh" data-gact="wfold"><span class="cv">▾</span><span>worktrees</span><span class="n"></span></button>
       <div class="sc-wts"></div>`;
 
 export function wireWts() {
-  dragHeight('.sc-split', '.sc-wts', { room: 220, most: 60, least: 44, key: 'gitWtH' });
+  dragHeight('.sc-wsplit', '.sc-wts', { room: 220, most: 60, least: 44, key: 'gitWtH' });
 }
 export function wtClick(t: HTMLElement): boolean {
   const add = t.closest<HTMLElement>('[data-gwadd]');
@@ -73,7 +73,7 @@ export function drawWts(setHtml: (el: Element, html: string) => void) {
   const q = (s: string) => panel.querySelector<any>(s);
   const wOn = pref('git:worktrees'), list = G.wts?.list || [], fold = store.get('gitWtFold', false), wl = q('.sc-wts');
   q('.sc-wh').hidden = !wOn;
-  q('.sc-split').hidden = wl.hidden = !wOn || fold;
+  q('.sc-wsplit').hidden = wl.hidden = !wOn || fold;
   q('.sc-wh .cv').textContent = fold ? '▸' : '▾';
   q('.sc-wh').title = `Worktrees\nThe repository's other checkouts: a chat's own, or one made by hand. Click to ${fold ? 'show' : 'fold'} the list.`;
   q('.sc-wh').dataset.tipIcon = fold ? 'chev' : 'chevDown';

@@ -33,17 +33,10 @@ contextBridge.exposeInMainWorld('amethyst', {
   forgetAmethyst: (n) => ipcRenderer.invoke('forget-amethyst', Number(n)),
   trayState: () => ipcRenderer.invoke('tray-state'),
   traySet: (c) => ipcRenderer.invoke('tray-set', { ...('on' in c ? { on: !!c.on } : {}), ...('login' in c ? { login: !!c.login } : {}) }),
-  forgetWindow: (at) => ipcRenderer.invoke('forget-window', at === undefined ? 'ask' : at && { x: +at.x, y: +at.y, width: +at.width, height: +at.height, near: !!at.near }),
-  onForgetPop: (fn) => void ipcRenderer.on('forget-pop', (_e, on) => fn(!!on)),
-  forgetGuide: (on) => ipcRenderer.invoke('forget-guide', on === null ? null : true),
   popLayer: (o) => {
     const a = o?.area, box = a && [a.x, a.y, a.width, a.height].every(Number.isFinite) ? { x: Math.round(a.x), y: Math.round(a.y), width: Math.round(a.width), height: Math.round(a.height) } : undefined;
     return ipcRenderer.invoke('pop-layer', { area: box, show: typeof o?.show === 'boolean' ? o.show : undefined, through: typeof o?.through === 'boolean' ? o.through : undefined });
   },
-  forgetToast: (o) => ipcRenderer.invoke('forget-toast', { text: String(o?.text ?? ''), level: Number(o?.level) || 1, id: String(o?.id ?? ''), again: String(o?.again ?? ''), from: String(o?.from ?? '') }),
-  forgetList: (list) => ipcRenderer.invoke('forget-list', list),
-  toastAct: (what) => ipcRenderer.send('forget-toast-act', String(what)),
-  onForgetAct: (fn) => void ipcRenderer.on('forget-act', (_e, what) => fn(String(what))),
   quickWindow: (kind, at) => ipcRenderer.invoke('quick-window', String(kind), at === undefined ? 'ask' : at === 'show' || at === null ? at : { x: +at.x, y: +at.y, width: +at.width, height: +at.height }),
   onQuickPop: (fn) => void ipcRenderer.on('quick-pop', (_e, kinds) => fn([...kinds])),
   onQtermClaim: (fn) => void ipcRenderer.on('qterm-claim', (_e, d) => fn({ kind: String(d?.kind || ''), wid: String(d?.wid || ''), pid: String(d?.pid || ''), am: Number(d?.am) || 1 })),

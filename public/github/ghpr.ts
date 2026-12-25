@@ -1,13 +1,68 @@
 import * as groups from '../app/frames.ts';
 import { ask } from '../base/dialog.ts';
 import { barMenu, popMenu } from '../base/controls.ts';
+import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { onPref } from '../base/prefs.ts';
+import { pinOf } from '../base/agentmenu.ts';
+import { chatsOn, onPref } from '../base/prefs.ts';
 import { writerBody, writerName, writerTip, writerUnder } from '../base/writer.ts';
-import { setSave, showErr, agoShort, baseName, diffAt } from '../base/util.ts';
+import { AM, setSave, showErr, agoShort, baseName, diffAt } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { plural } from '../base/words.ts';
 import { ghAct, ghapi, checkMark, reviewMark, link, md } from './ghbase.ts';
+
+export type PrFile = { path: string; x?: string };
+export type PrSeed = {
+  n: number;
+  title: string;
+  head?: string;
+  base?: string;
+  url?: string;
+  body?: string;
+  nfiles?: number;
+  adds?: number;
+  dels?: number;
+  files?: PrFile[];
+};
+
+export function prPrompt(p: PrSeed, files?: PrFile[] | null): string {
+  const list = files?.length ? files : p.files || [];
+  const branch = p.head && p.base ? `${p.head} → ${p.base}` : p.head || p.base || '';
+  const stats = p.nfiles != null ? `${p.nfiles} file${p.nfiles === 1 ? '' : 's'}${p.adds != null || p.dels != null ? ` (+${p.adds ?? 0} -${p.dels ?? 0})` : ''}` : '';
+  const head = [
+    `GitHub PR #${p.n}: ${p.title}`,
+    branch ? `Branch: ${branch}` : '',
+    p.url ? `URL: ${p.url}` : '',
+    stats ? `Changes: ${stats}` : '',
+  ].filter(Boolean);
+  const parts = [head.join('\n')];
+  const body = (p.body || '').trim();
+  if (body) parts.push(body);
+  if (list.length) {
+    const shown = list.slice(0, 40).map((f) => `- ${f.x ? `${f.x} ` : ''}${f.path}`);
+    if (list.length > 40) shown.push(`- …and ${list.length - 40} more`);
+    parts.push(`Changed files:\n${shown.join('\n')}`);
+  }
+  return parts.join('\n\n');
+}
+
+export const prChatTitle = (p: Pick<PrSeed, 'n' | 'title'>) => `PR #${p.n} ${p.title}`.trim().slice(0, 80);
+
+async function startPrAgent(p: PrSeed, files?: PrFile[] | null, btn?: HTMLButtonElement | null) {
+  if (btn) btn.disabled = true;
+  try {
+    setSave(`starting agent on PR #${p.n}…`);
+    const agent = pinOf('tochat') || chatsOn()[0]?.[0] || 'claude';
+    const title = prChatTitle(p);
+    const r = await api('POST', '/api/chats/new', { agent, text: prPrompt(p, files), worktree: true, follow: true, amethyst: AM });
+    await api('POST', '/api/chats/rename', { chat: r.id, title });
+    setSave(`${r.chat} started in worktree: ${title}`);
+  } catch (e) {
+    showErr(e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 type Pr = any;
 const WAYS: Record<string, [string, string]> = {
@@ -73,17 +128,20 @@ export function openPr(n: number) {
     el.innerHTML = '<p class="dim gv-wait">asking GitHub…</p>';
     let p: Pr = null, files: any[] | null = null;
     const logs = new Map<number, string[] | null>();
-    const logHtml = (lines: string[] | null) => `<div class="gh-log">${lines ? `<pre>${esc(lines.join('\n'))}</pre><div class="gh-mrow"><button class="outline" data-ghp="log-chat">→ chat</button><button data-ghp="rerun">run it again</button></div>` : '<p class="dim">reading the log…</p>'}</div>`;
+    const logHtml = (i: number, lines: string[] | null) => `<div class="gh-log">${lines ? `<pre>${esc(lines.join('\n'))}</pre><div class="gh-mrow"><button class="outline" data-ghp="log-chat" data-ghlog-i="${i}">→ chat</button><button data-ghp="rerun" data-ghlog-i="${i}">run it again</button></div>` : '<p class="dim">reading the log…</p>'}</div>`;
     const draw = () => {
+      const prevBox = el.querySelector<HTMLTextAreaElement>('.gh-text');
+      const draft = prevBox ? prevBox.value : '';
+      const scroll = el.scrollTop;
       const seen = p.viewed || {}, nseen = (files || []).filter((f) => seen[f.path]).length;
       const filesHtml = files ? (files.length ? files.map((f) => `<div class="gh-frow${seen[f.path] ? ' seen' : ''}"><input type="checkbox" data-ghview="${esc(f.path)}" ${seen[f.path] ? 'checked' : ''} title="Viewed&#10;Marks this file viewed. It is kept on GitHub, as on the website."><button class="gv-f" data-ghfile="${esc(f.path)}"><span class="sc-x x-${f.x}">${f.x}</span><span class="nm">${esc(baseName(f.path))}</span><span class="dir">${esc(f.path.slice(0, Math.max(0, f.path.lastIndexOf('/'))))}</span>${(p.threads || []).some((t: any) => t.path === f.path && !t.resolved) ? '<span class="gh-tc" title="Open comments&#10;This file has review comments that aren\'t resolved yet.">●</span>' : ''}</button></div>`).join('') : '<p class="dim">no files</p>') : '<p class="dim">…</p>';
-      const checks = p.checks.length ? p.checks.map((c: any, i: number) => `<div class="gh-chk">${checkMark(c.state === 'skip' ? '' : c.state)}<span class="nm">${esc(c.name)}</span><span class="dir">${esc(c.workflow)}</span><span class="grow"></span>${c.state === 'fail' && /\/actions\/runs\//.test(c.url) ? `<button class="sc-b" data-ghlog="${i}">why it failed</button>` : ''}${c.url ? link(c.url, 'log ↗') : ''}</div>${logs.has(i) && (c.state === 'fail' || !logs.delete(i)) ? logHtml(logs.get(i)!) : ''}`).join('') : '<p class="dim">no checks</p>';
+      const checks = p.checks.length ? p.checks.map((c: any, i: number) => `<div class="gh-chk">${checkMark(c.state === 'skip' ? '' : c.state)}<span class="nm">${esc(c.name)}</span><span class="dir">${esc(c.workflow)}</span><span class="grow"></span>${c.state === 'fail' && /\/actions\/runs\//.test(c.url) ? `<button class="sc-b" data-ghlog="${i}">why it failed</button>` : ''}${c.url ? link(c.url, 'log ↗') : ''}</div>${logs.has(i) && (c.state === 'fail' || !logs.delete(i)) ? logHtml(i, logs.get(i)!) : ''}`).join('') : '<p class="dim">no checks</p>';
       const pend = waiting.get(n) || [];
       const people = `<div class="gh-ppl"><span class="dim">reviewers</span> ${p.asked.length ? esc(p.asked.join(', ')) : '<span class="dim">none asked</span>'}${p.state === 'open' ? ' <button class="sc-b" data-ghp="ask-review">+ ask…</button>' : ''} <span class="dim">labels</span> ${p.labels.length ? p.labels.map((l: string) => `<span class="gv-ref">${esc(l)}</span>`).join(' ') : '<span class="dim">none</span>'}${p.state === 'open' ? ' <button class="sc-b" data-ghp="label">+ label…</button>' : ''}</div>`;
       const canReview = !p.mine && p.state === 'open';
       el.innerHTML = `<div class="gv-head"><h2>${esc(p.title)} <span class="dim">#${p.n}</span></h2>
           <p class="gv-meta"><span class="gh-st ${p.state}${p.draft ? ' draft' : ''}">${p.draft ? 'draft' : p.state}</span> ${esc(p.author)} wants <b>${esc(p.head)}</b> in <b>${esc(p.base)}</b>, ${plural(p.nfiles, 'file')} <span class="ok">+${p.adds}</span> <span class="no">−${p.dels}</span> ${reviewMark(p.review)} ${checkMark(p.roll)}${p.asked.length ? ` asked: ${esc(p.asked.join(', '))}` : ''}</p>
-          <div class="gv-acts">${link(p.url, 'GitHub ↗')}<button data-ghp="chat">→ chat</button><button data-ghp="checkout">check out</button><button data-ghp="folder" title="In its own folder&#10;Checks out its branch in a folder of its own, as a project. Your work here stays as it is.">in its own folder</button><button data-ghp="again" aria-label="ask GitHub again">⟳</button></div></div>
+          <div class="gv-acts">${link(p.url, 'GitHub ↗')}<button class="primary gh-agent-btn" data-ghp="agent" title="Start Agent&#10;Starts an isolated worktree agent chat pre-seeded with this pull request.">Start Agent</button><button data-ghp="chat">→ chat</button><button data-ghp="checkout">check out</button><button data-ghp="folder" title="In its own folder&#10;Checks out its branch in a folder of its own, as a project. Your work here stays as it is.">in its own folder</button><button data-ghp="again" aria-label="ask GitHub again">⟳</button></div></div>
         ${people}
         ${mergeBox(p)}
         <div class="md gh-body">${md(p.body)}</div>
@@ -92,6 +150,9 @@ export function openPr(n: number) {
         <div class="gv-sec"><span class="gv-h">commits</span></div><div>${p.commits.map((c: any) => `<div class="gv-c"><span class="gv-sh">${esc(c.short)}</span><span class="nm">${esc(c.subject)}</span><span class="dir">${esc(c.author)}, ${agoShort(c.at)}</span></div>`).join('')}</div>
         <div class="gv-sec"><span class="gv-h">conversation</span></div><div class="gh-talks">${p.talk.map(talkRow).join('') || '<p class="dim">nothing said yet</p>'}</div>
         ${p.state === 'open' ? `<div class="gh-say">${pend.length ? `<p class="gh-pend"><b>${plural(pend.length, 'line comment')}</b> ${pend.length === 1 ? 'waits' : 'wait'}: ${pend.length === 1 ? 'it goes' : 'they go'} with your review (comment, approve or ask for changes). <button class="sc-b" data-ghp="drop">drop ${pend.length === 1 ? 'it' : 'them'}</button></p>` : ''}<textarea class="gh-text" rows="3" placeholder="a comment, or what a review says"></textarea><div class="gh-mrow"><button class="outline" data-ghp="comment">comment</button><span class="grow"></span>${canReview ? `<button class="outline" data-ghp="changes">ask for changes</button><button class="primary" data-ghp="approve">approve</button>` : ''}${p.mine && p.draft ? '<button class="outline" data-ghp="ready">ready for review</button>' : ''}${p.mine ? '<button data-ghp="close">close</button>' : ''}</div></div>` : ''}`;
+      const nextBox = el.querySelector<HTMLTextAreaElement>('.gh-text');
+      if (nextBox && draft) nextBox.value = draft;
+      el.scrollTop = scroll;
     };
     const load = async () => {
       try {
@@ -138,7 +199,7 @@ export function openPr(n: number) {
         }
         return draw();
       }
-      const a = t.closest<HTMLElement>('[data-ghp]')?.dataset.ghp;
+      const btn = t.closest<HTMLElement>('[data-ghp]'), a = btn?.dataset.ghp;
       if (!a || !p) return;
       const text = (el.querySelector('.gh-text') as HTMLTextAreaElement | null)?.value.trim() || '';
       const clear = () => {
@@ -146,6 +207,7 @@ export function openPr(n: number) {
         if (box) box.value = '';
       };
       if (a === 'again') return load();
+      if (a === 'agent') return startPrAgent(p, files, t.closest<HTMLButtonElement>('button'));
       const pend = waiting.get(n) || [], sent = () => (clear(), waiting.delete(n));
       if (a === 'drop') return waiting.delete(n), draw();
       if (a === 'comment') return pend.length ? act('sending the review…', '/api/gh/pr/review', { how: 'comment', body: text, comments: pend }, sent) : text ? act('commenting…', '/api/gh/pr/comment', { body: text }, clear) : setSave('Write the comment first.', true);
@@ -153,7 +215,8 @@ export function openPr(n: number) {
       if (a === 'changes') return text || pend.length ? act('sending the review…', '/api/gh/pr/review', { how: 'changes', body: text, comments: pend }, sent) : setSave('Say what should change, in the box or on its lines.', true);
       if (a === 'tidy') return act('tidying up…', '/api/gh/pr/tidy', {}, () => page.gitRefresh());
       if (a === 'rerun' || a === 'log-chat') {
-        const i = [...logs.keys()].pop()!, c = p.checks[i];
+        const i = Number(btn?.dataset.ghlogI), c = Number.isInteger(i) ? p.checks[i] : null;
+        if (!c) return;
         if (a === 'rerun') return act('running it again…', '/api/gh/run/rerun', { url: c.url });
         try {
           setSave(`${c.name} → ${await groups.pickToChat({ label: c.name, title: `check ${c.name} of #${n}`, text: `the check “${c.name}” fails on pull request #${n} (${p.head}): fix it. The end of its log:\n${(logs.get(i) || []).slice(-60).join('\n')}` })}`);

@@ -23,7 +23,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && projectsDirty) paintProjects();
 });
 
-const BAR = [['usage', '#st-usage'], ['timer', '#btn-timer'], ['windows', '#aw-dock'], ['update', '#st-update'], ['hitch', '#st-hitch'], ['clips', '#btn-clips'], ['keys', '#btn-keys']];
+const BAR = [['usage', '#st-usage'], ['timer', '#btn-timer'], ['windows', '#aw-dock'], ['update', '#st-update'], ['hitch', '#st-hitch'], ['keys', '#btn-keys']];
 const dock = $<HTMLElement | null>('#status');
 const paintBar = () => {
   if (!dock) return;
@@ -95,7 +95,7 @@ if (dock) {
   $<HTMLElement>('#ws-go').addEventListener('click', () => wsGoCb?.());
 }
 
-const DOCK = ['windows', 'hitch', 'sep', 'timer', 'clips', 'forget', 'sep', 'usage', 'update', 'keys', 'settings'];
+const DOCK = ['windows', 'hitch', 'sep', 'timer', 'sep', 'usage', 'update', 'keys', 'settings'];
 export function dockBarPic(opts: { away: string; usage: string }): string {
   const parts: Record<string, string> = {
     windows: `<span id="aw-dock" data-dk="windows">${opts.away}</span>`,
@@ -103,8 +103,6 @@ export function dockBarPic(opts: { away: string; usage: string }): string {
     hitch: `<button id="st-hitch" class="quiet" data-dk="hitch">${ICONS.bug}</button>`,
     sep: '<i class="dock-sep" data-dk="sep"></i>',
     timer: `<button id="btn-timer" class="quiet" data-dk="timer">${gem('timer')}0:00</button>`,
-    clips: `<button id="btn-clips" class="quiet" data-dk="clips">${ICONS.clip}</button>`,
-    forget: '<button id="fg-btn" data-dk="forget">!</button>',
     usage: opts.usage,
     keys: `<button id="btn-keys" class="quiet" data-dk="keys">${ICONS.help}</button>`,
     settings: `<button id="btn-settings" data-dk="settings">${ICONS.settings}</button>`,
@@ -114,7 +112,7 @@ export function dockBarPic(opts: { away: string; usage: string }): string {
   for (const k of DOCK) if (k !== 'sep' && !want.includes(k)) want.push(k);
   return `<footer id="status"><span class="grow"></span>${want.map((k) => parts[k] || '').join('')}</footer>`;
 }
-const DOCK_WORDS: Record<string, string> = { hitch: 'freeze log', forget: "don't forget", windows: 'minimized windows', keys: 'keys help' };
+const DOCK_WORDS: Record<string, string> = { hitch: 'freeze log', windows: 'minimized windows', keys: 'keys help' };
 const dockOrderWords = () => {
   const w = DOCK.filter((k) => k !== 'sep').map((k) => DOCK_WORDS[k] || k);
   return `Puts the dock back as ${andList(w)}${DOCK.includes('sep') ? ', with lines between the groups' : ''}.`;
@@ -169,7 +167,7 @@ if (dock) {
   store.watch('dock:order', () => orderDock());
   sortable(dock, { item: '[data-dk]:not([hidden], .off, .lone)', drop: keepDock });
 }
-const DOCK_KEY: Record<string, string> = { usage: 'bar:off:usage', timer: 'bar:off:timer', windows: 'bar:off:windows', update: 'bar:off:update', hitch: 'bar:off:hitch', clips: 'bar:off:clips', forget: 'forget:on' };
+const DOCK_KEY: Record<string, string> = { usage: 'bar:off:usage', timer: 'bar:off:timer', windows: 'bar:off:windows', update: 'bar:off:update', hitch: 'bar:off:hitch' };
 const dockSeq = () => tools().map((t) => DOCK_KEY[t.dataset.dk!]).filter(Boolean);
 function moveDock(keys: string[]) {
   const dks = keys.map((k) => Object.keys(DOCK_KEY).find((d) => DOCK_KEY[d] === k)!), all = tools().map((t) => t.dataset.dk!);

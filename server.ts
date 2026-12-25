@@ -24,9 +24,7 @@ import * as debugWho from './server/debug/who.ts';
 import * as debugRoutes from './server/debug/routes.ts';
 import * as voice from './server/voice/voice.ts';
 import * as dictate from './server/voice/dictate.ts';
-import * as clips from './server/clips/clips.ts';
 import * as welcome from './server/welcome/welcome.ts';
-import * as forget from './server/forget/forget.ts';
 import * as usage from './server/usage/routes.ts';
 import * as limits from './server/usage/limits.ts';
 import * as drive from './server/chat/drive/routes.ts';
@@ -141,7 +139,6 @@ git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, b
 }, unbin: (from, to) => moveAcross(from, to), addProject, show: gitShow, chatRoot });
 github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot, addProject, newChat: (pid, body, am) => drive.createChat(body, projectDir(pid), pid, rootAt(projectDir(pid)), am) });
 setup.init({ archiveAt, moveAcross, codexDir: agents.codexAuth.activeDir });
-clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
   dataDir: path.join(WS_DIR, DOT),
   debugger: { start: debug.start, debugging: debug.debugging, sessionOf: debug.sessionOf, ready: debug.engineMissing, prepare: debug.prepare, who: debugWho.whoOf, allow: debugWho.allow },
@@ -210,10 +207,10 @@ type RouteScope = 'app' | 'wsId' | 'ws' | 'project' | 'projectOnly';
 type RouteTable = { routes: Routes; scope: RouteScope };
 
 const ROUTE_TABLES: RouteTable[] = [
-  ...[APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, clips.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES].map((routes): RouteTable => ({ routes, scope: 'app' })),
+  ...[APP_ROUTES, workspaces.ROUTES, ext.ROUTES, settings.ROUTES, welcome.ROUTES, runs.ROUTES, remote.ROUTES].map((routes): RouteTable => ({ routes, scope: 'app' })),
   { routes: project.ROUTES, scope: 'wsId' },
   ...[workspaces.WS_ROUTES, ext.WS_ROUTES, project.WS_ROUTES].map((routes): RouteTable => ({ routes, scope: 'ws' })),
-  ...[chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES, forget.ROUTES].map((routes): RouteTable => ({ routes, scope: 'project' })),
+  ...[chatRoutes.ROUTES, limits.ROUTES, drive.ROUTES, workers.ROUTES, terms.ROUTES, live.ROUTES, open.ROUTES, setup.ROUTES, ue.ROUTES, debugRoutes.ROUTES, voice.ROUTES, dictate.ROUTES, usage.ROUTES].map((routes): RouteTable => ({ routes, scope: 'project' })),
   ...[git.ROUTES, github.ROUTES].map((routes): RouteTable => ({ routes, scope: 'projectOnly' })),
 ];
 const routeMap = new Map<string, { handler: RouteHandler; scope: RouteScope }>();

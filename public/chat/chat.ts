@@ -56,6 +56,7 @@ import { createCards } from './cards.ts';
 import { createLanes } from './lanes.ts';
 import { createRing } from './ring.ts';
 import { createRewind, mounts } from './rewind.ts';
+import { createFork } from './fork.ts';
 import { chatFind } from './chatfind.ts';
 import { stepWord } from '../base/agentlook.ts';
 import { wtChip } from './wtchip.ts';
@@ -116,6 +117,49 @@ const setStyle = (e: HTMLElement, k: 'top' | 'height' | 'display', v: string) =>
 };
 const nameOf = (tab: Tab) => agentName(chatProgram(tab.type));
 const agentOf = (tab: Tab) => chatProgram(tab.type);
+
+const WORK_VERB: Record<string, string> = {
+  read: 'Reading',
+  edit: 'Editing',
+  delete: 'Deleting',
+  move: 'Moving',
+  search: 'Searching',
+  execute: 'Running',
+  think: 'Thinking',
+  fetch: 'Fetching',
+  switch_mode: 'Switching',
+};
+const STRIP_VERB: Record<string, string> = {
+  read: 'Read',
+  edit: 'Edit',
+  delete: 'Delete',
+  move: 'Move',
+  search: 'Search',
+  execute: 'Bash',
+  think: 'Think',
+  fetch: 'Fetch',
+  switch_mode: 'Mode',
+};
+const trimWork = (s: string, max = 48) => {
+  const clean = s.replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+};
+export function toolWorkLabel(d: any): string {
+  if (!d) return '';
+  const verb = WORK_VERB[d.kind];
+  const file = d.locations?.[0] || (d.content || []).find((c: any) => c.type === 'diff');
+  if (d.kind === 'execute') {
+    const cmd = trimWork(String(d.rawInput?.command || d.rawInput?.description || d.title || d.name || ''));
+    return cmd ? `${verb} ${cmd}` : `${verb}…`;
+  }
+  if (verb) {
+    const strip = STRIP_VERB[d.kind] || verb;
+    const named = trimWork(String(d.title || d.name || '').replace(new RegExp(`^(?:${strip}|${verb})\\s+`, 'i'), ''));
+    const target = file?.path ? trimWork(baseName(file.path)) : named;
+    return target ? `${verb} ${target}` : `${verb}…`;
+  }
+  return trimWork(String(d.title || d.name || ''));
+}
 
 const flat = (opts: any[] | undefined) => (opts || []).flatMap((o) => (Array.isArray(o.options) ? o.options : [o]));
 
@@ -495,6 +539,21 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   };
 
 
+  const activeTools = new Map<string, string>();
+  const activeWork = () => [...activeTools.values()].at(-1) || '';
+  function trackTool(id: string | undefined, d: any) {
+    if (!id) return;
+    const st = d?.status || 'pending';
+    if (st === 'completed' || st === 'failed') {
+      activeTools.delete(id);
+    } else {
+      const label = toolWorkLabel(d);
+      activeTools.delete(id);
+      if (label) activeTools.set(id, label);
+    }
+    working?.show?.();
+  }
+
   function startWorking() {
     since = Date.now();
     working = document.createElement('div') as Line;
@@ -504,7 +563,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     const [what, when, many] = working!.querySelectorAll('span');
     const show = () => {
       const s = Math.round((Date.now() - since) / 1000), n = subs.running();
-      what.textContent = asks.size ? 'Waiting for you' : 'Generating…';
+      what.textContent = asks.size ? 'Waiting for you' : activeWork() || 'Generating…';
       when.textContent = runTime(s) + (ring.usage() ? `, ${tokens(ring.usage()!.used)} tokens in the chat` : '');
       many.textContent = n ? `${plural(n, 'agent')} running` : '';
     };
@@ -516,6 +575,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
   function stopWorking() {
     tick?.();
     tick = null;
+    activeTools.clear();
     working?.remove();
     working = null;
   }
@@ -640,7 +700,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     b.aiBefore = lastAi;
     const lines = ctx?.lines ? `, ${plural(ctx.lines, 'line')}` : '';
     const inText = new Set(imgsIn(t).map((i) => i.rel));
-    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
+    b.innerHTML = `<div class="tx"></div><div class="ch-imgs">${images.filter((i) => !inText.has(i.path)).map((i) => imgChip(rawOf(i.path), baseName(i.path), i.path)).join('')}</div>${ctx ? `<div class="ch-in">${icon('eye')}${esc(ctx.path)}${lines}</div>` : ''}<span class="ch-acts">${timeHtml(at)}${!can().rewind ? '' : '<button type="button" data-edit title="Edit&#10;The chat goes back to before this message, which comes into the box to change and send again. It asks first.">edit</button>'}<button type="button" data-fork title="Fork from here&#10;Starts a sibling chat in Orchestration up to this turn without altering this chat.">fork</button><button type="button" data-copy-msg aria-label="Copy">${icon('copy')}</button></span>`;
     b.querySelector('.tx')!.innerHTML = youText(t);
     return b;
   }
@@ -724,8 +784,13 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       tools.set(u.toolCallId, t);
       t.row.hidden = [...asks.values()].some((a) => a.toolId === u.toolCallId);
     }
-    if (!batch) return drawStep(t, u, { here: where(pid()), fits, changed: filesChanged, pop: !host });
+    if (!batch) {
+      drawStep(t, u, { here: where(pid()), fits, changed: filesChanged, pop: !host });
+      if (!host) trackTool(u.toolCallId, t.data);
+      return;
+    }
     if (foldStep(t, u, where(pid()))) filesChanged();
+    if (!host) trackTool(u.toolCallId, t.data);
     const step = t;
     later(t.row, () => paintStep(step, { here: where(pid()), fits, pop: !host }));
   }
@@ -1237,6 +1302,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
 
   const behind = () => (agentOf(tab) === 'claude' ? subs.running() : 0);
   const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, behind, rewound: (box: Line, key?: string | null) => rewound(box, key), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
+  const fork = createFork({ tab: () => tab, can, pid, turns: () => everywhere('.ch-you') as Line[], lastAi: () => lastAi });
   const stopTurn = () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
   const close = () => {
     const id = tab.chat, wasPosted = posted;
@@ -1560,7 +1626,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     signIn.enter(e);
   });
   const onClick = (e: MouseEvent) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(`${hands.sel},${signIn.sel},${cards.sel},[data-art],[data-ch],[data-chopen],[data-recheck],[data-copy],[data-copy-msg],[data-copy-io],[data-copy-img],[data-copy-path],[data-unq],[data-now],[data-img],.ch-img,[data-diff],[data-edit],.ch-io.long,.sa > .row,.sa > .sa-now,[data-sv-back],[data-cmd-pop],.ch-io:has(> pre.term.run)`);
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(`${hands.sel},${signIn.sel},${cards.sel},[data-art],[data-ch],[data-chopen],[data-recheck],[data-copy],[data-copy-msg],[data-copy-io],[data-copy-img],[data-copy-path],[data-unq],[data-now],[data-img],.ch-img,[data-diff],[data-edit],[data-fork],.ch-io.long,.sa > .row,.sa > .sa-now,[data-sv-back],[data-cmd-pop],.ch-io:has(> pre.term.run)`);
     if (!b) return;
     if (b.dataset.art === 'toggle') {
       artifactsOpen = !artifactsOpen;
@@ -1598,6 +1664,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     if (d.copyImg != null) return copy(imgLink(d.copyImg), b, rawOf(d.copyImg));
     if (d.copyPath != null) return copy(linkPath(b.closest<HTMLElement>('.ch-path')!), b);
     if (d.edit != null) return rewind(b.closest<Line>('.ch-you')!, b);
+    if (d.fork != null) return fork(b.closest<Line>('.ch-you')!, b);
     if (d.fromChat) {
       const a = agents.all.get(d.fromChat);
       return a ? void page.showAgent(a).catch(showErr) : refuse(b, { title: 'That chat has ended' });

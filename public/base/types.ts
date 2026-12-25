@@ -449,14 +449,7 @@ interface DesktopBridge {
   forgetAmethyst(n: number): Promise<boolean>;
   trayState(): Promise<TrayNow>;
   traySet(c: { on?: boolean; login?: boolean }): Promise<TrayNow>;
-  forgetWindow(at?: (Box & { near?: boolean }) | null | false): Promise<boolean>;
-  onForgetPop(fn: (on: boolean) => void): void;
-  forgetGuide(on?: boolean | null): Promise<void>;
   popLayer(o: { area?: { x: number; y: number; width: number; height: number }; show?: boolean; through?: boolean }): Promise<boolean>;
-  forgetToast(o: { text?: string; level?: number; id?: string; again?: string; from?: string }): Promise<boolean | undefined>;
-  forgetList(list: unknown): Promise<void>;
-  toastAct(what: string): void;
-  onForgetAct(fn: (what: string) => void): void;
   quickWindow(kind: string, at?: Box | 'show' | null): Promise<string[]>;
   onQuickPop(fn: (kinds: string[]) => void): void;
   onQtermClaim?(fn: (d: { kind: string; wid: string; pid: string; am: number }) => void): void;
@@ -490,6 +483,6 @@ declare global {
   interface Window {
     amethyst?: DesktopBridge;
     __amPick?: { cancel(): void };
-    mind?: { S: State; web: unknown; tabs: unknown; bound: unknown; pooled: unknown };
+    mind?: { S: State; tabs: unknown; bound: unknown; pooled: unknown };
   }
 }

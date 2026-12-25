@@ -7,6 +7,7 @@ import { copy } from '../base/chips.ts';
 import { AGENT_IDS } from '../base/agents.ts';
 import { agentName, setSave, showErr } from '../base/util.ts';
 import type { ChatEvent } from '../base/types.ts';
+import { handoffSnapshotUrl } from './forkplan.ts';
 
 type HandItem = { who: 'user' | 'agent' | 'tool' | 'note'; by: string; text: string };
 type HandParts = {
@@ -31,6 +32,12 @@ type Hand = NonNullable<Extract<ChatEvent, { type: 'you' }>['handoff']>;
 type HandsCtx = { log: HTMLElement; st: { pin(on: boolean): void; settle(): void }; chat: () => string | null | undefined; agent: () => string; where: () => ChatCtx };
 
 export const handTip = (to: string, open: boolean) => (open ? `With the chat so far\nClick to fold what ${agentName(to)} was given.` : `With the chat so far\n${agentName(to)} got the chat so far with this message. Click to see what it was given.`);
+
+export { handoffSnapshotUrl };
+
+export function handoffSnapshot(id: string, from: string, to: string, before?: number | null, pid?: string): Promise<HandReply> {
+  return api('GET', handoffSnapshotUrl(id, from, to, before), undefined, pid);
+}
 
 const sec = (label: string, body: string) => `<div class="hof-sec"><span class="hof-k">${label}</span>${body}</div>`;
 const chip = (p: string, c: ChatCtx, file = true) => pathChip(p, c, { full: fullPath(p, c), file });

@@ -1,8 +1,444 @@
+import { track } from '../base/util.ts';
+
 export const W = 1600;
 export const H = 1000;
 export const NS = 'http://www.w3.org/2000/svg';
 export const PAD = 60;
 export type Box = { x: number; y: number; w: number; h: number };
+
+export const r1 = (v: number) => Math.round(v * 10) / 10;
+
+export function flatToPoints(d: number[]): number[][] {
+  const pts: number[][] = [];
+  for (let i = 0; i + 1 < d.length; i += 2) pts.push([d[i], d[i + 1]]);
+  return pts;
+}
+
+export function pointsToFlat(pts: number[][]): number[] {
+  const out: number[] = [];
+  for (const [x, y] of pts) out.push(x, y);
+  return out;
+}
+
+export function pathOf(pts: number[][], smooth = true): string {
+  if (!pts.length) return '';
+  if (pts.length === 1) {
+    const [x, y] = pts[0];
+    return smooth ? `M${x} ${y}l0.01 0` : `M${x} ${y}l.01 0`;
+  }
+  if (!smooth) {
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) d += ` L${pts[i][0]} ${pts[i][1]}`;
+    return d;
+  }
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x, y] = pts[i];
+    const [nx, ny] = pts[i + 1];
+    d += `Q${x} ${y} ${r1((x + nx) / 2)} ${r1((y + ny) / 2)}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return d + `L${lx} ${ly}`;
+}
+
+export function pointsBox(pts: number[][], pad = 0): Box | null {
+  if (!pts.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) {
+    if (x < x0) x0 = x;
+    if (y < y0) y0 = y;
+    if (x > x1) x1 = x;
+    if (y > y1) y1 = y;
+  }
+  return grow({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, pad);
+}
+
+export function hitFlat(d: number[], x: number, y: number, radius: number): boolean {
+  for (let i = 0; i + 1 < d.length; i += 2) {
+    if (Math.hypot(d[i] - x, d[i + 1] - y) < radius) return true;
+  }
+  return false;
+}
+
+export function makeStroke({
+  pts,
+  color,
+  width,
+  opacity = 1,
+  smooth = true,
+  id,
+  el = document.createElementNS(NS, 'path'),
+}: {
+  pts: number[][];
+  color: string;
+  width: number;
+  opacity?: number;
+  smooth?: boolean;
+  id?: string;
+  el?: SVGPathElement;
+}): SVGPathElement {
+  if (id != null) el.dataset.i = id;
+  el.setAttribute('fill', 'none');
+  el.setAttribute('stroke', color);
+  el.setAttribute('stroke-width', String(width));
+  el.setAttribute('stroke-linecap', 'round');
+  el.setAttribute('stroke-linejoin', 'round');
+  if (opacity < 1) el.setAttribute('stroke-opacity', String(opacity));
+  else el.removeAttribute('stroke-opacity');
+  el.setAttribute('d', pathOf(pts, smooth));
+  return el;
+}
+
+export type History<T> = {
+  push(op: T): void;
+  undo(): boolean;
+  redo(): boolean;
+  clear(): void;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  size(): { undo: number; redo: number };
+};
+
+export function createHistory<T>({
+  limit = 200,
+  apply,
+  onChange,
+}: {
+  limit?: number;
+  apply: (op: T, back: boolean) => void;
+  onChange?: () => void;
+}): History<T> {
+  let undoStack: T[] = [];
+  let redoStack: T[] = [];
+  return {
+    push(op: T) {
+      undoStack.push(op);
+      if (undoStack.length > limit) undoStack.shift();
+      redoStack = [];
+      onChange?.();
+    },
+    undo() {
+      const op = undoStack.pop();
+      if (!op) return false;
+      apply(op, true);
+      redoStack.push(op);
+      onChange?.();
+      return true;
+    },
+    redo() {
+      const op = redoStack.pop();
+      if (!op) return false;
+      apply(op, false);
+      undoStack.push(op);
+      onChange?.();
+      return true;
+    },
+    clear() {
+      undoStack = [];
+      redoStack = [];
+    },
+    canUndo: () => undoStack.length > 0,
+    canRedo: () => redoStack.length > 0,
+    size: () => ({ undo: undoStack.length, redo: redoStack.length }),
+  };
+}
+
+export type Camera = {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  setSize(w: number, h: number, keepCenter?: boolean): void;
+  toWorld(px: number, py: number): number[];
+  toLocal(wx: number, wy: number): number[];
+  zoomAt(factor: number, px?: number, py?: number): void;
+  panBy(dx: number, dy: number): void;
+  fit(box: Box | null, pad?: number, opts?: { center?: boolean; fallback?: Box; maxZoom?: number }): void;
+  wheel(e: { deltaX: number; deltaY: number; deltaMode?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, px: number, py: number, smartPan?: boolean): void;
+  zoomText(): string;
+  render(): void;
+};
+
+export function createCamera({
+  zMin,
+  zMax,
+  onView,
+}: {
+  zMin: number;
+  zMax: number;
+  onView?: (cam: Camera) => void;
+}): Camera {
+  const cam: Camera = {
+    x: 0,
+    y: 0,
+    z: 1,
+    w: 1,
+    h: 1,
+    setSize(w: number, h: number, keepCenter = false) {
+      if (w <= 0 || h <= 0) return;
+      if (keepCenter) {
+        cam.x += cam.w / cam.z / 2 - w / cam.z / 2;
+        cam.y += cam.h / cam.z / 2 - h / cam.z / 2;
+      }
+      cam.w = w;
+      cam.h = h;
+    },
+    toWorld: (px: number, py: number) => [cam.x + px / cam.z, cam.y + py / cam.z],
+    toLocal: (wx: number, wy: number) => [(wx - cam.x) * cam.z, (wy - cam.y) * cam.z],
+    zoomAt(factor: number, px = cam.w / 2, py = cam.h / 2) {
+      const z = Math.min(zMax, Math.max(zMin, cam.z * factor));
+      cam.x += px / cam.z - px / z;
+      cam.y += py / cam.z - py / z;
+      cam.z = z;
+      cam.render();
+    },
+    panBy(dx: number, dy: number) {
+      cam.x -= dx / cam.z;
+      cam.y -= dy / cam.z;
+      cam.render();
+    },
+    fit(box: Box | null, pad = PAD, { center = true, fallback, maxZoom = 1 }: { center?: boolean; fallback?: Box; maxZoom?: number } = {}) {
+      const b = box || fallback;
+      if (!b) {
+        cam.x = 0;
+        cam.y = 0;
+        cam.z = 1;
+        return cam.render();
+      }
+      const z = Math.min(maxZoom, Math.max(zMin, Math.min(cam.w / (b.w + 2 * pad), cam.h / (b.h + 2 * pad))));
+      cam.z = z;
+      if (center) {
+        cam.x = b.x + b.w / 2 - cam.w / z / 2;
+        cam.y = b.y + b.h / 2 - cam.h / z / 2;
+      } else {
+        cam.x = b.x - pad / z;
+        cam.y = b.y - pad / z;
+      }
+      cam.render();
+    },
+    wheel(e, px: number, py: number, smartPan = false) {
+      if (!smartPan) {
+        return cam.zoomAt(Math.exp(-e.deltaY * 0.0015), px, py);
+      }
+      const mouseWheel = e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
+      if (e.ctrlKey || e.metaKey || (mouseWheel && !e.shiftKey)) {
+        return cam.zoomAt(Math.exp(-Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) * (e.ctrlKey ? 0.01 : 0.0015), 0.5)), px, py);
+      }
+      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
+      cam.x += dx / cam.z;
+      cam.y += dy / cam.z;
+      cam.render();
+    },
+    zoomText() {
+      const pct = cam.z * 100;
+      return `${pct >= 10 ? Math.round(pct) : +pct.toPrecision(2)}%`;
+    },
+    render() {
+      onView?.(cam);
+    },
+  };
+  return cam;
+}
+
+export function createCanvas({
+  stage,
+  ink,
+  zMin,
+  zMax,
+  smooth = true,
+  minDist = 1.5,
+  panClass = 'panning',
+  spaceClass = 'can-pan',
+  onView,
+}: {
+  stage: HTMLElement;
+  ink: SVGElement;
+  zMin: number;
+  zMax: number;
+  smooth?: boolean;
+  minDist?: number;
+  panClass?: string;
+  spaceClass?: string;
+  onView: (cam: Camera) => void;
+}) {
+  const cam = createCamera({ zMin, zMax, onView });
+  let space = false;
+  let stopActive: (() => void) | null = null;
+  const touches = new Map<number, number[]>();
+  let pinch: { d: number; m: number[] } | null = null;
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = stage.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const worldRaw = (e: { clientX: number; clientY: number }) => {
+    const [px, py] = local(e);
+    return cam.toWorld(px, py);
+  };
+  const world = (e: { clientX: number; clientY: number }) => worldRaw(e).map(r1);
+
+  const setSpace = (on: boolean) => {
+    space = on;
+    stage.classList.toggle(spaceClass, on);
+  };
+  const clearPinch = () => {
+    touches.clear();
+    pinch = null;
+    removeEventListener('blur', clearPinch);
+  };
+
+  function cancel() {
+    const fn = stopActive;
+    stopActive = null;
+    fn?.();
+  }
+
+  function pan(e: PointerEvent, onEnd?: () => void) {
+    let prev = local(e);
+    stage.classList.add(panClass);
+    const stop = track(e, {
+      move(ev) {
+        const p = local(ev);
+        cam.panBy(p[0] - prev[0], p[1] - prev[1]);
+        prev = p;
+      },
+      end() {
+        stage.classList.remove(panClass);
+        if (stopActive === stop) stopActive = null;
+        onEnd?.();
+      },
+    });
+    stopActive = stop;
+    return stop;
+  }
+
+  function draw(
+    e: PointerEvent,
+    {
+      color,
+      width,
+      opacity = 1,
+      id,
+      onEnd,
+    }: {
+      color: string;
+      width: number;
+      opacity?: number;
+      id?: string;
+      onEnd?: (el: SVGPathElement, pts: number[][], ok: boolean) => void;
+    },
+  ) {
+    const pts = [world(e)];
+    const el = makeStroke({ pts, color, width, opacity, smooth, id });
+    ink.append(el);
+    let cancelled = false;
+    const stop = track(e, {
+      move(ev) {
+        const list = ev.getCoalescedEvents?.() || [ev];
+        let added = false;
+        for (const ce of list) {
+          const p = world(ce);
+          const [lx, ly] = pts[pts.length - 1];
+          if (Math.hypot(p[0] - lx, p[1] - ly) * cam.z >= minDist) {
+            pts.push(p);
+            added = true;
+          }
+        }
+        if (added) el.setAttribute('d', pathOf(pts, smooth));
+      },
+      end(ok) {
+        if (stopActive === stop) stopActive = null;
+        if (cancelled) return;
+        onEnd?.(el, pts, ok);
+      },
+    });
+    const abort = () => {
+      cancelled = true;
+      el.remove();
+      stop();
+    };
+    stopActive = abort;
+    return abort;
+  }
+
+  function erase(e: PointerEvent, { onAt, onEnd }: { onAt: (ev: PointerEvent) => void; onEnd?: (ok: boolean) => void }) {
+    onAt(e);
+    const stop = track(e, {
+      move: onAt,
+      end(ok) {
+        if (stopActive === stop) stopActive = null;
+        onEnd?.(ok);
+      },
+    });
+    stopActive = stop;
+    return stop;
+  }
+
+  function bindPinch() {
+    stage.addEventListener('pointermove', (e) => {
+      if (!pinch || !touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, local(e));
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      cam.x -= (m[0] - pinch.m[0]) / cam.z;
+      cam.y -= (m[1] - pinch.m[1]) / cam.z;
+      cam.zoomAt(d / (pinch.d || d), m[0], m[1]);
+      pinch = { d, m };
+    });
+    const drop = (e: PointerEvent) => {
+      if (touches.delete(e.pointerId) && touches.size < 2) pinch = null;
+      if (!touches.size) removeEventListener('blur', clearPinch);
+    };
+    stage.addEventListener('pointerup', drop);
+    stage.addEventListener('pointercancel', drop);
+    stage.addEventListener('lostpointercapture', drop);
+  }
+
+  function touchDown(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    addEventListener('blur', clearPinch);
+    touches.set(e.pointerId, local(e));
+    if (touches.size === 2) {
+      cancel();
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      return true;
+    }
+    return touches.size > 2;
+  }
+
+  function bindWheel({ ignore, smartPan = false }: { ignore?: string; smartPan?: boolean } = {}) {
+    stage.addEventListener(
+      'wheel',
+      (e) => {
+        if (ignore && (e.target as Element).closest(ignore)) return;
+        e.preventDefault();
+        const [px, py] = local(e);
+        cam.wheel(e, px, py, smartPan);
+      },
+      { passive: false },
+    );
+  }
+
+  return {
+    cam,
+    local,
+    world,
+    worldRaw,
+    space: () => space,
+    setSpace,
+    pan,
+    draw,
+    erase,
+    cancel,
+    bindPinch,
+    touchDown,
+    bindWheel,
+  };
+}
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const NUM = /^(?:\d{1,9}(?:\.\d{1,9})?|\.\d{1,9})$/;

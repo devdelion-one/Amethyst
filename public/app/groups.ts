@@ -5,7 +5,6 @@ import { ask } from '../base/dialog.ts';
 import { bands, barMenu, flyFocus, focusInMenu, ICONS, keepMenu, keyChip, markBadge, markName, menuHead, miRow, popMenu } from '../base/controls.ts';
 import { pickStyle, styleRows } from './filestyle.ts';
 import { roving } from '../base/roving.ts';
-import { keepMinds, mindOf } from '../minds/minds.ts';
 import { mode, S, toEditor } from '../base/model.ts';
 import { bound, show } from '../base/binds.ts';
 import { crystalOf, titleOf } from '../base/agentlook.ts';
@@ -84,7 +83,6 @@ export function place() {
   }
   floatHost();
   for (const g of groups()) paint(g);
-  keepMinds(new Set(allEds().flatMap((e) => allTabs(e.root)).filter((t) => t.type === 'mind').map((t) => t.id)));
   placeBrowsers();
 }
 const shapeOf = (n: TabNode): string => (n.g ? n.g : `${n.split}(${n.kids!.map(shapeOf).join(',')})`);
@@ -144,7 +142,6 @@ function paint(g: TabGroup) {
 }
 function content(t: Tab) {
   if (EL[t.type]) return EL[t.type];
-  if (t.type === 'mind') return mindOf(t.id);
   if (isChatTab(t.type)) return frameOf(t);
   if (t.type === 'term') return termOf(t).el;
   if (t.type === 'browser') return browserOf(t).el;

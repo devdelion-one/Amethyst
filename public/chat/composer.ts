@@ -11,7 +11,7 @@ import { fileLinks, imgLink, imgsIn } from '../base/links.ts';
 import { refuse } from '../base/notify.ts';
 import { onPref, pref } from '../base/prefs.ts';
 import { mention } from '../base/model.ts';
-import { showErr, folderName, baseName } from '../base/util.ts';
+import { setSave, showErr, folderName, baseName } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
 import { micClick, micHtml } from './voice.ts';
@@ -20,11 +20,12 @@ import { litOnHover } from '../base/roving.ts';
 import { agentsHere, chatsHere, looksLikeCode } from '../base/drive.ts';
 import { agentShort, createPickers } from './pickers.ts';
 import type { Picker } from './pickers.ts';
+import { createFanout, createPlaybookManager, fanoutHtml, filterPlaybooks, launchFanout } from './playbooks.ts';
 
 type Pick = { text: string; label?: string; title?: string };
 type Chip = { key: string; path?: string; label?: string; title?: string; text?: string };
 type Caret = { from: number; to: number; text: string };
-type SugItem = { insert: string; label: string; desc: string; run?: string | false; mark?: string; other?: boolean; icon?: string; path?: string; color?: string; agent?: string; prefix?: boolean };
+type SugItem = { insert: string; label: string; desc: string; run?: string | false; mark?: string; other?: boolean; icon?: string; path?: string; color?: string; agent?: string; prefix?: boolean; playbook?: string };
 type ComposerInput = HTMLElement & {
   value: string;
   placeholder: string;
@@ -79,12 +80,12 @@ export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<for
       <div class="ch-queue" hidden></div><div class="ch-wtstrip" hidden></div><div class="ch-quota" hidden></div>` : ''}
       <div class="ch-voicestrip" hidden></div>
       <div class="ch-box">
-      <div class="ch-sug" hidden></div><div class="ch-pop" role="listbox" hidden></div>
+      <div class="ch-sug" hidden></div><div class="ch-pop" role="listbox" hidden></div><div class="ch-fopop" role="dialog" aria-label="Fan-out launcher" hidden></div><div class="ch-pbpop" role="dialog" aria-label="Prompt playbooks" hidden></div>
       <div class="ch-refs" hidden></div>
       <div class="ch-ta"></div>
       <input type="file" class="ch-file-in" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
       <div class="ch-row"><button type="button" class="ch-chip ch-attach" data-ch="attach" title="Add an image\nPicks an image from your disk and puts it in your message where the cursor is.\n\nYou can also paste an image, or drop one onto the box." aria-label="add an image">${icon('image')}</button><span class="ch-opts"></span>
-        <span class="grow"></span>${chat ? '<span class="ch-usage" data-tip-icon="ring" hidden></span>' : ''}${chat ? `<button type="button" class="ch-chip ch-wt" data-ch="wt" aria-label="worktree">${icon('branch')}</button>` : ''}<span class="ch-mode"></span>${micHtml()}
+        <span class="grow"></span>${chat ? '<span class="ch-usage" data-tip-icon="ring" hidden></span>' : ''}${chat ? `<button type="button" class="ch-chip ch-wt" data-ch="wt" aria-label="worktree">${icon('branch')}</button>` : ''}${chat ? fanoutHtml() : ''}<span class="ch-mode"></span>${micHtml()}
         <button type="button" class="ch-send ch-stop" data-ch="stop" title="Stop\nStops the agent right away. Everything it did so far stays in the chat.\n\nThen tell it what to do differently, and it carries on from there." data-tip-keys="=escape:stop" aria-label="stop" hidden>${icon('stop')}</button>
         <button class="ch-send" data-ch="send" title="Send" data-tip-keys="=enter:send;=shift+enter:new line" aria-label="send" disabled>${icon('send')}</button></div>
     </div></form>`;
@@ -102,15 +103,36 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
   let reading = 0, read: Promise<unknown> = Promise.resolve();
 
   const hasDraft = () => !!(input.value.trim() || refs.length || picks.length || reading);
+  const pbMgr = createPlaybookManager(form, {
+    onInsert(prompt) {
+      const a = input.selectionStart, b = input.selectionEnd, v = input.value;
+      input.value = v.slice(0, a) + prompt + v.slice(b);
+      const at = a + prompt.length;
+      input.setSelectionRange(at, at);
+      input.focus();
+      input.dispatchEvent(new Event('input'));
+      onDraft?.();
+    },
+    onChanged: () => !sug.hidden && showSug(),
+    onFocus: () => input.focus(),
+  });
+  const fanout = createFanout(form, {
+    currentAgent: () => pk.agent(),
+    hasDraft,
+    onLaunch: () => sendText(true),
+    onState: () => canSend(),
+    onFocus: () => input.focus(),
+  });
   const refText = () => picks.map((p) => p.text + '\n\n').join('') + refs.map((r) => mention(r) + ' ').join('');
   const canSend = () => {
-    const stop = busy() && !hasDraft(), s = $<HTMLButtonElement>('[data-ch="send"]')!;
-    $('[data-ch="stop"]')!.hidden = !stop;
-    s.hidden = stop;
-    s.disabled = !live() || !hasDraft();
-    const who = agentShort(pk.agent()), queue = busy() && !sendTip?.();
-    s.title = reading ? 'Reading the picture\nSend comes on once the picture you added is read.' : sendTip?.() || (queue ? `Queue\nYour message waits, and goes to ${who} when it finishes what it is doing.\n\nTo give it to ${who} right away instead, click send now on the queued message.` : `Send\nSends your message to ${who}.\n\nType @ to add a file or another chat, and / for the agent's own commands.`);
-    s.dataset.tipKeys = `=enter:${queue ? 'queue' : 'send'};=shift+enter:new line`;
+    const armed = fanout.isArmed(), isBusy = busy(), draft = hasDraft(), s = $<HTMLButtonElement>('[data-ch="send"]')!;
+    $('[data-ch="stop"]')!.hidden = armed || !isBusy;
+    s.hidden = !armed && isBusy && !draft;
+    s.disabled = !live() || !draft;
+    const who = agentShort(pk.agent()), queue = isBusy && !sendTip?.();
+    s.title = reading ? 'Reading the picture\nSend comes on once the picture you added is read.' : armed ? `Fan-out (${fanout.config().targets.length} chats)\nLaunches ${fanout.config().targets.length} parallel sibling chats with this prompt.` : sendTip?.() || (queue ? `Queue\nYour message waits, and goes to ${who} when it finishes what it is doing.\n\nTo give it to ${who} right away instead, click send now on the queued message.` : `Send\nSends your message to ${who}.\n\nType @ to add a file or another chat, and / for the agent's own commands.`);
+    s.dataset.tipKeys = `=enter:${armed ? 'fan-out' : queue ? 'queue' : 'send'};=shift+enter:new line`;
+    fanout.sync();
   };
   function update() {
     canSend();
@@ -138,15 +160,23 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     if (cmd && onCommand?.(cmd[1])) return emptyBox();
     const images = [...new Set(imgsIn(input.value).map((i) => i.rel))].map((path) => ({ path }));
     const was = { value: input.value, refs, picks };
+    const useFanout = fanout.isArmed();
+    const fanCfg = useFanout ? fanout.config() : null;
     input.value = '';
     refs = [];
     picks = [];
     rc = -1;
     renderRefs();
     hideSug();
+    if (useFanout) fanout.disarm();
     canSend();
     try {
-      await onSend(t, images, go);
+      if (fanCfg) {
+        const launched = await launchFanout({ prompt: t, targets: fanCfg.targets, worktrees: fanCfg.worktrees, images });
+        setSave(`Launched ${launched.length} fan-out chats`);
+      } else {
+        await onSend(t, images, go);
+      }
     } catch (e) {
       input.value = was.value;
       refs = was.refs;
@@ -252,9 +282,19 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     const before = input.value.slice(0, input.selectionStart);
     const m = /(?:^|\s)([/$@])([^\s@]*)$/.exec(before), word = m && before.length + m[1] + m[2];
     if (word && word === sugWord && !sug.hidden) return lightSug(Math.min(sugAt, sugItems.length - 1));
+    let pbFoot = false;
     if ((m?.[1] === '/' || m?.[1] === '$') && /^[\w:-]*$/.test(m[2])) {
       const q = m[2].toLowerCase();
-      sugItems = commands().filter((c) => c.name.toLowerCase().startsWith(q)).slice(0, 12).map((c) => ({ insert: '/' + c.name + ' ', label: '/' + c.name, desc: c.description || '', run: c.run && c.name }));
+      const cmds: SugItem[] = commands().filter((c) => c.name.toLowerCase().startsWith(q)).slice(0, 12).map((c) => ({ insert: '/' + c.name + ' ', label: '/' + c.name, desc: c.description || '', run: c.run && c.name }));
+      const atLineStart = m[1] === '/' && /(?:^|\n)\/[\w:-]*$/.test(before);
+      const pbs: SugItem[] = atLineStart
+        ? filterPlaybooks(q)
+            .filter((p) => !cmds.some((c) => c.label === '/' + p.name))
+            .slice(0, 12)
+            .map((p) => ({ insert: p.prompt, label: '/' + p.name, desc: p.description, run: false, playbook: p.scope }))
+        : [];
+      pbFoot = atLineStart;
+      sugItems = [...cmds, ...pbs];
     } else if (m?.[1] === '@') {
       const q = m[2].toLowerCase();
       const used = [...new Set(sent().flatMap((t) => fileLinks(t, isLink).map((l) => l.rel).reverse()))], isUsed = new Set(used);
@@ -289,9 +329,11 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       ? `<button type="button" class="ch-schat" data-sug="${i}" style="--gem-c:${esc(s.color)}"><span class="dk-code">${esc(s.label)}</span><b>${esc(s.desc)}</b></button>`
       : s.agent
         ? `<button type="button" class="ch-sagent" data-sug="${i}" data-agent="${esc(s.agent)}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sad">${esc(s.desc)}</span>` : ''}</button>`
-        : s.icon != null
-          ? `<button type="button" class="ch-sf${s.other ? ' other' : ''}" data-sug="${i}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sd"><bdi>${esc(s.desc)}</bdi></span>` : ''}${s.mark || ''}</button>`
-          : `<button type="button" class="${s.other ? 'other' : ''}" data-sug="${i}"><b>${esc(s.label)}</b>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}${s.mark || ''}</button>`).join('');
+        : s.playbook
+          ? `<button type="button" class="ch-spb" data-sug="${i}"><b>${esc(s.label)}</b><span class="ch-spb-sc ${esc(s.playbook)}">${esc(s.playbook === 'builtin' ? 'starter' : s.playbook)}</span>${s.desc ? `<span class="ch-spb-d">${esc(s.desc)}</span>` : ''}</button>`
+          : s.icon != null
+            ? `<button type="button" class="ch-sf${s.other ? ' other' : ''}" data-sug="${i}" data-path="${esc(s.path!)}">${s.icon}<b>${esc(s.label)}</b>${s.desc ? `<span class="ch-sd"><bdi>${esc(s.desc)}</bdi></span>` : ''}${s.mark || ''}</button>`
+            : `<button type="button" class="${s.other ? 'other' : ''}" data-sug="${i}"><b>${esc(s.label)}</b>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}${s.mark || ''}</button>`).join('') + (pbFoot ? `<div class="ch-sug-foot"><button type="button" class="ch-spb-mgr" data-pb-manage>Manage playbooks…</button></div>` : '');
     sug.hidden = false;
     if (!isLifted(sug)) lift(sug, () => box, { side: 'up', match: true, away: hideSug });
     lightSug(Math.min(sugAt, sugItems.length - 1));
@@ -493,6 +535,12 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     }
   }
   sug.addEventListener('mousedown', (e) => {
+    const mgr = (e.target as HTMLElement).closest<HTMLElement>('[data-pb-manage]');
+    if (mgr) {
+      e.preventDefault();
+      hideSug();
+      return pbMgr.open();
+    }
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sug]');
     if (!b) return;
     e.preventDefault();
@@ -514,6 +562,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       return input.focus();
     }
     if (d.ch === 'refs') return showRefs(!refsOpen);
+    if (d.ch === 'fanout') return fanout.toggle();
     if (d.ch === 'stop') return onStop();
     if (d.ch === 'attach') return $('.ch-file-in')!.click();
     if (d.ch === 'mic') return micClick(b, input);
@@ -585,10 +634,14 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     detach() {
       pk.closePop(false);
       showRefs(false);
+      fanout.close(false);
+      pbMgr.close(false);
     },
     stop() {
       showRefs(false);
       pk.stop();
+      fanout.stop();
+      pbMgr.stop();
     },
   };
 }

@@ -4,7 +4,7 @@ import { askWorkspace, switchWorkspace } from '../app/levels.ts';
 import { CHATS, quietly, setSave, showErr, folderName, shortAgent, joinPath, caseKey } from '../base/util.ts';
 import { agentOf } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
-import { chatOn, chatsOn, pref, setOff, setPref, wasSet } from '../base/prefs.ts';
+import { chatOn, chatsOn, pref, setOff, setPref } from '../base/prefs.ts';
 import { tell } from '../base/notify.ts';
 import { ask } from '../base/dialog.ts';
 import { bands, ICONS, menuHead, menuOpen, popMenu } from '../base/controls.ts';
@@ -57,7 +57,7 @@ let newWsName = 'Workspace', newWsPath = '', newWsPathEdited = false;
 
 const BASICS: [string, string[], string[]?][] = [
   ['modesHidden', ['term'], []],
-  ['bar:off', ['timer', 'keys', 'hitch', 'clips']],
+  ['bar:off', ['timer', 'keys', 'hitch']],
   ['drafts:off', ['sketch']],
   ['qterm:off', ['agent']],
   ['barend:off', ['pins', 'win']],
@@ -68,7 +68,6 @@ function startWith(basics: boolean) {
     const out = basics ? shown : [...ids, ...shown];
     setPref(k, [...new Set([...pref(k), ...(basics ? ids : [])])].filter((x: string) => !out.includes(x)));
   }
-  setPref('forget:on', !basics);
   if (!basics) basicPins(false);
 }
 const START: ['basics' | 'all', string, string][] = [
@@ -474,7 +473,7 @@ async function lookProjects() {
 async function lookEngines(body: Record<string, unknown> = {}) {
   try {
     engines = (await api('POST', '/api/ue/engines', body)).engines;
-    if (!wasSet('ue:on') && engines!.length && !body.remove) ueOn = true;
+    if (body.add && engines!.length) ueOn = true;
   } catch (e) {
     if (engines === null) engines = [];
     showErr(e);

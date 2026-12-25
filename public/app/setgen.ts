@@ -1,20 +1,18 @@
-import { forgetColors, forgetListChanged, forgetListHere, forgetListOn, forgetListText, forgetListTimes, forgetRows, listCard, listItem, resetForgetList, setForgetColor, setForgetListOn, setForgetListText } from '../forget/forget.ts';
-import type { FgNote } from '../forget/forget.ts';
 import { openWelcome } from '../welcome/welcome.ts';
 import { openTour, resetTips } from '../welcome/tutorial.ts';
-import { noticeInner, tell } from '../base/notify.ts';
+import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref, setPref } from '../base/prefs.ts';
 import { setSave } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { resetSteps, setStepsText, stepsChanged, stepsShown, stepsText } from './timer.ts';
-import { dockPic, forgetHtml } from './setdock.ts';
+import { dockPic } from './setdock.ts';
 import { phoneHtml, phoneRows } from './setphone.ts';
 import { addPart, box, draftFields, mark, pic, rowHtml } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 import { andList } from '../base/words.ts';
 
-export const GEN_LEAD = "Closing and starting, don't forget's reminders, the timer, the welcome page, launch tips and phone remote control.";
+export const GEN_LEAD = 'Closing and starting, the timer, the welcome page, launch tips and phone remote control.';
 
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const at = (key: string, place: string, o: Partial<At> = {}): At => ({ key, place, on: () => true, ...o });
@@ -52,39 +50,8 @@ const closeRows = (): Row[] => (DESKTOP?.trayState ? [
   },
 ] : []);
 
-const FIELDS = '[data-timer-steps], [data-forget-list]';
-const draft = draftFields(FIELDS, (f) => (f.matches('[data-timer-steps]') ? 'timer' : 'list'));
-const LIST_HOW = 'Write times like 12:00, 9 13:30 18, or every 6h';
-const listUsable = () => !!pref('forget:on') && forgetListHere();
-const listRow = (): Row => ({
-  id: 'g:list', key: 'g:list', sw: listUsable() ? 'onoff' : 'none', plain: true,
-  own: { label: "Show your don't forget list at set times", desc: `${LIST_HOW}, then press Enter.`, find: 'Your whole list comes up every day. Your list never comes up by itself.' },
-  at: [at('g:list', 'g-list', { on: forgetListOn, set: setForgetListOn, def: true })],
-  state: () => (!pref('forget:on') ? "Don't forget is turned off, so its list can't come up. Turn it on in Layout and bars, Dock." : !forgetListHere() ? 'Open a workspace to set its times: each workspace has its own.' : forgetListOn() ? `Your whole list comes up every day at ${andList(forgetListTimes())}.` : 'Your list never comes up by itself.'),
-  alt: () => (!listUsable() ? '' : forgetListOn() ? 'Your list never comes up by itself.' : `Your whole list comes up every day at ${andList(forgetListTimes())}.`),
-  note: () => (listUsable() ? "These times are this workspace's." : ''),
-  ctl: () => (listUsable() ? `<input class="hr-in" data-forget-list value="${esc(draft.typed('list', forgetListText()))}" aria-label="times">` : ''),
-  reset: resetForgetList, changed: () => listUsable() && forgetListChanged(),
-});
-const LEVELS: [string, string][] = [['normal', 'Normal'], ['soon', 'Soon'], ['urgent', 'Urgent']];
-function colorInputs() {
-  const css = getComputedStyle(document.documentElement);
-  const hex = (n: number) => {
-    const v = css.getPropertyValue(`--fg-c${n}`).trim();
-    return /^#[0-9a-f]{6}$/i.test(v) ? v : '#888888';
-  };
-  return LEVELS.map(([w, name], i) => `<input type="color" value="${hex(i + 1)}" data-forget-color="${i + 1}" title="${name}" aria-label="${w} color">`).join('');
-}
-const colorsSet = () => forgetColors().some(Boolean);
-const COLORS_MINE = 'Normal, soon and urgent notes take the colors you picked.', COLORS_THEME = "Normal, soon and urgent notes take the theme's colors.";
-const colorRow = (): Row => ({
-  id: 'g:col', key: 'g:col', sw: 'none', plain: true,
-  own: { label: "Colors of your don't forget notes", desc: 'A note written with ! is normal, with !! soon, and with !!! urgent.' },
-  at: [at('g:col', 'g-col')],
-  state: () => (colorsSet() ? COLORS_MINE : COLORS_THEME), alt: () => (colorsSet() ? COLORS_THEME : COLORS_MINE),
-  ctl: colorInputs,
-  reset: () => [1, 2, 3].forEach((n) => setForgetColor(n, '')), changed: colorsSet,
-});
+const FIELDS = '[data-timer-steps]';
+const draft = draftFields(FIELDS, () => 'timer');
 const TIMER_HOW = 'Write times like 5m 20m 1h';
 const timerRow = (): Row => ({
   id: 'g:timer', key: 'g:timer', sw: 'none', plain: true,
@@ -110,7 +77,6 @@ const welcomeRows = (): Row[] => [
   },
   button('g:tour', 'Show a tip', 'Opens the next interactive tip in your current project.', 'With no project open, tips appear as soon as you open one.', '<button class="chip" data-tour-open>show a tip</button><button class="chip" data-tips-reset>reset tips</button>'),
 ];
-const forgetRowsOf = (): Row[] => [listRow(), colorRow()];
 
 export function winBar() {
   const real = document.getElementById('winbar');
@@ -125,33 +91,21 @@ export function winBar() {
   if (every) every.hidden = true;
   return `<div class="wbar hr-win">${bar.outerHTML}</div>`;
 }
-const HOUR = 3600e3;
-const SAMPLE = (): FgNote[] => [
-  { id: 'n2', text: 'a note due soon', due: Date.now() + 4 * HOUR, span: null, pid: '', level: 'soon' },
-  { id: 'n3', text: 'an urgent note', due: Date.now() + 48 * HOUR, span: null, pid: '', level: 'urgent' },
-  { id: 'n1', text: 'a normal note', due: null, span: null, pid: '', level: 'general' },
-];
-const SEL: Record<string, string> = { 'g-x': '.xw-x', 'g-icon': '.wb-gem', 'g-list': '.notice', 'g-col': '#fg-list' };
+const SEL: Record<string, string> = { 'g-x': '.xw-x', 'g-icon': '.wb-gem' };
 const sel = (a: At) => SEL[a.place] || '';
 function example(a: At) {
   const shown = { ...a, on: () => true };
   if (a.place === 'g-timer') return dockPic('timer');
   if (a.place === 'g-x' || a.place === 'g-icon') return pic(mark(winBar(), [shown], sel, shown), a.place, ' hr-ex');
-  if (a.place === 'g-list') {
-    const notes = SAMPLE();
-    return pic(mark(`<div class="hr-ntc"><div class="notice float fl-note" role="status">${noticeInner(listCard(notes.map(listItem), notes.length))}</div></div>`, [shown], sel), a.place, ' hr-fig hr-tbar');
-  }
-  if (a.place === 'g-col') return pic(mark(forgetHtml(forgetRows(SAMPLE())), [shown], sel), a.place, ' hr-fig');
   return '';
 }
 
-addPart({ rows: () => [...closeRows(), ...forgetRowsOf(), timerRow(), ...welcomeRows(), ...phoneRows()], example, home: 'general' });
+addPart({ rows: () => [...closeRows(), timerRow(), ...welcomeRows(), ...phoneRows()], example, home: 'general' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function genHtml() {
   const close = closeRows();
   return (close.length ? box('gclose', 'Closing and starting', rows(close), 'Only in the desktop app.') : '') +
-    box('gforget', "Don't forget's reminders", rows(forgetRowsOf())) +
     box('gtimer', 'Timer', rows([timerRow()])) +
     box('gwelcome', 'Welcome page and tips', rows(welcomeRows())) +
     box('gphone', 'Phone remote control', phoneHtml(), 'A page your phone opens over your home Wi-Fi after you pair it here.');
@@ -169,35 +123,17 @@ export function genClick(t: Element): boolean {
 }
 
 function applyTimes(f: HTMLInputElement) {
-  const timer = f.matches('[data-timer-steps]'), k = timer ? 'timer' : 'list';
-  draft.keep(k, f.value);
-  const ok = timer ? setStepsText(f.value) : setForgetListText(f.value);
-  if (ok) draft.drop(k);
-  if (!ok) return tell(f, { title: "That time can't be read", line: `${timer ? TIMER_HOW : LIST_HOW}. Your times stay as they were.`, ms: 4000 });
-  setSave(timer ? `Timer times: ${stepsText()}` : `Don't forget list times: ${forgetListText()}`);
+  draft.keep('timer', f.value);
+  const ok = setStepsText(f.value);
+  if (ok) draft.drop('timer');
+  if (!ok) return tell(f, { title: "That time can't be read", line: `${TIMER_HOW}. Your times stay as they were.`, ms: 4000 });
+  setSave(`Timer times: ${stepsText()}`);
   page.renderSettings();
-}
-function paintColors(root: HTMLElement) {
-  const now = root.querySelector('[data-hr="g:col"]'), t = document.createElement('template');
-  t.innerHTML = rowHtml(colorRow());
-  const next = t.content.firstElementChild;
-  if (!now || !next) return;
-  now.querySelector('.hr-fold')!.replaceWith(next.querySelector('.hr-fold')!);
-  now.querySelector('.sr-rs')!.replaceWith(next.querySelector('.sr-rs')!);
 }
 export function genInit(root: HTMLElement) {
   draft.listen(root, applyTimes);
   root.addEventListener('change', (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (t.matches(FIELDS)) return void setTimeout(() => applyTimes(t));
-    if (!t.matches('[data-forget-color]')) return;
-    setSave(`Don't forget colors: ${LEVELS[+t.dataset.forgetColor! - 1][0]} is ${t.value}`);
-    page.renderSettings();
-  });
-  root.addEventListener('input', (e: Event) => {
-    const t = e.target as HTMLInputElement;
-    if (!t.matches('[data-forget-color]')) return;
-    setForgetColor(+t.dataset.forgetColor!, t.value);
-    paintColors(root);
   });
 }

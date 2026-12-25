@@ -7,7 +7,7 @@ import { plural } from '../base/words.ts';
 import { onOutside } from '../base/lift.ts';
 
 
-export const editsBar = (n = '', c = '') => `<div class="ed-bar"><button type="button" class="ed-tg" data-ed="fold" aria-expanded="false"><svg class="ic chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg><span class="ed-t">Edits</span><span class="ed-n">${esc(n)}</span><span class="ed-c">${c}</span></button><span class="grow"></span><button type="button" class="ed-b" data-ed="review" title="${TIPS.review}">Review</button><button type="button" class="ed-b" data-ed="reject" title="${TIPS.rejectAll}">Reject all</button><button type="button" class="ed-b pri" data-ed="keep" title="${TIPS.keepAll}">Keep all</button></div>`;
+export const editsBar = (n = '', c = '') => `<div class="ed-bar"><button type="button" class="ed-tg" data-ed="fold" aria-expanded="false"><svg class="ic chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg><span class="ed-t">Edits</span><span class="ed-n">${esc(n)}</span><span class="ed-c">${c}</span></button><span class="grow"></span><button type="button" class="ed-b" data-ed="review" title="${TIPS.review}">Review</button><button type="button" class="ed-b dan" data-ed="reject" title="${TIPS.rejectAll}">Reject all</button><button type="button" class="ed-b pri" data-ed="keep" title="${TIPS.keepAll}">Keep all</button></div>`;
 export function editsStrip(chatOf: () => string | null | undefined, { review, openFile, beside }: { review: (path?: string) => void; openFile: (abs: string, rel: string) => void; beside: () => boolean }) {
   const el = document.createElement('div');
   el.className = 'ch-edits';
@@ -34,7 +34,7 @@ export function editsStrip(chatOf: () => string | null | undefined, { review, op
     list.innerHTML = rows
       .map((f, i) => {
         const at = f.path.lastIndexOf('/'), name = f.path.slice(at + 1), dir = at > 0 ? f.path.slice(0, at) : '';
-        const acts = f.none ? '' : `<span class="ed-acts"><button type="button" class="ed-b" data-ed="r1" data-i="${i}" title="${rowTip(f)}">Reject</button><button type="button" class="ed-b pri" data-ed="k1" data-i="${i}" title="${TIPS.keep}">Keep</button></span>`;
+        const acts = f.none ? '' : `<span class="ed-acts"><button type="button" class="ed-b dan" data-ed="r1" data-i="${i}" title="${rowTip(f)}">Reject</button><button type="button" class="ed-b pri" data-ed="k1" data-i="${i}" title="${TIPS.keep}">Keep</button></span>`;
         return `<div class="ed-row${f.gone ? ' gone' : ''}" role="listitem" data-ed="open" data-i="${i}" title="${esc(rowTitle(f))}" data-tip-mono><span class="ed-nm">${esc(name)}</span><span class="ed-dir">${esc(dir)}</span>${rowLabel(f)}<span class="ed-c">${f.none || f.bin ? '' : counts(f.add, f.del)}</span>${acts}</div>`;
       })
       .join('');

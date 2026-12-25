@@ -12,6 +12,7 @@ import { icon } from '../base/icon.ts';
 import { imgLink, imgsIn } from '../base/links.ts';
 import { markdown } from '../base/markdown.ts';
 import { S, absOf, api, atWs, imgUrl, levelKey, pathShown, projectOf, sizeOf } from '../base/model.ts';
+import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { selHide, selShow } from '../base/quote.ts';
@@ -23,7 +24,7 @@ import type { Lib } from '../base/textbox.ts';
 import { langOf } from '../base/theme.ts';
 import type { Tab } from '../base/types.ts';
 import { record } from '../base/undo.ts';
-import { baseName, now, onSelEnd, parentOf, quietly, saved, setSave, unsaved } from '../base/util.ts';
+import { baseName, now, onSelEnd, parentOf, saved, setSave, unsaved } from '../base/util.ts';
 import { lockOf, lockText, on, onLock, send } from '../base/windows.ts';
 import type { EditorView } from '@codemirror/view';
 
@@ -288,10 +289,12 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
         return void viewer(r);
       }
       if (dirty && !discard) {
+        if (mtime == null && r.mtime != null) mtime = r.mtime;
         loading = null;
         return ask();
       }
       if (edits !== was && !discard) {
+        if (mtime == null && r.mtime != null) mtime = r.mtime;
         loading = null;
         return false;
       }
@@ -335,7 +338,15 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
         if (e.status === 409) {
           ask();
           unsaved(el, name(), e);
-        } else unsaved(el, name(), e, () => save());
+        } else unsaved(el, name(), e, stopped ? null : () => save());
+        if (stopped) {
+          notify(
+            e.status === 409
+              ? `<b>${esc(name())}</b> changed on disk — your edits were not saved.`
+              : `<b>${esc(name())}</b> could not be saved: ${esc(e?.message || 'write error')}`,
+            { ms: 10000 },
+          );
+        }
       } finally {
         writing--;
       }
@@ -495,7 +506,7 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
       unfollow?.();
       unpref?.();
       stopped = true;
-      const s = quietly(save());
+      const s = save();
       keepHist?.();
       view?.destroy();
       return s;

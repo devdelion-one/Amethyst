@@ -626,7 +626,7 @@ const ownOf = (from: Element | null | undefined) => {
   return null;
 };
 export const ROW_IC: Record<string, () => string> = {
-  'bar:off:usage': () => ICONS.usage, 'bar:off:timer': () => gem('timer'), 'bar:off:windows': () => ICONS.window, 'bar:off:update': () => ICONS.update, 'bar:off:hitch': () => ICONS.bug, 'bar:off:clips': () => ICONS.clip, 'forget:on': () => ICONS.bang,
+  'bar:off:usage': () => ICONS.usage, 'bar:off:timer': () => gem('timer'), 'bar:off:windows': () => ICONS.window, 'bar:off:update': () => ICONS.update, 'bar:off:hitch': () => ICONS.bug,
   'chrow:off:attach': () => icon('image'), 'chrow:off:usage': () => ICONS.usageRing, 'chat:worktree': () => icon('branch'), 'chat:wtStrip': () => icon('branch'), 'chat:quota': () => icon('clock'), 'chrow:off:mode': () => icon('default'), 'chat:mic': () => icon('mic'), 'chat:hint': () => ICONS.at, 'chat:shrinkRow': () => icon('shrink'),
   'tbar:off:split': () => ICONS.splitRow, 'tbar:off:gclose': () => ICONS.x,
   'act:off:explorer': () => ICONS.explorer, 'act:off:git': () => ICONS.git, 'act:off:github': () => ICONS.pr, 'act:off:agent setup': () => ICONS.setup,
@@ -640,13 +640,13 @@ export const ROW_IC: Record<string, () => string> = {
   'explorer:guides': () => ICONS.guides, 'explorer:away': () => ICONS.reveal,
   'wsx:off:new': () => ICONS.newFile, 'wsx:off:dir': () => ICONS.newFolder, 'wsx:off:fold': () => ICONS.foldAll, 'wsx:off:load': () => ICONS.reset,
   'setup:off:tag': () => ICONS.tag, 'setup:off:count': () => '<b class="tb-tx">3</b>', 'setup:off:account': () => ICONS.person, 'setup:off:add': () => '<b class="tb-tx">+</b>', 'setup:off:clear': () => ICONS.archive,
-  'archive:off:show': () => ICONS.reveal, 'web:off:undo': () => ICONS.undo, 'web:off:reset': () => ICONS.defLayout, 'web:off:fit': () => ICONS.fit, 'web:off:home': () => ICONS.center, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
+  'archive:off:show': () => ICONS.reveal, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);
 const MENU_IC: Record<string, () => string> = {
   bar: () => ICONS.dock, chrow: () => ICONS.toChat, quota: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
-  explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, clips: () => ICONS.clip, settings: () => ICONS.settings, hgbar: () => ICONS.bug, forget: () => ICONS.bang, wsx: () => ICONS.explorer,
-  orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'), web: () => gem('core'),
+  explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, settings: () => ICONS.settings, hgbar: () => ICONS.bug, wsx: () => ICONS.explorer,
+  orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'),
 };
 export const registerMenuIcon = (name: string, fn: () => string) => void (MENU_IC[name] = fn);
 export const menuIcon = (name: string): string => MENU_IC[name]?.() || '';

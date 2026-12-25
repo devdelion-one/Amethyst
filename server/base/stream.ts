@@ -8,6 +8,7 @@ type Off = (() => unknown) | null | undefined;
 interface Page {
   res: ServerResponse;
   follows: Map<string, () => unknown>;
+  close: (drop?: boolean) => void;
 }
 interface Here {
   root: () => string;
@@ -15,6 +16,7 @@ interface Here {
 }
 type Open = (value: unknown, out: Out, here: Here & { body: Record<string, unknown> }) => Off;
 
+const MAX_BUFFER = 4 * 1024 * 1024;
 const pages = new Map<string, Page>();
 const channels = new Map<string, Open>();
 
@@ -22,34 +24,92 @@ function channel(name: string, open: Open) {
   channels.set(name, open);
 }
 
+function write(page: Page, chunk: string) {
+  const { res } = page;
+  if (res.writableEnded || res.destroyed || (res.writableLength ?? 0) > MAX_BUFFER) {
+    page.close(true);
+    return false;
+  }
+  try {
+    res.write(chunk);
+  } catch {
+    page.close(true);
+    return false;
+  }
+  if ((res.writableLength ?? 0) > MAX_BUFFER) {
+    page.close(true);
+    return false;
+  }
+  return true;
+}
+
 function stream(c: string | null, req: IncomingMessage, res: ServerResponse) {
-  c = String(c || '').slice(0, 40);
+  const id = String(c || '').slice(0, 40);
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
-  pages.get(c)?.follows.forEach((stop) => stop());
-  const page: Page = { res, follows: new Map() };
-  pages.set(c, page);
-  res.write(': on\n\n');
-  const ping = setInterval(() => res.write(': ping\n\n'), 25e3);
-  req.on('close', () => {
-    clearInterval(ping);
-    page.follows.forEach((stop) => stop());
-    if (pages.get(c) === page) pages.delete(c);
-  });
+  pages.get(id)?.close();
+  let dead = false;
+  let ping: ReturnType<typeof setInterval> | null = null;
+  const page: Page = {
+    res,
+    follows: new Map(),
+    close(drop = false) {
+      if (dead) return;
+      dead = true;
+      if (ping) {
+        clearInterval(ping);
+        ping = null;
+      }
+      if (pages.get(id) === page) pages.delete(id);
+      const stops = [...page.follows.values()];
+      page.follows.clear();
+      for (const stop of stops) {
+        try {
+          stop();
+        } catch {}
+      }
+      if (!res.writableEnded && !res.destroyed) {
+        try {
+          if (drop && typeof res.destroy === 'function') res.destroy();
+          else if (typeof res.end === 'function') res.end();
+        } catch {
+          try {
+            if (typeof res.destroy === 'function') res.destroy();
+          } catch {}
+        }
+      }
+    },
+  };
+  pages.set(id, page);
+  if (!write(page, ': on\n\n')) return;
+  ping = setInterval(() => {
+    write(page, ': ping\n\n');
+  }, 25e3);
+  req.on('close', () => page.close());
+  if (typeof res.on === 'function') {
+    res.on('close', () => page.close());
+    res.on('error', () => page.close(true));
+  }
 }
 
 function follow(body: Record<string, unknown>, here: Here) {
-  const page = pages.get(String(body.c || ''));
+  const id = String(body.c || '');
+  const page = pages.get(id);
   if (!page) throw new HttpError(409, 'no such stream');
   const f = String(body.f || '').slice(0, 40);
   page.follows.get(f)?.();
   page.follows.delete(f);
   if (body.stop) return { ok: true };
-  const out = (e: Ev) => page.res.write(`data: ${JSON.stringify({ f, e })}\n\n`);
+  const out = (e: Ev) => {
+    write(page, `data: ${JSON.stringify({ f, e })}\n\n`);
+  };
   const name = [...channels.keys()].find((n) => body[n]);
   const off = name ? channels.get(name)!(body[name], out, { ...here, body }) : null;
-  if (off) page.follows.set(f, off);
+  if (off) {
+    if (pages.get(id) === page) page.follows.set(f, off);
+    else off();
+  }
   return { ok: true };
 }
 
 export type { Out };
-export { channel, stream, follow };
+export { MAX_BUFFER, channel, stream, follow };

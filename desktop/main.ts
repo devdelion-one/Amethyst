@@ -139,7 +139,6 @@ type Windows = {
   ams?: Record<string, { addr: string; extras: string[] }>;
   amNext?: number;
   qt?: Record<string, Rectangle>;
-  forget?: Rectangle;
   hitch?: Rectangle;
   ground?: string;
   cacheVer?: string;
@@ -289,7 +288,6 @@ function tellOwned() {
     if (w.isDestroyed()) continue;
     const proj = addrProj(a);
     w.webContents.send('quick-pop', ownOut(proj));
-    w.webContents.send('forget-pop', !!owned.at('forget', proj));
     if (!isExtra(a)) w.webContents.send('hitch-pop', !!owned.at('hitch', proj));
   }
 }
@@ -619,38 +617,12 @@ ipc.handle('forget-amethyst', (_e, n) => {
 });
 
 const anyMain = () => [...wins.values()].some((a) => !isExtra(a));
-function openForget(at: Rectangle | null, proj: string, still = false) {
-  if (at) at = inArea(at);
-  const open = owned.at('forget', proj);
-  if (open) {
-    if (at) open.setBounds(at);
-    reveal(open);
-    return open.focus();
-  }
-  const b = at || savedBox(state.forget) || { width: 240, height: 160 };
-  const w = newOwned('forget', proj, '/forget.html', { ...b, minWidth: 180, minHeight: 80, skipTaskbar: true, title: "don't forget", webPreferences: { backgroundThrottling: false } }, still);
-  const keep = () => {
-    state.forget = w.getBounds();
-    save();
-  };
-  w.on('resized', keep);
-  w.on('moved', keep);
-  keep();
-  tellOwned();
-}
-ipc.handle('forget-window', (e, at) => {
-  const proj = projFrom(BrowserWindow.fromWebContents(e.sender)), open = owned.at('forget', proj);
-  if (at && typeof at === 'object' && [at.x, at.y, at.width, at.height].every(Number.isFinite))
-    openForget(at.near && (open || savedBox(state.forget)) ? null : { x: at.x, y: at.y, width: at.width, height: at.height }, proj);
-  else if (at === null && open) open.close();
-  return !!owned.at('forget', proj) && at !== null;
-});
 
 const liveLast = () => (lastMain && !lastMain.isDestroyed() ? lastMain : null);
 const mains = () => [...wins].filter(([x, a]) => !isExtra(a) && !x.isDestroyed()).map(([x]) => x);
 const front = () => liveLast() || mains()[0] || null;
 const someMain = (am = 1) => mainOf(am) || front();
-const notes = notices({ BrowserWindow, Notification, ipc, screen, base: BASE, icon: ICON, secure: SECURE, raise, state, wins, spares, isPop, placeOf, keyOf: (w) => owned.keyOf(w), mainOf, someMain, front, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
+const notes = notices({ BrowserWindow, Notification, ipc, screen, base: BASE, icon: ICON, secure: SECURE, raise, state, wins, spares, isPop, placeOf, mainOf, someMain, openWindow, inTray: () => tray.inTray(), fromTray: () => tray.fromTray() });
 
 const QUICK = Object.keys(QT_KINDS);
 const qtKept = (k: string) => savedBox(state.qt?.[k]);
@@ -754,26 +726,8 @@ ipc.handle('hitch-window', (e, on) => {
   return !!owned.at('hitch', proj) && on !== null;
 });
 
-function openGuide(proj: string, still = false) {
-  const open = owned.at('fgguide', proj);
-  if (open) {
-    reveal(open);
-    return open.focus();
-  }
-  const m = someMain(amIn(ownKey('', proj)));
-  const width = 340, height = 360, b = m?.getBounds(), a = b && screen.getDisplayMatching(b).workArea;
-  const at = b ? { x: Math.max(a!.x, Math.round(b.x + (b.width - width) / 2)), y: Math.max(a!.y, Math.round(b.y + (b.height - height) / 2)) } : {};
-  newOwned('fgguide', proj, '/forget-guide.html', { ...at, width, height, minWidth: 240, minHeight: 160, skipTaskbar: true, title: "don't forget: how to write it" }, still);
-}
-ipc.handle('forget-guide', (e, on) => {
-  const proj = projFrom(BrowserWindow.fromWebContents(e.sender));
-  if (on === true) openGuide(proj);
-  else if (on === null) owned.at('fgguide', proj)?.close();
-});
 function reopenOwned(kind: string, proj: string, from: BrowserWindow | null) {
-  if (kind === 'forget') openForget(null, proj, true);
-  else if (kind === 'hitch') openHitch(from, proj, true);
-  else if (kind === 'fgguide') openGuide(proj, true);
+  if (kind === 'hitch') openHitch(from, proj, true);
   else openQuick(kind, null, from, proj, true);
 }
 

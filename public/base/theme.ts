@@ -51,7 +51,7 @@ THEMES.ash = {
   label: 'ash dark',
   ui: { bg: '#232427', text: '#d4d4d8', strong: '#f2f2f4', dim: '#8c8e94', line: '#44464b', accent: '#9fb0c2' },
   tokens: {
-    ground: '#16171a', veil: '#18191b', tray: '#131417', bg: '#232427', chrome: '#1d1e21', bar: '#1d1e21', raised: '#2a2b2f', hover: '#2e3034', line: '#44464b',
+    ground: '#141518', veil: '#18191b', tray: '#131417', bg: '#232427', chrome: '#1d1e21', bar: '#1d1e21', raised: '#2a2b2f', hover: '#2e3034', line: '#44464b',
     text: '#d4d4d8', 'text-strong': '#f2f2f4', 'text-dim': '#8c8e94', 'text-faint': '#7d7f86',
     accent: '#9fb0c2', 'on-accent': '#1a1b1d', work: '#66bdda', danger: '#ee6773', warn: '#eabe51', ask: '#ff5a64', ok: '#7bc389', 'on-ask': '#000000', 'done-tint': '#40d868',
     float: '0 0 0 1px #3d3f44, 0 18px 44px rgb(0 0 0 / .55)',
@@ -207,15 +207,6 @@ export function setTheme(name: string, save = true): string {
 export function nextTheme(): string {
   const names = Object.keys(THEMES);
   return names[(names.indexOf(current) + 1) % names.length];
-}
-
-export const FAR_LOOKS: Record<string, string> = { soft: 'Soft squares', glint: 'Glint', marks: 'Marks' };
-let far = 'soft';
-export const farLook = () => far;
-export function setFarLook(name: string): string {
-  far = FAR_LOOKS[name] ? name : 'soft';
-  store.setText('far', far);
-  return far;
 }
 
 export const SOLIDS: Record<string, string> = { v1: 'Rounded', v2: 'Square' };
@@ -417,7 +408,6 @@ export function importCode(name: string, text: string): Record<string, boolean> 
 }
 
 const saved = store.text('theme3');
-far = FAR_LOOKS[store.text('far')!] ? store.text('far')! : 'soft';
 const savedLook = store.get('look', null);
 code = structuredClone(store.get('code', {}) || {});
 code = Object.fromEntries(Object.entries(code).filter(([n]) => THEMES[n]));

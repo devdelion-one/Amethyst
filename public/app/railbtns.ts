@@ -5,7 +5,6 @@ import { ask } from '../base/dialog.ts';
 import { topBarMenu } from './topbar.ts';
 import { renderEditorMeta } from '../editor/editor.ts';
 import { openWindow } from './popout.ts';
-import { web } from '../minds/minds.ts';
 import { addAgent } from './modes.ts';
 import { stripMenu } from './railside.ts';
 import { api, S } from '../base/model.ts';
@@ -234,7 +233,6 @@ if (desk?.hitchWindow) {
 
 onTheme(() => {
   paintNewBtn();
-  web.refreshTheme();
   if (shows('settings')) page.renderSettings();
   if (S.open) renderEditorMeta();
   render();

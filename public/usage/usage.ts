@@ -6,7 +6,7 @@ import { page } from '../base/page.ts';
 import { allLimits, clearLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
 import { notify, tell } from '../base/notify.ts';
 import { chatOn, isOff, onPref, pref, PREFS, registerPrefList, setPref } from '../base/prefs.ts';
-import { $, AM, quietly, setSave, store } from '../base/util.ts';
+import { $, AM, quietly, setSave, showErr, store } from '../base/util.ts';
 import { AGENT_IDS, AGENTS, agentOf, agentWord } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { every } from '../base/life.ts';
@@ -488,8 +488,8 @@ function popSteps() {
     if (step < before || !popOn() || !chatOn(l.agent)) continue;
     const reset = l.resets ? ', ' + resetLine(l.resets) : '';
     const text = `${limitName(l)} ${step >= 100 ? '100% used, limit reached' : pct + '% used'}${reset}`;
-    const ag = agentOf(l.agent), who = ag?.reportsLimits ? ag.name : l.agent, here = () => notify(`<b>${esc(who)}</b>: ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
-    Promise.resolve(window.amethyst?.forgetToast?.({ text: `${who}: ${text}`, from: 'usage' })).then((card) => card === true || here(), here);
+    const ag = agentOf(l.agent), who = ag?.reportsLimits ? ag.name : l.agent;
+    notify(`<b>${esc(who)}</b>: ${esc(text)}`, { ms: 10000, pct }).classList.add('uw-note');
   }
   if (changed) store.set('limits.told' + (AM > 1 ? ':' + AM : ''), told);
 }
@@ -506,6 +506,7 @@ async function read(age?: number) {
   if (reading.claude.limits) limitsRead('claude', reading.claude.limits, reading.claude.account ?? null);
   limitsRead('codex', reading.codex?.limits || [], reading.codex?.account ?? null);
   if (reading.antigravity?.limits) limitsRead('antigravity', reading.antigravity.limits);
+  syncArmAll();
   draw();
   clearTimeout(again);
   const cxCur = reading.codex?.accounts?.find((a: Acct) => a.id === reading.codex.account);
@@ -715,6 +716,31 @@ function toggle(open: boolean, from?: HTMLElement) {
   if (Date.now() - readAt > FRESH) read();
 }
 
+const ARM_ALL_KEY = 'quota:armAll' + (AM > 1 ? ':' + AM : '');
+let armAllOn = !!store.get(ARM_ALL_KEY, false);
+function setArmAllLocal(on: boolean, broadcast = true) {
+  armAllOn = on;
+  store.set(ARM_ALL_KEY, on);
+  if (broadcast) window.dispatchEvent(new CustomEvent('quota:armAll', { detail: on }));
+}
+async function syncArmAll() {
+  const r = await quietly(api('GET', '/api/agent/quota/all'), null);
+  if (typeof r?.on === 'boolean') setArmAllLocal(r.on, false);
+}
+async function toggleArmAll() {
+  try {
+    const r = await api('POST', '/api/agent/quota', { all: true, on: !armAllOn });
+    setArmAllLocal(!!r?.on);
+  } catch (e) {
+    showErr(e);
+  }
+}
+window.addEventListener('quota:armAll', (e) => {
+  const on = !!(e as CustomEvent).detail;
+  if (on !== armAllOn) setArmAllLocal(on, false);
+});
+store.watch(ARM_ALL_KEY, () => (armAllOn = !!store.get(ARM_ALL_KEY, false)));
+
 buttonMenu('.st-usage', {
   name: 'usage',
   icon: () => ICONS.usage,
@@ -723,7 +749,8 @@ buttonMenu('.st-usage', {
   opts: (el) => {
     const cfg = cfgOf(el);
     const chk = (k: 'meter' | 'left' | 'name', ic: string, label: string, tip: string) => `<button class="mi pick chk tb-row${cfg[k] ? ' on' : ''}" data-bm="${k}" title="${esc(tip)}"><i class="tb-ic">${ic}</i><span class="nm">${label}</span></button>`;
-    let html = chk('meter', ICONS.bars, 'two bars instead of the gauge', 'Two bars instead of the gauge\nShows the session and weekly limits as two bars, instead of the gauge icon.');
+    const armRow = `<button class="mi pick chk tb-row${armAllOn ? ' on' : ''}" data-bm="armAll" title="${esc('Auto-continue all after quota\nArms every quota-paused chat and any chat that hits quota later in this window, until the next reset.')}"><i class="tb-ic">${icon('clock')}</i><span class="nm">Auto-continue all after quota</span></button>`;
+    let html = armRow + chk('meter', ICONS.bars, 'two bars instead of the gauge', 'Two bars instead of the gauge\nShows the session and weekly limits as two bars, instead of the gauge icon.');
     if (!cfg.meter) return html;
     html += chk('left', ICONS.history, 'time left', 'Time left\nShows the time until the session resets, between the bar and the %. The weekly row shows days left.');
     html += chk('name', icon('agent'), 'agent name', 'Agent name\nShows which agent the bars are for, on their left.');
@@ -739,6 +766,7 @@ buttonMenu('.st-usage', {
   },
   pick: (b, el) => {
     const k = b.dataset.bm!;
+    if (k === 'armAll') return toggleArmAll();
     if (k === 'dup') return duplicateButton(el);
     if (k === 'rm') return removeButtonEl(el);
     if (k === 'agent') return setAgent(el, b.dataset.ag!);

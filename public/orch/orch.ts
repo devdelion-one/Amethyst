@@ -96,9 +96,9 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     <div class="oc-lgrip" data-side="l"></div>
     <div class="oc-lgrip" data-side="r"></div>`;
   const $ = (s: string) => el.querySelector<HTMLElement>(s)!;
-  type Pane = { k: string; id: string; el: HTMLElement; bar: HTMLElement; chat: HTMLElement; v: View | null; rev?: Earlier };
+  type Pane = { k: string; id: string; el: HTMLElement; bar: HTMLElement; chat: HTMLElement; badge: HTMLElement; badgeDrawn: string; v: View | null; rev?: Earlier };
   const splitKey = 'orch:split:' + levelKey() + amKey, panes = new Map<string, Pane>(), col = $('.oc-col');
-  let tree: Tree = MAIN, restored = false, last: Closed | null = null;
+  let tree: Tree = MAIN, restored = false, last: Closed | null = null, activePane = MAIN;
   const rail = $('.oc-rail'), list = $('.oc-list'), chat = $('.oc-chat'), badge = $('.oc-done'), bar = $('.oc-bar'), main = $('.oc-main'), tbox = $('.oc-term'), tgrip = $('.oc-tgrip');
 
   const mine = (a: Agent) => orchHas(a, pid);
@@ -141,18 +141,21 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     for (const p of panes.values()) paintPane(p);
   }
 
-  function paintDone() {
-    const a = cur && view?.id === cur ? agents.all.get(cur) : null;
+  function paintDoneEl(id: string | undefined, badgeEl: HTMLElement, prev: string) {
+    const a = id ? agents.all.get(id) : null;
     const html = a && a.status === 'done' && pref('deck:doneBadge', 'oc') ? doneInner(a, 'data-oc-down') : '';
-    badge.hidden = !html;
-    badge.title = html ? 'Done\nThe agent has finished. Click to mark it read.\n\nAnswering in the box marks it read too.' : '';
-    if (html === badgeDrawn) return;
-    badgeDrawn = html;
-    badge.innerHTML = html;
+    badgeEl.hidden = !html;
+    badgeEl.title = html ? 'Done\nThe agent has finished. Click to mark it read.\n\nAnswering in the box marks it read too.' : '';
+    if (html === prev) return prev;
+    badgeEl.innerHTML = html;
+    return html;
   }
 
-  function seen() {
-    const id = view?.id;
+  function paintDone() {
+    badgeDrawn = paintDoneEl(cur && view?.id === cur ? cur : undefined, badge, badgeDrawn);
+  }
+
+  function seen(id = view?.id) {
     if (!id || agents.all.get(id)?.status !== 'done') return;
     quietly(api('POST', '/api/agents/seen', { id }));
   }
@@ -221,6 +224,27 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   const shownIds = () => new Set([...(view?.id ? [view.id] : cur ? [cur] : []), ...[...panes.values()].map((p) => p.id)]);
   const keyOf = (m: Element | null) => (!m ? null : m === main ? MAIN : (m as HTMLElement).dataset.ocPane && panes.has((m as HTMLElement).dataset.ocPane!) ? (m as HTMLElement).dataset.ocPane! : null);
   const barOf = (k: string) => (k === MAIN ? bar : panes.get(k)?.bar || bar);
+  const paneView = (k: string) => (k === MAIN ? view?.v || null : panes.get(k)?.v || null);
+
+  function setActivePane(k: string, focus = false) {
+    activePane = k === MAIN || panes.has(k) ? k : MAIN;
+    const multi = panes.size > 0;
+    main.classList.toggle('sel', multi && activePane === MAIN);
+    for (const p of panes.values()) p.el.classList.toggle('sel', multi && activePane === p.k);
+    if (focus) {
+      const v = paneView(activePane);
+      if (v) v.focus();
+      else if (activePane === MAIN) list.focus();
+    }
+  }
+
+  function stepPane(d: number) {
+    const order = leaves(tree);
+    if (order.length < 2) return;
+    const i = order.indexOf(activePane);
+    const next = order[(i < 0 ? 0 : i + d + order.length) % order.length];
+    setActivePane(next, true);
+  }
 
   function saveSplit() {
     if (tree === MAIN) return store.del(splitKey);
@@ -230,23 +254,27 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   function layout() {
     const old = col.querySelector<HTMLElement>(':scope > .oc-sp');
     if (tree === MAIN) {
+      main.style.flexGrow = '';
       if (main.parentElement !== col) col.prepend(main);
       old?.remove();
     } else {
-      const node = build(tree, (k) => (k === MAIN ? main : panes.get(k)!.el));
+      const node = build(tree, (k) => (k === MAIN ? main : panes.get(k)!.el), saveSplit);
       if (old) old.replaceWith(node);
       else col.prepend(node);
     }
+    setActivePane(activePane);
     placeFiles();
   }
 
   function paintPane(p: Pane) {
     const a = agents.all.get(p.id);
-    const html = a ? beforeX(head.html(a, '<span class="oc-info"></span>'), backBtn()) + splitBtns() : '';
+    const pk = a && canFile('orch', a) ? offBtn(folderBtn(!!folderOf('orch', a)), !!pref('orch:folderBtn'), 'move to folder') : '';
+    const html = a ? beforeX(head.html(a, '<span class="oc-info"></span>'), backBtn()) + pk + splitBtns() : '';
     p.el.style.setProperty('--gem-c', a ? crystalOf(a.id).color : '');
     p.bar.toggleAttribute('data-ask', a?.status === 'asks');
     const v = p.v;
     paintHead(p.bar, html, { bar: v?.bar, menu: v?.el.querySelector('.ch-menu'), home: () => v?.home?.() });
+    p.badgeDrawn = paintDoneEl(v ? p.id : undefined, p.badge, p.badgeDrawn);
   }
 
   function mountPane(p: Pane) {
@@ -272,6 +300,15 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     paintPane(p);
   }
 
+  function bindSeenKey(chatEl: HTMLElement, badgeEl: HTMLElement, idOf: () => string | undefined) {
+    chatEl.addEventListener('keydown', (e) => {
+      if (badgeEl.hidden || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.key !== 'Enter' && e.key.length !== 1) return;
+      if (!(e.target as HTMLElement).closest('textarea, input, [contenteditable="true"]')) return;
+      seen(idOf());
+    });
+  }
+
   function newPane(id: string, k = 'x' + uid(), rev?: Earlier): Pane {
     const pe = document.createElement('div');
     pe.className = 'oc-main oc-xp';
@@ -279,8 +316,9 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     pe.dataset.edgePanel = '';
     pe.dataset.chatHost = 'oc';
     pe.dataset.chatDrop = '';
-    pe.innerHTML = `<header class="dk-ch oc-bar" title="Header&#10;Drag to move the chat.&#10;&#10;Right-click to choose what shows in this header."></header><div class="oc-chat"></div>`;
-    const p: Pane = { k, id, el: pe, bar: pe.querySelector<HTMLElement>('.oc-bar')!, chat: pe.querySelector<HTMLElement>('.oc-chat')!, v: null, ...(rev ? { rev } : {}) };
+    pe.innerHTML = `<header class="dk-ch oc-bar" title="Header&#10;Drag to move the chat.&#10;&#10;Right-click to choose what shows in this header."></header><div class="oc-chat"></div><span class="dk-done oc-done" data-oc-seen role="button" hidden></span>`;
+    const p: Pane = { k, id, el: pe, bar: pe.querySelector<HTMLElement>('.oc-bar')!, chat: pe.querySelector<HTMLElement>('.oc-chat')!, badge: pe.querySelector<HTMLElement>('.oc-done')!, badgeDrawn: '', v: null, ...(rev ? { rev } : {}) };
+    bindSeenKey(p.chat, p.badge, () => p.id);
     panes.set(k, p);
     mountPane(p);
     return p;
@@ -292,6 +330,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     panes.delete(p.k);
     p.el.remove();
     tree = remove(tree, p.k);
+    if (activePane === p.k) activePane = MAIN;
     layout();
     saveSplit();
     if (!el.hidden) paint();
@@ -310,6 +349,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (!next) return tell(at, { title: 'Every chat in the list is already showing', line: 'Start a new chat to show another one.', ms: 2500 });
     const p = newPane(next);
     tree = insert(tree, k, p.k, dir, before);
+    activePane = p.k;
     layout();
     saveSplit();
     paint();
@@ -520,11 +560,12 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
 
   function go(id: string, focus = true) {
     const xp = paneWith(id);
-    if (xp) return void (focus && xp.v?.focus());
+    if (xp) return setActivePane(xp.k, focus);
     if (id !== cur || fresh) {
       cur = id;
       store.set(key, id);
     }
+    setActivePane(MAIN);
     mount(focus);
     reveal();
   }
@@ -643,6 +684,15 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
       if (!chatOn(c[0])) return offTell(list, c[1]);
       return newAgent(...atTop(), c[0]);
     }
+    const grp = is(e, 'grpNext') ? 1 : is(e, 'grpPrev') ? -1 : 0;
+    const cell = is(e, 'cellNext') ? 1 : is(e, 'cellPrev') ? -1 : 0;
+    const paneDir = cell || (grp && !document.activeElement?.closest('#main') ? grp : 0);
+    if (paneDir && leaves(tree).length > 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) stepPane(paneDir);
+      return;
+    }
     if (!is(e, 'windowKey')) return;
     const f = document.activeElement;
     if (f && f !== document.body && (!el.contains(f) || f.closest('.oc-term, .dk-ask, .cf-name'))) return;
@@ -653,7 +703,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
   };
   window.addEventListener('keydown', onKey, true);
   const chatKey = (e: KeyboardEvent) => {
-    if (el.hidden || !el.isConnected || inText() || !view?.v.key?.(e)) return;
+    if (el.hidden || !el.isConnected || inText() || !paneView(activePane)?.key?.(e)) return;
     e.preventDefault();
   };
   document.addEventListener('keydown', chatKey);
@@ -673,6 +723,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (same && d.k && d.k !== MAIN) {
       const p = newPane(a ? a.id : '', d.k, a ? undefined : rev);
       tree = d.before.t;
+      activePane = p.k;
       layout();
       saveSplit();
       paint();
@@ -711,12 +762,18 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     if (lst.click(e)) return;
     const fb = t.closest<HTMLElement>('[data-oc-folder]');
     if (fb) {
-      const a = view?.id ? agents.all.get(view.id) : null;
-      return a && canFile('orch', a) && moveMenu('orch', a, fb, fb.offsetWidth ? fb : bar.querySelector<HTMLElement>('.ch-more') || bar);
+      const k = keyOf(fb.closest('.oc-main'));
+      const p = k && k !== MAIN ? panes.get(k) : null;
+      const id = p ? p.id : view?.id;
+      const a = id ? agents.all.get(id) : null;
+      const b = p ? p.bar : bar;
+      return a && canFile('orch', a) && moveMenu('orch', a, fb, fb.offsetWidth ? fb : b.querySelector<HTMLElement>('.ch-more') || b);
     }
     if (t.closest('[data-oc-seen]')) {
-      if (t.closest('[data-oc-down]')) chat.querySelector<HTMLElement>('.ch-jump')?.click();
-      return seen();
+      const k = keyOf(t.closest('.oc-main'));
+      const p = k && k !== MAIN ? panes.get(k) : null;
+      if (t.closest('[data-oc-down]')) (p ? p.chat : chat).querySelector<HTMLElement>('.ch-jump')?.click();
+      return seen(p ? p.id : view?.id);
     }
     const sb = t.closest<HTMLElement>('[data-oc-split], [data-oc-back]'), sk = sb && keyOf(sb.closest('.oc-main'));
     if (sb && sk) return sb.dataset.ocSplit ? splitAt(sk, sb.dataset.ocSplit === 'col' ? 'col' : 'row') : back(sk);
@@ -764,12 +821,15 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     });
     arrowIntoSub(menuQuery<HTMLElement>('[data-oc-mv]'), '.sub-fly .set-rows button:not(:disabled)');
   }
-  chat.addEventListener('keydown', (e) => {
-    if (badge.hidden || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-    if (e.key !== 'Enter' && e.key.length !== 1) return;
-    if (!(e.target as HTMLElement).closest('textarea, input, [contenteditable="true"]')) return;
-    seen();
+  bindSeenKey(chat, badge, () => view?.id);
+  el.addEventListener('focusin', (e) => {
+    const k = keyOf((e.target as Element | null)?.closest('.oc-main') || null);
+    if (k) setActivePane(k);
   });
+  el.addEventListener('pointerdown', (e) => {
+    const k = keyOf((e.target as Element | null)?.closest('.oc-main') || null);
+    if (k) setActivePane(k);
+  }, true);
 
   rail.addEventListener('keydown', (e) => lst.key(e));
   const dropRow = (e: DragEvent) => {
@@ -924,10 +984,11 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
       }
       delete bar.dataset.sig;
       badgeDrawn = '';
+      for (const p of panes.values()) p.badgeDrawn = '';
       start();
       requestAnimationFrame(reveal);
     },
-    focus: () => (view ? view.v.focus() : list.focus()),
+    focus: () => (paneView(activePane) ? paneView(activePane)!.focus() : list.focus()),
     refresh: () => !el.hidden && paint(),
     paintPins() {
       const k = JSON.stringify(S.marks);
@@ -940,7 +1001,7 @@ export function createOrch({ head, makeChat, makeTerm, filesChanged, openFile, c
     back: (d: Closed) => bring(d),
     again: (d: Closed) => again(d),
     newAgent: (x: number, y: number, _into?: number, place?: string, program?: string) => newAgent(x, y, program, place),
-    attach: (rel: string) => view?.v.attach?.(rel),
+    attach: (rel: string) => paneView(activePane)?.attach?.(rel),
     detach() {
       grip?.();
       window.removeEventListener('keydown', onKey, true);

@@ -572,7 +572,7 @@ for (const f of new Set([...Object.keys(RAW_WRITE_DEBT), ...Object.keys(RAW_WRIT
 
 const INTERVAL_DEBT: Record<string, number> = { 'base/util.ts': 1, 'freeze-log/hitchview.ts': 1 };
 const SIZE_DEBT: Record<string, number> = {};
-const DRAG_DEBT: Record<string, number> = { 'editor/board.ts': 1 };
+const DRAG_DEBT: Record<string, number> = {};
 const ONE_WAY = [
   { table: 'INTERVAL_DEBT', debt: INTERVAL_DEBT, home: 'base/life.ts', line: /\bsetInterval\(/, what: 'repeats a timer with setInterval', fix: 'use every() in base/life.ts (it rests while the window is hidden)' },
   { table: 'SIZE_DEBT', debt: SIZE_DEBT, home: 'base/measure.ts', line: /\bnew ResizeObserver\b/, what: 'watches a size with a ResizeObserver of its own', fix: 'use onSize() in base/measure.ts (every job reads, then every job writes, so the page lays out once)' },

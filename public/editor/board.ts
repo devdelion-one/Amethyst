@@ -1,13 +1,12 @@
 import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
-import { grow, H, NS, PAD, readBoard, union, W } from './boardfile.ts';
-import type { Box } from './boardfile.ts';
+import { createCanvas, createHistory, grow, H, NS, PAD, r1, readBoard, union, W } from './boardfile.ts';
+import type { Box, Camera } from './boardfile.ts';
 
 type Tool = { glyph: string; label: string; width?: number; opacity?: number; title?: string };
 type Gone = [Element, ChildNode | null];
 type Op = { add?: Element[]; del?: Gone[]; bg?: string[] };
-type Draw = { op: { del: Gone[] }; el?: undefined; pts?: undefined } | { el: SVGPathElement; pts: number[][]; op?: undefined };
 
 const ZMIN = 0.0001;
 const ZMAX = 16;
@@ -32,22 +31,10 @@ const SIZES = [0.25, 0.5, 1, 2, 4, 8];
 export const emptyBoard = (bg = BACKGROUNDS[0].hex) =>
   `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-mind="board">\n<rect class="bg" width="${W}" height="${H}" fill="${bg}"/>\n<g class="ink"></g>\n</svg>\n`;
 
-const r1 = (v: number) => Math.round(v * 10) / 10;
-
-function pathOf(pts: number[][]) {
-  if (pts.length === 1) {
-    const [x, y] = pts[0];
-    return `M${x} ${y}l0.01 0`;
-  }
-  let d = `M${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [x, y] = pts[i];
-    const [nx, ny] = pts[i + 1];
-    d += `Q${x} ${y} ${r1((x + nx) / 2)} ${r1((y + ny) / 2)}`;
-  }
-  const [lx, ly] = pts[pts.length - 1];
-  return d + `L${lx} ${ly}`;
-}
+const lum = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+};
 
 export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange?: () => void; onPress?: () => void }) {
   host.innerHTML = `
@@ -67,12 +54,10 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
   const ink = svg.querySelector('.ink') as SVGGElement;
   const zoomLbl = stage.querySelector('[data-z100]') as HTMLElement;
 
-  const st = { tool: 'pen', ink: INKS[0], size: 1, fill: BACKGROUNDS[0].hex, undo: [] as Op[], redo: [] as Op[], draw: null as Draw | null, pan: null as { at: number[] } | null, space: false, rail: store.get('boardRail', true) as boolean };
-  const cam = { x: 0, y: 0, z: 1 };
-  let sw = 1, sh = 1;
+  const st = { tool: 'pen', ink: INKS[0], size: 1, fill: BACKGROUNDS[0].hex, rail: store.get('boardRail', true) as boolean };
 
-  function view() {
-    const vw = sw / cam.z, vh = sh / cam.z;
+  function view(cam: Camera) {
+    const vw = cam.w / cam.z, vh = cam.h / cam.z;
     svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${vw} ${vh}`);
     for (const r of [bg, grid]) {
       r.setAttribute('x', cam.x as unknown as string);
@@ -90,21 +75,13 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     dot.setAttribute('cy', (step / 2) as unknown as string);
     dot.setAttribute('r', (1.1 / cam.z) as unknown as string);
     dot.setAttribute('fill', lum(st.fill) > 0.5 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.14)');
-    const pct = cam.z * 100;
-    zoomLbl.textContent = `${pct >= 10 ? Math.round(pct) : +pct.toPrecision(2)}%`;
+    zoomLbl.textContent = cam.zoomText();
   }
-  const lum = (hex: string) => {
-    const n = parseInt(hex.slice(1), 16);
-    return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
-  };
 
-  function zoomAt(k: number, px = sw / 2, py = sh / 2) {
-    const z = Math.min(ZMAX, Math.max(ZMIN, cam.z * k));
-    cam.x += px / cam.z - px / z;
-    cam.y += py / cam.z - py / z;
-    cam.z = z;
-    view();
-  }
+  const canvas = createCanvas({ stage, ink, zMin: ZMIN, zMax: ZMAX, smooth: true, minDist: 1.5, panClass: 'panning', spaceClass: 'can-pan', onView: view });
+  const { cam } = canvas;
+  canvas.bindPinch();
+  canvas.bindWheel({ ignore: '.bd-rail', smartPan: true });
 
   function bounds() {
     const boxes: Box[] = [];
@@ -119,29 +96,18 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     return boxes.length ? boxes.reduce(union) : null;
   }
 
-  function fit() {
-    const b = bounds() || { x: 0, y: 0, w: W, h: H };
-    const z = Math.min(1, Math.max(ZMIN, Math.min(sw / (b.w + 2 * PAD), sh / (b.h + 2 * PAD))));
-    cam.z = z;
-    cam.x = b.x + b.w / 2 - sw / z / 2;
-    cam.y = b.y + b.h / 2 - sh / z / 2;
-    view();
-  }
+  const fit = () => cam.fit(bounds(), PAD, { center: true, fallback: { x: 0, y: 0, w: W, h: H } });
 
   let fitPending = true;
   onSize(stage, { name: 'board.size', live: true, write: () => {
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    cam.x += sw / cam.z / 2 - r.width / cam.z / 2;
-    cam.y += sh / cam.z / 2 - r.height / cam.z / 2;
-    sw = r.width;
-    sh = r.height;
+    cam.setSize(r.width, r.height, true);
     if (fitPending) {
       fitPending = false;
       fit();
-    } else view();
+    } else cam.render();
   } });
-
 
   function renderTools() {
     stage.dataset.tool = st.tool;
@@ -153,7 +119,7 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     tools.innerHTML =
       `<button class="fold" data-fold>‹</button>` +
       Object.entries(TOOLS)
-        .map(([k, t]) => `<button class="tl ${st.tool === k ? 'on' : ''}" data-tool="${k}" title="${esc((t as { title?: string }).title || t.label)}"${k === 'hand' ? ' data-tip-keys="=space:hold to move around"' : ''}>${t.glyph}</button>`)
+        .map(([k, t]) => `<button class="tl ${st.tool === k ? 'on' : ''}" data-tool="${k}" title="${esc(t.title || t.label)}"${k === 'hand' ? ' data-tip-keys="=space:hold to move around"' : ''}>${t.glyph}</button>`)
         .join('') +
       `<span class="sep"></span>` +
       SIZES.map((s, i) => `<button class="sz ${st.size === s ? 'on' : ''}" data-size="${s}"><i style="--d:${3 + i * 2.6}px"></i></button>`).join('') +
@@ -161,8 +127,8 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
       INKS.map((c) => `<button class="sw ${st.ink === c ? 'on' : ''}" data-ink="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('') +
       `<label class="sw pick ${INKS.includes(st.ink) ? '' : 'on'}" style="--c:${st.ink}"><input type="color" value="${st.ink}"></label>` +
       `<span class="sep"></span>` +
-      `<button data-undo title="Undo\nTakes back the last change." data-tip-keys="=ctrl+z:undo" ${st.undo.length ? '' : 'disabled'}>↶</button>` +
-      `<button data-redo title="Redo\nBrings back what you took back." data-tip-keys="=ctrl+y:redo;=ctrl+shift+z:redo" ${st.redo.length ? '' : 'disabled'}>↷</button>` +
+      `<button data-undo title="Undo\nTakes back the last change." data-tip-keys="=ctrl+z:undo" ${history.canUndo() ? '' : 'disabled'}>↶</button>` +
+      `<button data-redo title="Redo\nBrings back what you took back." data-tip-keys="=ctrl+y:redo;=ctrl+shift+z:redo" ${history.canRedo() ? '' : 'disabled'}>↷</button>` +
       `<button class="wide" data-clear>clear</button>` +
       `<span class="sep"></span>` +
       BACKGROUNDS.map((b) => `<button class="sw bgc ${st.fill === b.hex ? 'on' : ''}" data-bg="${b.hex}" style="--c:${b.hex}" aria-label="background: ${b.name}"></button>`).join('');
@@ -173,13 +139,6 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     onChange?.();
   };
 
-  function push(op: Op) {
-    st.undo.push(op);
-    if (st.undo.length > 200) st.undo.shift();
-    st.redo = [];
-    changed();
-  }
-
   function apply(op: Op, back: boolean) {
     if (op.add) for (const el of op.add) back ? el.remove() : ink.append(el);
     if (op.del) {
@@ -188,34 +147,13 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     }
     if (op.bg) {
       st.fill = op.bg[back ? 0 : 1];
-      view();
+      cam.render();
     }
   }
-  function undo() {
-    const op = st.undo.pop();
-    if (!op) return;
-    apply(op, true);
-    st.redo.push(op);
-    changed();
-  }
-  function redo() {
-    const op = st.redo.pop();
-    if (!op) return;
-    apply(op, false);
-    st.undo.push(op);
-    changed();
-  }
 
-  const local = (e: MouseEvent) => {
-    const r = stage.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
-  const toBoard = (e: MouseEvent) => {
-    const [px, py] = local(e);
-    return [r1(cam.x + px / cam.z), r1(cam.y + py / cam.z)];
-  };
+  const history = createHistory<Op>({ limit: 200, apply, onChange: changed });
 
-  function eraseAt(e: PointerEvent, op: { del: Gone[] }) {
+  function eraseAt(e: PointerEvent, del: Gone[]) {
     const r = (TOOLS.eraser.width! * st.size) / 2;
     const hit = new Set<Element>();
     for (let k = 0; k <= 8; k++) {
@@ -224,164 +162,57 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
       for (const el of document.elementsFromPoint(x, y)) if (el.parentNode === ink) hit.add(el);
     }
     for (const el of hit) {
-      op.del.push([el, el.nextSibling]);
+      del.push([el, el.nextSibling]);
       el.remove();
     }
   }
-
-  const touches = new Map<number, number[]>();
-  let pinch = null as { d: number; m: number[] } | null;
 
   stage.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).closest('.bd-zoom, .bd-rail')) return;
     onPress?.();
     e.preventDefault();
     stage.focus();
-    stage.setPointerCapture(e.pointerId);
-    addEventListener('blur', quit);
-    if (e.pointerType === 'touch') {
-      touches.set(e.pointerId, local(e));
-      if (touches.size === 2) {
-        if (st.draw?.el) st.draw.el.remove();
-        st.draw = null;
-        const [a, b] = [...touches.values()];
-        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
-        return;
-      }
-      if (touches.size > 2) return;
-    }
-    if (st.tool === 'hand' || st.space || e.button === 1 || e.button === 2) {
-      st.pan = { at: local(e) };
-      stage.classList.add('panning');
-      return;
-    }
+    if (canvas.touchDown(e)) return;
+    if (st.tool === 'hand' || canvas.space() || e.button === 1 || e.button === 2) return void canvas.pan(e);
     if (e.button !== 0) return;
     if (st.tool === 'eraser') {
-      st.draw = { op: { del: [] } };
-      eraseAt(e, st.draw.op);
-      return;
+      const del: Gone[] = [];
+      return void canvas.erase(e, { onAt: (ev) => eraseAt(ev, del), onEnd: () => del.length && history.push({ del }) });
     }
     const t = TOOLS[st.tool];
-    const el = document.createElementNS(NS, 'path');
-    el.setAttribute('fill', 'none');
-    el.setAttribute('stroke', st.ink);
-    el.setAttribute('stroke-width', String(r1(Math.max(0.1, t.width! * st.size))));
-    el.setAttribute('stroke-linecap', 'round');
-    el.setAttribute('stroke-linejoin', 'round');
-    if (t.opacity! < 1) el.setAttribute('stroke-opacity', String(t.opacity));
-    const pts = [toBoard(e)];
-    el.setAttribute('d', pathOf(pts));
-    ink.append(el);
-    st.draw = { el, pts };
+    canvas.draw(e, {
+      color: st.ink,
+      width: r1(Math.max(0.1, t.width! * st.size)),
+      opacity: t.opacity ?? 1,
+      onEnd: (el) => history.push({ add: [el] }),
+    });
   });
-
-  stage.addEventListener('pointermove', (e) => {
-    if (pinch && touches.has(e.pointerId)) {
-      touches.set(e.pointerId, local(e));
-      const [a, b] = [...touches.values()];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      cam.x -= (m[0] - pinch.m[0]) / cam.z;
-      cam.y -= (m[1] - pinch.m[1]) / cam.z;
-      zoomAt(d / (pinch.d || d), m[0], m[1]);
-      pinch = { d, m };
-      return;
-    }
-    if (st.pan) {
-      const p = local(e);
-      cam.x -= (p[0] - st.pan.at[0]) / cam.z;
-      cam.y -= (p[1] - st.pan.at[1]) / cam.z;
-      st.pan.at = p;
-      return view();
-    }
-    const d = st.draw;
-    if (!d) return;
-    if (d.op) return eraseAt(e, d.op);
-    for (const ev of e.getCoalescedEvents?.() || [e]) {
-      const p = toBoard(ev);
-      const [lx, ly] = d.pts[d.pts.length - 1];
-      if (Math.hypot(p[0] - lx, p[1] - ly) * cam.z >= 1.5) d.pts.push(p);
-    }
-    d.el.setAttribute('d', pathOf(d.pts));
-  });
-
-  const end = (e: PointerEvent) => {
-    if (touches.delete(e.pointerId) && touches.size < 2) pinch = null;
-    if (!touches.size) removeEventListener('blur', quit);
-    finish();
-  };
-  const quit = () => {
-    removeEventListener('blur', quit);
-    touches.clear();
-    pinch = null;
-    finish();
-  };
-  const finish = () => {
-    if (st.pan) {
-      st.pan = null;
-      stage.classList.remove('panning');
-    }
-    const d = st.draw;
-    if (!d) return;
-    st.draw = null;
-    if (d.op) d.op.del.length && push(d.op);
-    else push({ add: [d.el] });
-  };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', end);
-  stage.addEventListener('lostpointercapture', end);
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  stage.addEventListener(
-    'wheel',
-    (e) => {
-      if ((e.target as Element).closest('.bd-rail')) return;
-      e.preventDefault();
-      const [px, py] = local(e);
-      const mouseWheel = e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
-      if (e.ctrlKey || e.metaKey || (mouseWheel && !e.shiftKey)) return zoomAt(Math.exp(-Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) * (e.ctrlKey ? 0.01 : 0.0015), 0.5)), px, py);
-      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
-      const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
-      cam.x += dx / cam.z;
-      cam.y += dy / cam.z;
-      view();
-    },
-    { passive: false },
-  );
 
   stage.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
-    if (e.key === ' ') {
-      st.space = true;
-      stage.classList.add('can-pan');
-    } else if (e.ctrlKey || e.metaKey) {
-      if (k === 'z' && !e.shiftKey) undo();
-      else if (k === 'y' || (k === 'z' && e.shiftKey)) redo();
+    if (e.key === ' ') canvas.setSpace(true);
+    else if (e.ctrlKey || e.metaKey) {
+      if (k === 'z' && !e.shiftKey) history.undo();
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) history.redo();
       else if (k === '0') fit();
       else return;
-    } else if (k === '+' || k === '=') zoomAt(1.25);
-    else if (k === '-') zoomAt(0.8);
+    } else if (k === '+' || k === '=') cam.zoomAt(1.25);
+    else if (k === '-') cam.zoomAt(0.8);
     else if (k === 'f') fit();
     else return;
     e.preventDefault();
     e.stopPropagation();
   });
-  stage.addEventListener('keyup', (e) => {
-    if (e.key !== ' ') return;
-    st.space = false;
-    stage.classList.remove('can-pan');
-  });
-  stage.addEventListener('blur', () => {
-    st.space = false;
-    stage.classList.remove('can-pan');
-  });
+  stage.addEventListener('keyup', (e) => e.key === ' ' && canvas.setSpace(false));
+  stage.addEventListener('blur', () => canvas.setSpace(false));
 
   stage.querySelector('.bd-zoom')!.addEventListener('click', (e) => {
     const d = (e.target as Element).closest('button')?.dataset;
     if (!d) return;
-    if ('zin' in d) zoomAt(1.25);
-    else if ('zout' in d) zoomAt(0.8);
-    else if ('z100' in d) zoomAt(1 / cam.z);
+    if ('zin' in d) cam.zoomAt(1.25);
+    else if ('zout' in d) cam.zoomAt(0.8);
+    else if ('z100' in d) cam.zoomAt(1 / cam.z);
     else if ('fit' in d) fit();
   });
 
@@ -397,19 +228,19 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     else if (d.ink) {
       st.ink = d.ink;
       if (st.tool === 'eraser' || st.tool === 'hand') st.tool = 'pen';
-    } else if ('undo' in d) return undo();
-    else if ('redo' in d) return redo();
+    } else if ('undo' in d) return void history.undo();
+    else if ('redo' in d) return void history.redo();
     else if ('clear' in d) {
       if (!ink.children.length) return;
       const op = { del: [...ink.children].map((el): Gone => [el, el.nextSibling]) };
       ink.replaceChildren();
-      return push(op);
+      return history.push(op);
     } else if (d.bg) {
       const from = st.fill;
       if (from === d.bg) return;
       st.fill = d.bg;
-      view();
-      return push({ bg: [from, d.bg] });
+      cam.render();
+      return history.push({ bg: [from, d.bg] });
     }
     renderTools();
   });
@@ -423,9 +254,8 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
 
   return {
     load(text: string, keep = false) {
-      st.undo = [];
-      st.redo = [];
-      st.draw = st.pan = null;
+      canvas.cancel();
+      history.clear();
       const { fill, strokes, pic } = readBoard(text || emptyBoard());
       st.fill = fill || BACKGROUNDS[0].hex;
       ink.replaceChildren();
@@ -434,7 +264,7 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
       else if (!under.firstChild?.isEqualNode(pic)) under.replaceChildren(pic);
       renderTools();
       if (keep) return;
-      if (sw > 1 && stage.getBoundingClientRect().width) fit();
+      if (cam.w > 1 && stage.getBoundingClientRect().width) fit();
       else fitPending = true;
     },
     serialize() {

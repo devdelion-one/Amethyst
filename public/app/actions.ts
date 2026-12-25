@@ -2,8 +2,6 @@ import { ask } from '../base/dialog.ts';
 import { isPlace } from '../base/files.ts';
 import { dragKeys, mark } from './treesel.ts';
 import { api, countOf, dirLabel, isPinned, mode, S, samePin, soloOf, toEditor, within } from '../base/model.ts';
-import { setLayout } from './load.ts';
-import { web } from '../minds/minds.ts';
 import { page } from '../base/page.ts';
 import { setPref, wasSet } from '../base/prefs.ts';
 import { record, undoer } from '../base/undo.ts';
@@ -281,12 +279,8 @@ export async function moveDir(key: string, to: string) {
   if (await askMove(key, to)) moveItem(key, to);
 }
 
-export function selectDir(dir: string, fromIndex = false, zoom = false, stay = false, panel = dir) {
+export function selectDir(dir: string, fromIndex = false) {
   S.ctx = dir;
-  if (page.shows('mind')) {
-    if (zoom) web.zoomTo({ dir: panel });
-    else if (!stay) web.glideTo(panel);
-  }
   if (page.shows('list') && (fromIndex || S.solo != null)) S.solo = soloOf(dir);
   page.render();
 }
@@ -324,13 +318,12 @@ export const filesChanged = () => {
   changed = setTimeout(() => quietly(page.reload()), 600);
 };
 
-export async function newFolder(where = S.ctx, pos: { x: number; y: number } | null = null) {
+export async function newFolder(where = S.ctx) {
   const name = await page.nameInTree({ dir: where, kind: 'folder' });
   if (!name) return;
   try {
     const path = (where ? where + '/' : '') + name.trim().replace(/\//g, '-');
     if (S.dirs.has(path)) throw new Error(`“${dirLabel(path)}” already exists`);
-    if (pos) await saveSpot(path, pos, where);
     const r = await api('POST', '/api/dir', { path });
     step(`made ${where ? NAME.subfolder : NAME.folder} “${baseName(r.path)}”`, [{ op: 'made', path: r.path }]);
     S.ctx = r.path;
@@ -338,14 +331,6 @@ export async function newFolder(where = S.ctx, pos: { x: number; y: number } | n
     showErr(e);
   }
   page.reload();
-}
-
-async function saveSpot(key: string, at: { x: number; y: number }, where: string) {
-  const p = web.spotOf(where);
-  if (!p) return;
-  const pos = { x: at.x - p.x, y: at.y - p.y, rel: 1 };
-  setLayout({ [key]: pos });
-  await api('PUT', '/api/layout', { layout: { [key]: pos } }).catch(showErr);
 }
 
 export async function renameDir(path: string, name: string) {

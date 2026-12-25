@@ -9,7 +9,6 @@ import { closeDrawer, toggleGit, toggleIndex } from './side.ts';
 import { openWindow } from './popout.ts';
 import { goUp, newWorkspace, showWsEditor, stepProject, switchWorkspace } from './levels.ts';
 import { api, atLaunch, atWs, edShown, fileColor, FN_DEFAULT, mode, modeFns, modeOfFn, resetModeFns, S, setModeFn } from '../base/model.ts';
-import { newForget } from '../forget/forget.ts';
 import { offTell, tell } from '../base/notify.ts';
 import { padOut } from './float.ts';
 import { addAgent, agentTab, closeHere, closeSettings, NEW_BINDS, newView, openSettings, setMode } from './modes.ts';
@@ -136,7 +135,7 @@ function editorGroups(all = false): KeyGroup[] {
   const open = bk('openFile', pickFiles);
   return [
     ...topGroups(all),
-    ['write', [bk('scratch', () => padOut('scratch')), bk('sketch', () => padOut('sketch')), bk('newForget')]],
+    ['write', [bk('scratch', () => padOut('scratch')), bk('sketch', () => padOut('sketch'))]],
     ['quick terminals', [bk('quickAgent', () => toggleQuickAgent()), bk('quickTerm', () => toggleQuick('term')), ...(all || PROG.pwsh ? [bk('quickPwsh', () => toggleQuick('pwsh'))] : []), ...(all || pref('ue:on') ? [bk(UEKEY, ueKey), bk(UEWINKEY, toggleUe)] : []), ...(['class', 'module', 'plugin'] as const).filter((k) => all || canCreate(k)).map((k) => bk(NEW_KEYS[k], () => openCreate(k)))]],
     ['organize', [bk('up', goUp)]],
     ['tabs', [bk('split', () => split()), bk('closeTab', closeActive), bk('headerSwitch', openCounterpart), bk('reopen', reopen), bk('refreshBrowser', () => browserInView()?.reload()), bk('tabN'), bk('tabPrev'), bk('tabNext'), bk('grpPrev'), bk('grpNext')]],
@@ -151,13 +150,13 @@ export function keyButton(id: string) {
 }
 export const fixedKeys = (k: string) => `<span class="kb fixed" title="${esc(upFirst(k))}&#10;Always this key. It can't be changed.">${kbds(k)}</span>`;
 const MOUSE = [
-  ['click', `open it: in the explorer or the list a file opens in a tab, in the mind in the small panel; a project goes inside`],
+  ['click', 'open it: in the explorer or the list a file opens in a tab; a project goes inside'],
   ['tabs', 'drag a tab (or a file from the explorer) onto a group to open it there, onto a group\'s edge to split; drag the gap between groups to resize; right-click a tab for more'],
   ['the bar', 'a project\'s tab: go into it (ctrl + click: in a window of its own); + by "editor": one more editor, a set of tabs of its own (its map brings it back, right-click the map to close it)'],
   ['right-click', `in the explorer: new file, board or folder right there, add to chat (ctrl + right-click), open, rename, copy its path, archive; a project: its menu (rename, remove)`],
-  ['drag', 'into a container to move it, between rows to reorder, anywhere in the web to park it, onto a hub\'s inner or outer ring to put it back around that hub; ctrl + drag a folder in the web: it moves with everything below it'],
+  ['drag', 'into a container to move it, between rows to reorder'],
   ['file from outside', 'drag it onto the app: it opens in a tab and stays where it is'],
-  ['drag new', '+ folder, + file, the "new" menu\'s and a tab bar\'s buttons: onto a folder, a hub in the mind or a group of tabs, and it is made right there'],
+  ['drag new', '+ folder, + file, the "new" menu\'s and a tab bar\'s buttons: onto a folder or a group of tabs, and it is made right there'],
 ];
 let capturing: string | null = null, note = '';
 const keyMsgListeners = new Set<(t: string) => void>();
@@ -282,10 +281,6 @@ document.addEventListener('keydown', (e) => {
   if (is(e, 'newWindowKey') && !document.activeElement?.closest?.('.xterm')) {
     e.preventDefault();
     return openWindow();
-  }
-  if (is(e, 'newForget') && pref('forget:on') && !atLaunch() && !document.activeElement?.closest?.('.xterm')) {
-    e.preventDefault();
-    return newForget();
   }
   if (!$('#keys').hidden && (e.key === 'Escape' || is(e, 'sheet'))) {
     e.preventDefault();

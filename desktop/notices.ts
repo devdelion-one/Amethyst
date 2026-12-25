@@ -1,5 +1,5 @@
 import { execFile } from 'child_process';
-import { amIn, amOf, kindIn } from './addr.ts';
+import { amOf } from './addr.ts';
 import { noticePlan } from './notice-state.ts';
 import type { NoticeAm } from './notice-state.ts';
 import type { FromServer } from '../server/base/port.ts';
@@ -20,10 +20,8 @@ interface NoticeDeps {
   spares: Set<BrowserWindow>;
   isPop: (addr: string) => boolean;
   placeOf: (addr: string) => string;
-  keyOf: (w: BrowserWindow | null | undefined) => string;
   mainOf: (n: number) => BrowserWindow | null;
   someMain: (am?: number) => BrowserWindow | null;
-  front: () => BrowserWindow | null;
   openWindow: (addr: string) => BrowserWindow;
   inTray: () => boolean;
   fromTray: () => void;
@@ -52,7 +50,7 @@ function hushNow(): Promise<boolean> {
   );
 }
 
-export default function notices({ BrowserWindow, Notification, ipc, screen, base, icon, secure, raise, state, wins, spares, isPop, placeOf, keyOf, mainOf, someMain, front, openWindow, inTray, fromTray }: NoticeDeps) {
+export default function notices({ BrowserWindow, Notification, ipc, screen, base, icon, secure, raise, state, wins, spares, isPop, placeOf, mainOf, someMain, openWindow, inTray, fromTray }: NoticeDeps) {
   const toasts: BrowserWindow[] = [];
   const cards = new Map<BrowserWindow, Card>();
   let noticeMain = false;
@@ -69,24 +67,8 @@ export default function notices({ BrowserWindow, Notification, ipc, screen, base
   function closeToasts() {
     toasts.slice().forEach((w) => !w.isDestroyed() && w.close());
   }
-  ipc.handle('forget-toast', (e, o) => {
-    if (!o || typeof o.text !== 'string') return;
-    const q = new URLSearchParams({ t: o.text.slice(0, 200), v: String(Math.min(3, Math.max(1, Math.floor(+o.level) || 1))) });
-    if (/^[a-z0-9]{1,24}$/.test(o.id)) q.set('id', o.id), q.set('a', String(o.again || '').slice(0, 12));
-    const usage = o.from === 'usage';
-    if (usage) q.set('k', 'usage');
-    return !!toast(e.sender, TOAST.h, TOAST.ms, q.toString(), usage ? 'usage' : "don't forget");
-  });
-  ipc.handle('forget-list', (e, list) => {
-    if (!list || typeof list !== 'object') return;
-    const id = (x: string) => (/^[a-z0-9]{1,24}$/.test(x) ? x : '');
-    const items = (Array.isArray(list.items) ? list.items : []).slice(0, 8).map((i: any) => ({ id: id(i?.id), text: String(i?.text ?? '').slice(0, 200), time: String(i?.time ?? '').slice(0, 8) }));
-    const more = Math.max(0, Math.floor(+list.more) || 0);
-    const h = items.length ? 66 + items.length * 24 + (more ? 18 : 0) : 96;
-    toast(e.sender, h, 20000, 'l=' + encodeURIComponent(JSON.stringify({ items, more })));
-  });
-  function toast(asker: WebContents | null, h: number, ms: number, query: string, title = "don't forget", o: ToastOpts = {}) {
-    if (!o.force && BrowserWindow.getAllWindows().some((x) => x.isFocused() && !toasts.includes(x) && kindIn(keyOf(x)) !== 'forget')) return null;
+  function toast(asker: WebContents | null, h: number, ms: number, query: string, title = 'Amethyst', o: ToastOpts = {}) {
+    if (!o.force && BrowserWindow.getAllWindows().some((x) => x.isFocused() && !toasts.includes(x))) return null;
     if (toasts.length >= TOAST.max) toasts[0].close();
     const width = o.width || TOAST.w;
     const w = new BrowserWindow({
@@ -117,31 +99,9 @@ export default function notices({ BrowserWindow, Notification, ipc, screen, base
       placeToasts();
     });
     placeToasts();
-    w.loadURL(base + (o.page || '/forget-toast.html') + '?' + query);
+    w.loadURL(base + (o.page || '/notice.html') + '?' + query);
     return w;
   }
-  ipc.on('forget-toast-act', (e, what) => {
-    const w = BrowserWindow.fromWebContents(e.sender);
-    const key = keyOf(w);
-    if (kindIn(key) === 'forget' && what === 'settings') {
-      const m = someMain(amIn(key));
-      if (!m) return;
-      if (inTray()) fromTray();
-      m.webContents.send('forget-act', 'settings');
-      return raise(m);
-    }
-    if (!toasts.includes(w!)) return;
-    if (what === 'hold') return clearTimeout(cards.get(w!)!.timer);
-    const asker = cards.get(w!)!.asker, main = !!asker && !asker.isDestroyed() && BrowserWindow.fromWebContents(asker);
-    w!.close();
-    const answer = /^(again|ok|done):[a-z0-9]{1,24}$/.test(what) || /^confirm:[a-z0-9]{1,24}(,[a-z0-9]{1,24}){0,7}$/.test(what);
-    if ((['add', 'settings'].includes(what) || answer) && main) main.webContents.send('forget-act', what);
-    if (!['add', 'settings'].includes(what)) return;
-    if (inTray()) fromTray();
-    const t = main || front();
-    if (!t) return;
-    raise(t);
-  });
 
   let cacheNotice = true;
   const rings = new Map<string, Notification>();

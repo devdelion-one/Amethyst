@@ -124,6 +124,7 @@ export function drawFiles() {
   q('.sc-fh .n').textContent = !files().length ? '' : staged ? `${i.staged} of ${all_}` : all_;
   q('.sc-fh .n').title = staged ? `Staged: ${i.staged} of ${all_}\nStaged as git sees it, a terminal too. The commit takes exactly those.` : `Changes: ${all_}\nNothing is staged, so a commit takes every change except files that look like secrets.\n\nCheck files to commit only those.`;
   const list = rows(), end = i.more ? `<p class="dim sc-more">and ${i.more} more</p>` : '';
+  dispatchEvent(new CustomEvent('amethyst:gitmarks', { detail: files().filter((f) => !f.dir && !f.sub).map((f) => ({ path: inProject(f.path), x: f.x, by: f.by })) }));
   if (!list.length) return setHtml(el, '<p class="dim sc-more">No changes since the last commit.</p>');
   const had = document.activeElement as HTMLElement | null, held = el.contains(had) ? had!.dataset.gtake : undefined;
   if (!windowed()) {

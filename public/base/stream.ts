@@ -94,15 +94,22 @@ function connect() {
   };
 }
 
-addEventListener('pagehide', (e) => {
-  if (!e.persisted || !src) return;
+function bye() {
+  if (!src) return;
   open = false;
   clearTimeout(reconnect || undefined);
   reconnect = 0;
-  if (shared) return (src as MessagePort).postMessage({ t: 'bye' });
+  if (shared) {
+    try {
+      (src as MessagePort).postMessage({ t: 'bye' });
+    } catch {}
+    return;
+  }
   src.close();
   src = null;
-});
+}
+addEventListener('pagehide', bye);
+addEventListener('beforeunload', bye);
 addEventListener('pageshow', (e) => {
   if (!e.persisted || !follows.size) return;
   if (shared) (src as MessagePort | null)?.postMessage({ t: 'join' });
