@@ -2,15 +2,16 @@ import { fileSaved } from '../base/checkers.ts';
 import { pastedImages } from '../base/chips.ts';
 import { codeNav, problemMarks } from '../base/codemarks.ts';
 import { barParts, codeParts } from '../base/codeparts.ts';
-import { barMenu, rowIcons } from '../base/controls.ts';
+import { barMenu, fileManager, ICONS, miRow, rowIcons } from '../base/controls.ts';
 import { SAFE_OPEN } from '../base/files.ts';
 import { openReplace } from '../base/findbar.ts';
 import { attach, fmtKey } from '../base/fmt.ts';
 import { follow as followLink, here, linkMenu, openDefault, showPath } from '../base/follow.ts';
 import { span } from '../base/hitch.ts';
+import { icon } from '../base/icon.ts';
 import { imgLink, imgsIn } from '../base/links.ts';
 import { markdown } from '../base/markdown.ts';
-import { S, absOf, api, atWs, imgUrl, levelKey, pathShown, sizeOf } from '../base/model.ts';
+import { S, absOf, api, atWs, imgUrl, levelKey, pathShown, projectOf, sizeOf } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { isOff, onPref, pref } from '../base/prefs.ts';
 import { selHide, selShow } from '../base/quote.ts';
@@ -22,7 +23,7 @@ import type { Lib } from '../base/textbox.ts';
 import { langOf } from '../base/theme.ts';
 import type { Tab } from '../base/types.ts';
 import { record } from '../base/undo.ts';
-import { baseName, now, onSelEnd, parentOf, quietly, saved, unsaved } from '../base/util.ts';
+import { baseName, now, onSelEnd, parentOf, quietly, saved, setSave, unsaved } from '../base/util.ts';
 import { lockOf, lockText, on, onLock, send } from '../base/windows.ts';
 import type { EditorView } from '@codemirror/view';
 
@@ -51,7 +52,33 @@ document.addEventListener('click', (e) => {
   if (b) (b.dataset.card === 'open' ? openDefault : showPath)(b.dataset.abs!);
 });
 
-barMenu('.tx-bar', 'txbar');
+const barInfo = new WeakMap<HTMLElement, () => { abs: string | null; rel: string | null }>();
+const nativePath = (p: string) => (p.includes('\\') ? p.replace(/\//g, '\\') : p);
+
+barMenu('.tx-bar', 'txbar', {
+  make: (el) => {
+    const info = barInfo.get(el)?.();
+    const abs = info?.abs ? nativePath(info.abs) : null;
+    const rel = info?.rel && S.thoughts.has(info.rel) ? info.rel : null;
+    if (!abs && !rel) return {};
+    const fm = fileManager();
+    const acts =
+      (abs ? miRow('data-txa="show"', ICONS.reveal, `show in ${fm}`, '', 'Opens the folder that holds this file, with the file selected.') : '') +
+      (abs && SAFE_OPEN.test(abs) ? miRow('data-txa="open"', icon('subWin'), 'open with default app', '', 'Opens the file in the app your system uses for it.') : '') +
+      (rel ? miRow('data-txa="reveal"', ICONS.explorer, 'show in the explorer', '', 'Shows the file in the explorer.') : '') +
+      (abs ? miRow('data-txa="copy"', ICONS.copy, 'copy path', '', "Copies the file's full path.") : '');
+    return {
+      acts,
+      onPick: (b) => {
+        const k = b.dataset.txa;
+        if (k === 'show' && abs) showPath(abs);
+        else if (k === 'open' && abs) openDefault(abs);
+        else if (k === 'reveal' && rel) page.reveal(rel);
+        else if (k === 'copy' && abs) navigator.clipboard?.writeText(abs).then(() => setSave('copied ' + abs), () => setSave('could not copy', true));
+      },
+    };
+  },
+});
 
 const hists = new Map<string, { text: string; json: unknown }>();
 function histKeep(k: string, text: string, json: unknown) {
@@ -388,6 +415,11 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
   }
 
   el.addEventListener('click', async (e) => {
+    if ((e.target as Element).closest('.tx-path')) {
+      const abs = absNow();
+      if (abs) showPath(abs);
+      return;
+    }
     const b = (e.target as Element).closest('[data-tx]') as HTMLElement;
     if (b?.dataset.tx === 'preview') {
       showPreview(!pv);
@@ -407,9 +439,16 @@ export function createText(tab: Tab, { openFile = (p: string) => page.openInTab(
     }
   });
 
-  $('.tx-path').textContent = ext ? file : pathShown(file);
+  barInfo.set($('.tx-bar'), () => {
+    const abs = absNow();
+    const rel = !ext ? tab.path! : projectRel(file, projectOf(S.pid)?.path);
+    return { abs, rel };
+  });
+  const pathEl = $('.tx-path');
+  pathEl.textContent = ext ? file : pathShown(file);
+  pathEl.setAttribute('data-tip-mono', '');
+  pathEl.title = `${ext ? file : pathShown(file)}\nClick to show in ${fileManager()}.\n\nRight-click for more actions.`;
   if (ext) {
-    Object.assign($('.tx-path'), { title: file }).setAttribute('data-tip-mono', '');
     unfollow = follow({ path: file }, (e) => {
       if (e.mtime == null) state('not on the disk');
       else if (view || viewed) seen({ mtime: e.mtime });

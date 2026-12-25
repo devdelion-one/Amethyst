@@ -602,7 +602,6 @@ export function createDeck({ kind = 'term', set = '', openTab = null, layouts = 
       if (on === !el.hidden) return;
       if (!on) {
         quitDrag?.();
-        el.classList.add('seen');
         el.hidden = true;
         return;
       }

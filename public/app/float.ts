@@ -137,7 +137,7 @@ export function padOut(kind: 'scratch' | 'sketch') {
 
 const kindOf = (path: string) => {
   const th = S.thoughts.get(path);
-  return th && (th.board ? 'board' : th.code ? 'text' : '');
+  return th && (th.board ? 'board' : th.file ? 'file' : th.code ? 'text' : '');
 };
 export function floatOpen(path: string, line = 0, text = false) {
   const url = !text && pageUrl(path);

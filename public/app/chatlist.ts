@@ -87,12 +87,10 @@ function ticks(a: Agent, subs: Sub[]) {
   const bad = subs.filter((s) => s.status === 'failed').length;
   return `<span class="oc-ticks" data-oc-sub="${esc(subs[0].id)}" data-oc-of="${esc(a.id)}" title="${esc(`${plural(subs.length, 'subagent')}${bad ? `, ${bad} failed` : ''}\nOpens Agent activity: every subagent of this chat.`)}">${subs.map((s) => `<i class="${tone(s)}"></i>`).join('')}</span>`;
 }
-const tip = (a: Agent) => (a.title ? ` title="${esc(a.title)}" data-tip-cut=".oc-t"` : '');
-
 export function ocRow(a: Agent, c: RowCtx): Row {
   const st = stOf(a), subs = subsShown(c, a), here = a.id === c.cur ? ' here' : '';
   const ak = !c.calm && c.live && st === 'asks' && a.kind === 'chat' && a.ask && has(c, 'answer') ? `${a.id} ${a.ask.id}` : '';
-  const open = `data-st="${st}" ${c.attr}="${esc(a.id)}"${tip(a)} role="button" tabindex="0"`;
+  const open = `data-st="${st}" ${c.attr}="${esc(a.id)}" role="button" tabindex="0"`;
   let build: (t: boolean) => string;
   if (c.calm) {
     const hint = st === 'asks' ? 'needs you' : '';

@@ -9,10 +9,10 @@ import type { Routes } from '../base/http.ts';
 
 type Limit = { label: string; mins: number; pct: number; resets: number };
 type Claude = { acc: string; file: string; env: () => NodeJS.ProcessEnv };
-type Rest = { claude: Record<string, unknown>; antigravity: unknown; cursor: unknown; copilot: unknown; grok: unknown };
+type Rest = { claude: Record<string, unknown>; codex?: Record<string, unknown> | null; antigravity: unknown; cursor: unknown; copilot: unknown; grok: unknown };
 export type Source = {
   pin(am: number): void;
-  codex(): Promise<{ cmd: string; args: string[] } | null>;
+  codex(id?: string): Promise<{ cmd: string; args: string[]; acc: string; env: NodeJS.ProcessEnv } | null>;
   claude(id: string | null | undefined, am: number): Promise<Claude | null>;
   rest(am: number, bg: number, agy: boolean): Promise<Rest>;
 };
@@ -25,10 +25,10 @@ const source = () => {
   return src;
 };
 
-function askCodex({ cmd, args }: { cmd: string; args: string[] }) {
+function askCodex({ cmd, args, env }: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }) {
   return new Promise<any>((resolve) => {
     const line = [cmd, ...args].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ');
-    const p = WIN ? spawn(line, { cwd: os.homedir(), shell: true, windowsHide: true, stdio: 'pipe' }) : spawn(cmd, args, { cwd: os.homedir(), windowsHide: true, stdio: 'pipe' });
+    const p = WIN ? spawn(line, { cwd: os.homedir(), env, shell: true, windowsHide: true, stdio: 'pipe' }) : spawn(cmd, args, { cwd: os.homedir(), env, windowsHide: true, stdio: 'pipe' });
     const said: any = {};
     const done = () => {
       clearTimeout(late);
@@ -64,7 +64,7 @@ function askCodex({ cmd, args }: { cmd: string; args: string[] }) {
     ask({ id: 1, method: 'initialize', params: { clientInfo: { name: 'amethyst', title: 'Amethyst', version: appVersion() }, capabilities: { experimentalApi: true } } });
   });
 }
-async function readCodex(cmd: { cmd: string; args: string[] }) {
+async function readCodex(cmd: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }) {
   const { limits, usage } = await askCodex(cmd);
   const buckets = Object.values<any>(limits?.rateLimitsByLimitId || (limits?.rateLimits ? { codex: limits.rateLimits } : {}));
   return {
@@ -74,12 +74,12 @@ async function readCodex(cmd: { cmd: string; args: string[] }) {
     tokens: (usage?.dailyUsageBuckets || []).map((d: any) => [Date.parse(d.startDate), d.tokens]),
   };
 }
-let codexRead: { at: number; said: ReturnType<typeof readCodex> } | null = null;
-async function codexUsage(max = 60e3) {
-  const cmd = await source().codex();
+const codexReads = new Map<string, { at: number; said: ReturnType<typeof readCodex> }>();
+async function codexUsage(max = 60e3, id?: string) {
+  const cmd = await source().codex(id);
   if (!cmd) return null;
-  if (Date.now() - (codexRead?.at || 0) > max) codexRead = { at: Date.now(), said: readCodex(cmd) };
-  return codexRead!.said;
+  if (Date.now() - (codexReads.get(cmd.acc)?.at || 0) > max) codexReads.set(cmd.acc, { at: Date.now(), said: readCodex(cmd) });
+  return codexReads.get(cmd.acc)!.said;
 }
 
 function askClaude(who: Claude) {
@@ -133,11 +133,12 @@ export async function claudeLimits(id: string | null | undefined, max = 60e3, am
   }
   return claudeReads.get(who.acc)!.said;
 }
-export async function codexLimits() {
-  const said = await codexUsage(0);
+export async function codexLimits(id?: string, max = 0) {
+  const said = await codexUsage(max, id);
   return said?.signedIn ? said.limits : null;
 }
 export const forget = (id: string) => void claudeReads.delete(id);
+export const forgetCodex = (id?: string) => void (id ? codexReads.delete(id) : codexReads.clear());
 
 export const ROUTES: Routes = {
   'GET /api/agents/usage': async (_b, q, _r, _p, _R, am = 1) => {
@@ -145,6 +146,18 @@ export const ROUTES: Routes = {
     s.pin(am);
     const age = Number(q?.get('age')), bg = q?.has('age') && age >= 60e3 ? age : 0;
     const [tokens, limits, codex, rest] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), s.rest(am, bg, q?.get('agy') === '1')]);
-    return { claude: { tokens, limits, ...rest.claude }, codex, antigravity: rest.antigravity, cursor: rest.cursor, copilot: rest.copilot, grok: rest.grok };
+    const codexRest = rest.codex as { accounts?: any[]; account?: string } | null | undefined;
+    const codexOut = codex
+      ? {
+          ...codex,
+          ...(codexRest
+            ? {
+                account: codexRest.account,
+                accounts: (codexRest.accounts || []).map((a) => (a.id === codexRest.account && codex.signedIn ? { ...a, signedIn: true } : a)),
+              }
+            : {}),
+        }
+      : null;
+    return { claude: { tokens, limits, ...rest.claude }, codex: codexOut, antigravity: rest.antigravity, cursor: rest.cursor, copilot: rest.copilot, grok: rest.grok };
   },
 };

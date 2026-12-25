@@ -97,7 +97,7 @@ setTimeout(() => {
   sweepUnused().catch((e) => logErr('datadir.sweepUnused', e));
   ue.sweepGuard().catch((e) => logErr('ue.sweepGuard', e));
 }, 10000).unref();
-agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => terms.claudeOff(account, am), claudeTermsOn: (account) => terms.claudeOn(account), archive: (from, label) => moveAcross(from, path.join(archiveAt('claude accounts'), label)), checkpoints: CHECKPOINTS, limits: { claude: limits.claudeLimits, forget: limits.forget } });
+agents.init({ dataDir: path.join(WS_DIR, DOT), claudeTerms: (account, am) => terms.claudeOff(account, am), claudeTermsOn: (account) => terms.claudeOn(account), archive: (from, label) => moveAcross(from, path.join(archiveAt('claude accounts'), label)), checkpoints: CHECKPOINTS, limits: { claude: limits.claudeLimits, forget: limits.forget, codex: limits.codexLimits, forgetCodex: limits.forgetCodex } });
 worktrees.setHome(worktreesDir);
 usage.init({ dataDir: path.join(WS_DIR, DOT), projectsOf: workspaces.projectsOf, worktreesDir, claudeDirs: chatAuth.accountDirs });
 limits.init(chatRoutes.forUsage);

@@ -1127,7 +1127,8 @@ button.ch-from:hover { color: var(--text-strong); }
 .df-none { padding: var(--s3); }
 .gbody > .textfile { position: absolute; inset: 0; }
 .tx-bar { flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 30px; padding: 2px var(--s3); border-bottom: 0; font-size: var(--fs-sm); }
-.tx-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font: var(--fs-sm) var(--mono); }
+.tx-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font: var(--fs-sm) var(--mono); cursor: pointer; }
+.tx-path:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .tx-disk { display: flex; align-items: center; gap: var(--s1); color: var(--warn); }
 .tx-disk button, .tx-move { min-height: 22px; font-size: var(--fs-xs); }
 .tx-move { flex: none; }

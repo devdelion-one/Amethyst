@@ -16,7 +16,7 @@ import { need, tail, text } from './keyed.ts';
 import { hasFakeAgent } from './host.ts';
 import type { AuthCfg, Chat, Core, How, Limit } from './chat.ts';
 
-type Limits = { claude: (id: string | null | undefined, max?: number, am?: number) => Promise<Limit[] | null>; forget: (id: string) => void };
+type Limits = { claude: (id: string | null | undefined, max?: number, am?: number) => Promise<Limit[] | null>; forget: (id: string) => void; codex?: (id?: string, max?: number) => Promise<Limit[] | null>; forgetCodex?: (id?: string) => void };
 type Init = { dataDir: string; claudeTerms?: (id?: string, am?: number) => number; claudeTermsOn?: (id: string) => number; archive?: (from: string, label: string) => Promise<unknown>; limits?: Limits };
 
 const KEY = /^sk-ant-[\w-]{20,}$/;
@@ -34,6 +34,8 @@ function init({ dataDir, claudeTerms, claudeTermsOn: on, archive, limits }: Init
 }
 const limitsOf = (id: string | null | undefined, max?: number, am?: number) => lim.claude(id, max, am);
 const forgetLimits = (id: string) => lim.forget(id);
+const codexLimitsOf = (id?: string, max?: number) => (lim.codex ? lim.codex(id, max) : Promise.resolve(null));
+const forgetCodexLimits = (id?: string) => lim.forgetCodex?.(id);
 const termsOff = (id?: string, am?: number) => claudeTermsOff(id, am);
 
 const METHODS: Record<string, { label: string; login?: string }> = {
@@ -390,4 +392,4 @@ async function wakeAccount(id: string, am: number) {
   return wakes.get(id);
 }
 
-export { wire, init, METHODS, FAKE_CC, claudeCode, claudeCliPath, claudeCliVersion, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, termsOff };
+export { wire, init, METHODS, FAKE_CC, claudeCode, claudeCliPath, claudeCliVersion, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, codexLimitsOf, forgetCodexLimits, termsOff };

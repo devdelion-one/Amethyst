@@ -2,6 +2,7 @@ import { exec } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { codexDir } from '../base/agentdirs.ts';
 import * as live from '../base/live.ts';
 import * as points from './checkpoints.ts';
 import * as quota from './quota.ts';
@@ -9,11 +10,11 @@ import * as tails from './tails.ts';
 import * as subs from './subs.ts';
 import { imageFile, keepGenerated } from './images.ts';
 import { OUT_MAX } from '../../public/base/text.ts';
-import { WIN } from '../base/paths.ts';
+import { caseKey, WIN } from '../base/paths.ts';
 import { HttpError } from '../base/http.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { appVersion } from '../base/util.ts';
-import type { AgentDef, Chat, CodexModel, Kit, Queued, RpcMsg, Shrunk } from './chat.ts';
+import type { AgentDef, Chat, CodexAccount, CodexModel, Kit, Queued, RpcMsg, Shrunk } from './chat.ts';
 
 function codexCmd() {
   if (!WIN) return 'codex';
@@ -88,13 +89,125 @@ function inputOf(msg: Queued, carried: { text: string } | null, home: string) {
   return input;
 }
 
+function decodeJwt(token: unknown): Record<string, any> | null {
+  if (typeof token !== 'string') return null;
+  const part = token.split('.')[1];
+  if (!part) return null;
+  try {
+    return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+const tilde = (p: string) => (caseKey(p).startsWith(caseKey(os.homedir()) + path.sep) ? '~' + p.slice(os.homedir().length).split(path.sep).join('/') : p);
+
 export function codexAgent(k: Kit) {
   const emitSub = (c: Chat, update: any) => k.emit(c, { type: 'update', update });
   const codexEmit = (c: Chat, us: any[]) => us.forEach((update) => emitSub(c, update));
   const configEvent = (c: Chat) => k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: codexConfigs(c) } });
+  const accountsOf = (): CodexAccount[] => [{ id: 'default' }, ...(k.auth().codex?.accounts || [])];
+  const accountNow = (): CodexAccount => {
+    const id = k.auth().codex?.account;
+    return accountsOf().find((x) => x.id === id) || accountsOf()[0];
+  };
+  const dirOf = (acc: CodexAccount) => acc.dir || codexDir();
+  const envOf = (acc: CodexAccount): NodeJS.ProcessEnv => (acc.dir ? { ...process.env, CODEX_HOME: acc.dir } : { ...process.env });
+  function readAccountAuth(acc: CodexAccount): { signedIn: boolean; email: string; plan: string } {
+    try {
+      const raw = fs.readFileSync(path.join(dirOf(acc), 'auth.json'), 'utf8');
+      const data = JSON.parse(raw);
+      if (data?.tokens?.access_token || data?.tokens?.id_token) {
+        const jwt = decodeJwt(data.tokens.id_token);
+        const email = typeof jwt?.email === 'string' ? jwt.email : '';
+        const plan = typeof jwt?.['https://api.openai.com/auth']?.chatgpt_plan_type === 'string' ? jwt['https://api.openai.com/auth'].chatgpt_plan_type : '';
+        return { signedIn: true, email, plan };
+      }
+      if (typeof data?.OPENAI_API_KEY === 'string' && data.OPENAI_API_KEY) return { signedIn: true, email: '', plan: 'API key' };
+    } catch {}
+    if (!acc.dir && (process.env.OPENAI_API_KEY || process.env.CODEX_ACCESS_TOKEN)) return { signedIn: true, email: '', plan: 'API key' };
+    return { signedIn: false, email: '', plan: '' };
+  }
+  function accountsInfo() {
+    const cur = accountNow();
+    const accounts = accountsOf().map((acc) => ({ id: acc.id, dir: tilde(dirOf(acc)), ...readAccountAuth(acc) }));
+    return { accounts, account: cur.id };
+  }
+  const awake = (c: Chat) => c.agent === 'codex' && !c.quiet && c.kept && !c.asleep && !c.ended;
+  const answering = (c: Chat) => awake(c) && (c.busy || (c.queue.length && !c.held));
+  const busyCount = () => [...k.chats()].filter(answering).length;
+  function switched() {
+    k.dropSpares('codex');
+    let busy = 0;
+    for (const c of k.chats()) {
+      if (!awake(c)) continue;
+      if (answering(c)) {
+        c.napAfter = true;
+        busy++;
+      } else if (c.inited && c.sessionId && !c.rousing) {
+        c.hydrated = true;
+        k.nap(c);
+      }
+    }
+    return busy;
+  }
+  function prepareLogin(id?: string | null) {
+    const list = accountsOf();
+    let acc = id == null ? null : list.find((x) => x.id === id) || null;
+    if (id != null && !acc) throw new HttpError(404, 'no such account');
+    if (!acc) {
+      let n = 2;
+      while (list.some((x) => x.id === 'c' + n)) n++;
+      acc = { id: 'c' + n, dir: `${path.resolve(codexDir())}-${n}` };
+      const a = k.auth();
+      k.saveAuth({ ...a, codex: { ...a.codex, accounts: [...(a.codex?.accounts || []), acc] } });
+    }
+    if (acc.dir) fs.mkdirSync(acc.dir, { recursive: true });
+    k.forgetSignIn(`codex:${acc.id}`);
+    const env = acc.dir ? { CODEX_HOME: acc.dir } : {};
+    const shown = acc.dir ? (WIN ? `$env:CODEX_HOME="${acc.dir}"; codex login` : `CODEX_HOME='${acc.dir}' codex login`) : 'codex login';
+    return { acc, env, cmd: `${quoteCommand(def.cmd)} login`, shown };
+  }
+  function useAccount(id: string) {
+    const acc = accountsOf().find((x) => x.id === id);
+    if (!acc) throw new HttpError(404, 'no such account');
+    if (!readAccountAuth(acc).signedIn) throw new HttpError(409, 'That account is not signed in yet.');
+    const was = accountNow().id;
+    const a = k.auth();
+    k.saveAuth({ ...a, codex: { ...a.codex, account: id } });
+    k.forgetSignIn('codex');
+    k.forgetSignIn(`codex:${id}`);
+    const busy = was !== id ? switched() : 0;
+    return { ...accountsInfo(), busy };
+  }
+  async function forgetAccount(id: string) {
+    const acc = accountsOf().find((x) => x.id === id);
+    if (!acc) throw new HttpError(404, 'no such account');
+    const was = accountNow().id;
+    if (process.env.MIND_FAKE_CODEX) {
+      fs.rmSync(path.join(dirOf(acc), 'auth.json'), { force: true });
+    } else {
+      await new Promise<void>((resolve) => exec(`${quoteCommand(def.cmd)} logout`, { timeout: 15e3, windowsHide: true, env: envOf(acc) }, () => resolve()));
+    }
+    if (acc.dir) {
+      const a = k.auth();
+      const next = (a.codex?.accounts || []).filter((x) => x.id !== id);
+      k.saveAuth({ ...a, codex: { ...a.codex, accounts: next, account: a.codex?.account === id ? undefined : a.codex?.account } });
+    }
+    k.forgetSignIn('codex');
+    k.forgetSignIn(`codex:${id}`);
+    const now = accountNow().id;
+    const busy = now !== was || id === was ? switched() : 0;
+    return { ...accountsInfo(), busy };
+  }
+  function accountEnvFor(id?: string | null) {
+    const acc = id ? accountsOf().find((x) => x.id === id) : accountNow();
+    if (!acc) return null;
+    return { acc: acc.id, env: envOf(acc), signedIn: readAccountAuth(acc).signedIn };
+  }
   function signedIn() {
-    if (process.env.OPENAI_API_KEY || process.env.CODEX_ACCESS_TOKEN) return Promise.resolve(true);
-    return k.signIn('codex', () => new Promise((resolve) => exec(`${quoteCommand(def.cmd)} login status`, { timeout: 10e3, windowsHide: true }, (err) => resolve(!err))));
+    const acc = accountNow();
+    if (readAccountAuth(acc).signedIn) return Promise.resolve(true);
+    return k.signIn(`codex:${acc.id}`, () => new Promise((resolve) => exec(`${quoteCommand(def.cmd)} login status`, { timeout: 10e3, windowsHide: true, env: envOf(acc) }, (err) => resolve(!err))));
   }
   function kidMessage(c: Chat, m: RpcMsg) {
     const p = m.params || {}, kid = subs.kidOf(c.codexSubs, p.threadId);
@@ -397,7 +510,9 @@ export function codexAgent(k: Kit) {
     set probe(v: string) { probeOver = v; },
     hint: 'Codex Agent needs the Codex CLI on this PC: developers.openai.com/codex/cli.',
     protocol: 'codex', rewind: 'cut', compact: true, asking: ['default', 'plan', 'read-only', 'ask'], bypass: ['full-access'], plans: [],
-    spareKey: () => 'codex',
+    spareKey: () => `codex:${accountNow().id}`,
+    env: () => envOf(accountNow()),
+    keyNow: () => accountNow().id,
     signedIn,
     signInError: /auth|login|signed out/i,
     login: { cmd: () => `${quoteCommand(def.cmd)} login`, fresh: true },
@@ -405,7 +520,7 @@ export function codexAgent(k: Kit) {
     setMode: (c, mode) => (typeof mode === 'string' ? setMode(c, mode) : undefined),
     setOption: (c, config) => setOption(c, config),
   };
-  return { def, signedIn, message, open, turn, interrupt, compact, steer, fork, back };
+  return { def, signedIn, message, open, turn, interrupt, compact, steer, fork, back, accountsInfo, prepareLogin, useAccount, forgetAccount, accountEnvFor, busyCount, accountNow };
 }
 
 export { CLIENT, elicitReply };

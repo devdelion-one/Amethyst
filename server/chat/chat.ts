@@ -184,6 +184,7 @@ export interface Chat {
 export type AgyTokenEntry = { at: number; total: number; input: number; output: number; cached: number; thinking: number };
 export type AgySeen = { email?: string; tier?: string; tokens?: number; tokenLog?: AgyTokenEntry[] };
 export type AgyAccount = AgySeen & { id: string; method: string; apiKey?: string; fresh?: boolean };
+export type CodexAccount = { id: string; dir?: string };
 export interface AuthCfg {
   method?: string;
   anthropicApiKey?: string;
@@ -191,6 +192,7 @@ export interface AuthCfg {
   account?: string;
   accounts?: Account[];
   ams?: Record<string, string>;
+  codex?: { account?: string; accounts?: CodexAccount[] };
   antigravity?: { method?: string; apiKey?: string; fresh?: boolean; accounts?: AgyAccount[]; use?: string; own?: AgySeen };
   cursor?: { apiKey?: string };
   copilot?: { token?: string };

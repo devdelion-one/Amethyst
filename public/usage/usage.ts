@@ -15,6 +15,7 @@ import { WIN } from '../base/windows.ts';
 import { repairLine, setShare, shareChips } from '../base/accounts.ts';
 import { plural, tokens, upFirst } from '../base/words.ts';
 import { agySignIns, agySummary, CHECK, CHEVRON } from './agy.ts';
+import { codexAccounts } from './codex.ts';
 
 type Lim = { key: string; name: string; pct: number; resets?: number; at: number; agent: string; [k: string]: any };
 type Acct = { id: string; signedIn?: boolean; email?: string; plan?: string; [k: string]: any };
@@ -175,7 +176,8 @@ function accounts() {
   return `<span class="uw-sw">${chip}<div class="uw-menu uw-split-menu${pop ? ' pop' : ''}" role="listbox" aria-label="claude accounts"><div class="uw-rail"><div class="cpp-head"><b>Accounts</b></div><div class="uw-list">${items.join('')}</div><div class="uw-rfoot"><button class="uw-add" data-uw-add title="Add account\nAdds a Claude account. You sign in to it in a terminal window.">${PLUS}<span>Add account</span></button>${wall}</div></div>${pane(shown, cur)}</div></span>`;
 }
 
-const signIns = agySignIns({ win, reading: () => reading, draw, closeClaude: () => showMenu(false), fail: (what) => fail(what) });
+const signIns = agySignIns({ win, reading: () => reading, draw, closeClaude: () => (showMenu(false), codexAccts.menu(false)), fail: (what) => fail(what) });
+const codexAccts = codexAccounts({ reading: () => reading, draw, closeOthers: () => (showMenu(false), signIns.menu(false)), read: (fresh) => { if (fresh) readAt = 0; read(); }, waitForSignIn: () => (waitTill = Date.now() + 5 * 60e3), limitName, resetLine, fail: (what) => fail(what) });
 const topBar = (on: boolean) => `<div class="uw-top float-head"><img src="amethyst.svg" alt="" draggable="false"><span>usage and limits</span><button class="uw-dash"${pref('usage:dashBtn') ? '' : ' hidden'} data-uw-dash aria-label="dashboard" title="Dashboard&#10;Opens the dashboard: tokens, cost, chats, commits and files changed per day.">${ICONS.dash}</button><button class="uw-pop"${pref('usage:popBtn') ? '' : ' hidden'} data-uw-pop role="switch" aria-checked="${on}" aria-label="usage pop-ups" title="Usage pop-ups: ${on ? 'on' : 'off'}&#10;A pop-up when a limit reaches 50, 75, 80, 90 and 100%. Click to turn them ${on ? 'off' : 'on'}.">${ICONS.bell}</button><button class="x" data-uw-close title="Close&#10;Closes this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div>`;
 function agyRows(list: Lim[]) {
   const groups = [...new Set(list.map(groupOf))];
@@ -212,7 +214,7 @@ function agent(id: 'claude' | 'codex' | 'antigravity' | 'cursor' | 'copilot' | '
   if (!chatOn(id)) return '';
   const list = (allLimits() as any[]).filter((l) => l.agent === id).sort((a, b) => (a.key === 'session' ? -1 : b.key === 'session' ? 1 : 0));
   const open = opened().has(id);
-  const head = `<div class="uw-head uw-fold" data-uw-fold="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${esc(name)}</span>${open ? (id === 'claude' ? accounts() : id === 'antigravity' ? signIns.accounts() : '') : mini(list, note)}</div>`;
+  const head = `<div class="uw-head uw-fold" data-uw-fold="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${esc(name)}</span>${open ? (id === 'claude' ? accounts() : id === 'codex' ? codexAccts.accounts() : id === 'antigravity' ? signIns.accounts() : '') : mini(list, note)}</div>`;
   if (!open) return `<section class="uw-agent" data-agent="${id}">${head}</section>`;
   const asOf = id === 'claude' && list.length ? `<div class="uw-asof">as of ${clock(Math.max(...list.map((l) => l.at)))}</div>` : '';
   const rows = !list.length ? `<div class="uw-none">${esc(note)}</div>` : id === 'antigravity' ? agyRows(list) : list.map((l) => row(l)).join('');
@@ -500,7 +502,7 @@ async function read(age?: number) {
   if (reading.antigravity?.limits) limitsRead('antigravity', reading.antigravity.limits);
   draw();
   clearTimeout(again);
-  if (!win.hidden && Date.now() < waitTill && reading.claude.accounts?.some((a: Acct) => !a.signedIn)) again = setTimeout(read, 3e3);
+  if (!win.hidden && Date.now() < waitTill && (reading.claude.accounts?.some((a: Acct) => !a.signedIn) || reading.codex?.accounts?.some((a: Acct) => !a.signedIn))) again = setTimeout(read, 3e3);
 }
 
 function took(auth: any) {
@@ -599,8 +601,9 @@ win.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-uw-close]')) return toggle(false);
   if ((e.target as HTMLElement).closest('[data-uw-dash]')) return toggle(false), page.openDash();
   if ((e.target as HTMLElement).closest('[data-uw-pop]')) return setPref('usage:pop', !popOn()), draw();
-  if ((e.target as HTMLElement).closest('[data-uw-open]')) return signIns.menu(false), showMenu(!menu);
+  if ((e.target as HTMLElement).closest('[data-uw-open]')) return signIns.menu(false), codexAccts.menu(false), showMenu(!menu);
   if (signIns.click(e.target as HTMLElement)) return;
+  if (codexAccts.click(e.target as HTMLElement)) return;
   if ((e.target as HTMLElement).closest('[data-uw-go]')) return act();
   const sh = (e.target as HTMLElement).closest('[data-acc-share]') as HTMLElement;
   if (sh) {
@@ -667,7 +670,7 @@ function away(e: Event) {
   armed = true;
 }
 function closeKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || menu) return;
+  if (e.key !== 'Escape' || menu || codexAccts.isOpen()) return;
   e.preventDefault();
   e.stopPropagation();
   toggle(false);
@@ -683,7 +686,7 @@ function toggle(open: boolean, from?: HTMLElement) {
   }
   armed = false;
   for (const [type, fn] of [['pointerdown', away], ['keydown', closeKey]] as [string, (e: any) => any][]) (open ? addEventListener : removeEventListener)(type, fn, true);
-  if (!open) return signIns.menu(false), showMenu(false);
+  if (!open) return signIns.menu(false), codexAccts.menu(false), showMenu(false);
   draw();
   if (Date.now() - readAt > FRESH) read();
 }

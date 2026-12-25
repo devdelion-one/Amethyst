@@ -19,7 +19,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentInstallInfo, agentOf, agyAuth, answer, codexFork, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
+import { AGENTS, agentInstallInfo, agentOf, agyAuth, codexAuth, answer, codexFork, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -179,14 +179,18 @@ const reviewTurns = async (id: unknown) => review.turns(chatOf(id));
 
 const forUsage = {
   pin: (am: number) => auth.pinAm(am),
-  codex: async () => ((await installed(AGENTS.codex)) ? { cmd: AGENTS.codex.cmd, args: AGENTS.codex.args } : null),
+  codex: async (id?: string) => {
+    if (!(await installed(AGENTS.codex))) return null;
+    const who = codexAuth.accountEnvFor(id);
+    return who ? { cmd: AGENTS.codex.cmd, args: AGENTS.codex.args, acc: who.acc, env: who.env } : null;
+  },
   claude: (id: string | null | undefined, am: number) => auth.claudeFor(id, am),
   rest: async (am: number, bg: number, agyToo: boolean) => {
-    const [agy, cursor, copilot, grok] = await Promise.all([installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? AGENTS.cursor.info!() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? AGENTS.copilot.info!() : null), () => null), installed(AGENTS.grok).then((v) => (v ? AGENTS.grok.info!() : null), () => null), (!bg || Date.now() - auth.claudeCode.at > bg) && auth.readClaudeCode()]);
+    const [codexOk, agy, cursor, copilot, grok] = await Promise.all([installed(AGENTS.codex).catch(() => false), installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? AGENTS.cursor.info!() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? AGENTS.copilot.info!() : null), () => null), installed(AGENTS.grok).then((v) => (v ? AGENTS.grok.info!() : null), () => null), (!bg || Date.now() - auth.claudeCode.at > bg) && auth.readClaudeCode()]);
     const agyLims = agy && agyToo ? await agyAuth.limits(bg || 60e3) : [];
     const { accounts, account } = auth.authInfo(am), a = auth.readAuth();
     const ams = Object.fromEntries([1, ...Object.keys(a.ams || {}).map(Number)].map((n) => [n, auth.accountNow(a, n).id]));
-    return { claude: { accounts: auth.claudeCode.path ? accounts : null, account, ams }, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
+    return { claude: { accounts: auth.claudeCode.path ? accounts : null, account, ams }, codex: codexOk ? codexAuth.accountsInfo() : null, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
   },
 };
 
@@ -232,13 +236,20 @@ const ROUTES: Routes = {
     const own = typeof body.agent === 'string' ? agentOf(body.agent)?.saveKey : undefined;
     if (own) return own(body);
     if (method && !auth.METHODS[method]) throw new HttpError(400, 'no such way to sign in');
-    const { antigravity, cursor, copilot, grok, accounts, account, ams } = auth.readAuth();
-    auth.saveAuth({ ...(method ? { method, ...auth.settingsFor(method, body) } : { off: true }), antigravity, cursor, copilot, grok, accounts, account, ams });
+    const { codex, antigravity, cursor, copilot, grok, accounts, account, ams } = auth.readAuth();
+    auth.saveAuth({ ...(method ? { method, ...auth.settingsFor(method, body) } : { off: true }), codex, antigravity, cursor, copilot, grok, accounts, account, ams });
     spares.clearSpares();
     spares.fill();
     return auth.authInfo();
   },
-  'POST /api/agent/account': async ({ id }) => {
+  'POST /api/agent/account': async ({ id, agent }) => {
+    if (agent === 'codex') {
+      if (!(await installed(AGENTS.codex))) throw new HttpError(424, AGENTS.codex.hint);
+      const { acc, env, cmd, shown } = codexAuth.prepareLogin(id);
+      auth.forgetCodexLimits(acc.id);
+      const r = auth.openWindow('Sign in to Codex', cmd, env);
+      return { opened: r.opened, cmd: shown, id: acc.id, auth: codexAuth.accountsInfo() };
+    }
     await auth.claudeRead();
     if (!auth.claudeCode.path) throw new HttpError(424, 'Install Claude Code first, then add an account.');
     const a = auth.readAuth();
@@ -257,8 +268,16 @@ const ROUTES: Routes = {
     return { opened: r.opened, cmd: shown, id: acc.id, auth: auth.authInfo() };
   },
   'GET /api/agent/account': async (_b, q, _r, _p, _R, am = 1) => {
+    const id = String(q?.get('id') ?? '');
+    if (q?.get('agent') === 'codex') {
+      const who = codexAuth.accountEnvFor(id);
+      if (!who) throw new HttpError(404, 'no such account');
+      if (!who.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
+      const limits = await auth.codexLimitsOf(id, 60e3);
+      return { limits: limits || [], busy: codexAuth.busyCount() };
+    }
     await auth.claudeRead();
-    const id = String(q?.get('id') ?? ''), a = auth.readAuth();
+    const a = auth.readAuth();
     if (!auth.accountsOf(a).some((x) => x.id === id)) throw new HttpError(404, 'no such account');
     if (!auth.claudeCode.accounts[id]?.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
     const limits = await auth.limitsOf(id, undefined, am);
@@ -275,6 +294,10 @@ const ROUTES: Routes = {
     if (agent === 'antigravity') {
       const busy = use != null ? agyAuth.use(String(use)) : agyAuth.forget(String(forget ?? ''));
       return { ...agyAuth.info(), busy };
+    }
+    if (agent === 'codex') {
+      auth.forgetCodexLimits();
+      return use != null ? codexAuth.useAccount(String(use)) : await codexAuth.forgetAccount(String(forget ?? ''));
     }
     await auth.claudeRead();
     if (share != null || repair) return auth.setShare(String(which ?? ''), share == null ? null : String(share), am);
