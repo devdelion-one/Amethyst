@@ -912,8 +912,8 @@ button.ch-rl:hover { background: none; color: var(--accent); }
 .ch-quota .qs-sw { flex: none; display: inline-flex; padding: 1px; border-radius: var(--r-md); background: var(--chrome); box-shadow: inset 0 0 0 1px var(--line); }
 .ch-quota .qs-sw > button { display: grid; place-items: center; min-height: 0; height: 16px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-dim); font: inherit; cursor: pointer; }
 .ch-quota .qs-sw > button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-.ch-quota:not(.on) .qs-sw > [data-qs="off"], .ch-quota:not(.on) .qs-sw > [data-qs="off"]:hover { background: var(--hover); color: var(--text-strong); cursor: default; }
-.ch-quota.on .qs-sw > [data-qs="on"], .ch-quota.on .qs-sw > [data-qs="on"]:hover { background: var(--text-strong); color: var(--bg); cursor: default; }
+.ch-quota:not(.on) .qs-sw > [data-qs="off"], .ch-quota:not(.on) .qs-sw > [data-qs="off"]:hover { background: var(--danger); color: var(--bg); cursor: default; }
+.ch-quota.on .qs-sw > [data-qs="on"], .ch-quota.on .qs-sw > [data-qs="on"]:hover { background: var(--ok); color: var(--bg); cursor: default; }
 .ch-wtstrip > .ic { flex: none; width: 13px; height: 13px; color: var(--text-dim); }
 .ch-wtstrip .wts-k { flex: none; }
 .ch-wtstrip .wts-t { flex: none; }

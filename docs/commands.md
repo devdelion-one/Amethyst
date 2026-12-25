@@ -104,11 +104,12 @@ amethyst chat list
 Start a new chat in this project. It is a normal chat the user sees and can type into; it goes in Orchestration by default, or in an editor layout when given. With text it gets that as its first message (or, with draft, finds it in its message box for the user to send). Returns its code. Give it more work with amethyst chat send. A mode that may work without asking is the user's to pick: a chat, an agent outside Amethyst or a terminal can't start one in it unless the user allowed chats to answer permission asks. To a chat in a mode that may work without asking, its first message waits for the user to allow it, unless the user allowed chats to answer permission asks; that chat shows a permission ask with it.
 
 ```powershell
-amethyst chat new [text...] [--agent <agent>] [--model <model>] [--mode <mode>] [--worktree] [--set <set>] [--report] [--attach <a,b>] [--draft] [--follow] [--amethyst <amethyst>]
+amethyst chat new [text...] [--agent <agent>] [--model <model>] [--effort <effort>] [--mode <mode>] [--worktree] [--set <set>] [--report] [--attach <a,b>] [--draft] [--follow] [--amethyst <amethyst>]
 ```
 
 - `--agent` (string, optional): claude (the default), codex, antigravity, cursor, copilot or grok
 - `--model` (string, optional): A model it offers, e.g. opus or sonnet (amethyst chat options lists them)
+- `--effort` (string, optional): An effort it offers, e.g. low, medium or high
 - `--mode` (string, optional): A mode it offers that asks, e.g. default or plan
 - `--worktree` (boolean, optional): Work in its own git worktree (made with its first message)
 - `--set` (string, optional): Where to show it: orch (Orchestration, the default), or an editor layout (ed:<id>, or ed:new for a new one)
