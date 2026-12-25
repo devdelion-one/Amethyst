@@ -231,7 +231,10 @@ const serve = async (req: IncomingMessage, res: ServerResponse, via?: remote.Via
     const host = (req.headers.host || '').replace(/:\d+$/, '');
     if (!via && !['localhost', '127.0.0.1', '[::1]'].includes(host)) throw new HttpError(403, 'forbidden host');
     const url = new URL(req.url!, 'http://localhost');
-    if (!url.pathname.startsWith('/api/')) return await serveStatic(url.pathname, req, res);
+    if (!url.pathname.startsWith('/api/')) {
+      const p = url.pathname === '/app' && url.searchParams.has('phone') ? '/phone.html' : url.pathname;
+      return await serveStatic(p, req, res);
+    }
     const key = `${req.method} ${url.pathname}`;
     if (via && !(via.phone && remote.allows(key))) throw new HttpError(403, 'Not available from the phone.');
     const user = via ? true : gate.allow(req.headers, OPEN.has(key));

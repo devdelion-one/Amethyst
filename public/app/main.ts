@@ -20,7 +20,6 @@ import './runask.ts';
 import '../welcome/welcome.ts';
 import '../report/report.ts';
 import '../chatnote/chatnote.ts';
-import '../phone/phone.ts';
 import './treeinput.ts';
 import './winlink.ts';
 import './tabdrop.ts';

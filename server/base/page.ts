@@ -10,7 +10,7 @@ const fsp = fs.promises;
 const ROOT = path.join(import.meta.dirname, '..', '..');
 const PUBLIC = path.join(ROOT, 'public');
 const ENTRY = '/app/main.ts';
-const PAGE_ENTRY: Record<string, string> = { '/app.html': '/app/main.ts', '/qterm.html': '/terminal/qtermpage.ts' };
+const PAGE_ENTRY: Record<string, string> = { '/app.html': '/app/main.ts', '/qterm.html': '/terminal/qtermpage.ts', '/phone.html': '/phone/phone.ts' };
 const isPackaged = () => process.env.AMETHYST_PACKAGED === '1';
 
 const SAFE = {
@@ -18,7 +18,7 @@ const SAFE = {
   'x-content-type-options': 'nosniff',
 };
 const VENDOR: Record<string, string> = { '/vendor/xterm.mjs': '@xterm/xterm/lib/xterm.mjs', '/vendor/xterm.css': '@xterm/xterm/css/xterm.css', '/vendor/addon-fit.mjs': '@xterm/addon-fit/lib/addon-fit.mjs' };
-const PAGES: Record<string, string> = { '/app': '/app.html' };
+const PAGES: Record<string, string> = { '/app': '/app.html', '/phone': '/phone.html' };
 const SITE_FILES = new Set(['index.html', 'privacy.html', 'license.html', 'download.html', 'demo.html', 'robots.txt', 'sitemap.xml', 'llms.txt']);
 
 const STATIC_IMPORT = /^import\s+(?!type\b)(?:[^'";]*?\bfrom\s*)?'([^']+)'/gm;

@@ -19,7 +19,7 @@ const PORT = 4778;
 const CODE_LIFE = Number(process.env.MIND_REMOTE_CODE_MS) || 5 * 60e3;
 const TRIES = 5;
 const AGE = 400 * 24 * 3600;
-const PAIR_FIRST = 'Pair this phone first: scan the code in Amethyst, Settings, General, Phone remote control.';
+const PAIR_FIRST = 'Pair this phone first: scan the code in Amethyst, Settings, Remote control.';
 const NOT_HERE = 'Not available from the phone.';
 const VIRTUAL = /vmware|virtualbox|vbox|vethernet|hyper-v|wsl|docker|loopback|bluetooth|npcap/i;
 const LATE = /tailscale|zerotier|wireguard|vpn/i;
@@ -49,6 +49,8 @@ const ALLOW = new Set([
   'GET /api/git',
   'GET /api/git/repos',
   'GET /api/remote/me',
+  'POST /api/image',
+  'GET /api/img',
   'POST /api/voice/state',
   'POST /api/voice/text',
   'POST /api/voice/live/warm',

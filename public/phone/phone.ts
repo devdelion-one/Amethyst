@@ -1,52 +1,57 @@
 import { agentShort, pinOf } from '../base/agentmenu.ts';
-import { drawRows, headRow, whenSpan } from '../base/agentrow.ts';
-import type { Drawn, Row } from '../base/agentrow.ts';
-import { answers } from '../base/answer.ts';
 import { ICONS } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { inIosApp, postIos, registerIosHooks, syncIosTheme } from '../base/ios.ts';
 import { busyNow, gem, pjMark, workGem } from '../base/kinds.ts';
 import { every } from '../base/life.ts';
-import { api, pjColor, projectOf, S } from '../base/model.ts';
-import { page } from '../base/page.ts';
-import { place } from '../base/place.ts';
+import { api, pjColor } from '../base/model.ts';
 import { chatsOn } from '../base/prefs.ts';
-import { agents, onAgents, resyncStream, whenAgent } from '../base/stream.ts';
+import { agents, onAgents, resyncStream, watchAgents, whenAgent } from '../base/stream.ts';
 import type { Agent } from '../base/stream.ts';
 import { esc } from '../base/text.ts';
+import { setTheme } from '../base/theme.ts';
 import { TOOL_IC } from '../base/tools.ts';
-import { amElse, quietly, showErr, store } from '../base/util.ts';
+import type { Project } from '../base/types.ts';
+import { amElse, quietly, sinceShort, store } from '../base/util.ts';
+import { createPhoneChat, renderAskCard } from './phonechat.ts';
 
-const ON = typeof location === 'object' && new URLSearchParams(location.search).has('phone');
+type WsSummary = { id: string; name: string; missing?: boolean; home?: boolean; projects?: unknown[] };
+
 const SCOPE = 'phone:scope';
 const WS = 'phone:wid';
 const LOST = "Can't reach Amethyst. Is the PC awake and on this Wi-Fi?";
-const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg>';
-const CHEV = '<svg class="ph-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>';
 
-let scope: string = store.get(SCOPE, '');
+let wid = '';
+let scope = store.get(SCOPE, '') as string;
 let cur: string | null = null;
 let alerts = true;
 let lost = false;
 let sound: AudioContext | null = null;
 const was = new Map<string, string>();
 let primed = false;
-let expandedAsk: string | null = null;
 let answeredUntil = 0;
 let answerT = 0;
-let drawn: Drawn = { cmp: null, units: new Map() };
+let inboxScroll = 0;
+let wsList: WsSummary[] = [];
+let projects: Project[] = [];
 let sheetKind: '' | 'ws' | 'new' = '';
 let sheetAgent = '';
 let sheetScope = '';
-let wsList: { id: string; name: string; missing?: boolean; home?: boolean }[] = [];
+let mountedAskKey = '';
+let mountedAskEl: HTMLElement | null = null;
 
-const mine = (a: Agent) => a.kind === 'chat' && a.status !== 'ended' && !amElse(a) && (!scope || a.pid === scope);
+const projectOf = (pid: string) => projects.find((p) => p.id === pid);
 const nameOf = (pid: string) => projectOf(pid)?.name || 'Project';
 const colorOf = (pid: string) => {
   const p = projectOf(pid);
   return p ? pjColor(p) : 'var(--accent)';
 };
 const toolOf = (program?: string) => (program && TOOL_IC[program] ? program : 'claude');
+const mine = (a: Agent) => a.kind === 'chat' && a.status !== 'ended' && !amElse(a) && (!scope || a.pid === scope);
+const waitingAll = () =>
+  [...agents.all.values()]
+    .filter((a) => a.kind === 'chat' && a.status === 'asks' && !amElse(a))
+    .sort((x, y) => (x.at || 0) - (y.at || 0));
 const askSummary = (a: Agent) => {
   const k = a.ask;
   if (!k) return '';
@@ -65,87 +70,75 @@ function syncViewport() {
 }
 
 function start() {
-  document.documentElement.classList.add('phone');
+  setTheme(store.text('theme3') || 'ink', false);
   syncViewport();
   window.visualViewport?.addEventListener('resize', syncViewport);
   window.visualViewport?.addEventListener('scroll', syncViewport);
   window.addEventListener('resize', syncViewport);
 
-  const root = document.createElement('div');
-  root.id = 'phone';
+  const root = document.getElementById('phone')!;
+  root.dataset.view = 'inbox';
   root.innerHTML = `
     <div class="ph-strip" role="status" hidden></div>
-    <header class="ph-top"><div class="ph-title"></div><button type="button" class="ph-stat" data-ph-stat hidden></button></header>
-    <div class="ph-list"></div>
-    <nav class="ph-rail" aria-label="projects and actions"><button type="button" class="ph-ws-btn" data-ph-ws hidden></button><div class="ph-rail-scroll" data-ph-pills></div><button type="button" class="ph-new-btn" data-ph-new aria-label="new chat">${gem('ai')}<span>+</span></button></nav>
-    <header class="ph-head" hidden><button type="button" class="ph-back" data-ph-back aria-label="back to chats">${BACK}</button><div class="ph-tt"><b></b><span></span></div><span class="ph-ag"></span></header>
-    <div class="ph-sheet-wrap" hidden><div class="ph-scrim" data-ph-close></div><div class="ph-sheet" role="dialog" aria-modal="true"></div></div>`;
-  document.body.append(root);
+    <section class="ph-screen ph-screen-inbox">
+      <header class="ph-top"><div class="ph-title">Amethyst</div><button type="button" class="ph-stat" data-ph-stat hidden></button></header>
+      <div class="ph-list"></div>
+      <nav class="ph-rail" aria-label="projects and actions">
+        <button type="button" class="ph-ws-btn" data-ph-ws hidden></button>
+        <div class="ph-rail-scroll" data-ph-pills></div>
+        <button type="button" class="ph-new-btn" data-ph-new aria-label="new chat">${gem('ai')}<span>+</span></button>
+      </nav>
+    </section>
+    <section class="ph-screen ph-screen-chat"></section>
+    <div class="ph-sheet-wrap" hidden><div class="ph-scrim" data-ph-close></div><div class="ph-sheet" role="dialog" aria-modal="true"></div></div>
+    <div class="ph-lightbox" hidden><img alt=""></div>`;
 
-  const el = root.querySelector<HTMLElement>('.ph-list')!;
   const strip = root.querySelector<HTMLElement>('.ph-strip')!;
   const titleEl = root.querySelector<HTMLElement>('.ph-title')!;
   const statEl = root.querySelector<HTMLButtonElement>('.ph-stat')!;
+  const listEl = root.querySelector<HTMLElement>('.ph-list')!;
   const wsBtn = root.querySelector<HTMLButtonElement>('.ph-ws-btn')!;
   const pillsEl = root.querySelector<HTMLElement>('[data-ph-pills]')!;
   const newBtn = root.querySelector<HTMLButtonElement>('[data-ph-new]')!;
-  const headEl = root.querySelector<HTMLElement>('.ph-head')!;
+  const chatHost = root.querySelector<HTMLElement>('.ph-screen-chat')!;
   const sheetWrap = root.querySelector<HTMLElement>('.ph-sheet-wrap')!;
   const sheetEl = root.querySelector<HTMLElement>('.ph-sheet')!;
+  const lightbox = root.querySelector<HTMLElement>('.ph-lightbox')!;
+  const lightImg = lightbox.querySelector('img')!;
 
-  const triageEl = document.createElement('div');
-  triageEl.className = 'ph-triage';
-  triageEl.hidden = true;
-  root.append(triageEl);
-
-  const asks = answers((id) => void openChat(id));
-
-  function waitingAll() {
-    return [...agents.all.values()]
-      .filter((a) => a.kind === 'chat' && a.status === 'asks' && !amElse(a))
-      .sort((x, y) => (x.at || 0) - (y.at || 0));
-  }
+  const chat = createPhoneChat(chatHost, {
+    onBack: () => back(),
+    onTitle: (id, title) => {
+      const a = agents.all.get(id);
+      if (a) a.title = title;
+    },
+    onAnswered: (id) => {
+      if (cur !== id) return;
+      answeredUntil = Date.now() + 3000;
+      clearTimeout(answerT);
+      answerT = window.setTimeout(() => paintTriage(), 3050);
+      paintTriage();
+    },
+    onOpenNext: (id) => void openChat(id),
+    onLightbox: (src) => {
+      lightImg.src = src;
+      lightbox.hidden = false;
+    },
+  });
 
   function cardMeta(a: Agent) {
     const pj = !scope
       ? `<span class="ph-pj" style="--pc:${esc(colorOf(a.pid || ''))}">${pjMark()}<span>${esc(nameOf(a.pid || ''))}</span></span>`
       : '';
     const prog = toolOf(a.program);
-    return `<div class="ph-meta">${pj}<span class="ph-tool">${TOOL_IC[prog]}<span>${esc(agentShort(prog))}</span></span><span class="ph-grow"></span>${whenSpan(a)}</div>`;
-  }
-
-  function waitRow(a: Agent, activeExpand: string | null): Row {
-    const open = !!(a.ask && a.id === activeExpand);
-    const key = open ? `${a.id} ${a.ask!.id}` : '';
-    const sub = !open ? `<div class="ph-sub">${esc(askSummary(a))}</div>` : '';
-    const toggle = open
-      ? `<button type="button" class="ph-exp-btn open" data-ph-toggle="${esc(a.id)}" aria-label="collapse">${CHEV}</button>`
-      : `<span class="ph-exp-btn">${CHEV}</span>`;
-    const attr = open ? `data-ph-open="${esc(a.id)}"` : `data-ph-toggle="${esc(a.id)}"`;
-    const askBody = open ? `<div class="ph-card-ask"><div class="dk-askslot" data-dk-ask="${esc(key)}"></div></div>` : '';
-    const html = `<article class="ph-card waiting${open ? ' open' : ''}" data-st="asks"><div class="ph-card-bar"><button type="button" class="ph-card-head" ${attr}><i class="ph-dot-ask"></i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${sub}${cardMeta(a)}</div></button>${open ? toggle : ''}</div>${askBody}</article>`;
-    return { key: 'r:' + a.id, html, cmp: html, shape: '', text: '', at: a.at, a: open ? a : null };
-  }
-
-  function runRow(a: Agent): Row {
-    const l = liveLine(a);
-    const sub = l ? `<div class="ph-sub">${esc(l)}</div>` : '';
-    const html = `<article class="ph-card running" data-st="working"><button type="button" class="ph-card-head" data-ph-open="${esc(a.id)}"><i class="ph-st-ic">${workGem()}</i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${sub}${cardMeta(a)}</div></button></article>`;
-    return { key: 'r:' + a.id, html, cmp: html, shape: '', text: '', at: a.at, a: null };
-  }
-
-  function doneRow(a: Agent): Row {
-    const html = `<article class="ph-card done" data-st="done"><button type="button" class="ph-card-head" data-ph-open="${esc(a.id)}"><i class="ph-st-ic">${icon('check')}</i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${cardMeta(a)}</div></button></article>`;
-    return { key: 'r:' + a.id, html, cmp: html, shape: '', text: '', at: a.at, a: null };
+    const when = a.at ? `<span class="ph-when">${esc(sinceShort(a.at))}</span>` : '';
+    return `<div class="ph-meta">${pj}<span class="ph-tool">${TOOL_IC[prog]}<span>${esc(agentShort(prog))}</span></span><span class="ph-grow"></span>${when}</div>`;
   }
 
   function paintTop(waitingCount: number, runningCount: number) {
-    if (scope && projectOf(scope)) {
-      const p = projectOf(scope)!;
-      titleEl.innerHTML = `<span class="ph-pj-h" style="--pc:${esc(pjColor(p))}">${pjMark()}<span>${esc(p.name)}</span></span>`;
-    } else {
-      titleEl.textContent = 'Amethyst';
-    }
+    const p = scope ? projectOf(scope) : null;
+    if (p) titleEl.innerHTML = `<span class="ph-pj-h" style="--pc:${esc(pjColor(p))}">${pjMark()}<span>${esc(p.name)}</span></span>`;
+    else titleEl.textContent = 'Amethyst';
     if (waitingCount > 0) {
       statEl.hidden = false;
       statEl.dataset.st = 'asks';
@@ -160,63 +153,94 @@ function start() {
   }
 
   function paintList() {
-    const list = [...agents.all.values()].filter(mine);
-    const waiting = list.filter((a) => a.status === 'asks').sort((x, y) => (x.at || 0) - (y.at || 0));
-    const running = list.filter((a) => a.status !== 'asks' && busyNow(a)).sort((x, y) => (y.at || 0) - (x.at || 0));
-    const done = list.filter((a) => a.status !== 'asks' && !busyNow(a)).sort((x, y) => (y.at || 0) - (x.at || 0));
-
-    if (expandedAsk === null || (expandedAsk !== '' && !waiting.some((a) => a.id === expandedAsk))) {
-      expandedAsk = waiting[0]?.id || null;
-    }
-    const activeExpand = expandedAsk && expandedAsk !== '' ? expandedAsk : null;
+    if (cur) return;
+    const all = [...agents.all.values()].filter(mine);
+    const waiting = all.filter((a) => a.status === 'asks').sort((x, y) => (x.at || 0) - (y.at || 0));
+    const running = all.filter((a) => a.status !== 'asks' && busyNow(a)).sort((x, y) => (y.at || 0) - (x.at || 0));
+    const done = all.filter((a) => a.status !== 'asks' && !busyNow(a)).sort((x, y) => (y.at || 0) - (x.at || 0));
 
     paintTop(waiting.length, running.length);
 
-    const units: Row[] = [];
-    if (waiting.length) {
-      units.push(headRow('asks', `<h4 class="ph-gh" data-st="asks"><span>Needs you</span><span>${waiting.length}</span></h4>`));
-      for (const a of waiting) units.push(waitRow(a, activeExpand));
-    }
-    if (running.length) {
-      units.push(headRow('working', `<h4 class="ph-gh" data-st="working"><span>Running</span><span>${running.length}</span></h4>`));
-      for (const a of running) units.push(runRow(a));
-    }
-    if (done.length) {
-      units.push(headRow('done', `<h4 class="ph-gh" data-st="done"><span>Done</span><span>${done.length}</span></h4>`));
-      for (const a of done) units.push(doneRow(a));
+    const lead = waiting[0]?.ask ? waiting[0] : null;
+    const nextAskKey = lead ? `${lead.id} ${lead.ask!.id}` : '';
+    if (nextAskKey !== mountedAskKey) {
+      mountedAskKey = nextAskKey;
+      mountedAskEl = lead
+        ? renderAskCard({
+            chatId: lead.id,
+            pid: lead.pid || '',
+            wid,
+            ask: lead.ask!,
+            inline: true,
+            onOpenChat: () => void openChat(lead.id),
+            onAnswered: () => paintList(),
+          })
+        : null;
     }
 
-    const emptyText = agents.why
-      ? esc(agents.why)
-      : agents.loaded
-        ? scope
-          ? `No open chats in ${esc(nameOf(scope))}.`
-          : 'No open chats in this workspace.'
-        : 'Looking for chats…';
-    const noneHtml = `<p class="ph-empty${agents.why ? ' err' : ''}">${emptyText}</p>`;
-    drawn = drawRows(el, drawn, units, noneHtml, asks.card);
-    asks.keep(new Set(units.filter((u) => u.a).map((u) => `${u.a!.id} ${u.a!.ask!.id}`)));
+    const parts: string[] = [];
+    if (waiting.length) {
+      parts.push(`<h4 class="ph-gh" data-st="asks"><span>Needs you</span><span>${waiting.length}</span></h4>`);
+      for (const a of waiting) {
+        const inline = a === lead && !!mountedAskEl;
+        const sub = !inline ? `<div class="ph-sub">${esc(askSummary(a))}</div>` : '';
+        parts.push(
+          `<article class="ph-card waiting"><button type="button" class="ph-card-head" data-ph-open="${esc(a.id)}"><i class="ph-dot-ask"></i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${sub}${cardMeta(a)}</div></button>${inline ? '<div class="ph-card-ask" data-ph-slot></div>' : ''}</article>`,
+        );
+      }
+    }
+    if (running.length) {
+      parts.push(`<h4 class="ph-gh" data-st="working"><span>Running</span><span>${running.length}</span></h4>`);
+      for (const a of running) {
+        const l = liveLine(a);
+        const sub = l ? `<div class="ph-sub">${esc(l)}</div>` : '';
+        parts.push(
+          `<article class="ph-card running"><button type="button" class="ph-card-head" data-ph-open="${esc(a.id)}"><i class="ph-st-ic">${workGem()}</i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${sub}${cardMeta(a)}</div></button></article>`,
+        );
+      }
+    }
+    if (done.length) {
+      parts.push(`<h4 class="ph-gh" data-st="done"><span>Done</span><span>${done.length}</span></h4>`);
+      for (const a of done) {
+        parts.push(
+          `<article class="ph-card done"><button type="button" class="ph-card-head" data-ph-open="${esc(a.id)}"><i class="ph-st-ic">${icon('check')}</i><div class="ph-card-tx"><div class="ph-card-t">${esc(a.title || 'New chat')}</div>${cardMeta(a)}</div></button></article>`,
+        );
+      }
+    }
+
+    if (!parts.length) {
+      const msg = agents.why
+        ? esc(agents.why)
+        : agents.loaded
+          ? scope
+            ? `No open chats in ${esc(nameOf(scope))}.`
+            : 'No open chats in this workspace.'
+          : 'Looking for chats…';
+      listEl.innerHTML = `<p class="ph-empty${agents.why ? ' err' : ''}">${msg}</p>`;
+      return;
+    }
+
+    listEl.innerHTML = parts.join('');
+    if (mountedAskEl) listEl.querySelector('[data-ph-slot]')?.append(mountedAskEl);
   }
 
   function paintRail() {
-    const visibleWs = (wsList.length ? wsList : S.workspaces).filter((w: { missing?: boolean; home?: boolean }) => !w.missing && !w.home);
-    if (visibleWs.length > 1) {
-      const curWs = visibleWs.find((w) => w.id === S.wid);
+    if (wsList.length > 1) {
+      const w = wsList.find((x) => x.id === wid);
       wsBtn.hidden = false;
-      wsBtn.innerHTML = `${ICONS.workspaces}<span>${esc(curWs?.name || 'Workspace')}</span>`;
+      wsBtn.innerHTML = `${ICONS.workspaces}<span>${esc(w?.name || 'Workspace')}</span>`;
     } else {
       wsBtn.hidden = true;
     }
-
     const counts = new Map<string, number>();
     let total = 0;
     for (const a of waitingAll()) {
       total++;
-      const pid = a.pid || '';
-      counts.set(pid, (counts.get(pid) || 0) + 1);
+      const p = a.pid || '';
+      counts.set(p, (counts.get(p) || 0) + 1);
     }
     const allPill = `<button type="button" class="ph-pill${scope ? '' : ' on'}" data-ph-scope=""><span>All</span>${total ? `<b class="ph-cnt">${total > 9 ? '9+' : total}</b>` : ''}</button>`;
-    const pjPills = S.projects
+    const pjPills = projects
       .map((p) => {
         const n = counts.get(p.id) || 0;
         return `<button type="button" class="ph-pill${scope === p.id ? ' on' : ''}" data-ph-scope="${esc(p.id)}" style="--pc:${esc(pjColor(p))}">${pjMark()}<span>${esc(p.name)}</span>${n ? `<b class="ph-cnt">${n > 9 ? '9+' : n}</b>` : ''}</button>`;
@@ -225,85 +249,73 @@ function start() {
     pillsEl.innerHTML = allPill + pjPills;
   }
 
-  function head() {
-    const a = cur ? agents.all.get(cur) : null;
-    headEl.hidden = !cur;
-    document.documentElement.classList.toggle('ph-in', !!cur);
-    if (!a) return;
-    const prog = toolOf(a.program);
-    headEl.querySelector('.ph-tt b')!.textContent = a.title || 'New chat';
-    headEl.querySelector('.ph-tt span')!.innerHTML = `<span class="ph-pj" style="--pc:${esc(colorOf(a.pid || ''))}">${pjMark()}<span>${esc(nameOf(a.pid || ''))}</span></span>`;
-    headEl.querySelector('.ph-ag')!.innerHTML = TOOL_IC[prog];
-  }
-
   function paintTriage() {
-    if (!cur) {
-      triageEl.hidden = true;
-      if (triageEl.parentElement !== root) root.append(triageEl);
-      return;
-    }
-    const host = document.querySelector<HTMLElement>('.oc-main .oc-chat .chat');
-    if (host) {
-      const before = host.querySelector('.ch-asks') || host.querySelector('.ch-input');
-      if (before && triageEl.nextElementSibling !== before) host.insertBefore(triageEl, before);
-      else if (!before && triageEl.parentElement !== host) host.append(triageEl);
-    }
-    const others = waitingAll().filter((a) => a.id !== cur);
-    const next = others[0];
-    const flash = Date.now() < answeredUntil;
-    if (next) {
-      triageEl.hidden = false;
-      triageEl.dataset.mode = flash ? 'ok' : 'wait';
-      triageEl.innerHTML = flash
-        ? `<i class="ph-tr-ok">${icon('check')}</i><span class="ph-tr-l"><b>Answered</b><span>${esc(next.title || 'Next chat')}</span></span><button type="button" class="ph-tr-go" data-ph-next="${esc(next.id)}">Next ›</button>`
-        : `<i class="ph-dot-ask"></i><span class="ph-tr-l"><b>${others.length} more waiting</b><span>${esc(next.title || 'Next chat')}</span></span><button type="button" class="ph-tr-go" data-ph-next="${esc(next.id)}">Next ›</button>`;
-    } else if (flash) {
-      triageEl.hidden = false;
-      triageEl.dataset.mode = 'ok';
-      triageEl.innerHTML = `<i class="ph-tr-ok">${icon('check')}</i><span class="ph-tr-l"><b>All caught up</b><span>No other chats waiting</span></span><button type="button" class="ph-tr-go" data-ph-back>Inbox</button>`;
-    } else {
-      triageEl.hidden = true;
-    }
+    if (!cur) return;
+    chat.setTriage(waitingAll().filter((a) => a.id !== cur), Date.now() < answeredUntil);
   }
 
   function paint() {
-    paintList();
-    paintRail();
-    head();
-    paintTriage();
+    if (cur) paintTriage();
+    else {
+      paintList();
+      paintRail();
+    }
   }
 
-  async function toProject(pid: string) {
-    if (pid && pid !== S.pid) await page.switchLevel(pid);
-  }
-
-  async function openChat(id: string) {
+  function openChat(id: string) {
     const a = agents.all.get(id);
     if (!a) return;
     closeSheet();
-    await toProject(a.pid || '');
-    place(id, { in: 'orch' });
+    if (!cur) inboxScroll = listEl.scrollTop;
     cur = id;
-    head();
-    await page.showAgent(a);
+    root.dataset.view = 'chat';
+    chat.open(a, wid, nameOf(a.pid || ''), colorOf(a.pid || ''));
     paintTriage();
-    calm(id);
+    if (inIosApp()) postIos('calm', { id });
   }
 
   function back() {
+    if (!cur) return;
     cur = null;
-    head();
-    paintTriage();
+    chat.close();
+    root.dataset.view = 'inbox';
+    paintList();
+    paintRail();
+    listEl.scrollTop = inboxScroll;
+  }
+
+  async function loadWorkspace(nextWid: string) {
+    wid = nextWid;
+    store.set(WS, wid);
+    const data = await quietly(api('GET', '/api/workspace', undefined, '', wid), { projects: [] });
+    projects = Array.isArray(data?.projects) ? data.projects : [];
+    if (scope && !projectOf(scope)) {
+      scope = '';
+      store.set(SCOPE, '');
+    }
+    watchAgents(wid);
     paint();
+  }
+
+  async function land() {
+    const res = await quietly(api('GET', '/api/workspaces', undefined, '', ''), { workspaces: [] });
+    const all: WsSummary[] = Array.isArray(res?.workspaces) ? res.workspaces : [];
+    wsList = all.filter((w) => !w.missing && !w.home);
+    const ok = all.filter((w) => !w.missing && (w.projects?.length || !w.home));
+    const saved = String(store.get(WS, '') || '');
+    const pick = ok.find((w) => w.id === saved) || ok[0];
+    if (pick) await loadWorkspace(pick.id);
+    else paint();
   }
 
   async function createChat(pid: string, program: string) {
     closeSheet();
-    await toProject(pid);
-    const r = await api('POST', '/api/agent', { agent: program || 'claude' }, pid);
+    if (!pid) return;
+    const r = await quietly(api('POST', '/api/agent', { agent: program || 'claude' }, pid, wid), null);
     const id = r?.id;
-    if (id) await whenAgent(id, 5000);
-    if (id) await openChat(id);
+    if (!id) return;
+    await whenAgent(id, 5000);
+    openChat(id);
   }
 
   function closeSheet() {
@@ -320,7 +332,7 @@ function start() {
       .map(([k]) => `<button type="button" class="ph-ag-chip${k === sheetAgent ? ' on' : ''}" data-ph-ag="${esc(k)}">${TOOL_IC[toolOf(k)]}<span>${esc(agentShort(k))}</span></button>`)
       .join('');
     const pjRows = !sheetScope
-      ? `<div class="ph-sh-sub">Project</div><div class="ph-sh-list">${S.projects.map((p) => `<button type="button" class="ph-sh-row" data-ph-start="${esc(p.id)}" style="--pc:${esc(pjColor(p))}">${pjMark()}<span>${esc(p.name)}</span></button>`).join('')}</div>`
+      ? `<div class="ph-sh-sub">Project</div><div class="ph-sh-list">${projects.map((p) => `<button type="button" class="ph-sh-row" data-ph-start="${esc(p.id)}" style="--pc:${esc(pjColor(p))}">${pjMark()}<span>${esc(p.name)}</span></button>`).join('')}</div>`
       : `<div class="ph-sh-hint">Tap an agent to start in ${esc(nameOf(sheetScope))}</div>`;
     sheetEl.innerHTML = `<div class="ph-sh-head"><b>New chat</b><button type="button" class="ph-sh-x" data-ph-close aria-label="close">${icon('close')}</button></div><div class="ph-sh-sub">Agent</div><div class="ph-ag-grid">${chips}</div>${pjRows}`;
     sheetWrap.hidden = false;
@@ -336,11 +348,11 @@ function start() {
 
   async function openWsSheet() {
     sheetKind = 'ws';
-    const { workspaces } = await api('GET', '/api/workspaces');
-    wsList = (workspaces || []).filter((w: { missing?: boolean; home?: boolean }) => !w.missing && !w.home);
+    const res = await quietly(api('GET', '/api/workspaces', undefined, '', ''), { workspaces: wsList });
+    wsList = (res?.workspaces || []).filter((w: WsSummary) => !w.missing && !w.home);
     paintRail();
     const rows = wsList
-      .map((w) => `<button type="button" class="ph-sh-row${w.id === S.wid ? ' on' : ''}" data-ph-pickws="${esc(w.id)}">${ICONS.workspaces}<span>${esc(w.name)}</span>${w.id === S.wid ? icon('check') : ''}</button>`)
+      .map((w) => `<button type="button" class="ph-sh-row${w.id === wid ? ' on' : ''}" data-ph-pickws="${esc(w.id)}">${ICONS.workspaces}<span>${esc(w.name)}</span>${w.id === wid ? icon('check') : ''}</button>`)
       .join('');
     sheetEl.innerHTML = `<div class="ph-sh-head"><b>Workspace</b><button type="button" class="ph-sh-x" data-ph-close aria-label="close">${icon('close')}</button></div><div class="ph-sh-list">${rows}</div>`;
     sheetWrap.hidden = false;
@@ -350,7 +362,7 @@ function start() {
     const on = chatsOn();
     const pinned = pinOf('list') || (on.length === 1 ? on[0][0] : '');
     if (!forceSheet && scope && pinned) {
-      void createChat(scope, pinned).catch(showErr);
+      void createChat(scope, pinned);
       return;
     }
     openNewSheet(scope);
@@ -369,22 +381,17 @@ function start() {
   });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) newBtn.addEventListener(t, () => clearTimeout(press));
 
-  triageEl.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    const next = t.closest<HTMLElement>('[data-ph-next]');
-    if (next) {
-      if (inIosApp()) postIos('haptic', { kind: 'light' });
-      return void openChat(next.dataset.phNext!);
-    }
-    if (t.closest('[data-ph-back]')) back();
+  lightbox.addEventListener('click', () => {
+    lightbox.hidden = true;
+    lightImg.src = '';
   });
 
   root.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
+    if (t.closest('.ph-ask')) return;
     if (t.closest('[data-ph-close]')) return closeSheet();
-    if (t.closest('[data-ph-back]')) return back();
     if (t.closest('[data-ph-stat]')) {
-      el.scrollTo({ top: 0, behavior: 'smooth' });
+      listEl.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (t.closest('[data-ph-new]')) {
@@ -394,65 +401,38 @@ function start() {
       }
       return triggerNew(false);
     }
-    if (t.closest('[data-ph-ws]')) return void openWsSheet().catch(showErr);
+    if (t.closest('[data-ph-ws]')) return void openWsSheet();
 
     const sc = t.closest<HTMLElement>('[data-ph-scope]');
     if (sc) {
       scope = sc.dataset.phScope || '';
       store.set(SCOPE, scope);
       if (inIosApp()) postIos('haptic', { kind: 'selection' });
-      expandedAsk = null;
-      paint();
+      paintList();
+      paintRail();
       return;
     }
-
     const ag = t.closest<HTMLElement>('[data-ph-ag]');
     if (ag && sheetKind === 'new') {
       sheetAgent = ag.dataset.phAg!;
-      if (sheetScope) return void createChat(sheetScope, sheetAgent).catch(showErr);
+      if (sheetScope) return void createChat(sheetScope, sheetAgent);
       renderNewSheet();
       return;
     }
-
     const st = t.closest<HTMLElement>('[data-ph-start]');
-    if (st && sheetKind === 'new') {
-      return void createChat(st.dataset.phStart!, sheetAgent).catch(showErr);
-    }
+    if (st && sheetKind === 'new') return void createChat(st.dataset.phStart!, sheetAgent);
 
     const pws = t.closest<HTMLElement>('[data-ph-pickws]');
     if (pws) {
       closeSheet();
       scope = '';
       store.set(SCOPE, '');
-      expandedAsk = null;
       back();
-      await page.switchWorkspace(pws.dataset.phPickws!);
-      store.set(WS, S.wid);
-      await land();
+      await loadWorkspace(pws.dataset.phPickws!);
       return;
     }
-
-    if (t.closest('.dk-ask')) return;
-
-    const tg = t.closest<HTMLElement>('[data-ph-toggle]');
-    if (tg) {
-      const id = tg.dataset.phToggle!;
-      expandedAsk = expandedAsk === id ? '' : id;
-      paintList();
-      return;
-    }
-
     const op = t.closest<HTMLElement>('[data-ph-open]');
-    if (op) return void openChat(op.dataset.phOpen!);
-  });
-
-  window.addEventListener('am:answered', (e) => {
-    const detail = (e as CustomEvent<{ id?: string }>).detail;
-    if (!cur || (detail?.id && detail.id !== cur)) return;
-    answeredUntil = Date.now() + 3000;
-    clearTimeout(answerT);
-    answerT = window.setTimeout(() => paintTriage(), 3050);
-    paintTriage();
+    if (op) openChat(op.dataset.phOpen!);
   });
 
   let sx = 0;
@@ -461,12 +441,12 @@ function start() {
   let dy = 0;
   let swiping = false;
   document.addEventListener('touchstart', (e) => {
-    if (!cur || !sheetWrap.hidden || e.touches.length !== 1) {
+    if (!cur || !sheetWrap.hidden || !lightbox.hidden || e.touches.length !== 1) {
       swiping = false;
       return;
     }
     const target = e.target as HTMLElement | null;
-    if (target?.closest('pre, .ch-diff, .ch-io, input, textarea, [contenteditable]')) {
+    if (target?.closest('pre, .pc-diff, .pc-out, input, textarea')) {
       swiping = false;
       return;
     }
@@ -513,26 +493,12 @@ function start() {
     void sound?.resume();
   }, { capture: true });
 
-  function showLost() {
-    strip.innerHTML = `<span>${esc(LOST)}</span>`;
-    strip.dataset.kind = 'lost';
-    strip.hidden = false;
-    document.documentElement.classList.add('ph-strip-on');
-  }
-  function hideLost() {
-    strip.hidden = true;
-    delete strip.dataset.kind;
-    document.documentElement.classList.remove('ph-strip-on');
-  }
-  function calm(id?: string) {
-    if (inIosApp()) postIos('calm', { id: id || '' });
-  }
   function watch() {
     for (const a of agents.all.values()) {
       if (a.kind !== 'chat' || amElse(a)) continue;
       const before = was.get(a.id);
       was.set(a.id, a.status);
-      if (before === 'asks' && a.status !== 'asks') calm(a.id);
+      if (before === 'asks' && a.status !== 'asks' && inIosApp()) postIos('calm', { id: a.id });
       if (!primed || before === 'asks' || a.status !== 'asks' || !alerts || lost || a.id === cur) continue;
       if (inIosApp()) {
         postIos('notify', { id: a.id, title: a.title || 'A chat' });
@@ -543,21 +509,19 @@ function start() {
   }
 
   function sendFromIos(id: string, text: string) {
-    const prompt = text.trim();
-    if (!prompt) return;
     const fallback = [...agents.all.values()]
       .filter((a) => a.kind === 'chat' && a.status !== 'ended' && !amElse(a))
-      .sort((x, y) => (y.at || 0) - (x.at || 0))[0]?.id || '';
-    const target = id || cur || fallback;
+      .sort((x, y) => (y.at || 0) - (x.at || 0))[0];
+    const target = (id ? agents.all.get(id) : null) || (cur ? agents.all.get(cur) : null) || fallback;
     if (!target) return;
-    api('POST', '/api/agent/prompt', { id: target, prompt }).catch(showErr);
+    chat.sendExternal(target.id, target.pid || '', wid, text);
   }
 
   if (inIosApp()) {
     syncIosTheme();
     postIos('ready');
     registerIosHooks({
-      openChat: (id) => void openChat(id),
+      openChat: (id) => openChat(id),
       foreground: () => {
         resyncStream();
         void ping();
@@ -577,12 +541,13 @@ function start() {
       alerts = me.alerts !== false;
       if (lost) {
         lost = false;
-        hideLost();
+        strip.hidden = true;
         resyncStream();
       }
     } catch {
       lost = true;
-      showLost();
+      strip.textContent = LOST;
+      strip.hidden = false;
     }
   }
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void ping());
@@ -595,24 +560,7 @@ function start() {
     paint();
   });
 
-  async function land() {
-    const { workspaces = [] } = await api('GET', '/api/workspaces');
-    wsList = workspaces.filter((w: { missing?: boolean; home?: boolean }) => !w.missing && !w.home);
-    if (!S.wid) {
-      const ok = workspaces.filter((w: { missing?: boolean; home?: boolean; projects?: unknown[] }) => !w.missing && (w.projects?.length || !w.home));
-      const want = ok.find((w: { id: string }) => w.id === store.get(WS, '')) || ok[0];
-      if (want) await page.switchWorkspace(want.id);
-    }
-    for (let i = 0; i < 200 && (!agents.loaded || S.switching); i++) await new Promise((ok) => setTimeout(ok, 100));
-    store.set(WS, S.wid);
-    if (scope && !projectOf(scope)) {
-      scope = '';
-      store.set(SCOPE, '');
-    }
-    if (!S.pid && S.projects.length) await quietly(toProject(scope || S.projects[0].id));
-    paint();
-  }
-  setTimeout(() => void land(), 300);
+  void land();
 }
 
-if (ON) start();
+start();
