@@ -4,14 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Privacy | Amethyst</title>
-  <meta name="description" content="How Amethyst and amethyst.run handle your data.">
+  <meta name="description" content="How the Amethyst desktop app and amethyst.run handle data and privacy.">
+  <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://amethyst.run/privacy">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
+  <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full LLM reference">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Amethyst">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://amethyst.run/privacy">
+  <meta property="og:title" content="Privacy | Amethyst">
+  <meta property="og:description" content="How the Amethyst desktop app and amethyst.run handle data and privacy.">
+  <meta property="og:image" content="https://amethyst.run/shots/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Privacy | Amethyst">
+  <meta name="twitter:description" content="How the Amethyst desktop app and amethyst.run handle data and privacy.">
+  <meta name="twitter:image" content="https://amethyst.run/shots/og.png">
   <meta name="theme-color" content="#111113">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.ico" sizes="32x32" type="image/x-icon">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="site/fonts.css">
+  <link rel="stylesheet" href="site/doc.css">
 </head>
 <body class="site-doc">
 <header class="doc-top">
@@ -28,25 +45,27 @@
       </svg>
       <span>Amethyst</span>
     </a>
-    <a class="doc-dl site-dl" href="/download">Download</a>
+    <div class="doc-top-right">
+      <a class="doc-icon-btn" href="https://github.com/devdelion-one/Amethyst" target="_blank" rel="noopener" aria-label="Amethyst on GitHub"><svg class="gh-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <button class="doc-icon-btn doc-theme-btn" type="button" aria-label="Switch theme">◐</button>
+      <a class="doc-dl site-dl" href="/download">Download</a>
+    </div>
   </div>
 </header>
-<main class="doc-solo doc-tile">
-  <h1>Privacy</h1>
-  <p class="when">Last changed: 18 November 2026</p>
-  <p>What the Amethyst app and amethyst.run keep, what they send, and what never leaves your computer.</p>
-  <p class="dl-go"><button class="dl-btn doc-open" type="button">Read the full privacy notice<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></svg></button></p>
-</main>
-<dialog class="doc-modal" aria-label="Privacy">
-  <div class="doc-box-head"><h2>Privacy</h2><span class="when">Last changed: 18 November 2026</span><button class="doc-close" type="button" aria-label="Close">✕</button></div>
-  <article class="doc-box-body">
+<main class="doc-page">
+  <header class="doc-page-head">
+    <h1>Privacy</h1>
+    <p class="when">Last changed: 25 December 2026</p>
+  </header>
+  <article class="doc-prose">
   <p>This notice covers the Amethyst desktop app and the website amethyst.run. Amethyst is developed by Daniel Klecki. Contact: support@amethyst.run.</p>
   <h2>The app</h2>
   <h3>What stays on your computer</h3>
   <p>Amethyst has no accounts and sends me nothing unless you say yes to the install count below: no usage statistics, no crash reports and no telemetry. What it keeps stays on your computer:</p>
   <ul>
     <li>settings, workspaces, chat history and usage figures in <code>%APPDATA%\Amethyst</code>;</li>
-    <li>each project's notes and agent data in that project's own folder in Amethyst's data (<code>%APPDATA%\Amethyst\projects\</code>), not in the project.</li>
+    <li>each project's notes and agent data in that project's own folder in Amethyst's data (<code>%APPDATA%\Amethyst\projects\</code>), not in the project;</li>
+    <li>worktrees and file checkpoints in <code>%LOCALAPPDATA%\Amethyst</code>.</li>
   </ul>
   <p>Uninstalling Amethyst may leave these folders behind. Delete them to remove that data.</p>
   <h3>The install count</h3>
@@ -69,14 +88,14 @@
   <h3>GitHub features</h3>
   <p>When you use source control, Amethyst checks that GitHub can be reached and runs your own <code>git</code> and GitHub CLI (<code>gh</code>) with your own GitHub login. Pushes and new repositories go to GitHub under your account.</p>
   <h3>AI agents</h3>
-  <p>The agents you start in Amethyst, such as Claude Code, the Codex CLI and the Antigravity CLI, send your prompts and the files and command output they read to their providers (Anthropic, OpenAI or Google), under your account and their terms. When you ask Amethyst to write a commit message, it sends the changes you are committing to your Claude agent in the same way. Amethyst does not send any of this to me.</p>
+  <p>The agents you start in Amethyst, such as Claude Code, the Codex CLI, the Antigravity CLI, the Cursor CLI and the GitHub Copilot CLI, send your prompts and the files and command output they read to their providers (Anthropic, OpenAI, Google, Cursor or GitHub), under your account and their terms. When you ask Amethyst to write a commit message, it sends the changes you are committing to your Claude agent in the same way. Amethyst does not send any of this to me.</p>
   <h3>Web pages</h3>
   <p>Pages you open in Amethyst's browser tabs load directly from their websites, as in any browser.</p>
   <h2>The website</h2>
   <p>I keep simple visitor statistics for amethyst.run, to see how many people come by and what they look at. Nothing I keep says who you are.</p>
   <h3>What I keep</h3>
   <ul>
-    <li>Daily counts: page views, visitors, new visitors and clicks on the Discord button.</li>
+    <li>Daily counts: page views, visitors, new visitors and clicks on the Download and Discord buttons.</li>
     <li>Which website sent you here, by its name only (for example github.com).</li>
     <li>A visitor ID, with the last day it was seen, so a returning visitor isn't counted as new.</li>
     <li>For 5 minutes after a page view: that page and the minute, to see how many people are on the site right now.</li>
@@ -86,7 +105,7 @@
   <h3>What I don't keep or do</h3>
   <ul>
     <li>I never store your IP address.</li>
-    <li>No cookies, and nothing stored in your browser.</li>
+    <li>No cookies; the browser only stores your selected page theme (<code>amethyst-site-theme</code> in <code>localStorage</code>) when you switch themes.</li>
     <li>No outside scripts, trackers, ads or analytics services.</li>
     <li>No profiles, and nothing shared or sold.</li>
   </ul>
@@ -102,15 +121,15 @@
   <p>If Amethyst or the website starts sending or keeping something new, this notice will say so first, with a new date at the top.</p>
   <p>Data controller: Daniel Klecki, <a href="mailto:support@amethyst.run">support@amethyst.run</a>.</p>
   </article>
-</dialog>
+</main>
 <section class="doc-brandmark" aria-label="Amethyst">
-  <p class="doc-foot-line"><span>One window for</span><span class="doc-foot-words" aria-live="polite"><span>every agent</span></span></p>
+  <p class="doc-foot-line"><span>One window for</span><span class="doc-foot-words"><span>every agent</span></span></p>
   <a class="doc-foot-mark" href="/" aria-label="Amethyst home"><span><img src="amethyst.svg" alt="">Amethyst</span></a>
 </section>
 <footer class="doc-foot doc-foot-bar">
   <div class="doc-foot-in">
     <span>© 2026 Amethyst</span>
-    <nav aria-label="Site"><a href="/">Home</a><a href="/download">Download</a><a href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Discord</a><a href="/license">License</a><a href="/privacy" aria-current="page">Privacy</a></nav>
+    <nav aria-label="Site"><a href="/">Home</a><a href="/download">Download</a><a href="https://github.com/devdelion-one/Amethyst" target="_blank" rel="noopener">GitHub</a><a href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Discord</a><a href="/license">License</a><a href="/privacy" aria-current="page">Privacy</a></nav>
   </div>
 </footer>
 <script type="module" src="site/doc.ts"></script>

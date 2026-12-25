@@ -29,8 +29,12 @@ interface SetupAgent {
   note?: string;
 }
 
-let archiveAt = (sub: string) => path.join(os.tmpdir(), 'amethyst-archive', sub), moveAcross: MoveAcross | null = null;
-const init = (o: { archiveAt: (sub: string) => string; moveAcross: MoveAcross }) => ({ archiveAt, moveAcross } = o);
+let archiveAt = (sub: string) => path.join(os.tmpdir(), 'amethyst-archive', sub), moveAcross: MoveAcross | null = null, activeCodexDir: () => string = codexDir;
+const init = (o: { archiveAt: (sub: string) => string; moveAcross: MoveAcross; codexDir?: () => string }) => {
+  archiveAt = o.archiveAt;
+  moveAcross = o.moveAcross;
+  if (o.codexDir) activeCodexDir = o.codexDir;
+};
 
 const claudeOf = (am: number): SetupAgent => {
   const h = homeOf(accountInUse(am));
@@ -43,14 +47,14 @@ const claudeOf = (am: number): SetupAgent => {
 };
 const AGENTS: Record<string, SetupAgent> = {
   codex: {
-    skills: { global: () => [path.join(os.homedir(), '.agents', 'skills'), path.join(codexDir(), 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
+    skills: { global: () => [path.join(os.homedir(), '.agents', 'skills'), path.join(activeCodexDir(), 'skills')], project: (root) => [path.join(root, '.agents', 'skills')] },
     instructions: {
-      global: () => [path.join(codexDir(), 'AGENTS.override.md'), path.join(codexDir(), 'AGENTS.md')],
+      global: () => [path.join(activeCodexDir(), 'AGENTS.override.md'), path.join(activeCodexDir(), 'AGENTS.md')],
       project: (root) => [path.join(root, 'AGENTS.override.md'), path.join(root, 'AGENTS.md')],
     },
-    rules: { global: () => path.join(codexDir(), 'rules'), project: (root) => path.join(root, '.codex', 'rules') },
+    rules: { global: () => path.join(activeCodexDir(), 'rules'), project: (root) => path.join(root, '.codex', 'rules') },
     ruleFile: { ext: '.rules', seed: (n) => `# ${n}\n# prefix_rule(pattern=["git", "push"], decision="prompt")\n` },
-    agents: { global: () => [path.join(codexDir(), 'agents')], project: (root) => [path.join(root, '.codex', 'agents')] },
+    agents: { global: () => [path.join(activeCodexDir(), 'agents')], project: (root) => [path.join(root, '.codex', 'agents')] },
     agentFile: { ext: '.toml', seed: (n) => `name = ${JSON.stringify(n)}\ndescription = ""\ndeveloper_instructions = """\n"""\n` },
     configs: [
       {
@@ -58,11 +62,11 @@ const AGENTS: Record<string, SetupAgent> = {
         label: 'hooks',
         about: 'Lifecycle hooks for Codex.',
         seed: '{\n  "hooks": {}\n}\n',
-        paths: { global: () => [path.join(codexDir(), 'hooks.json')], project: (root) => [path.join(root, '.codex', 'hooks.json')] },
+        paths: { global: () => [path.join(activeCodexDir(), 'hooks.json')], project: (root) => [path.join(root, '.codex', 'hooks.json')] },
       },
     ],
     memory: null,
-    globalMemory: () => [path.join(codexDir(), 'memories'), path.join(codexDir(), 'memories_v2')],
+    globalMemory: () => [path.join(activeCodexDir(), 'memories'), path.join(activeCodexDir(), 'memories_v2')],
     note: 'Codex writes its own memory for all projects once memories = true is set under [features] in ~/.codex/config.toml',
   },
   antigravity: {

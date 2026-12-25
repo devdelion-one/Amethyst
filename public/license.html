@@ -4,14 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>License | Amethyst</title>
-  <meta name="description" content="The license Amethyst is released under.">
+  <meta name="description" content="Terms and conditions for using Amethyst and reading its source code.">
+  <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://amethyst.run/license">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
+  <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full LLM reference">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Amethyst">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://amethyst.run/license">
+  <meta property="og:title" content="License | Amethyst">
+  <meta property="og:description" content="Terms and conditions for using Amethyst and reading its source code.">
+  <meta property="og:image" content="https://amethyst.run/shots/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="License | Amethyst">
+  <meta name="twitter:description" content="Terms and conditions for using Amethyst and reading its source code.">
+  <meta name="twitter:image" content="https://amethyst.run/shots/og.png">
   <meta name="theme-color" content="#111113">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.ico" sizes="32x32" type="image/x-icon">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="site/fonts.css">
+  <link rel="stylesheet" href="site/doc.css">
 </head>
 <body class="site-doc">
 <header class="doc-top">
@@ -28,18 +45,19 @@
       </svg>
       <span>Amethyst</span>
     </a>
-    <a class="doc-dl site-dl" href="/download">Download</a>
+    <div class="doc-top-right">
+      <a class="doc-icon-btn" href="https://github.com/devdelion-one/Amethyst" target="_blank" rel="noopener" aria-label="Amethyst on GitHub"><svg class="gh-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <button class="doc-icon-btn doc-theme-btn" type="button" aria-label="Switch theme">◐</button>
+      <a class="doc-dl site-dl" href="/download">Download</a>
+    </div>
   </div>
 </header>
-<main class="doc-solo doc-tile">
-  <h1>Amethyst license</h1>
-  <p class="when">Version 1.1, 18 November 2026</p>
-  <p>The terms Amethyst is released under: what you may do with the app and its source, and what you may not.</p>
-  <p class="dl-go"><button class="dl-btn doc-open" type="button">Read the full license<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></svg></button></p>
-</main>
-<dialog class="doc-modal" aria-label="Amethyst license">
-  <div class="doc-box-head"><h2>Amethyst license</h2><span class="when">Version 1.1, 18 November 2026</span><button class="doc-close" type="button" aria-label="Close">✕</button></div>
-  <article class="doc-box-body">
+<main class="doc-page">
+  <header class="doc-page-head">
+    <h1>Amethyst license</h1>
+    <p class="when">Version 1.2, 25 December 2026</p>
+  </header>
+  <article class="doc-prose">
   <p>Amethyst is source available, not open source. Its source code is public so that anyone can read it, but using, modifying or building Amethyst requires a license under these terms. Students and maintainers of open-source projects may ask for a free license, as described in section 7.</p>
   <p>This license is an agreement between you and the developer of Amethyst named in section 20 ("I", "me" or "the developer"). It applies to every version of Amethyst. You agree to this license by clicking "I agree" in the installer or in Amethyst, or by installing, running, modifying or building Amethyst, whichever comes first. If you do not agree, you have no right to do any of those things. You do not need to accept this license to read the source code as described in section 2.</p>
   <h2>1. What this license covers</h2>
@@ -48,7 +66,7 @@
     <li>a. "Amethyst" means the Amethyst desktop application in all its versions, including its source code, installer, updates and documentation, and any copy, modified version or build of it;</li>
     <li>b. "Beta Versions" means versions of Amethyst numbered below 1.0.0, as described in section 4;</li>
     <li>c. "Beta license" means the free license for Beta Versions in section 4;</li>
-    <li>d. "Personal license" and "Commercial license" mean the paid licenses described in section 5, each a "paid license";</li>
+    <li>d. "Desktop license" means the paid license described in section 5, a "paid license";</li>
     <li>e. "Commercial use" means use of Amethyst in the course of work that you are paid for, or that is part of running a business, including your own business, or use in, for or on behalf of a company, organisation, public body or other legal entity;</li>
     <li>f. "Personal use" means any use of Amethyst that is not Commercial use, such as learning, study, hobby projects and unpaid open-source work done in your own time;</li>
     <li>g. "Official channels" means <a href="https://amethyst.run">amethyst.run</a>, the official Amethyst GitHub repository and its releases, the Amethyst Discord and the official store named on <a href="https://amethyst.run">amethyst.run</a>.</li>
@@ -63,7 +81,7 @@
   </ul>
   <p>These rights do not include installing, running, modifying or building Amethyst. Those require a license under section 3.</p>
   <h2>3. What a license allows</h2>
-  <p>If you hold a valid Beta license, Personal license or Commercial license, I grant you a personal, non-exclusive, non-sublicensable license, not transferable except as set out in section 5, for the kind of use your license covers, to:</p>
+  <p>If you hold a valid Beta license or Desktop license, I grant you a personal, non-exclusive, non-sublicensable license, not transferable except as set out in section 5, for the kind of use your license covers, to:</p>
   <ul>
     <li>a. download, install and run Amethyst;</li>
     <li>b. modify Amethyst for your own use, including by applying changes that others have shared under section 8;</li>
@@ -74,21 +92,17 @@
   <p>A license is granted to you as an individual. It does not grant a separate license to your employer, organisation, clients or any other person. Each person who installs, runs, modifies or builds Amethyst needs their own license.</p>
   <p>Computers you personally use include a computer that your employer or client owns or manages, as long as you are the one using Amethyst on it. Their rules for that computer are between you and them and do not change this license.</p>
   <h2>4. The beta license</h2>
-  <p>Beta period. Versions of Amethyst numbered below 1.0.0 ("Beta Versions") are licensed to you free of charge solely for the duration of the beta period. The beta period ends at 23:59 Norwegian time (Europe/Oslo, whether standard or daylight saving time applies on that day) on the 30th day after the day version 1.0.0 of Amethyst is first made publicly available through an official channel (the "Beta End Date"). The release of version 1.0.0 and the Beta End Date will be announced on <a href="https://amethyst.run;">amethyst.run;</a> failure to announce them does not extend the beta period. On the Beta End Date, the free license granted for every Beta Version terminates automatically and without further notice, whenever and however that Beta Version was obtained. From the Beta End Date, any use, modification or building of any version of Amethyst, including every Beta Version, requires a valid Personal or Commercial license under these terms, and no version of Amethyst remains free to use. The end of the beta period does not affect your rights in your own files, code, projects or configurations, which remain yours and remain accessible to you without Amethyst.</p>
-  <p>Until the Beta End Date, the Beta license lets you use Beta Versions under section 3 for personal, educational and professional purposes, including work on commercial projects. You do not need a Personal or Commercial license for that use.</p>
+  <p>Beta period. Versions of Amethyst numbered below 1.0.0 ("Beta Versions") are licensed to you free of charge solely for the duration of the beta period. The beta period ends at 23:59 Norwegian time (Europe/Oslo, whether standard or daylight saving time applies on that day) on the 30th day after the day version 1.0.0 of Amethyst is first made publicly available through an official channel (the "Beta End Date"). The release of version 1.0.0 and the Beta End Date will be announced on <a href="https://amethyst.run">amethyst.run</a>; failure to announce them does not extend the beta period. On the Beta End Date, the free license granted for every Beta Version terminates automatically and without further notice, whenever and however that Beta Version was obtained. From the Beta End Date, any use, modification or building of any version of Amethyst, including every Beta Version, requires a valid Desktop license under these terms, and no version of Amethyst remains free to use. The end of the beta period does not affect your rights in your own files, code, projects or configurations, which remain yours and remain accessible to you without Amethyst.</p>
+  <p>Until the Beta End Date, the Beta license lets you use Beta Versions under section 3 for personal, educational and professional purposes, including work on commercial projects. You do not need a Desktop license for that use.</p>
   <p>The Beta license covers only Beta Versions. It does not grant a right to use versions 1.0.0 or later.</p>
-  <h2>5. Personal and commercial licenses</h2>
-  <p>There are two kinds of paid license:</p>
-  <ul>
-    <li>a. a Personal license is for one natural person, on all computers that person personally uses, for Personal use only. It does not cover paid work or use in, for or on behalf of a company or organisation;</li>
-    <li>b. a Commercial license is for one natural person, on all computers that person personally uses, for Personal use and Commercial use. A Commercial license is required for any Commercial use. A company or organisation needs one Commercial license for each person who uses Amethyst for it.</li>
-  </ul>
+  <h2>5. Desktop license</h2>
+  <p>There is one flat paid license, the Desktop license. When version 1.0.0 launches, it is priced at $5 per month or $45 per year. A Desktop license is for one natural person, on all computers that person personally uses, and covers both Personal use and Commercial use. A company or organisation needs one Desktop license for each person who uses Amethyst for it.</p>
   <p>Each paid license belongs to one person, not to a computer or an organisation:</p>
   <ul>
     <li>a. you may use your license on every computer you personally use, such as your own laptop and a computer at work. On a computer shared by several people, each person who uses Amethyst needs their own license;</li>
     <li>b. a company or organisation may buy and pay for licenses for the people who use Amethyst for it. Each such license is held by the person it is assigned to; paying for it does not make the organisation the license holder;</li>
     <li>c. an organisation that paid for a license may assign it to another person when the first person stops using Amethyst for it, for example because they leave. The first person's right to use Amethyst under that license then ends;</li>
-    <li>d. if you work for several clients, one Commercial license covers your work for all of them. Your clients need licenses only for their own people who use Amethyst.</li>
+    <li>d. if you work for several clients, one Desktop license covers your work for all of them. Your clients need licenses only for their own people who use Amethyst.</li>
   </ul>
   <p>Paid licenses are not on sale yet. They become available with version 1.0.0 through the official store named on <a href="https://amethyst.run">amethyst.run</a>, which shows the price and billing period of each license before you buy. The store's terms of purchase apply to payment, renewal, cancellation, refunds and taxes. If you are a consumer, the store also explains, before you buy, any statutory right you have to withdraw from the purchase and how it applies to a license delivered digitally.</p>
   <p>A paid license is valid for the period you have paid for. The store shows, before you buy, whether a license renews automatically at the end of each period. If it does, you can turn renewal off at any time, and the license then ends at the end of the period you have already paid for. Prices may change for future periods. A price change does not apply to a period you have already paid for, and you will be told about it before it applies to a renewal.</p>
@@ -97,7 +111,7 @@
   <p>To use Amethyst again, renew your paid license or buy a new one. A valid paid license covers every version of Amethyst under section 3.</p>
   <p>The end of a paid license does not affect your rights in your own files, code, projects or configurations, which remain yours and remain accessible to you without Amethyst.</p>
   <h2>7. Free licenses for students and open-source maintainers</h2>
-  <p>Students and maintainers of open-source projects may ask for a free license by writing to the contact address in section 20. A free license is not guaranteed: whether to grant one, its kind and its duration are at my discretion. A free license granted this way works as a Personal license unless I state otherwise when granting it.</p>
+  <p>Students and maintainers of open-source projects may ask for a free license by writing to the contact address in section 20. A free license is not guaranteed: whether to grant one, its kind and its duration are at my discretion. A free license granted this way works as a Desktop license unless I state otherwise when granting it.</p>
   <p>A free license lasts for the period I state when granting it. I may end it before then only:</p>
   <ul>
     <li>a. for a material breach of this license, as set out in section 17; or</li>
@@ -135,7 +149,7 @@
   <p>Those components are provided under their respective licences. Applicable notices and licence texts are included in THIRD-PARTY-NOTICES.txt or otherwise made available with the relevant distribution.</p>
   <p>If a third-party licence grants you rights that differ from or exceed the rights in this license, that third-party licence governs your use of that component. Nothing in this license limits rights granted to you under an applicable third-party licence.</p>
   <h2>12. AI agents and third-party accounts</h2>
-  <p>Amethyst may launch or interact with AI agents and command-line tools that you install or authenticate separately, such as Claude Code, the Codex CLI, the Antigravity CLI or other third-party tools.</p>
+  <p>Amethyst may launch or interact with AI agents and command-line tools that you install or authenticate separately, such as Claude Code, the Codex CLI, the Antigravity CLI, the Cursor CLI, the GitHub Copilot CLI or other third-party tools.</p>
   <p>Your use of those tools and services is governed by the terms and policies of their respective providers. You are responsible for reviewing and accepting those terms and for managing your own accounts, credentials, usage and charges.</p>
   <p>AI agents and tools launched through Amethyst may be able to read, create, change or delete files and run commands on your computer. Their actions may have unintended or destructive consequences.</p>
   <p>You are responsible for deciding what tools to run, what permissions to grant and what actions to approve. Keep independent backups of important files and work. Do not give an agent access to files or accounts unless you are comfortable with the access it receives.</p>
@@ -181,15 +195,15 @@
     Discord: <a href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">discord.gg/yppAbHmMXG</a></p>
   <div class="fine"><img src="amethyst.svg" alt=""><p><strong>© 2026 Amethyst</strong><span>All rights reserved, except for third-party components governed by their own licences.</span></p></div>
   </article>
-</dialog>
+</main>
 <section class="doc-brandmark" aria-label="Amethyst">
-  <p class="doc-foot-line"><span>One window for</span><span class="doc-foot-words" aria-live="polite"><span>every agent</span></span></p>
+  <p class="doc-foot-line"><span>One window for</span><span class="doc-foot-words"><span>every agent</span></span></p>
   <a class="doc-foot-mark" href="/" aria-label="Amethyst home"><span><img src="amethyst.svg" alt="">Amethyst</span></a>
 </section>
 <footer class="doc-foot doc-foot-bar">
   <div class="doc-foot-in">
     <span>© 2026 Amethyst</span>
-    <nav aria-label="Site"><a href="/">Home</a><a href="/download">Download</a><a href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Discord</a><a href="/license" aria-current="page">License</a><a href="/privacy">Privacy</a></nav>
+    <nav aria-label="Site"><a href="/">Home</a><a href="/download">Download</a><a href="https://github.com/devdelion-one/Amethyst" target="_blank" rel="noopener">GitHub</a><a href="https://discord.gg/yppAbHmMXG" target="_blank" rel="noopener">Discord</a><a href="/license" aria-current="page">License</a><a href="/privacy">Privacy</a></nav>
   </div>
 </footer>
 <script type="module" src="site/doc.ts"></script>

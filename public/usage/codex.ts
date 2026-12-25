@@ -1,5 +1,5 @@
 import { icon } from '../base/icon.ts';
-import { allLimits, limitsOf } from '../base/limits.ts';
+import { allLimits, clearLimits, limitsOf } from '../base/limits.ts';
 import { onOutside } from '../base/lift.ts';
 import { api } from '../base/model.ts';
 import { pref } from '../base/prefs.ts';
@@ -22,13 +22,14 @@ type CodexHost = {
   draw: () => void;
   closeOthers: () => void;
   read: (fresh?: boolean) => void;
+  bumpRead: () => void;
   waitForSignIn: () => void;
   limitName: (l: Lim) => string;
   resetLine: (ms: number) => string;
   fail: (what: string) => (err: Error) => unknown;
 };
 
-export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn, limitName, resetLine, fail }: CodexHost) {
+export function codexAccounts({ reading, draw, closeOthers, read, bumpRead, waitForSignIn, limitName, resetLine, fail }: CodexHost) {
   let open = false, sel: string | null = null, asking: string | null = null, opening = false;
   const looks = new Map<string, any>();
 
@@ -55,8 +56,8 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
 
   function moveLine(a: Acct, cur: Acct, r: any) {
     const busy = r?.busy || 0, old = userOf(cur);
-    if (!busy) return `chats move to ${userOf(a)} at their next message, same conversation`;
-    return `${busy === 1 ? '1 chat finishes its' : busy + ' chats finish their'} turn on ${old} first. Nothing is closed.`;
+    if (!busy) return `Active Codex chats carry a handoff summary into a new thread on ${userOf(a)}. Nothing is closed.`;
+    return `${busy === 1 ? '1 chat finishes its' : busy + ' chats finish their'} turn on ${old} first, then continues on ${userOf(a)} via handoff. Nothing is closed.`;
   }
 
   function removeButton(a: Acct) {
@@ -80,19 +81,20 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
       return `<div class="uw-prow"><span>${esc(limitName(l))}</span><em>${esc(reset)}</em><i>${pct}%</i><b class="uw-bar ${pct >= 100 ? 'full' : pct > 75 ? 'warn' : ''}" style="--p:${pct}"></b></div>`;
     };
     const body = !a.signedIn ? none('its limits show here after the sign-in')
-      : wait ? none('reading its limits…') : got === 'failed' ? none("couldn't read its limits") : lims.length ? lims.map(prow).join('') : none('no limits reported');
+      : wait ? none('reading its limits…') : got === 'failed' ? `<div class="uw-pnone"><span>couldn't read its limits</span><button class="uw-retry" data-uw-cx-retry="${esc(a.id)}">Retry</button></div>` : lims.length ? lims.map(prow).join('') : none('no limits reported');
     const full = !on && lims.find((l) => nowPct(l) >= 100);
     const note = !a.signedIn ? esc(`Sign-in opens in a terminal window. Codex stays on ${userOf(cur)}.`) : on ? ''
       : (full ? `<span class="full">${esc(`${limitName(full)} is full${full.resets ? ', ' + resetLine(full.resets) : ''}.`)}</span> ` : '') + esc(moveLine(a, cur, got));
     const warn = !!a.signedIn && !on && !!got?.busy;
+    const relogin = a.signedIn ? `<button class="uw-re" data-uw-cx-relogin="${esc(a.id)}" title="Re-sign in\nSigns this slot out and opens Codex sign-in in a terminal window.">Re-sign in…</button>` : '';
     const act = !a.signedIn
       ? `<button class="primary uw-go" data-uw-cx-go title="Sign in\nSigns in to this account in a terminal window.">Sign in…</button>`
       : on
         ? `<span class="uw-in">${CHECK}<span>In use</span></span>`
-        : `<button class="primary uw-go" data-uw-cx-go title="${esc(`Switch\nSwitches Codex to ${userOf(a)}. Chats move at their next message, nothing is closed.`)}" data-tip-keys="=enter:switch">Switch</button>`;
+        : `<button class="primary uw-go" data-uw-cx-go title="${esc(`Switch\nSwitches Codex to ${userOf(a)}. Active chats continue via handoff, nothing is closed.`)}" data-tip-keys="=enter:switch">Switch</button>`;
     const planBadge = a.signedIn && a.plan ? `<span class="uw-pbadge">${esc(a.plan)}</span>` : '';
     const emailLine = !a.signedIn ? 'Not signed in' : a.email || '';
-    return `<div class="uw-pane"><div class="uw-ph"><div class="uw-ph-row"><b>${esc(a.signedIn ? userOf(a) : 'This account')}</b>${planBadge}</div>${emailLine ? `<span class="uw-email">${esc(emailLine)}</span>` : ''}</div><div class="uw-lims">${body}</div>${note ? `<div class="uw-pnote${warn ? ' warn' : ''}">${note}</div>` : ''}<div class="uw-pfoot">${removeButton(a)}${act}</div></div>`;
+    return `<div class="uw-pane"><div class="uw-ph"><div class="uw-ph-row"><b>${esc(a.signedIn ? userOf(a) : 'This account')}</b>${planBadge}</div>${emailLine ? `<span class="uw-email">${esc(emailLine)}</span>` : ''}</div><div class="uw-lims">${body}</div>${note ? `<div class="uw-pnote${warn ? ' warn' : ''}">${note}</div>` : ''}<div class="uw-pfoot">${removeButton(a)}${relogin}${act}</div></div>`;
   }
 
   function accounts() {
@@ -142,12 +144,15 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
   }
 
   function took(auth: any) {
+    bumpRead();
     reading().codex = { ...reading().codex, accounts: auth.accounts, account: auth.account };
     draw();
   }
 
-  async function signIn(id: string | null) {
-    const r = await api('POST', '/api/agent/account', id ? { agent: 'codex', id } : { agent: 'codex' });
+  async function signIn(id: string | null, relogin = false) {
+    const r = await api('POST', '/api/agent/account', { agent: 'codex', ...(id ? { id } : {}), ...(relogin ? { relogin: true } : {}) });
+    if (id) looks.delete(id);
+    if (relogin && id === inUse()?.id) clearLimits('codex');
     took(r.auth);
     waitForSignIn();
     setSave(r.opened ? 'Finish the Codex sign-in in the window that opened; the account shows here when it is done.' : `Sign in in a terminal: ${r.cmd}`);
@@ -156,6 +161,7 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
 
   async function use(id: string) {
     const r = await api('PUT', '/api/agent/account', { agent: 'codex', use: id });
+    clearLimits('codex');
     took(r);
     const a = r.accounts.find((x: Acct) => x.id === id);
     setSave(`Codex now uses ${nameOf(a)}.${r.busy ? ` ${plural(r.busy, 'chat')} still answering finish on the account before.` : ''}`);
@@ -164,7 +170,10 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
 
   async function forget(id: string) {
     asking = null;
+    const wasCur = id === inUse()?.id;
     const a = listOf().find((x) => x.id === id), who = a?.signedIn ? userOf(a) : 'the account';
+    looks.delete(id);
+    if (wasCur) clearLimits('codex');
     took(await api('PUT', '/api/agent/account', { agent: 'codex', forget: id }));
     if (id === 'default') setSave(`${who} is signed out of Codex CLI. Sign in… in its pane signs it in again.`);
     read(true);
@@ -181,6 +190,20 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
   function click(t: HTMLElement) {
     if (t.closest('[data-uw-cx-open]')) return menu(!open), true;
     if (t.closest('[data-uw-cx-go]')) return act(), true;
+    const rt = t.closest('[data-uw-cx-retry]') as HTMLElement;
+    if (rt) {
+      const id = rt.dataset.uwCxRetry!;
+      looks.delete(id);
+      look(id);
+      return true;
+    }
+    const re = t.closest('[data-uw-cx-relogin]') as HTMLElement;
+    if (re) {
+      const id = re.dataset.uwCxRelogin!;
+      menu(false);
+      signIn(id, true).catch(retry('re-sign in'));
+      return true;
+    }
     const x = t.closest('[data-uw-cx-forget]') as HTMLElement;
     if (x) {
       const id = x.dataset.uwCxForget!;
@@ -198,5 +221,5 @@ export function codexAccounts({ reading, draw, closeOthers, read, waitForSignIn,
     return true;
   }
 
-  return { accounts, menu, click, isOpen: () => open };
+  return { accounts, menu, click, signIn, isOpen: () => open };
 }

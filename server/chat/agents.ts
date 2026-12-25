@@ -42,6 +42,7 @@ import { cursorAgent, FORCE } from './cursor.ts';
 import { copilotAgent } from './copilot.ts';
 import { grokAgent, GROK_MODES } from './grok.ts';
 import { antigravityAgent, SANDBOX, SKIP } from './agy.ts';
+import { cancelNano, handleNanoOption, NANO_ASPECT, NANO_MODEL, runNanoTurn, withNanoOptions } from './nanobanana.ts';
 import type { AgentDef, Chat, Core, Ctx, Ev, How, Now, Queued, RpcMsg } from './chat.ts';
 
 const PROTOCOL = 1;
@@ -421,7 +422,7 @@ function updateOut(c: Chat, u: any) {
   if (rl?.status === 'rejected' && rl.resetsAt) c.quotaAt = rl.resetsAt < 1e12 ? rl.resetsAt * 1000 : rl.resetsAt;
   const ends = holds.ownSeen(c, u);
   const a = AGENTS[c.agent];
-  emit(c, { type: 'update', update: a.options && u?.configOptions ? { ...u, configOptions: a.options(c, u.configOptions) } : a.modeUpdate && u?.sessionUpdate === 'current_mode_update' ? a.modeUpdate(c, u) : u });
+  emit(c, { type: 'update', update: u?.configOptions ? { ...u, configOptions: optionsOf(c, u.configOptions) } : a.modeUpdate && u?.sessionUpdate === 'current_mode_update' ? a.modeUpdate(c, u) : u });
   const out = liveOut(c, u);
   if (ends) holds.ownEnd(c);
   return out;
@@ -608,13 +609,16 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
     a.opened?.(c, s, true);
     if (was) s = await setAsBefore(c, s, was);
     live.set(c.id, { session: c.sessionId });
-    const configOptions = (a.options ? a.options(c, s?.configOptions) : s?.configOptions) || null;
+    const configOptions = s?.configOptions ? optionsOf(c, s.configOptions) : undefined;
     const can = { list: !!c.canList, load: !!caps.loadSession, steer: !!c.canSteer, fork: a.rewind === 'cut', rewind: a.rewind !== 'none', search: !!a.store };
     emit(c, { type: 'status', state: 'ready', text: 'ready', program: c.agent, agent: init?.agentInfo || null, modes: (a.modes ? a.modes(c, s?.modes) : s?.modes) || null, configOptions, can, auth: await (a.info ? a.info() : auth.authInfo(auth.amOf(c))), ahead: !!c.ahead });
   } catch (e: any) {
     if (c.rousing) throw e;
     const signIn = signedOut(c, e);
-    if (signIn) auth.forgetSignIn(c.agent);
+    if (signIn) {
+      auth.forgetSignIn(c.agent);
+      if (c.agent === 'codex') auth.forgetSignIn(`codex:${codex.accountNow().id}`);
+    }
     emit(c, { type: 'status', state: 'error', text: signIn ? 'Not signed in yet.' : whyOf(e), signIn, update: tooOld(e) });
     stop(c, 'could not start');
   }
@@ -632,12 +636,12 @@ function modeNow(c: Chat) {
 
 function entryNow(c: Chat) {
   const a: Partial<live.Live> = live.get(c.id) || {};
-  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode, ...(c.codexBase ? { base: c.codexBase } : {}) } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}), ...quota.kept(c) };
+  return { id: c.id, session: c.sessionId || null, agent: c.agent, program: a.program, cwd: c.cwd, pid: a.pid, title: a.title, named: c.named, ...(c.mine ? { mine: c.mine } : {}), ...(c.auto ? { auto: c.auto } : {}), model: a.model, line: a.line, status: a.status, at: a.at, started: a.started, am: a.am, spoke: !!c.spoke, images: [...c.images], ...(AGENTS[c.agent]?.protocol === 'codex' ? { codex: { model: c.codexModel, effort: c.codexEffort, mode: c.codexMode, ...(c.codexBase ? { base: c.codexBase } : {}) } } : {}), ...(c.agySkip ? { agySkip: true } : {}), ...(c.agySandbox ? { agySandbox: true } : {}), ...(c.nanoMode ? { nanoMode: true } : {}), ...(c.nanoAspect ? { nanoAspect: c.nanoAspect } : {}), ...(c.cursorForce ? { cursorForce: true } : {}), ...(c.copilotModel || c.copilotEffort ? { copilot: { model: c.copilotModel || '', effort: c.copilotEffort || '' } } : {}), ...(c.grokMode ? { grokMode: c.grokMode } : {}), ...(c.sessions && Object.keys(c.sessions).length ? { sessions: c.sessions } : {}), ...(c.carry ? { carry: c.carry } : {}), ...(c.wt ? { wt: c.wt } : {}), ...(c.points?.length ? { points: c.points, lastAi: c.lastAi || null } : {}), ...(c.review && Object.keys(c.review.files).length ? { review: c.review } : {}), ...(a.report ? { report: true } : {}), ...(a.cacheOff ? { cacheOff: true } : {}), ...(a.note ? { note: a.note } : {}), ...quota.kept(c) };
 }
 function sleeper(e: any) {
   if (!AGENTS[e.agent]) return;
   const { model, effort, mode, base } = e.codex || {};
-  chats.set(e.id, newChat({ id: e.id, agent: e.agent, cwd: e.cwd, sessionId: e.session, named: !!e.named, mine: typeof e.mine === 'string' && e.mine ? e.mine : undefined, auto: typeof e.auto === 'string' ? e.auto : e.mine ? undefined : e.title || undefined, spoke: !!e.spoke, images: new Set(e.images || []), asleep: true, kept: true, codexModel: model, codexEffort: effort, codexMode: mode, codexBase: base && typeof base === 'object' ? base : undefined, agySkip: !!e.agySkip, agySandbox: !!e.agySandbox, cursorForce: !!e.cursorForce, copilotModel: e.copilot?.model || undefined, copilotEffort: e.copilot?.effort || undefined, grokMode: typeof e.grokMode === 'string' && GROK_MODES.has(e.grokMode) ? e.grokMode : undefined, sessions: e.sessions && typeof e.sessions === 'object' ? e.sessions : undefined, carry: e.carry?.from ? e.carry : null, wt: e.wt?.root ? e.wt : null, points: Array.isArray(e.points) ? e.points : [], lastAi: e.lastAi || null, review: e.review?.files ? e.review : null }));
+  chats.set(e.id, newChat({ id: e.id, agent: e.agent, cwd: e.cwd, sessionId: e.session, named: !!e.named, mine: typeof e.mine === 'string' && e.mine ? e.mine : undefined, auto: typeof e.auto === 'string' ? e.auto : e.mine ? undefined : e.title || undefined, spoke: !!e.spoke, images: new Set(e.images || []), asleep: true, kept: true, codexModel: model, codexEffort: effort, codexMode: mode, codexBase: base && typeof base === 'object' ? base : undefined, agySkip: !!e.agySkip, agySandbox: !!e.agySandbox, nanoMode: !!e.nanoMode, nanoAspect: typeof e.nanoAspect === 'string' ? e.nanoAspect : undefined, cursorForce: !!e.cursorForce, copilotModel: e.copilot?.model || undefined, copilotEffort: e.copilot?.effort || undefined, grokMode: typeof e.grokMode === 'string' && GROK_MODES.has(e.grokMode) ? e.grokMode : undefined, sessions: e.sessions && typeof e.sessions === 'object' ? e.sessions : undefined, carry: e.carry?.from ? e.carry : null, wt: e.wt?.root ? e.wt : null, points: Array.isArray(e.points) ? e.points : [], lastAi: e.lastAi || null, review: e.review?.files ? e.review : null }));
   live.set(e.id, { kind: 'chat', program: e.program, cwd: e.wt?.root || e.cwd, pid: e.pid, ...(e.wt?.path && !e.wt.gone ? { wt: e.wt.path, ...(e.wt.branch ? { wtBranch: e.wt.branch } : {}) } : {}), title: e.title || '', model: e.model || '', line: e.line || '', session: e.session, status: e.status === 'done' ? 'done' : 'idle', started: e.started || e.at, am: e.am, ...(e.report ? { report: true } : {}), ...(e.cacheOff ? { cacheOff: true } : {}), ...(e.note ? { note: String(e.note) } : {}) });
   live.get(e.id)!.at = e.at || Date.now();
   quota.restore(chats.get(e.id)!, e);
@@ -686,7 +690,7 @@ async function setAsBefore(c: Chat, s: any, was: Now) {
   if (own) return own(c, s, was);
   for (const o of was.configs || []) {
     const now = s?.configOptions?.find((x: any) => x.id === o.id);
-    if (!now || now.currentValue === o.currentValue || o.currentValue === SKIP || o.currentValue === SANDBOX || ((c.agySkip || c.agySandbox) && o.id === 'mode')) continue;
+    if (!now || now.currentValue === o.currentValue || o.currentValue === SKIP || o.currentValue === SANDBOX || o.currentValue === NANO_MODEL || o.id === NANO_ASPECT || ((c.agySkip || c.agySandbox) && o.id === 'mode')) continue;
     if (o.currentValue === FORCE || (c.cursorForce && o.id === 'mode')) continue;
     const r = await rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: o.id, value: o.currentValue }).catch(() => null);
     if (r?.configOptions) s = { ...s, configOptions: r.configOptions };
@@ -703,9 +707,9 @@ function wake(c: Chat) {
   const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
   if (spare) {
     const wasId = spare.id;
-    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, queue, held, quota: limit, quotaSent } = c;
+    const { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, nanoMode, nanoAspect, queue, held, quota: limit, quotaSent } = c;
     alias(wasId, id);
-    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
+    Object.assign(spare, { id, cwd, sessionId, events, state, clients, images, named, mine, auto, spoke, wt, sessions, carry, review, points: marks, plan, lastAi, copilotModel, copilotEffort, grokMode, agySteps, said, rewinding, pointsOff, cursorForce, codexModel, codexEffort, codexMode, codexBase, nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, kept: true, hydrated: true });
     chats.set(id, spare);
     c = spare;
   }
@@ -1008,6 +1012,7 @@ async function prompt(c: Chat, msg: Queued) {
       emit(c, { type: 'unsent', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })) });
       emit(c, { type: 'turn', stopReason: 'cancelled' });
     }
+    else if (c.nanoMode) await runNanoTurn(c, msg, kit, AGENTS.antigravity.cmd, AGENTS.antigravity.env ? AGENTS.antigravity.env() : process.env);
     else if (AGENTS[c.agent].protocol === 'codex') await codex.turn(c, msg, carried);
     else {
       await closePoints(c);
@@ -1166,11 +1171,13 @@ const stale = (c: Chat) => {
   const a = AGENTS[c.agent];
   return (!!a.keyNow && c.key != null && c.key !== a.keyNow()) || !!a.stale?.(c);
 };
-const optionsOf = (c: Chat, list: any[]) => {
+const optionsOf = (c: Chat, list: any[]): any[] => {
   const a = AGENTS[c.agent];
-  return a.options ? a.options(c, list) : list;
+  return withNanoOptions(c, a.options ? a.options(c, list) : list);
 };
 async function setOption(c: Chat, config: any) {
+  const nano = handleNanoOption(c, config, kit);
+  if (nano) return nano;
   const own = AGENTS[c.agent].setOption?.(c, config);
   if (own) return own;
   const r = await rpc(c, 'session/set_config_option', { sessionId: c.sessionId, configId: config.id, value: config.value });
@@ -1181,6 +1188,7 @@ function cancel(c: Chat) {
   if (!c.sessionId) return;
   unqueue(c, null, true);
   if (c.sending) return void (c.stopped = true);
+  if (cancelNano(c)) return;
   if (AGENTS[c.agent].protocol === 'codex') codex.interrupt(c);
   else send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });
   AGENTS[c.agent].cancel?.(c);

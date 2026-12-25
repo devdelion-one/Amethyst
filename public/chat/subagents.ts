@@ -87,7 +87,7 @@ export function subagents() {
       if (m.bg) s.bg = true;
       if (m.usage && typeof m.usage.used === 'number') s.usage = m.usage;
       if (Array.isArray(m.images)) s.images = m.images;
-      if (m.again && s.status !== 'running') Object.assign(s, { status: 'running', end: 0 });
+      if (m.again && s.status !== 'running') Object.assign(s, { status: 'running', start: s.end > s.start ? at - (s.end - s.start) : s.start, end: 0 });
       if (m.end && s.status === 'running') end(s, m.end, m.result || '', m.endAt || at);
       else if (m.result) s.result = m.result;
       return { sub: s, step: null };

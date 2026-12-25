@@ -18,7 +18,8 @@ const SAFE = {
   'x-content-type-options': 'nosniff',
 };
 const VENDOR: Record<string, string> = { '/vendor/xterm.mjs': '@xterm/xterm/lib/xterm.mjs', '/vendor/xterm.css': '@xterm/xterm/css/xterm.css', '/vendor/addon-fit.mjs': '@xterm/addon-fit/lib/addon-fit.mjs' };
-const PAGES: Record<string, string> = { '/': '/index.html', '/app': '/app.html' };
+const PAGES: Record<string, string> = { '/app': '/app.html' };
+const SITE_FILES = new Set(['index.html', 'privacy.html', 'license.html', 'download.html', 'demo.html', 'robots.txt', 'sitemap.xml', 'llms.txt']);
 
 const STATIC_IMPORT = /^import\s+(?!type\b)(?:[^'";]*?\bfrom\s*)?'([^']+)'/gm;
 
@@ -29,6 +30,8 @@ function fileOf(url: string) {
   if (VENDOR[url]) return path.join(ROOT, 'node_modules', VENDOR[url]);
   const file = path.resolve(PUBLIC, '.' + decodeURIComponent(url));
   if (!file.startsWith(PUBLIC + path.sep)) throw new HttpError(404, 'not found');
+  const rel = path.relative(PUBLIC, file).replace(/\\/g, '/').toLowerCase();
+  if (SITE_FILES.has(rel) || rel === 'site' || rel.startsWith('site/') || rel === 'shots' || rel.startsWith('shots/')) throw new HttpError(404, 'not found');
   return file;
 }
 

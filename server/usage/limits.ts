@@ -66,11 +66,12 @@ function askCodex({ cmd, args, env }: { cmd: string; args: string[]; env: NodeJS
 }
 async function readCodex(cmd: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }) {
   const { limits, usage } = await askCodex(cmd);
-  const buckets = Object.values<any>(limits?.rateLimitsByLimitId || (limits?.rateLimits ? { codex: limits.rateLimits } : {}));
+  const byId = limits?.rateLimitsByLimitId ? Object.entries<any>(limits.rateLimitsByLimitId) : limits?.rateLimits ? [['codex', limits.rateLimits]] : [];
+  const multi = byId.length > 1;
   return {
     signedIn: !!limits,
-    limits: buckets.flatMap((b) => [b.primary, b.secondary].filter(Boolean).map((w) => ({ label: b.limitName || '', mins: w.windowDurationMins, pct: w.usedPercent, resets: w.resetsAt }))),
-    credits: buckets.find((b) => b.credits?.balance)?.credits.balance || null,
+    limits: byId.flatMap(([id, b]) => [b.primary, b.secondary].filter(Boolean).map((w) => ({ label: b.limitName || (multi && id !== 'codex' ? id : ''), mins: w.windowDurationMins, pct: w.usedPercent, resets: w.resetsAt }))),
+    credits: byId.map(([, b]) => b).find((b) => b.credits?.balance)?.credits.balance || null,
     tokens: (usage?.dailyUsageBuckets || []).map((d: any) => [Date.parse(d.startDate), d.tokens]),
   };
 }
@@ -78,7 +79,13 @@ const codexReads = new Map<string, { at: number; said: ReturnType<typeof readCod
 async function codexUsage(max = 60e3, id?: string) {
   const cmd = await source().codex(id);
   if (!cmd) return null;
-  if (Date.now() - (codexReads.get(cmd.acc)?.at || 0) > max) codexReads.set(cmd.acc, { at: Date.now(), said: readCodex(cmd) });
+  if (Date.now() - (codexReads.get(cmd.acc)?.at || 0) > max) {
+    const read = { at: Date.now(), said: readCodex(cmd) };
+    codexReads.set(cmd.acc, read);
+    read.said.then((s) => {
+      if (!s?.signedIn || !s.limits.length) read.at = 0;
+    });
+  }
   return codexReads.get(cmd.acc)!.said;
 }
 
@@ -146,7 +153,7 @@ export const ROUTES: Routes = {
     s.pin(am);
     const age = Number(q?.get('age')), bg = q?.has('age') && age >= 60e3 ? age : 0;
     const [tokens, limits, codex, rest] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), s.rest(am, bg, q?.get('agy') === '1')]);
-    const codexRest = rest.codex as { accounts?: any[]; account?: string } | null | undefined;
+    const codexRest = rest.codex as { accounts?: any[]; account?: string; deduped?: { email: string } | null } | null | undefined;
     const codexOut = codex
       ? {
           ...codex,
@@ -154,6 +161,7 @@ export const ROUTES: Routes = {
             ? {
                 account: codexRest.account,
                 accounts: (codexRest.accounts || []).map((a) => (a.id === codexRest.account && codex.signedIn ? { ...a, signedIn: true } : a)),
+                ...(codexRest.deduped ? { deduped: codexRest.deduped } : {}),
               }
             : {}),
         }

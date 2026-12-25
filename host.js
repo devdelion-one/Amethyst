@@ -4,25 +4,52 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC = path.join(__dirname, 'public');
 const { stripTypeScriptTypes } = require('module');
-const strippedCache = new Map();
-function stripped(file) {
-  const { mtimeMs, size } = fs.statSync(file);
-  const hit = strippedCache.get(file);
-  if (hit && hit.mtimeMs === mtimeMs && hit.size === size) return hit.code;
-  const src = fs.readFileSync(file, 'utf8');
-  const code = stripTypeScriptTypes(src);
-  strippedCache.set(file, { mtimeMs, size, code });
-  return code;
-}
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.ts': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.txt': 'text/plain', '.xml': 'application/xml' };
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.ts': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+  '.txt': 'text/plain',
+  '.xml': 'application/xml',
+};
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.ts', '.css', '.svg', '.txt', '.xml', '.webmanifest', '.json']);
+const LONG_CACHE_EXT = new Set(['.ico', '.png', '.svg']);
+const EXACT_PUBLIC = new Set([
+  '/index.html',
+  '/download.html',
+  '/privacy.html',
+  '/license.html',
+  '/amethyst.svg',
+  '/favicon.svg',
+  '/favicon.ico',
+  '/apple-touch-icon.png',
+  '/manifest.webmanifest',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/llms.txt',
+  '/llms-full.txt',
+]);
+const PREFIX_PUBLIC = ['/shots/', '/fonts/', '/site/'];
 const HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
-  'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+  'x-frame-options': 'DENY',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
 };
 
 const DIR = process.env.STATS_DIR || path.join(__dirname, 'data');
@@ -33,13 +60,34 @@ const PAGES = { '/index.html': '/', '/privacy.html': '/privacy', '/license.html'
 const SHORT = { ...PAGES, '/terms': '/license' };
 const REPO = 'devdelion-one/Amethyst', RELEASES = `https://github.com/${REPO}/releases`, LATEST_MS = 10 * 60000, RETRY_MS = 60000;
 let latest = { at: 0, version: '', url: '', notes: '' }, asking = null;
+
+function validDownloadUrl(u) {
+  if (typeof u !== 'string' || !u) return false;
+  try {
+    const parsed = new URL(u);
+    if (parsed.origin === 'https://github.com' || parsed.origin === 'https://objects.githubusercontent.com') return true;
+    if (process.env.RELEASES_API) {
+      const apiOrigin = new URL(process.env.RELEASES_API).origin;
+      if (parsed.origin === apiOrigin) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function ask() {
   let found = null;
   try {
-    const r = await fetch(process.env.RELEASES_API || `https://api.github.com/repos/${REPO}/releases/latest`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'amethyst-site' }, signal: AbortSignal.timeout(5000) });
+    const headers = {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'amethyst-site',
+      ...(process.env.GITHUB_TOKEN ? { authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}),
+    };
+    const r = await fetch(process.env.RELEASES_API || `https://api.github.com/repos/${REPO}/releases/latest`, { headers, signal: AbortSignal.timeout(5000) });
     const release = r.ok ? await r.json() : null;
     const exe = release?.assets?.find((a) => /^Amethyst-Setup-[\d.]+\.exe$/.test(a.name));
-    if (exe) {
+    if (exe && validDownloadUrl(exe.browser_download_url)) {
       const version = String(release.tag_name).replace(/^v/, '');
       const notes = /^https:\/\/github\.com\//.test(release.html_url) ? release.html_url : `${RELEASES}/tag/${encodeURIComponent(release.tag_name)}`;
       found = { version, url: exe.browser_download_url, notes };
@@ -82,6 +130,104 @@ try {
   ids ??= new Map();
 }
 
+const etagOf = (buf) => 'W/"' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"';
+const staticCache = new Map();
+const dynCache = new Map();
+const MAX_STATIC_CACHE = 128;
+const MAX_DYN_CACHE = 64;
+
+function makeEntry(raw, compressible) {
+  return { raw, etag: etagOf(raw), br: null, gzip: null, compressible };
+}
+
+function getCompressed(entry, enc) {
+  if (!entry.compressible || !enc) return { body: entry.raw, encoding: '' };
+  if (enc === 'br') {
+    if (entry.br === null) {
+      const z = zlib.brotliCompressSync(entry.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });
+      entry.br = z.length < entry.raw.length ? z : false;
+    }
+    return entry.br ? { body: entry.br, encoding: 'br' } : { body: entry.raw, encoding: '' };
+  }
+  if (enc === 'gzip') {
+    if (entry.gzip === null) {
+      const z = zlib.gzipSync(entry.raw, { level: 6 });
+      entry.gzip = z.length < entry.raw.length ? z : false;
+    }
+    return entry.gzip ? { body: entry.gzip, encoding: 'gzip' } : { body: entry.raw, encoding: '' };
+  }
+  return { body: entry.raw, encoding: '' };
+}
+
+function pickEncoding(req) {
+  const ae = String(req.headers['accept-encoding'] || '').toLowerCase();
+  let br = 0, gzip = 0;
+  for (const part of ae.split(',')) {
+    const [name, ...params] = part.trim().split(';');
+    const q = params.find((p) => p.trim().startsWith('q='));
+    const val = q ? Number(q.trim().slice(2)) : 1;
+    if (!Number.isFinite(val) || val <= 0) continue;
+    if (name === 'br') br = Math.max(br, val);
+    else if (name === 'gzip') gzip = Math.max(gzip, val);
+  }
+  if (br > 0 && br >= gzip) return 'br';
+  if (gzip > 0) return 'gzip';
+  return '';
+}
+
+function matchesEtag(req, etag) {
+  const inm = req.headers['if-none-match'];
+  if (!inm) return false;
+  return inm.split(',').some((t) => {
+    const s = t.trim();
+    return s === '*' || s === etag || s === etag.slice(2);
+  });
+}
+
+function staticEntry(file, st, ext) {
+  const key = `${file}|${st.mtimeMs}|${st.size}`;
+  const hit = staticCache.get(key);
+  if (hit) return hit;
+  const raw = ext === '.ts' ? Buffer.from(stripTypeScriptTypes(fs.readFileSync(file, 'utf8')), 'utf8') : fs.readFileSync(file);
+  const entry = makeEntry(raw, COMPRESSIBLE.has(ext));
+  if (staticCache.size >= MAX_STATIC_CACHE) staticCache.delete(staticCache.keys().next().value);
+  staticCache.set(key, entry);
+  return entry;
+}
+
+function dynEntry(rendered) {
+  const raw = Buffer.from(rendered, 'utf8');
+  const key = crypto.createHash('sha1').update(raw).digest('hex');
+  const hit = dynCache.get(key);
+  if (hit) return hit;
+  const entry = makeEntry(raw, true);
+  if (dynCache.size >= MAX_DYN_CACHE) dynCache.delete(dynCache.keys().next().value);
+  dynCache.set(key, entry);
+  return entry;
+}
+
+function sendEntry(req, res, entry, contentType, cacheControl) {
+  const baseHeaders = {
+    ...HEADERS,
+    'content-type': contentType,
+    'cache-control': cacheControl,
+    etag: entry.etag,
+    ...(entry.compressible ? { vary: 'accept-encoding' } : {}),
+  };
+  if (matchesEtag(req, entry.etag)) {
+    res.writeHead(304, baseHeaders);
+    return res.end();
+  }
+  const { body, encoding } = getCompressed(entry, pickEncoding(req));
+  const headers = {
+    ...baseHeaders,
+    ...(encoding ? { 'content-encoding': encoding } : {}),
+    'content-length': body.length,
+  };
+  res.writeHead(200, headers);
+  return res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 const USERS_MIN = Number(process.env.USERS_MIN) || 100, SLOT = '<p class="site-users"></p>';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 let appNow = null;
@@ -100,19 +246,16 @@ function usersLine(app, now = Date.now()) {
 }
 let index = { mtimeMs: 0, size: 0, html: '' };
 const VERSION_SLOT = '"operatingSystem":"Windows",';
-function indexPage(file) {
-  const { mtimeMs, size } = fs.statSync(file);
-  if (index.mtimeMs !== mtimeMs || index.size !== size) index = { mtimeMs, size, html: fs.readFileSync(file, 'utf8') };
-  newest();
+function indexPage(file, st) {
+  if (index.mtimeMs !== st.mtimeMs || index.size !== st.size) index = { mtimeMs: st.mtimeMs, size: st.size, html: fs.readFileSync(file, 'utf8') };
   const version = latest.version ? `"softwareVersion":${JSON.stringify(latest.version).replace(/</g, '\\u003c')},` : '';
   return index.html.replace(SLOT, `<p class="site-users">${usersLine(appNow)}</p>`).replace(VERSION_SLOT, VERSION_SLOT + version);
 }
 
 const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let downloadDoc = { mtimeMs: 0, size: 0, html: '' };
-function downloadPage(file) {
-  const { mtimeMs, size } = fs.statSync(file);
-  if (downloadDoc.mtimeMs !== mtimeMs || downloadDoc.size !== size) downloadDoc = { mtimeMs, size, html: fs.readFileSync(file, 'utf8') };
+function downloadPage(file, st) {
+  if (downloadDoc.mtimeMs !== st.mtimeMs || downloadDoc.size !== st.size) downloadDoc = { mtimeMs: st.mtimeMs, size: st.size, html: fs.readFileSync(file, 'utf8') };
   const out = latest.version ? /\s*<section data-state="before">[\s\S]*?<\/section>/ : /\s*<section data-state="after">[\s\S]*?<\/section>/;
   return downloadDoc.html.replace(out, '').replace(/\{version\}/g, html(latest.version)).replace(/\{notes\}/g, html(latest.notes));
 }
@@ -266,8 +409,13 @@ process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e)
 function failed(res, e) {
   console.error(`request failed: ${e?.stack || e}`);
   if (res.headersSent) return res.end();
-  res.writeHead(500, { ...HEADERS, 'content-type': 'text/plain' });
+  res.writeHead(500, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
   res.end('server error');
+}
+
+function cachePolicy(target, ext) {
+  if (target.startsWith('/fonts/') || target.startsWith('/shots/') || LONG_CACHE_EXT.has(ext)) return 'public, max-age=86400';
+  return 'no-cache';
 }
 
 function serve(req, res) {
@@ -275,26 +423,39 @@ function serve(req, res) {
   try {
     url = new URL(req.url, 'http://x');
   } catch {
-    res.writeHead(400, { ...HEADERS, 'content-type': 'text/plain' });
+    res.writeHead(400, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
     return res.end('bad request');
   }
-  if (url.pathname === '/hit' && req.method === 'POST') {
+  if (url.pathname === '/hit') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { ...HEADERS, allow: 'POST', 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('method not allowed');
+    }
     req.resume();
     const e = url.searchParams.get('e');
     if (e === 'download' || e === 'join') count(req, e);
     res.writeHead(204, HEADERS);
     return res.end();
   }
-  if (url.pathname === '/ping' && req.method === 'POST') {
+  if (url.pathname === '/ping') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { ...HEADERS, allow: 'POST', 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('method not allowed');
+    }
     req.resume();
     ping(req, url);
     res.writeHead(204, HEADERS);
     return res.end();
   }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { ...HEADERS, allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('method not allowed');
+  }
   if (url.pathname === '/latest') {
     return void newest().then(({ version }) => {
-      res.writeHead(200, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' });
-      res.end(JSON.stringify({ version }));
+      const body = Buffer.from(JSON.stringify({ version }), 'utf8');
+      res.writeHead(200, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'content-length': body.length });
+      res.end(req.method === 'HEAD' ? undefined : body);
     }).catch((e) => failed(res, e));
   }
   if (url.pathname === '/download/windows') {
@@ -307,27 +468,62 @@ function serve(req, res) {
     res.writeHead(301, { ...HEADERS, location: SHORT[url.pathname] + url.search, 'cache-control': 'no-cache' });
     return res.end();
   }
-  if (url.pathname === '/') url.pathname = '/index.html';
-  if (url.pathname === '/privacy') url.pathname = '/privacy.html';
-  if (url.pathname === '/license') url.pathname = '/license.html';
-  if (url.pathname === '/download') url.pathname = '/download.html';
-  let file;
+  let target;
   try {
-    file = path.resolve(PUBLIC, '.' + decodeURIComponent(url.pathname));
+    target = decodeURIComponent(url.pathname);
   } catch {
-    file = '';
+    res.writeHead(400, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('bad request');
   }
-  if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain' });
+  if (target.includes('\0')) {
+    res.writeHead(400, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('bad request');
+  }
+  if (target === '/') target = '/index.html';
+  else if (target === '/privacy') target = '/privacy.html';
+  else if (target === '/license') target = '/license.html';
+  else if (target === '/download') target = '/download.html';
+
+  const allowed = EXACT_PUBLIC.has(target) || (PREFIX_PUBLIC.some((p) => target.startsWith(p)) && !target.includes('..') && !target.includes('\\'));
+  if (!allowed) {
+    res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
     return res.end('not found');
   }
-  if (req.method === 'GET' && PAGES[url.pathname]) count(req, PAGES[url.pathname]);
-  const type = TYPES[path.extname(file)] || 'application/octet-stream';
-  res.writeHead(200, { ...HEADERS, 'content-type': type.startsWith('image/') && type !== 'image/svg+xml' ? type : type + '; charset=utf-8', 'cache-control': 'no-cache' });
-  if (path.extname(file) === '.ts') return res.end(stripped(file));
-  if (url.pathname === '/index.html') return res.end(indexPage(file));
-  if (url.pathname === '/download.html') return void newest().then(() => res.end(downloadPage(file))).catch((e) => failed(res, e));
-  fs.createReadStream(file).on('error', (e) => failed(res, e)).pipe(res);
+
+  const file = path.resolve(PUBLIC, '.' + target);
+  let st = null;
+  if (file.startsWith(PUBLIC + path.sep)) {
+    try {
+      const s = fs.statSync(file);
+      if (s.isFile()) st = s;
+    } catch {}
+  }
+  if (!st) {
+    res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('not found');
+  }
+
+  if (req.method === 'GET' && PAGES[target]) count(req, PAGES[target]);
+  const ext = path.extname(file);
+  const type = TYPES[ext] || 'application/octet-stream';
+  const contentType = (type.startsWith('image/') && type !== 'image/svg+xml') || type === 'font/woff2' ? type : type + '; charset=utf-8';
+  const cacheControl = cachePolicy(target, ext);
+
+  if (target === '/index.html') {
+    const ready = latest.at === 0 ? newest().catch(() => {}) : (newest().catch(() => {}), Promise.resolve());
+    return void ready.then(() => {
+      const entry = dynEntry(indexPage(file, st));
+      sendEntry(req, res, entry, contentType, cacheControl);
+    }).catch((e) => failed(res, e));
+  }
+  if (target === '/download.html') {
+    return void newest().then(() => {
+      const entry = dynEntry(downloadPage(file, st));
+      sendEntry(req, res, entry, contentType, cacheControl);
+    }).catch((e) => failed(res, e));
+  }
+  const entry = staticEntry(file, st, ext);
+  sendEntry(req, res, entry, contentType, cacheControl);
 }
 
 http
@@ -338,4 +534,7 @@ http
       failed(res, e);
     }
   })
-  .listen(PORT, '0.0.0.0', () => console.log(`Amethyst (hosted) on :${PORT}`));
+  .listen(PORT, '0.0.0.0', () => {
+    console.log(`Amethyst (hosted) on :${PORT}`);
+    newest().catch(() => {});
+  });

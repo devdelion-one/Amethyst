@@ -40,8 +40,10 @@ const terms = new Map<string, Term>();
 const quick = new Map<string, string>();
 
 let claudeAccount: ClaudeAccount | null = null;
-function init({ dataDir, port, claudeAccount: account, hookPath }: { dataDir: string; port: number; claudeAccount?: ClaudeAccount; hookPath: string }) {
+let codexEnv: (() => Record<string, string>) | null = null;
+function init({ dataDir, port, claudeAccount: account, codexEnv: cxEnv, hookPath }: { dataDir: string; port: number; claudeAccount?: ClaudeAccount; codexEnv?: () => Record<string, string>; hookPath: string }) {
   claudeAccount = account || null;
+  codexEnv = cxEnv || null;
   hooks.init({ dataDir, port, hookPath });
 }
 
@@ -103,6 +105,7 @@ const ROUTES: Routes = {
     if (running()) return running();
     const id = 't' + crypto.randomBytes(5).toString('hex'), key = crypto.randomBytes(16).toString('hex');
     const acc = program === 'claude' && claudeAccount ? claudeAccount(am) : null;
+    const extraEnv = program === 'codex' && codexEnv ? codexEnv() : acc?.env;
     const args = [...(P.fake ? [P.fake] : []), ...(P.args || []), ...(P.hooks ? hooks.hookArgs(acc, root) : [])];
     const [f, a] = commandOf(file, args);
     let p: IPty;
@@ -112,7 +115,7 @@ const ROUTES: Routes = {
         cols: size(cols, 100),
         rows: size(rows, 30),
         cwd: root,
-        env: { ...P.env, ...process.env, ...acc?.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', MIND_TERM_ID: id, MIND_TERM_KEY: key, MIND_TERM_URL: hooks.hookAddress() },
+        env: { ...P.env, ...process.env, ...extraEnv, TERM: 'xterm-256color', COLORTERM: 'truecolor', MIND_TERM_ID: id, MIND_TERM_KEY: key, MIND_TERM_URL: hooks.hookAddress() },
       });
     } catch (e) {
       throw new HttpError(500, `${P.name} could not start: ${(e as Error).message}`);

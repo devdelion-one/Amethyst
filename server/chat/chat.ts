@@ -140,6 +140,8 @@ export interface Chat {
   cards?: Map<AskId, AskCard>;
   agySkip?: boolean;
   agySandbox?: boolean;
+  nanoMode?: boolean;
+  nanoAspect?: string;
   claudeBaseCost?: number;
   cursorForce?: boolean;
   cursorTodos?: Map<string, any>;
@@ -286,6 +288,7 @@ export interface Kit {
   nap(c: Chat): void;
   wake(c: Chat): Chat;
   chats(): Iterable<Chat>;
+  optionsOf(c: Chat, list: any[]): any[];
 }
 export type Shrunk = { state: 'done' | 'failed' | 'stopped'; text: string };
 export interface Core extends Kit {
@@ -301,6 +304,5 @@ export interface Core extends Kit {
   whyOf(e: any): string;
   sessionMeta(c: Chat): any;
   setAsBefore(c: Chat, s: any, was: Now): Promise<any>;
-  optionsOf(c: Chat, list: any[]): any[];
   compactCodex(c: Chat): Promise<Shrunk>;
 }

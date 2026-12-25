@@ -106,7 +106,13 @@ function accountSetup(acc: Account) {
   return { id: acc.id, dir: acc.dir || configDir(), where: tilde(acc.dir || configDir()), share: accts.shareOf(acc), items: accts.items(acc), fixed: r?.fixed || [], kept: r?.kept || [], waits: r?.waits || [], running: runsOn(acc.id) };
 }
 const FAKE_CC = process.env.MIND_CLAUDE_CODE;
-let claudeCode: { path: string | null; signedIn: boolean; accounts: Partial<Record<string, { signedIn: boolean; email: string; plan: string }>>; at: number } = { path: null, signedIn: false, accounts: {}, at: 0 }, ccReading: Promise<void> | null = null;
+let claudeCode: { path: string | null; signedIn: boolean; accounts: Partial<Record<string, { signedIn: boolean; email: string; plan: string }>>; at: number } = { path: null, signedIn: false, accounts: {}, at: 0 }, ccReading: Promise<void> | null = null, ccQueued: Promise<void> | null = null;
+let claudeDeduped: { email: string } | null = null;
+function takeClaudeDedup() {
+  const d = claudeDeduped;
+  claudeDeduped = null;
+  return d;
+}
 const ccExec = (file: string, args: string[], env: NodeJS.ProcessEnv) =>
   new Promise<{ out: string; err: Error | null; stderr: string }>((res) =>
     execFile(FAKE_CC ? process.execPath : file, FAKE_CC ? [FAKE_CC, ...args] : args, { timeout: 15e3, windowsHide: true, env }, (err, out, stderr) =>
@@ -134,30 +140,76 @@ async function ccLocate() {
   const usual = path.join(os.homedir(), '.local', 'bin', WIN ? 'claude.exe' : 'claude');
   return ccProgram([...out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean), ...(fs.existsSync(usual) ? [usual] : [])]);
 }
-function readClaudeCode() {
-  return (ccReading ||= (async () => {
+function readClaudeCode(force = false): Promise<void> {
+  if (ccReading) {
+    if (!force) return ccReading;
+    return (ccQueued ||= ccReading.then(() => {
+      ccQueued = null;
+      return readClaudeCode(false);
+    }));
+  }
+  return (ccReading = (async () => {
     const file = await ccLocate();
     const accounts: typeof claudeCode.accounts = {};
+    const list = accountsOf();
     if (file) {
-      await Promise.all(accountsOf().map(async (acc) => {
+      await Promise.all(list.map(async (acc) => {
         tidy(acc);
-        let s: any = {};
+        let s: any = null;
         const r = await ccExec(file, ['auth', 'status'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) });
         try {
           s = JSON.parse(r.out);
         } catch (e) {
           logErr(`auth.status(${acc.id})`, r.err ? `${r.err.message}${r.stderr.trim() ? `: ${r.stderr.trim()}` : ''}` : e);
         }
-        accounts[acc.id] = { signedIn: s.loggedIn === true, email: String(s.email || ''), plan: String(s.subscriptionType || '') };
+        if (s && typeof s === 'object') {
+          accounts[acc.id] = { signedIn: s.loggedIn === true, email: String(s.email || ''), plan: String(s.subscriptionType || '') };
+        } else if (claudeCode.accounts[acc.id]) {
+          accounts[acc.id] = claudeCode.accounts[acc.id];
+        } else {
+          accounts[acc.id] = { signedIn: false, email: '', plan: '' };
+        }
       }));
+      const seen = new Map<string, Account>();
+      const drop: Account[] = [];
+      for (const acc of list) {
+        const info = accounts[acc.id];
+        if (!info?.signedIn || !info.email) continue;
+        const key = info.email.trim().toLowerCase();
+        if (seen.has(key)) {
+          if (acc.dir) {
+            drop.push(acc);
+            claudeDeduped = { email: info.email };
+          }
+        } else {
+          seen.set(key, acc);
+        }
+      }
+      if (drop.length) {
+        const dropIds = new Set(drop.map((x) => x.id));
+        const a = readAuth();
+        const nextAccounts = (a.accounts || []).filter((x) => !dropIds.has(x.id));
+        const ams = Object.fromEntries(Object.entries(a.ams || {}).filter(([, x]) => !dropIds.has(x)));
+        try {
+          writeAuth({ accounts: nextAccounts, account: a.account && dropIds.has(a.account) ? undefined : a.account, ams });
+        } catch (e) {
+          logErr('auth.dedup', e);
+        }
+        await Promise.all(drop.map(async (acc) => {
+          delete accounts[acc.id];
+          forgetLimits(acc.id);
+          await ccRun(file, ['auth', 'logout'], { ...envFor({ method: null, cfg: {} }), ...accountEnv(acc) }).catch(() => {});
+          if (acc.dir) fs.rmSync(path.join(acc.dir, '.credentials.json'), { force: true });
+        }));
+      }
     }
     claudeCode = { path: file, signedIn: !!accounts[accountNow().id]?.signedIn, accounts, at: Date.now() };
     ccReading = null;
   })());
 }
-async function claudeCodeNow() {
-  const p = readClaudeCode();
-  if (!claudeCode.signedIn) await p;
+async function claudeCodeNow(force = false) {
+  const p = readClaudeCode(force);
+  if (force || !claudeCode.signedIn) await p;
 }
 async function claudeRead() {
   if (!claudeCode.at) await readClaudeCode();
@@ -392,4 +444,4 @@ async function wakeAccount(id: string, am: number) {
   return wakes.get(id);
 }
 
-export { wire, init, METHODS, FAKE_CC, claudeCode, claudeCliPath, claudeCliVersion, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, codexLimitsOf, forgetCodexLimits, termsOff };
+export { wire, init, METHODS, FAKE_CC, claudeCode, claudeCliPath, claudeCliVersion, readAuth, saveAuth, writeAuth, onSaveAuth, accountsOf, accountNow, pinAm, amOf, accountDirs, accountEnv, tidy, tidyLater, claudeAccount, accountSetup, ccRun, readClaudeCode, claudeCodeNow, claudeRead, claudeFor, takeClaudeDedup, auth, authInfo, envFor, settingsFor, openWindow, signIn, forgetSignIn, answering, switched, setShare, giveTo, wakeAccount, limitsOf, forgetLimits, codexLimitsOf, forgetCodexLimits, termsOff };

@@ -1,5 +1,5 @@
 AMETHYST LICENSE
-Version 1.1, 18 November 2026
+Version 1.2, 25 December 2026
 
 Amethyst is source available, not open source. Its source code is public so
 that anyone can read it, but using, modifying or building Amethyst requires a
@@ -24,8 +24,8 @@ In this license:
  b. "Beta Versions" means versions of Amethyst numbered below 1.0.0, as
     described in section 4;
  c. "Beta license" means the free license for Beta Versions in section 4;
- d. "Personal license" and "Commercial license" mean the paid licenses
-    described in section 5, each a "paid license";
+ d. "Desktop license" means the paid license described in section 5, a "paid
+    license";
  e. "Commercial use" means use of Amethyst in the course of work that you are
     paid for, or that is part of running a business, including your own
     business, or use in, for or on behalf of a company, organisation, public
@@ -58,10 +58,9 @@ Amethyst. Those require a license under section 3.
 
 3. WHAT A LICENSE ALLOWS
 
-If you hold a valid Beta license, Personal license or Commercial license, I
-grant you a personal, non-exclusive, non-sublicensable license, not
-transferable except as set out in section 5, for the kind of use your license
-covers, to:
+If you hold a valid Beta license or Desktop license, I grant you a personal,
+non-exclusive, non-sublicensable license, not transferable except as set out
+in section 5, for the kind of use your license covers, to:
 
  a. download, install and run Amethyst;
  b. modify Amethyst for your own use, including by applying changes that
@@ -96,30 +95,26 @@ period. On the Beta End Date, the free license granted for every Beta Version
 terminates automatically and without further notice, whenever and however
 that Beta Version was obtained. From the Beta End Date, any use, modification
 or building of any version of Amethyst, including every Beta Version, requires
-a valid Personal or Commercial license under these terms, and no version of
+a valid Desktop license under these terms, and no version of
 Amethyst remains free to use. The end of the beta period does not affect your
 rights in your own files, code, projects or configurations, which remain yours
 and remain accessible to you without Amethyst.
 
 Until the Beta End Date, the Beta license lets you use Beta Versions under
 section 3 for personal, educational and professional purposes, including
-work on commercial projects. You do not need a Personal or Commercial license
+work on commercial projects. You do not need a Desktop license
 for that use.
 
 The Beta license covers only Beta Versions. It does not grant a right to use
 versions 1.0.0 or later.
 
-5. PERSONAL AND COMMERCIAL LICENSES
+5. DESKTOP LICENSE
 
-There are two kinds of paid license:
-
- a. a Personal license is for one natural person, on all computers that
-    person personally uses, for Personal use only. It does not cover paid
-    work or use in, for or on behalf of a company or organisation;
- b. a Commercial license is for one natural person, on all computers that
-    person personally uses, for Personal use and Commercial use. A Commercial
-    license is required for any Commercial use. A company or organisation
-    needs one Commercial license for each person who uses Amethyst for it.
+There is one flat paid license, the Desktop license. When version 1.0.0
+launches, it is priced at $5 per month or $45 per year. A Desktop license is
+for one natural person, on all computers that person personally uses, and
+covers both Personal use and Commercial use. A company or organisation needs
+one Desktop license for each person who uses Amethyst for it.
 
 Each paid license belongs to one person, not to a computer or an
 organisation:
@@ -135,7 +130,7 @@ organisation:
     when the first person stops using Amethyst for it, for example because
     they leave. The first person's right to use Amethyst under that license
     then ends;
- d. if you work for several clients, one Commercial license covers your work
+ d. if you work for several clients, one Desktop license covers your work
     for all of them. Your clients need licenses only for their own people who
     use Amethyst.
 
@@ -178,7 +173,7 @@ you without Amethyst.
 Students and maintainers of open-source projects may ask for a free license
 by writing to the contact address in section 20. A free license is not
 guaranteed: whether to grant one, its kind and its duration are at my
-discretion. A free license granted this way works as a Personal license
+discretion. A free license granted this way works as a Desktop license
 unless I state otherwise when granting it.
 
 A free license lasts for the period I state when granting it. I may end it
@@ -281,7 +276,8 @@ applicable third-party licence.
 
 Amethyst may launch or interact with AI agents and command-line tools that you
 install or authenticate separately, such as Claude Code, the Codex CLI, the
-Antigravity CLI or other third-party tools.
+Antigravity CLI, the Cursor CLI, the GitHub Copilot CLI or other third-party
+tools.
 
 Your use of those tools and services is governed by the terms and policies of
 their respective providers. You are responsible for reviewing and accepting

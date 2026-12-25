@@ -140,7 +140,7 @@ git.init({ napIn: chatWt.napIn, touchedIn: chatWt.touchedIn, ask: helpers.ask, b
   return to;
 }, unbin: (from, to) => moveAcross(from, to), addProject, show: gitShow, chatRoot });
 github.init({ ask: helpers.ask, show: gitShow, napIn: chatWt.napIn, roots: shownRoots, chatRoot, addProject, newChat: (pid, body, am) => drive.createChat(body, projectDir(pid), pid, rootAt(projectDir(pid)), am) });
-setup.init({ archiveAt, moveAcross });
+setup.init({ archiveAt, moveAcross, codexDir: agents.codexAuth.activeDir });
 clips.init({ dataDir: path.join(WS_DIR, DOT) });
 ue.init({
   dataDir: path.join(WS_DIR, DOT),
@@ -155,7 +155,7 @@ ue.init({
   },
   findProject: workspaces.findProject,
 });
-terms.init({ dataDir: path.join(WS_DIR, DOT), port: PORT, claudeAccount: chatAuth.claudeAccount, hookPath: path.join(import.meta.dirname, 'hook.js') });
+terms.init({ dataDir: path.join(WS_DIR, DOT), port: PORT, claudeAccount: chatAuth.claudeAccount, codexEnv: agents.codexAuth.activeEnv, hookPath: path.join(import.meta.dirname, 'hook.js') });
 
 const ACTS = [...CHAT_ACTS, ...AGENT_ACTS, ...PROJECT_ACTS, ...UE_ACTS, ...DEBUG_ACTS, ...GIT_ACTS, ...GH_ACTS];
 for (const p of checkActs(ACTS)) console.error(p);

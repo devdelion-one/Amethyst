@@ -44,7 +44,8 @@ function placeIn(p: any, go: boolean, from: number): ChatPlace {
 }
 function openLogin(method: string | null, agent = 'claude') {
   const cmd = AGENTS[agent].login?.cmd() || `npx -y ${ADAPTER} --cli auth login ${auth.METHODS[method!]?.login}`;
-  return auth.openWindow(`Sign in to ${AGENTS[agent].name}`, cmd);
+  const env = agent === 'codex' ? codexAuth.activeEnv() : {};
+  return auth.openWindow(`Sign in to ${AGENTS[agent].name}`, cmd, env);
 }
 
 const saidCache = new Map<string, { size: number; n: number; last: Ev | undefined; text: string }>();
@@ -189,8 +190,9 @@ const forUsage = {
     const [codexOk, agy, cursor, copilot, grok] = await Promise.all([installed(AGENTS.codex).catch(() => false), installed(AGENTS.antigravity).catch(() => false), installed(AGENTS.cursor).then((v) => (v ? AGENTS.cursor.info!() : null), () => null), installed(AGENTS.copilot).then((v) => (v ? AGENTS.copilot.info!() : null), () => null), installed(AGENTS.grok).then((v) => (v ? AGENTS.grok.info!() : null), () => null), (!bg || Date.now() - auth.claudeCode.at > bg) && auth.readClaudeCode()]);
     const agyLims = agy && agyToo ? await agyAuth.limits(bg || 60e3) : [];
     const { accounts, account } = auth.authInfo(am), a = auth.readAuth();
+    const deduped = auth.takeClaudeDedup();
     const ams = Object.fromEntries([1, ...Object.keys(a.ams || {}).map(Number)].map((n) => [n, auth.accountNow(a, n).id]));
-    return { claude: { accounts: auth.claudeCode.path ? accounts : null, account, ams }, codex: codexOk ? codexAuth.accountsInfo() : null, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
+    return { claude: { accounts: auth.claudeCode.path ? accounts : null, account, ams, ...(deduped ? { deduped } : {}) }, codex: codexOk ? codexAuth.accountsInfo() : null, antigravity: agy ? { ...agyAuth.info(), limits: agyLims } : null, cursor, copilot, grok };
   },
 };
 
@@ -206,7 +208,7 @@ const ROUTES: Routes = {
       forgetModels();
     }
     const [, codexOk, infos, agents] = await Promise.all([
-      auth.claudeCodeNow(),
+      auth.claudeCodeNow(again),
       AGENTS.codex.signedIn!(),
       Promise.all(Object.entries(AGENTS).flatMap(([id, a]) => (a.info ? [Promise.resolve(a.info()).then((v) => [id, v])] : []))),
       Promise.all(
@@ -231,7 +233,7 @@ const ROUTES: Routes = {
     helperDef(agent);
     return helperModels(agent);
   },
-  'PUT /api/agent/auth': async (body) => {
+  'PUT /api/agent/auth': async (body, _q, _r, _p, _R, am = 1) => {
     const method = body.method == null ? null : String(body.method);
     const own = typeof body.agent === 'string' ? agentOf(body.agent)?.saveKey : undefined;
     if (own) return own(body);
@@ -240,32 +242,42 @@ const ROUTES: Routes = {
     auth.saveAuth({ ...(method ? { method, ...auth.settingsFor(method, body) } : { off: true }), codex, antigravity, cursor, copilot, grok, accounts, account, ams });
     spares.clearSpares();
     spares.fill();
-    return auth.authInfo();
+    return auth.authInfo(am);
   },
-  'POST /api/agent/account': async ({ id, agent }) => {
+  'POST /api/agent/account': async ({ id, agent, relogin }, _q, _r, _p, _R, am = 1) => {
     if (agent === 'codex') {
       if (!(await installed(AGENTS.codex))) throw new HttpError(424, AGENTS.codex.hint);
-      const { acc, env, cmd, shown } = codexAuth.prepareLogin(id);
+      const { acc, env, cmd, shown } = await codexAuth.prepareLogin(id, relogin === true);
       auth.forgetCodexLimits(acc.id);
       const r = auth.openWindow('Sign in to Codex', cmd, env);
       return { opened: r.opened, cmd: shown, id: acc.id, auth: codexAuth.accountsInfo() };
     }
-    await auth.claudeRead();
+    await auth.readClaudeCode(true);
     if (!auth.claudeCode.path) throw new HttpError(424, 'Install Claude Code first, then add an account.');
     const a = auth.readAuth();
     let acc = id == null ? null : auth.accountsOf(a).find((x) => x.id === id);
     if (id != null && !acc) throw new HttpError(404, 'no such account');
     if (!acc) {
-      let n = 2;
-      while ((a.accounts || []).some((x) => x.id === 'a' + n)) n++;
-      acc = { id: 'a' + n, dir: `${path.resolve(configDir())}-${n}` };
-      auth.writeAuth({ accounts: [...(a.accounts || []), acc] });
+      const empty = (a.accounts || []).find((x) => x.dir && !auth.claudeCode.accounts[x.id]?.signedIn);
+      if (empty) {
+        acc = empty;
+      } else {
+        let n = 2;
+        while ((a.accounts || []).some((x) => x.id === 'a' + n)) n++;
+        acc = { id: 'a' + n, dir: `${path.resolve(configDir())}-${n}` };
+        auth.writeAuth({ accounts: [...(a.accounts || []), acc] });
+      }
+      if (acc.dir) fs.rmSync(path.join(acc.dir, '.credentials.json'), { force: true });
+    } else if (relogin) {
+      await auth.ccRun(auth.claudeCode.path, ['auth', 'logout'], { ...auth.envFor({ method: null, cfg: {} }), ...auth.accountEnv(acc) }).catch(() => {});
+      if (acc.dir) fs.rmSync(path.join(acc.dir, '.credentials.json'), { force: true });
     }
+    auth.forgetLimits(acc.id);
     auth.tidy(acc);
     const exe = auth.claudeCode.path, run = /\.js$/i.test(exe) ? `node ${quoteCommand(exe)}` : quoteCommand(exe);
     const env = auth.accountEnv(acc), shown = acc.dir ? (WIN ? `$env:CLAUDE_CONFIG_DIR="${acc.dir}"; claude auth login` : `CLAUDE_CONFIG_DIR='${acc.dir}' claude auth login`) : 'claude auth login';
     const r = auth.FAKE_CC !== undefined ? { opened: false } : auth.openWindow('Sign in to Claude', `${run} auth login`, env);
-    return { opened: r.opened, cmd: shown, id: acc.id, auth: auth.authInfo() };
+    return { opened: r.opened, cmd: shown, id: acc.id, auth: auth.authInfo(am) };
   },
   'GET /api/agent/account': async (_b, q, _r, _p, _R, am = 1) => {
     const id = String(q?.get('id') ?? '');
@@ -274,7 +286,8 @@ const ROUTES: Routes = {
       if (!who) throw new HttpError(404, 'no such account');
       if (!who.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
       const limits = await auth.codexLimitsOf(id, 60e3);
-      return { limits: limits || [], busy: codexAuth.busyCount() };
+      if (limits == null) throw new HttpError(502, "Couldn't read Codex limits.");
+      return { limits, busy: codexAuth.busyCount() };
     }
     await auth.claudeRead();
     const a = auth.readAuth();
@@ -317,16 +330,17 @@ const ROUTES: Routes = {
     } else if (forget != null) {
       const ams = Object.fromEntries(Object.entries(a.ams || {}).filter(([, x]) => x !== id));
       auth.writeAuth({ accounts: a.accounts!.filter((x) => x.id !== id), account: a.account === id ? undefined : a.account, ams });
-      if (cc.path) auth.ccRun(cc.path, ['auth', 'logout'], { ...auth.envFor({ method: null, cfg: {} }), ...auth.accountEnv(acc) }).catch(() => {});
+      if (cc.path) await auth.ccRun(cc.path, ['auth', 'logout'], { ...auth.envFor({ method: null, cfg: {} }), ...auth.accountEnv(acc) }).catch(() => {});
+      if (acc.dir) fs.rmSync(path.join(acc.dir, '.credentials.json'), { force: true });
       auth.forgetLimits(id);
     } else {
-      await auth.readClaudeCode();
+      await auth.readClaudeCode(true);
       if (!auth.claudeCode.accounts[id]?.signedIn) throw new HttpError(409, 'That account is not signed in yet.');
       auth.writeAuth(am > 1 ? { ams: { ...a.ams, [am]: id } } : { account: id });
     }
     const now = auth.accountNow(auth.readAuth(), am).id, moved = now !== was;
     const busy = moved ? auth.switched(am) : 0;
-    await auth.readClaudeCode();
+    await auth.readClaudeCode(true);
     return { ...auth.authInfo(am), busy, terms: moved ? auth.termsOff(now, am) : 0 };
   },
   'PUT /api/agent/owner': (b, _q, _r, _p, _R, am = 1) => setOwner(b, am),

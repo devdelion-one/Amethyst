@@ -64,7 +64,17 @@
           "server/**/*",
           "hook.js",
           "package.json",
-          "public/**/*"
+          "public/**/*",
+          "!public/index.html",
+          "!public/privacy.html",
+          "!public/license.html",
+          "!public/download.html",
+          "!public/demo.html",
+          "!public/robots.txt",
+          "!public/sitemap.xml",
+          "!public/llms.txt",
+          "!public/site/**",
+          "!public/shots/**"
         ]
       },
       {

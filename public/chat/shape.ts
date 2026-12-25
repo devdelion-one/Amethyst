@@ -147,6 +147,31 @@ function shape(box: HTMLElement) {
     if (next?.nodeType === 3) next.textContent = next.textContent!.replace(/^\s*:?\s*/, '');
   }
   for (const t of box.querySelectorAll('.callout > .callout-t, .callout > p > .callout-t')) t.insertAdjacentHTML('beforebegin', icon(CALLS[t.closest<HTMLElement>('.callout')!.dataset.kind!] || 'info', 'ch-ci'));
+  for (const p of box.querySelectorAll('.md > p')) {
+    const kids = [...p.childNodes].filter((n) => n.nodeType !== 3 || n.textContent?.trim());
+    if (kids.length !== 1 || !(kids[0] instanceof HTMLElement) || !kids[0].classList.contains('ch-imgw')) continue;
+    const btn = kids[0].querySelector<HTMLElement>('.ch-img[data-img]');
+    const pv = btn?.querySelector<HTMLImageElement>('.pv');
+    if (!btn || !pv?.src) continue;
+    const rel = btn.dataset.img!, src = pv.getAttribute('src') || pv.src, name = baseName(rel);
+    const card = document.createElement('div');
+    card.className = 'ch-gcard';
+    card.innerHTML =
+      `<div class="ch-gcard-acts">` +
+      `<button type="button" data-copy-img="${esc(rel)}" title="Copy image">${icon('copy')}<span>Copy</span></button>` +
+      `<button type="button" class="ch-img" data-img="${esc(rel)}" title="Open full size">${icon('eye')}<span>Zoom</span><img class="pv" src="${esc(src)}" alt="" loading="lazy"></button>` +
+      `</div>` +
+      `<button type="button" class="ch-img ch-gcard-img" data-img="${esc(rel)}" title="Click to zoom"><img class="pv" src="${esc(src)}" alt="${esc(name)}" loading="lazy"></button>` +
+      `<div class="ch-gcard-foot">${icon('image')}<span>${esc(name)}</span><span class="ch-gcard-dim"></span></div>`;
+    const mainImg = card.querySelector<HTMLImageElement>('.ch-gcard-img .pv')!;
+    const dim = card.querySelector<HTMLElement>('.ch-gcard-dim')!;
+    const setDim = () => {
+      if (mainImg.naturalWidth && mainImg.naturalHeight) dim.textContent = `${mainImg.naturalWidth}×${mainImg.naturalHeight}`;
+    };
+    if (mainImg.complete) setDim();
+    else mainImg.addEventListener('load', setDim, { once: true });
+    p.replaceWith(card);
+  }
   for (const c of box.querySelectorAll('.md-code')) {
     const lang = c.querySelector('.md-codebar span')!.textContent, pre = c.querySelector('pre')!, lines = pre.textContent.split('\n');
     if (/^(diff|patch)$/i.test(lang)) {

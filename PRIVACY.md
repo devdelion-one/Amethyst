@@ -1,6 +1,6 @@
 # Amethyst privacy notice
 
-Last changed: 18 November 2026
+Last changed: 25 December 2026
 
 This notice covers the Amethyst desktop app and the website amethyst.run. Amethyst is developed by Daniel Klecki. Contact: support@amethyst.run.
 
@@ -11,7 +11,8 @@ This notice covers the Amethyst desktop app and the website amethyst.run. Amethy
 Amethyst has no accounts and sends me nothing unless you say yes to the install count below: no usage statistics, no crash reports and no telemetry. What it keeps stays on your computer:
 
 - settings, workspaces, chat history and usage figures in `%APPDATA%\Amethyst`;
-- each project's notes and agent data in that project's own folder in Amethyst's data (`%APPDATA%\Amethyst\projects\`), not in the project.
+- each project's notes and agent data in that project's own folder in Amethyst's data (`%APPDATA%\Amethyst\projects\`), not in the project;
+- worktrees and file checkpoints in `%LOCALAPPDATA%\Amethyst`.
 
 Uninstalling Amethyst may leave these folders behind. Delete them to remove that data.
 
@@ -42,7 +43,7 @@ When you use source control, Amethyst checks that GitHub can be reached and runs
 
 ### AI agents
 
-The agents you start in Amethyst, such as Claude Code, the Codex CLI and the Antigravity CLI, send your prompts and the files and command output they read to their providers (Anthropic, OpenAI or Google), under your account and their terms. When you ask Amethyst to write a commit message, it sends the changes you are committing to your Claude agent in the same way. Amethyst does not send any of this to me.
+The agents you start in Amethyst, such as Claude Code, the Codex CLI, the Antigravity CLI, the Cursor CLI and the GitHub Copilot CLI, send your prompts and the files and command output they read to their providers (Anthropic, OpenAI, Google, Cursor or GitHub), under your account and their terms. When you ask Amethyst to write a commit message, it sends the changes you are committing to your Claude agent in the same way. Amethyst does not send any of this to me.
 
 ### Web pages
 
@@ -54,7 +55,7 @@ I keep simple visitor statistics for amethyst.run, to see how many people come b
 
 ### What I keep
 
-- Daily counts: page views, visitors, new visitors and clicks on the Discord button.
+- Daily counts: page views, visitors, new visitors and clicks on the Download and Discord buttons.
 - Which website sent you here, by its name only (for example github.com).
 - A visitor ID, with the last day it was seen, so a returning visitor isn't counted as new.
 - For 5 minutes after a page view: that page and the minute, to see how many people are on the site right now.
@@ -66,7 +67,7 @@ The server makes it from your network (your IP address without its last part), y
 ### What I don't keep or do
 
 - I never store your IP address.
-- No cookies, and nothing stored in your browser.
+- No cookies; the browser only stores your selected page theme (`amethyst-site-theme` in `localStorage`) when you switch themes.
 - No outside scripts, trackers, ads or analytics services.
 - No profiles, and nothing shared or sold.
 

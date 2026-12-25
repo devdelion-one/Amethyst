@@ -253,7 +253,8 @@ export function paintSwitch() {
   const view = (kind: string, id: string, html: string, shown = true) => views.push({ kind, ref: `${kind}:${id}`, html, shown });
   const style = (color: string, mk?: string) => `${color ? `--ly-c:${esc(color)}` : ''}${color && mk ? ';' : ''}${mk ? `--mk:${esc(col(mk))}` : ''}`;
   const tip2 = 'Hold and drag it to another cell. Right-click for its color, mark, close or a new view.';
-  if (ws) view('editor', 'ws', main('editor', m === 'editor' && !S.wsEditor, ICONS.projects, 'Projects', 'The projects of this workspace.', '', keys('editor', 'projects'), '', false, false, true));
+  const edShown = !isOff('modesHidden', 'editor');
+  if (ws) view('editor', 'ws', main('editor', m === 'editor' && !S.wsEditor, ICONS.projects, 'Projects', 'The projects of this workspace.', '', keys('editor', 'projects'), '', false, false, true), edShown);
   else {
     const { asks, doneIds } = editorInfo(), done = doneIds.length;
     const badge = asks ? `<b class="md-n" data-st="asks">${asks}</b>` : done ? `<b class="md-n" data-st="done">${done}</b>` : '';
@@ -262,15 +263,15 @@ export function paintSwitch() {
     const wk = (i: number) => (working[i] ? ` ${plural(working[i], 'chat')} ${working[i] === 1 ? 'is' : 'are'} working.` : '');
     const wkB = (i: number) => (live && working[i] ? workMark() : '');
     const wkSay = working[0] ? ` ${plural(working[0], 'chat')} ${working[0] === 1 ? 'is' : 'are'} working.` : '';
-    view('editor', lys[0].id, main('editor', m === 'editor' && lys[0].on, modeGem('editor'), 'Editor', `The explorer and your tabs.${wkSay}`, badge + wkB(0), keys('editor', 'editor', 'next layout'), setColor(0, 'editor', lys[0].color), left && lys[0].on, false, true, lys[0].mark));
+    view('editor', lys[0].id, main('editor', m === 'editor' && lys[0].on, modeGem('editor'), 'Editor', `The explorer and your tabs.${wkSay}`, badge + wkB(0), keys('editor', 'editor', 'next layout'), setColor(0, 'editor', lys[0].color), left && lys[0].on, false, true, lys[0].mark), edShown);
     lys.slice(1).forEach((e, j) => {
       const i = j + 1, tip = `Layout ${i + 1}\n${e.empty ? 'An empty layout.' : e.names.length ? `Tabs: ${e.names.join(', ')}.` : 'A new tab.'}${wk(i)}${e.on ? (left ? ' Last used.' : ' On screen.') : ''}\n\n${tip2}`;
-      view('editor', e.id, `<button class="ly${m === 'editor' && e.on ? ' cur' : ''}${left && e.on ? ' last' : ''}${e.empty ? ' empty' : ''}${e.mark ? ' mk' : ''}${paleOnFlip(setColor(i, 'editor', e.color)) ? ' pale' : ''}" style="${style(setColor(i, 'editor', e.color), e.mark)}" data-ed="${e.id}" data-n="${i + 1}" title="${esc(tip)}" aria-label="layout ${i + 1}">${modeGem('editor')}${wkB(i)}</button>`);
+      view('editor', e.id, `<button class="ly${m === 'editor' && e.on ? ' cur' : ''}${left && e.on ? ' last' : ''}${e.empty ? ' empty' : ''}${e.mark ? ' mk' : ''}${paleOnFlip(setColor(i, 'editor', e.color)) ? ' pale' : ''}" style="${style(setColor(i, 'editor', e.color), e.mark)}" data-ed="${e.id}" data-n="${i + 1}" title="${esc(tip)}" aria-label="layout ${i + 1}">${modeGem('editor')}${wkB(i)}</button>`, edShown);
     });
   }
   for (const k of ['orch', 'term']) {
     if (k === 'orch' && ws) continue;
-    const shown = !isOff('modesHidden', k) || m === k;
+    const shown = !isOff('modesHidden', k);
     const { list, on } = sets(k), infoAt = infosOf(k, tabbed), left = m !== k && list.length > 1, first = infoAt(list[0].id), label = MODES[k].label!;
     const more = k === 'orch' ? '=tab:the next chat, top to bottom' : '';
     view(k, list[0].id, main(k, m === k && on === list[0].id, MODES[k].icon!(), upFirst(label), `${MODES[k].what}${said2(first)}`, marks(first), keys(k, label, '', more), setColor(0, k, list[0].color), left && on === list[0].id, !first.chats, true, list[0].mark as string), shown);

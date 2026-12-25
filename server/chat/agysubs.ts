@@ -10,6 +10,10 @@ type U = Record<string, any>;
 type Out = (u: any) => void;
 type Kind = 'sub' | 'swarm' | 'workflow';
 
+interface OpenCall {
+  id: string;
+  name: string;
+}
 interface Kid {
   call: string;
   parentCall: string;
@@ -22,9 +26,10 @@ interface Kid {
   announced: boolean;
   pos: number;
   rest: string;
-  open: string[];
+  open: OpenCall[];
   bypass: Map<string, { at: number; warned: boolean }>;
   idle: boolean;
+  killed: boolean;
   reply: string;
   result: string;
   ended: boolean;
@@ -48,6 +53,8 @@ interface AgyState {
   timers: Map<string, Timer>;
   busy: Set<string>;
   msgs: Set<string>;
+  boardPos: number;
+  boardRest: string;
   told: boolean;
   tick: ReturnType<typeof setInterval> | null;
   out: Out | null;
@@ -69,7 +76,7 @@ const STALLED = "Waiting for sandbox bypass approval. Antigravity subagents can'
 let idleCb: ((c: AgyChat) => void) | null = null;
 const onIdle = (fn: (c: AgyChat) => void) => void (idleCb = fn);
 
-const of = (c: AgyChat): AgyState => (c.agy ||= { kids: new Map(), workflows: new Map(), timers: new Map(), busy: new Set(), msgs: new Set(), told: false, tick: null, out: null });
+const of = (c: AgyChat): AgyState => (c.agy ||= { kids: new Map(), workflows: new Map(), timers: new Map(), busy: new Set(), msgs: new Set(), boardPos: 0, boardRest: '', told: false, tick: null, out: null });
 const sys = (id: string) => path.join(agyHome(), 'brain', id, '.system_generated');
 const arg = (x: unknown) => {
   const s = str(x);
@@ -105,7 +112,7 @@ function list(dir: string) {
 }
 
 function makeKid(call: string, parentCall: string, kind: Kind, role: string, type: string, prompt: string, model: string, announced: boolean, id: string | null = null): Kid {
-  return { call, parentCall, kind, role, type, prompt, model, id, announced, pos: 0, rest: '', open: [], bypass: new Map(), idle: false, reply: '', result: '', ended: false, endAt: 0, steps: 0 };
+  return { call, parentCall, kind, role, type, prompt, model, id, announced, pos: 0, rest: '', open: [], bypass: new Map(), idle: false, killed: false, reply: '', result: '', ended: false, endAt: 0, steps: 0 };
 }
 
 function subMeta(k: Kid) {
@@ -225,13 +232,30 @@ function ownTitle(A: AgyState, name: string, a: Record<string, unknown>) {
     const to = arg(a.Recipient), kid = [...A.kids.values()].find((k) => k.id && k.id === to);
     return kid ? `Sent a message to ${kid.role || 'its subagent'}` : 'Sent a message';
   }
+  if (name === 'post_message') return 'Posted to the swarm board';
+  if (name === 'read_board') return 'Read the swarm board';
+  if (name === 'swarm_wait') return 'Waiting on the swarm board';
   return '';
+}
+
+function swarmMatches(A: AgyState, target: string) {
+  const swarmKids = [...A.kids.values()].filter((k) => k.kind === 'swarm');
+  if (target === 'all') return swarmKids;
+  const exact = swarmKids.filter((k) => k.role === target);
+  return exact.length ? exact : swarmKids.filter((k) => k.role.startsWith(`${target}-`));
 }
 
 function map(c: AgyChat, u: U, out: Out) {
   if (!u?.toolCallId || !/^tool_call/.test(u.sessionUpdate || '')) return u;
   const A = of(c), name = str(u.name) || str(u.title).replace(/^Run /, ''), a = argsOf(u), id = u.toolCallId;
   A.out = out;
+  let hasLiveSwarm = false;
+  for (const k of A.kids.values()) {
+    if (k.kind !== 'swarm' || k.killed) continue;
+    hasLiveSwarm = true;
+    if (k.ended) k.endAt = Date.now();
+  }
+  if (hasLiveSwarm) watch(c);
   if (name === 'invoke_subagent') {
     const role = arg(a.Role), type = arg(a.TypeName), model = arg(a.Model), prompt = arg(a.Prompt);
     if (!A.kids.has(id)) A.kids.set(id, makeKid(id, id, 'sub', role, type, prompt, model, true));
@@ -283,9 +307,12 @@ function map(c: AgyChat, u: U, out: Out) {
     if (action === 'kill') {
       const target = arg(a.name).trim();
       if (target && u.status === 'completed') {
-        for (const k of A.kids.values()) {
-          if (k.kind === 'swarm' && !k.ended && k.role === target) {
-            if (k.id) steps(c, A, k);
+        for (const k of swarmMatches(A, target)) {
+          if (k.id) steps(c, A, k);
+          k.killed = true;
+          if (!k.ended) {
+            k.open.length = 0;
+            k.bypass.clear();
             end(A, k, 'stopped', k.result || k.reply);
           }
         }
@@ -296,8 +323,8 @@ function map(c: AgyChat, u: U, out: Out) {
     if (action === 'model') {
       const target = arg(a.name).trim(), model = arg(a.model).trim();
       if (target && model && u.status === 'completed') {
-        for (const k of A.kids.values()) {
-          if (k.kind === 'swarm' && !k.ended && k.role === target) {
+        for (const k of swarmMatches(A, target)) {
+          if (!k.killed) {
             k.model = model;
             A.out?.({ sessionUpdate: 'tool_call_update', toolCallId: k.call, _meta: { sub: { agent: true, model } } });
           }
@@ -379,23 +406,27 @@ function watch(c: AgyChat) {
   A.tick ||= setInterval(() => poll(c), EVERY);
 }
 
+const swarmRole = (s: string) => s.match(/^Swarm Worker \((.+)\)$/)?.[1]?.trim() || s;
+const cidOf = (v: any) => (typeof v === 'string' ? v : str(v?.conversationId) || str(v?.conversation_id));
+
 function swarmRosterEntries(c: AgyChat) {
-  const out: { name: string; cid: string }[] = [];
+  const out: { name: string; cid: string; killed: boolean }[] = [];
   if (!c.sessionId) return out;
   const dir = path.join(sys(c.sessionId), 'swarm');
+  const push = (name: string, cid: string, v?: any) => {
+    if (!cid || cid === c.sessionId || name === 'coordinator' || str(v?.role) === 'coordinator') return;
+    out.push({ name, cid, killed: !!v?.killed });
+  };
   for (const n of list(dir)) {
     const rec = json(path.join(dir, n));
     if (!rec || typeof rec !== 'object') continue;
-    if (str(rec.conversationId)) out.push({ name: str(rec.name) || str(rec.rosterName) || path.basename(n, '.json'), cid: str(rec.conversationId) });
+    if (cidOf(rec)) push(str(rec.name) || str(rec.rosterName) || path.basename(n, '.json'), cidOf(rec), rec);
     if (Array.isArray(rec.workers)) {
-      for (const w of rec.workers) {
-        if (str(w?.conversationId)) out.push({ name: str(w.name) || str(w.rosterName), cid: str(w.conversationId) });
-      }
+      for (const w of rec.workers) push(str(w?.name) || str(w?.rosterName), cidOf(w), w);
     }
-    if (rec.roster && typeof rec.roster === 'object' && !Array.isArray(rec.roster)) {
-      for (const [k, v] of Object.entries(rec.roster as Record<string, any>)) {
-        const cid = typeof v === 'string' ? v : str(v?.conversationId);
-        if (cid) out.push({ name: k, cid });
+    for (const mapObj of [rec.members, rec.roster]) {
+      if (mapObj && typeof mapObj === 'object' && !Array.isArray(mapObj)) {
+        for (const [k, v] of Object.entries(mapObj as Record<string, any>)) push(k, cidOf(v), v);
       }
     }
   }
@@ -416,11 +447,13 @@ function find(c: AgyChat, A: AgyState) {
     const call = callOf(cid);
     const desc = rec.subagentDescriptor || {};
     const recName = str(rec.name) || str(rec.rosterName) || str(desc.role) || str(desc.name);
+    const swName = swarmRole(recName);
     const kid =
       (call && want.find((k) => k.call === call)) ||
-      (call && want.find((k) => k.parentCall === call && k.role && k.role === recName)) ||
+      (call && want.find((k) => k.parentCall === call && k.role && (k.role === recName || k.role === swName))) ||
+      (call && want.find((k) => k.parentCall === call && k.kind !== 'swarm')) ||
+      (!call && want.find((k) => k.kind === 'swarm' && k.role && (k.role === recName || k.role === swName))) ||
       (call && want.find((k) => k.parentCall === call)) ||
-      (!call && want.find((k) => k.kind === 'swarm' && k.role && k.role === recName)) ||
       (!call && want.find((k) => k.kind === 'sub' && k.role === str(desc.role) && k.type === str(desc.typeName)));
     if (kid) {
       kid.id = cid;
@@ -521,6 +554,9 @@ function stepTitle(name: string, a: Record<string, unknown>) {
   if (name === 'run_command') return arg(a.CommandLine) || 'Run a command';
   if (name === 'search_web') return `Searched the web: ${arg(a.query)}`;
   if (name === 'send_message') return 'Sent a message';
+  if (name === 'post_message') return 'Posted its report';
+  if (name === 'read_board') return 'Read the board';
+  if (name === 'swarm_wait') return 'Waiting for messages';
   const first = Object.values(a).map(arg).find((v) => v && v.length < 120);
   return first ? `${name} ${first}` : name;
 }
@@ -544,8 +580,9 @@ function steps(c: AgyChat, A: AgyState, k: Kid) {
       k.idle = false;
       calls.forEach((t: U, i: number) => {
         const name = str(t.name), a = t.args || {}, id = `${k.call}-${e.step_index}-${i}`;
-        k.open.push(id);
+        k.open.push({ id, name });
         k.steps++;
+        if (name === 'post_message' && arg(a.text).trim()) k.reply = arg(a.text).trim();
         if (name === 'run_command' && (a.BypassSandbox === true || arg(a.BypassSandbox) === 'true')) k.bypass.set(id, { at: Date.now(), warned: false });
         const kind = KINDS[name] || 'other';
         const p = pathOf(a), line = Number(arg(a.StartLine) || a.StartLine) || 0;
@@ -560,10 +597,12 @@ function steps(c: AgyChat, A: AgyState, k: Kid) {
       });
       continue;
     }
-    const id = k.open.shift();
-    if (!id) continue;
+    const open = k.open.shift();
+    if (!open) continue;
+    const { id, name } = open;
     k.bypass.delete(id);
     const bad = e.status === 'ERROR', body = reason(str(e.content));
+    if (name === 'swarm_wait' && !bad) k.idle = true;
     const note = bad && DENIED.test(body) && !A.told ? ((A.told = true), `\n\n${BLOCKED}`) : '';
     const outText = body + note;
     A.out?.({ sessionUpdate: 'tool_call_update', toolCallId: id, status: bad ? 'failed' : 'completed', ...(outText ? { content: text(outText) } : {}), _meta: { ...wfMeta, sub: { parent: k.call } } });
@@ -572,7 +611,44 @@ function steps(c: AgyChat, A: AgyState, k: Kid) {
 function again(A: AgyState, k: Kid) {
   k.ended = false;
   k.endAt = 0;
+  k.reply = '';
+  k.result = '';
   A.out?.({ sessionUpdate: 'tool_call_update', toolCallId: k.call, _meta: { ...(k.kind === 'workflow' ? { workflow: true } : {}), sub: { agent: true, again: true } } });
+}
+
+function board(c: AgyChat, A: AgyState, now: number) {
+  if (!c.sessionId || ![...A.kids.values()].some((k) => k.kind === 'swarm')) return;
+  const file = path.join(sys(c.sessionId), 'swarm', 'board.jsonl');
+  let fd: number | null = null;
+  try {
+    const size = fs.statSync(file).size;
+    if (size < A.boardPos) Object.assign(A, { boardPos: 0, boardRest: '' });
+    if (size > A.boardPos) {
+      fd = fs.openSync(file, 'r');
+      const buf = Buffer.alloc(size - A.boardPos);
+      fs.readSync(fd, buf, 0, buf.length, A.boardPos);
+      A.boardPos = size;
+      const all = (A.boardRest + buf.toString('utf8')).split('\n');
+      A.boardRest = all.pop() || '';
+      for (const l of all) {
+        if (!l.trim()) continue;
+        let e: U | null = null;
+        try {
+          e = JSON.parse(l);
+        } catch {}
+        if (!e || e.kind === 'brief') continue;
+        const from = str(e.agent), body = str(e.text).trim();
+        for (const k of A.kids.values()) {
+          if (k.kind !== 'swarm') continue;
+          if (!k.killed && k.ended) k.endAt = now;
+          if (from && k.role === from && body) k.result = body;
+        }
+      }
+    }
+  } catch {
+  } finally {
+    if (fd != null) fs.closeSync(fd);
+  }
 }
 
 function replies(c: AgyChat, A: AgyState) {
@@ -617,7 +693,24 @@ function poll(c: AgyChat) {
     }
   }
   replies(c, A);
+  board(c, A, now);
   for (const k of A.kids.values()) if (k.id && !k.ended && k.idle && !k.open.length && (k.steps || k.reply)) end(A, k, 'done', k.result || k.reply);
+  if ([...A.kids.values()].some((k) => k.kind === 'swarm' && !k.killed)) {
+    for (const entry of swarmRosterEntries(c)) {
+      if (!entry.killed) continue;
+      for (const k of A.kids.values()) {
+        if (k.kind !== 'swarm' || k.killed || (k.id ? k.id !== entry.cid : k.role !== entry.name)) continue;
+        if (k.id && !k.ended) steps(c, A, k);
+        if (k.id && !k.ended && k.idle && !k.open.length && (k.steps || k.reply)) end(A, k, 'done', k.result || k.reply);
+        k.killed = true;
+        if (!k.ended) {
+          k.open.length = 0;
+          k.bypass.clear();
+          end(A, k, 'stopped', k.result || k.reply);
+        }
+      }
+    }
+  }
   if (hadWait && !waiting(c)) idleCb?.(c);
   const alive = [...A.kids.values()].some((k) => !k.id || !k.ended || now - k.endAt <= KEEP) || [...A.workflows.values()].some((w) => !w.ended);
   if (!alive) {

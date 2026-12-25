@@ -1,16 +1,67 @@
 # Amethyst
 
-> Amethyst is an ADE for running multiple coding agents in parallel. Give every task its own space, pick up any chat when you're ready, and switch projects in one click while every agent keeps working.
+> Amethyst is an Agentic Development Environment (ADE) for Unreal Engine 5 game development and parallel coding agents on Windows. It wraps Claude Code, Codex CLI, Antigravity, Cursor CLI, and GitHub Copilot CLI on your own accounts, keeps every project running inside one dock, isolates parallel tasks in git worktrees, and pairs live Unreal C++ and UHT diagnostics with UnrealBuildTool automation and an agent-driven native Windows C++ and Blueprint debugger.
 
-Amethyst is an ADE (Agentic Development Environment) for software engineers. Run your coding agents in parallel on your own accounts, give every task its own space, and switch projects in one click while every agent keeps working. Arrange the window around the work, from a wall of chats to chats beside your code, with orchestration and context passing between agents built in.
+## Core Capabilities
 
-It works with Claude, Codex, Antigravity, Cursor and GitHub Copilot. It runs on Windows.
+- **Chat management & Orchestration deck:** Launch multiple agent chats, sort them into sets, group them by state (Needs you, Working, Done, Benched, Idle), keep questions pinned first, and resume sessions across restarts.
+- **Multi-project dock:** Switch between repositories in one click while background agent chats and persistent terminals keep running inside Amethyst's local server.
+- **Customizable hideable layout:** Arrange Orchestration, Editor (CodeMirror 6), Terminals (xterm.js + node-pty), The Mind, and a built-in browser tab with 7 themes, custom accent colors, and 110+ hide switches.
+- **Isolated per-chat git worktrees:** Run parallel chats on separate branches outside your repository folder, copying gitignored files listed in `.worktreeinclude`, with per-turn edit review and file checkpoint rewind.
+- **Cross-agent context handoffs:** Switch a chat from one agent to another mid-task while carrying forward changed files, the latest plan, filtered conversation history, and a link to the full local log.
+- **Multi-account Claude switching & usage limits:** Store multiple Claude plan accounts, switch in one click, assign accounts per terminal, and view 5-hour, weekly, and monthly quota resets alongside Codex limits.
+- **Live subagents:** Launch cross-model subagents (`amethyst agent run`) and monitor Claude and Codex subagent activity live beside the parent chat.
+- **Wi-Fi phone remote:** Pair a phone over local Wi-Fi to read streaming chats, send replies, and answer questions or permission requests away from your desk.
+- **Optional Unreal Engine 5 C++ & debugger:** Enable in Settings for live C++ and UHT diagnostics, UnrealBuildTool build/rebuild/clean, class/module/plugin templates, a native Windows DbgEng debugger with Blueprint frames, and Unreal Editor MCP tools.
+- **`amethyst` CLI & MCP server:** Drive chats, subagents, git/GitHub views, the Unreal debugger, and optional Unreal Engine automation from scripts, terminals, or external MCP clients.
 
-Price: Amethyst is free for personal and work use during the beta. Paid Personal and Commercial licenses start at 1.0.0; 30 days later every version needs one, beta versions too.
+## Platforms
 
-## Links
+- **Available now:** Windows 10 and Windows 11 (x64) desktop app.
+- **Planned:** Native Linux and macOS builds.
+- **Deployment model:** Desktop app installed per user on your PC (desktop-only, designed to run locally).
 
-- [Download](https://amethyst.run/download): the download page for Windows
-- [Discord](https://discord.gg/yppAbHmMXG): early access to the installer and the builds that follow
-- [License](https://amethyst.run/license): the Amethyst License
-- [Privacy](https://amethyst.run/privacy): what Amethyst and amethyst.run keep
+## License and Pricing
+
+- **Source-available (not open source):** Published under the Amethyst License v1.2. Readable TypeScript source ships on GitHub and inside the installer so you can inspect it or build it for yourself; using it requires a license and sharing builds is disallowed.
+- **Beta pricing:** Free for personal and commercial work throughout the beta (versions below 1.0.0).
+- **Pricing from 1.0:** One flat per-person Desktop license at $5/month or $45/year covering personal and commercial work on all computers you personally use. Thirty days after 1.0.0 ships, all versions including beta builds require a valid license.
+- **Free grants & trust model:** Free licenses are available on request for students and open-source maintainers. Amethyst runs on trust with no key check.
+
+## Privacy
+
+- **Local-first storage:** Settings, workspaces, chats, and project metadata live in `%APPDATA%\Amethyst` (outside your repositories), and worktrees and checkpoints live in `%LOCALAPPDATA%\Amethyst`.
+- **Provider traffic:** Code and prompts go only to the coding agent providers you choose under your own accounts.
+- **Install count:** One opt-in daily install count (version plus four yes/no flags, sent only if enabled in settings).
+
+## Machine-Readable Reference
+
+- [Full LLM reference](https://amethyst.run/llms-full.txt): Complete self-contained technical dossier covering agents, workflows, Unreal Engine tooling, all `amethyst` CLI commands and MCP tools, licensing, privacy, and FAQ.
+
+## Guides & CLI Reference
+
+- [All guides](https://github.com/devdelion-one/Amethyst/blob/main/docs/README.md): Index of all Amethyst user and agent guides.
+- [Getting started](https://github.com/devdelion-one/Amethyst/blob/main/docs/getting-started.md): Install on Windows, sign in to agents, create workspaces, and start parallel chats.
+- [Modes and shortcuts](https://github.com/devdelion-one/Amethyst/blob/main/docs/modes-and-shortcuts.md): Editor, Orchestration, Terminals, The Mind, browser element picker, quick tools, Freeze Log, and keybindings.
+- [Agent setup and accounts](https://github.com/devdelion-one/Amethyst/blob/main/docs/agent-setup-and-accounts.md): Instructions, skills, rules, memory paths, multi-account Claude switching, and usage limits.
+- [Review and rewind](https://github.com/devdelion-one/Amethyst/blob/main/docs/review-and-rewind.md): Per-file and per-turn edit review plus restore-point rewind.
+- [Cross-model subagents](https://github.com/devdelion-one/Amethyst/blob/main/docs/agents.md): Run Claude, Codex, Antigravity, Cursor, or Copilot as subagents inside any chat.
+- [Orchestration](https://github.com/devdelion-one/Amethyst/blob/main/docs/orchestration.md): Drive full chats in the same project from another chat or your terminal.
+- [CLI and MCP server](https://github.com/devdelion-one/Amethyst/blob/main/docs/cli-and-mcp.md): Global flags, exit codes, MCP client setup, and permission boundaries.
+- [Command and MCP reference](https://github.com/devdelion-one/Amethyst/blob/main/docs/commands.md): Full generated reference of every `amethyst` CLI command, flag, and MCP tool.
+- [Worktrees and handoff](https://github.com/devdelion-one/Amethyst/blob/main/docs/worktrees-and-handoff.md): Isolate parallel chats on branches with `.worktreeinclude` and switch agents mid-conversation.
+- [How handoff works](https://github.com/devdelion-one/Amethyst/blob/main/docs/handoff.md): Exact handoff structure, filtering rules, 40,000-character budget, and Improved Handoff.
+- [Git, PRs, and issues](https://github.com/devdelion-one/Amethyst/blob/main/docs/git-and-github.md): Branch patterns, source control commands, and opening diffs, PRs, and issues in the UI.
+- [Unreal Engine and debugger](https://github.com/devdelion-one/Amethyst/blob/main/docs/unreal-debugger.md): Native Windows DbgEng setup, commands, Blueprint frames, and read-only agent mode.
+- [Support](https://github.com/devdelion-one/Amethyst/blob/main/docs/SUPPORT.md): Bug report checklist and community channels.
+- [Security](https://github.com/devdelion-one/Amethyst/blob/main/docs/SECURITY.md): How to report security issues privately.
+
+## Official Links
+
+- [Home](https://amethyst.run/): Product overview, screenshots, and FAQ.
+- [Download](https://amethyst.run/download): Windows installer download page.
+- [GitHub Repository](https://github.com/devdelion-one/Amethyst): Source-available TypeScript codebase and documentation.
+- [GitHub Releases](https://github.com/devdelion-one/Amethyst/releases): Installer downloads and release notes.
+- [Discord](https://discord.gg/yppAbHmMXG): Community help, feedback, and beta updates.
+- [License](https://amethyst.run/license): Full text of the Amethyst License v1.2.
+- [Privacy](https://amethyst.run/privacy): Full Amethyst Privacy Notice.

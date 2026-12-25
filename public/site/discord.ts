@@ -1,4 +1,4 @@
-const CSS = `.discord-ask { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #413a54; border-radius: 6px; background: #1c1a24; box-shadow: 0 12px 32px rgb(0 0 0 / 0.6); color: #9d99ad; font: 400 12.5px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+const CSS = `.discord-ask { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-strong, var(--sd-line, #413a54)); border-radius: 6px; background: var(--surface, var(--sd-surface, #1c1a24)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); color: var(--text-dim, var(--sd-dim, #9d99ad)); font: 400 12.5px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 .discord-ask a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 4px; background: #5865f2; color: #ffffff; font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap; }
 .discord-ask a:hover, .discord-ask a:focus-visible { background: #4752c4; text-decoration: none; }`;
 
@@ -15,12 +15,18 @@ const ask = (href: string, x: number, y: number) => {
   box.className = 'discord-ask';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Open Discord');
-  box.innerHTML = `<span>Opens the Amethyst Discord in a new tab.</span><a href="${href}" target="_blank" rel="noopener">Take me to Discord ↗</a>`;
+  const note = document.createElement('span');
+  note.textContent = 'Opens the Amethyst Discord in a new tab.';
+  const go = document.createElement('a');
+  go.href = href;
+  go.target = '_blank';
+  go.rel = 'noopener';
+  go.textContent = 'Take me to Discord ↗';
+  box.append(note, go);
   document.body.append(box);
   const r = box.getBoundingClientRect();
   box.style.left = `${Math.max(8, Math.min(x - r.width / 2, innerWidth - r.width - 8))}px`;
   box.style.top = `${y + 12 + r.height > innerHeight - 8 ? y - r.height - 12 : y + 12}px`;
-  const go = box.querySelector('a')!;
   go.addEventListener('click', () => {
     navigator.sendBeacon('/hit?e=join');
     shut();

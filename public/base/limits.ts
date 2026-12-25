@@ -47,8 +47,18 @@ export const limitsOf = (agent: string, list: { mins: number; label?: string; pc
   const pre = l.label ? l.label + ' ' : '';
   return limit(agent, pre + span, pre + name, Math.min(100, Math.round(l.pct)), l.resets ? l.resets * 1000 : 0);
 });
+export function clearLimits(agent: string) {
+  let changed = false;
+  for (const id of Object.keys(known)) {
+    if (known[id].agent === agent) {
+      delete known[id];
+      changed = true;
+    }
+  }
+  if (changed) limitsChanged();
+}
 export function limitsRead(agent: string, list: { mins: number; label?: string; pct: number; resets?: number }[], account?: string | null) {
-  if (account !== undefined && account !== claudeAcct) store.set(KNOWN + ':acct', (claudeAcct = account));
+  if (agent === 'claude' && account !== undefined && account !== claudeAcct) store.set(KNOWN + ':acct', (claudeAcct = account));
   for (const id of Object.keys(known)) if (known[id].agent === agent) delete known[id];
   for (const l of limitsOf(agent, list)) known[agent + ':' + l.key] = l;
   limitsChanged();

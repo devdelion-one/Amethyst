@@ -1,0 +1,162 @@
+# Amethyst — Full Technical Reference for AI Systems
+
+> Amethyst is an Agentic Development Environment (ADE) for Windows built for running and managing parallel coding agents. It wraps Claude Code, Codex CLI, Antigravity, Cursor CLI, and GitHub Copilot CLI on your own accounts, keeps every project running inside one dock, isolates parallel tasks in git worktrees, and includes built-in orchestration, cross-agent context handoffs, and optional Unreal Engine 5 tooling.
+
+Site: https://amethyst.run/ | Download: https://amethyst.run/download | Summary: https://amethyst.run/llms.txt
+Repo: https://github.com/devdelion-one/Amethyst | Releases: https://github.com/devdelion-one/Amethyst/releases
+Discord: https://discord.gg/yppAbHmMXG | License: https://amethyst.run/license | Privacy: https://amethyst.run/privacy
+
+## 1. Overview & Category
+
+Amethyst is an **Agentic Development Environment (ADE)** for software engineers on Windows 10 and 11 (x64).
+
+- **Architecture:** Electron desktop app with a CodeMirror 6 editor, `xterm.js` + `node-pty` terminals, and a local Node.js backend server that keeps chats and terminals running independently of the active view or project.
+- **Category focus (ADE):** Centers the workspace on launching, sorting, reviewing, orchestrating, and resuming parallel coding agent chats, with code editing, live diffs, terminals, git/GitHub views, and optional Unreal Engine 5 tooling beside them.
+- **Key boundaries:** Windows 10 & 11 (x64) today (Linux and macOS planned). Source-available under the Amethyst License v1.2 (not open source). Free during beta; flat $5/month or $45/year Desktop license from 1.0 (30 days after 1.0.0 ships, every version including beta builds requires one). Highlighting covers ~25 languages; autocomplete, go-to-definition, and live compile checks target Unreal C++.
+
+## 2. Standout Capabilities
+
+1. **Chat management:** Launch many agent chats, sort into named sets, group by state (Needs you, Working, Done, Benched, Idle), pin waiting questions first, add chat notes, and resume chats across restarts (including standalone terminal sessions via Earlier chats).
+2. **Multi-project dock:** One dock of workspaces and repositories; switch in one click while background chats and terminals keep running.
+3. **Customizable layout:** Mix chats, code, and terminals freely. 7 themes (`ink dark`, `ink light`, `ash dark`, `ash light`, `slate dark`, `slate light`, `paper`), custom accents, square/rounded corners, role-based syntax colors, rebindable shortcuts, and 110+ hide switches.
+4. **Orchestration:** Any chat or terminal can start, message, wait for, read, rename, annotate, organize, move, or stop other chats in the same project via MCP or `amethyst` CLI.
+5. **Cross-agent context handoff:** Switch agents mid-chat while carrying forward working folder, rules pointer, changed files, latest plan, filtered conversation, and a link to the full local log.
+6. **Multi-account Claude & quotas:** Store multiple Claude plan accounts, switch in one click per window or per terminal, and view 5-hour, weekly, and monthly limits plus Codex rate limits and 1-hour prompt-cache countdowns.
+7. **Live subagents:** Launch cross-model subagents (`amethyst agent run`) and inspect Claude and Codex subagent steps live.
+8. **Optional Unreal Engine 5:** Live C++/UHT checks, UnrealBuildTool, templates, native Windows DbgEng debugger with Blueprint frames, and 14 `ue_*` MCP tools.
+
+Additional utilities: Wi-Fi phone remote, local live voice typing (English and Polish), embedded browser tab (element picker and draw-and-send screenshots), The Mind file canvas, Quick Agent (`Ctrl+Shift+Space`), Quick Terminal / PowerShell, Scratch Pad (`Alt+S`), Sketch Board (`Alt+D`), Don't Forget reminders (`Ctrl+J`), Clips, and Freeze Log (40-second CPU/system stall snapshots).
+
+## 3. Supported Coding Agents & Auth Matrix
+
+Amethyst runs each agent's real installed CLI under your own account with zero markup. Editor, terminals, boards, and explorer work offline without agent sign-in.
+
+| Agent | CLI / Engine | Plan Sign-in | API Keys & Cloud | Global / Project Instructions | Global / Project Skills |
+| --- | --- | --- | --- | --- | --- |
+| **Claude** | Claude Agent SDK (`claude`) | Claude Pro / Max (`claude auth login`) | Anthropic API key, Console, Amazon Bedrock, Claude Platform on AWS, Google Vertex, Microsoft Foundry | `CLAUDE.md` (active account dir / root or `.claude/`) | `skills/` (active account dir / `.claude/skills/`) |
+| **Codex** | `codex app-server` | ChatGPT plan (`codex login`) | OpenAI API key | `~/.codex/AGENTS.override.md` or `AGENTS.md` (same in project) | `~/.agents/skills/`, `~/.codex/skills/` / `.agents/skills/` |
+| **Antigravity** | `agy` | Google account | Gemini API key, Gemini Enterprise, Google Vertex | `~/.gemini/GEMINI.md` / `GEMINI.md`, `AGENTS.md` | `~/.gemini/config/skills/` / `.agents/skills/` |
+| **Cursor** | `agent` | Cursor CLI sign-in | Cursor API key | Project `AGENTS.md`, `CLAUDE.md` (`.cursor/rules/`) | `~/.cursor/skills/` / `.cursor/skills/` |
+| **GitHub Copilot** | `copilot` | Copilot CLI sign-in | GitHub token | `~/.copilot/copilot-instructions.md` / `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md` | `~/.copilot/skills/` / `.github/skills/` (`.agents/skills`, `.claude/skills`) |
+
+- Gemini CLI launches in Terminals today; native chat support is planned.
+- **Multi-account Claude:** Extra accounts share setup (`all`, default) or stay separate (`own`); history folders (`projects`, `file-history`, `todos`, `plans`, `history.jsonl`) stay shared. One active Claude account per window (two windows run two accounts concurrently); each Claude terminal picks its own.
+- **Per-chat controls:** Model, effort, and permission mode (`Alt+C`, `Alt+Z`, `Alt+M`); queued follow-ups; images up to 5 MB; `@` file/folder/chat mentions (`@Q20`); editor selection attach.
+
+## 4. Workflows: Worktrees, Review, Rewind & Handoff
+
+### Orchestration Deck
+- Short codes (`Q20`, `B73`) identify chats and subagents. States: **Needs you**, **Working**, **Done**, **Benched**, **Idle**. `Alt+N` jumps to the next chat needing input.
+- Notifications (`report back`) show a two-line preview card with bell toggle and jump action (Windows toast in Do Not Disturb / full-screen apps).
+
+### Isolated Git Worktrees
+- Enable via UI toggle or `--worktree` on `chat new`, `chat send` (fresh chat), or `agent run`. Requires git repo, at least one commit, and an active branch (not detached `HEAD`).
+- Created outside the repo under `%LOCALAPPDATA%\Amethyst\worktrees` (configurable). Default branch pattern: `chat/{chat}` (customizable via `amethyst git branch-names` with `{chat}`, `{n}`, `{title}`, `{user}`).
+- `.worktreeinclude` at repo root (`.gitignore` syntax) copies up to 2,000 matching gitignored files (e.g., `.env`, local configs) into each new worktree.
+- Worktree branches are never auto-merged, and worktrees with uncommitted changes cannot be removed.
+
+### Edit Review & Rewind
+- **Edits strip:** Per-file **Keep**, **Reject**, **Keep all**, **Reject all**, and **Review**.
+- **Review window:** Per-file/per-turn inline diffs, undo reject, edit before keeping (`amethyst chat review Q20 --file src/app.ts`).
+- **Restore points:** Automatic checkpoints saved before editing turns under `%LOCALAPPDATA%\Amethyst\checkpoints` (skips files >50 MB; leaves git staging clean). Rewind forks the chat to that turn with chat-only files pre-selected and externally modified files unchecked under `check these`, plus **Undo**.
+
+### Cross-Agent Context Handoff
+- Pick **continue with `<agent>`** on any idle chat; the old agent session sleeps and resumes if you switch back.
+- Standard handoff uses the local chat log with zero extra model call:
+  - **Header:** Handoff notice, prior agent, conditional rules pointer (e.g., pointing Codex at `CLAUDE.md` when `AGENTS.md` is missing), folder/worktree branch, original ask (if trimmed), up to 80 changed files, up to 10 unresolved failures (if trimmed), latest plan checklist, and compacted summary (up to 6,000 chars).
+  - **Body (~40,000-char budget):** Keeps user messages, replies, edits/deletes/moves, shell writes, and failed commands; drops completed read-only commands, subagent internals, and turns the target agent already saw. Protects the last two turns longest.
+  - **Full log:** Uncut log saved to `%APPDATA%\Amethyst\projects\<project>-<code>\handoffs\` (deleted on chat close).
+- **Improved Handoff (optional):** On chats growing by >=50,000 tokens within the last hour on agents with compaction (`/compact` or Codex `thread/compact/start`), compacts before switching.
+- Inspect exact text sent anytime via the `with the chat so far, from <agent>` chip (**Read** / **Exact text** / copy).
+
+## 5. Modes, Terminals, Customization & Phone Remote
+
+- **Editor (`Alt+E`):** CodeMirror 6, splits (`Ctrl+\`), tab groups, diff tabs, find, go-to-line, multi-cursor, Markdown preview, PDF/image viewer, ~25 languages highlighted, saved layouts (`Alt+Shift+E` new).
+- **Orchestration (`Alt+Q`):** Focused chat, live diffs, terminal underneath, state-grouped chat list.
+- **Terminals (`Alt+T`):** PowerShell and Command Prompt (`xterm.js` + `node-pty`) in sets, one-click launchers (`claude`, `codex`, `agy`, `cursor`, `copilot`, `gemini`), persistent across project switches and tray close.
+- **The Mind:** Spatial folder/file canvas highlighting recently touched files.
+- **Browser Tab:** Preview dev servers/docs, DOM element picker (URL, selector, text, HTML snippet to chat), and annotated screenshot capture.
+- **Git & GitHub:** Status, diffs, commit/push (AI commit messages with Haiku option), sync, branches, publish to GitHub, conflict-marker guard, PRs, and issues.
+- **Phone Remote:** Pair over local Wi-Fi to view streaming chats, reply, stop turns, and answer questions or permission asks.
+- **Shortcuts:** `Ctrl+Shift+P` palette, `Ctrl+P` quick open, `Alt+E`/`Alt+Q`/`Alt+T` modes, `Alt+N` next waiting chat, `Alt+Shift+Left`/`Right` switch project, `Ctrl+R` new chat picker, `Ctrl+1`..`5` agents, `Alt+C`/`Alt+Z` model, `Alt+M` mode, `Alt+O` header/source.
+
+## 6. Optional Unreal Engine 5 Workflow (Beta)
+
+Off by default (**Settings -> Unreal**), built for Windows UE C++ development:
+
+- **Live C++ & UHT:** Syntax checks, completion, go-to-definition, and UHT diagnostics (`clangd` + UHT).
+- **UnrealBuildTool:** Build, rebuild, and clean Editor/Development/DebugGame/Shipping targets for the `.uproject` engine with `file:line:col` output.
+- **Templates:** C++ classes, modules, and plugins (Blank, ContentOnly, BlueprintLibrary, Basic, Advanced, EditorMode, ThirdPartyLibrary) plus `.Build.cs` dependency updates.
+- **Native Windows DbgEng debugger:** Optional ~17 MB user-initiated download (Microsoft license). Launch `DebugGame Editor`, `-game`, or attach; conditional breakpoints; step over/into/out; run-to; set next statement; call stack with folded engine runs and `[Blueprint]` frames; `FString`/`TArray`/`UObject` locals; C++ eval. Toggle **agents can control the debugger** for read-only agent mode.
+- **Unreal Editor MCP (`amethyst ue`, 14 tools):** `ue_project`, `ue_new`, `ue_deps`, `ue_generate`, `ue_build`, `ue_wait`, `ue_cancel`, `ue_editor`, `ue_log`, `ue_console`, `ue_python`, `ue_modules`, `ue_screenshot`, `ue_assets`.
+
+## 7. `amethyst` CLI & MCP Server
+
+Windows installs `amethyst.cmd` in `%LOCALAPPDATA%\Amethyst\bin` on `PATH` using Amethyst's bundled runtime. Local server port lives in `%APPDATA%\Amethyst\.amethyst\server.json` (override with `AMETHYST_URL`).
+
+- **Global flags:** `--json`, `--project <name>`, `--am <n>`. **Exit codes:** `0` ok, `1` error / app not running, `2` invalid usage.
+- **MCP setup (`amethyst mcp add`):**
+  - Claude Code: `claude mcp add amethyst -- cmd /c amethyst mcp`
+  - Codex (`~/.codex/config.toml`): `[mcp_servers.amethyst]` with `command = "cmd"`, `args = ["/c", "amethyst", "mcp"]`
+  - JSON clients: `{ "mcpServers": { "amethyst": { "command": "cmd", "args": ["/c", "amethyst", "mcp"] } } }`
+- **Inside chats:** Claude/Codex/Cursor/Copilot get `amethyst` on `PATH` + env identity (`AMETHYST_URL`, `AMETHYST_CHAT`, `AMETHYST_PASS`). Antigravity also receives MCP automatically. Subagents receive neither (no nesting).
+- **Safety:** Permission requests and skip-prompt modes stay in Amethyst's window unless **chats answer other chats' permission asks** is enabled. While off, Unreal builds/runs/debug, git hook repos, and mutating debugger evals ask first; git ops bringing agent config/hook files (`.claude/settings.local.json`, `.mcp.json`, `.codex/`, `.cursor/cli.json`, `.github/hooks/`) are refused; settings changes and opening terminals are disallowed. Same-project chat scope, 50 messages/turn cap.
+
+### Core Commands (71 CLI / 47 MCP Tools)
+
+- **Subagents (`amethyst agent` — 4 CLI / 4 MCP):** `run` (`agent_run`), `send` (`agent_send`), `wait` (`agent_wait`), `stop` (`agent_stop`).
+- **Chat orchestration (`amethyst chat` — 19 CLI / 19 MCP):** `list` (`chat_list`), `new` (`chat_new`), `send` (`chat_send`), `draft` (`chat_draft`), `stop` (`chat_stop`), `seen` (`chat_seen`), `wait` (`chat_wait`), `read` (`chat_read`), `asks` (`chat_asks`), `answer` (`chat_answer`), `options` (`chat_options`), `set` (`chat_set`), `show` (`chat_show`), `review` (`chat_review`), `report` (`chat_report`), `note` (`chat_note`), `rename` (`chat_rename`), `move` (`chat_move`), `end` (`chat_end`).
+- **Git (`amethyst git` — 20 CLI / 5 MCP):** MCP: `status` (`git_status`), `branch-names` (`git_branch_names`), `diff` (`git_show_diff`), `history` (`git_show_history`), `compare` (`git_show_branch`). CLI-only (15): `repos`, `commit`, `fetch`, `pull`, `push`, `sync`, `branch`, `abort`, `skip`, `clone`, `tag`, `log`, `blame`, `continue`, `release`.
+- **Pull requests (`amethyst pr` — 8 CLI / 3 MCP):** MCP: `list` (`pr_list`), `view` (`pr_view`), `open` (`pr_open`). CLI-only (5): `create`, `comment`, `review`, `merge`, `checkout`.
+- **Issues (`amethyst issue` — 7 CLI / 3 MCP):** MCP: `list` (`issue_list`), `view` (`issue_view`), `open` (`issue_open`). CLI-only (4): `new`, `comment`, `close`, `start`.
+- **Unreal debugger (`amethyst debug` — 13 CLI / 13 MCP):** `start` (`debug_start`), `status` (`debug_status`), `stop` (`debug_stop`), `continue` (`debug_continue`), `pause` (`debug_pause`), `step` (`debug_step`), `break` (`debug_breakpoints`), `stack` (`debug_stack`), `vars` (`debug_variables`), `eval` (`debug_evaluate`), `wait` (`debug_wait`), `goto` (`debug_goto`), `runto` (`debug_run_to`).
+- **Optional Unreal automation (`amethyst ue` — 14 tools):** `ue_project`, `ue_new`, `ue_deps`, `ue_generate`, `ue_build`, `ue_wait`, `ue_cancel`, `ue_editor`, `ue_log`, `ue_console`, `ue_python`, `ue_modules`, `ue_screenshot`, `ue_assets`.
+
+## 8. Platforms, License, Pricing & Privacy
+
+- **Platforms:** Windows 10 & 11 (x64) today; Linux and macOS planned. Requires at least one signed-in agent CLI for agent chats.
+- **Installer & updates:** Per-user `Amethyst-Setup-<version>.exe` from GitHub Releases with built-in update checks (start + daily). Beta installers are unsigned (SmartScreen "More info" -> "Run anyway"); signed builds planned.
+- **License (Amethyst License v1.2):** Source-available, **not** open source. Readable TypeScript ships on GitHub and inside the installer; using or building requires a license, and sharing builds is disallowed (free source-only patches/forks allowed under license terms).
+- **Pricing:** Free for personal and commercial work during beta (<1.0.0). From 1.0.0, one flat Desktop license is **$5/month or $45/year** per person covering personal and commercial work on all computers you personally use. Thirty days after 1.0.0 ships, all versions including beta builds require a license. Free on request for students and open-source maintainers. Runs on trust with no key check.
+- **Privacy:** Local-first in `%APPDATA%\Amethyst` (leaving repositories clean) and `%LOCALAPPDATA%\Amethyst`. Code goes only to your chosen agent providers. One opt-in daily install count sends version + four yes/no flags if enabled. `amethyst.run` keeps aggregate daily counts without cookies or third-party trackers.
+
+## 9. Frequently Asked Questions (FAQ)
+
+### What is Amethyst, and what is an ADE?
+Amethyst is an Agentic Development Environment (ADE) built as its own Electron and CodeMirror 6 desktop app for managing parallel coding agent chats on Windows. Instead of treating AI as a side panel inside a text editor, Amethyst centers the workspace on launching, sorting, reviewing, and orchestrating multiple coding agent conversations across projects.
+
+### Which coding agents and subscriptions work with Amethyst?
+Amethyst runs five real agent CLIs on your own accounts: Claude Code, Codex CLI, Antigravity, Cursor CLI, and GitHub Copilot CLI. Use your existing Claude Pro or Max plan, ChatGPT plan, Google or GitHub sign-in, API keys, or cloud endpoints such as Amazon Bedrock, Google Vertex, Microsoft Foundry, and Gemini Enterprise. Claude supports multiple plan accounts with one-click switching, per-terminal accounts, and live session, weekly, and monthly quota limits.
+
+### How does Amethyst prevent file conflicts between parallel agents?
+Each chat or subagent can run in its own isolated git worktree on its own branch under %LOCALAPPDATA%\Amethyst\worktrees, with gitignored files listed in .worktreeinclude copied in automatically. Every file edit is tracked per file and per turn in the Edits strip and Review window so you can keep, reject, undo a reject, edit before keeping, or rewind to automatic file checkpoints.
+
+### How do orchestration and context handoff work?
+Amethyst includes a built-in MCP server and the amethyst CLI so one chat or an external tool can start, message, wait for, read, organize, and stop other chats in the same project, while permission approvals stay with you by default. When you switch a chat to another agent mid-task, Amethyst builds a structured context handoff from the local chat log with changed files, the latest plan, recent conversation, and a link to the full uncut log on disk.
+
+### What Unreal Engine 5 tools are built in?
+Turn on optional Unreal Engine support in Settings to get live C++ and Unreal Header Tool (UHT) diagnostics, UnrealBuildTool build, rebuild, and clean runs for the engine named in your .uproject, and class, module, or plugin templates. It also includes a native Windows DbgEng debugger with breakpoints, stepping, set next statement, Blueprint call-stack frames, and Unreal Editor MCP tools for console commands, Python scripts, asset operations, and viewport screenshots.
+
+### Is Amethyst open source, and where is my data stored?
+Amethyst is source-available under the Amethyst License v1.2—its readable TypeScript source ships on GitHub and inside the installer so you can inspect it or build it for yourself, while using it requires a license and sharing builds is disallowed. Storage is local-first: settings, workspaces, chats, and project metadata live in %APPDATA%\Amethyst (outside your repositories), and worktrees and checkpoints live in %LOCALAPPDATA%\Amethyst. Code goes only to your chosen agent providers, with one opt-in daily install count explained in the Privacy Notice.
+
+### How much does Amethyst cost, and which platforms are supported?
+Amethyst is free for personal and commercial work during the beta. From version 1.0, one flat Desktop license costs $5/month or $45/year per person and covers both personal and commercial work across every computer you personally use; 30 days after 1.0 ships, all versions including beta builds require a license. Free licenses are available on request for students and open-source maintainers, and Amethyst runs on trust with no key check. Windows 10 and 11 (x64) are supported today, with Linux and macOS planned.
+
+## 10. Official Documentation Links
+
+- [All guides](https://github.com/devdelion-one/Amethyst/blob/main/docs/README.md)
+- [Getting started](https://github.com/devdelion-one/Amethyst/blob/main/docs/getting-started.md)
+- [Modes and shortcuts](https://github.com/devdelion-one/Amethyst/blob/main/docs/modes-and-shortcuts.md)
+- [Agent setup and accounts](https://github.com/devdelion-one/Amethyst/blob/main/docs/agent-setup-and-accounts.md)
+- [Review and rewind](https://github.com/devdelion-one/Amethyst/blob/main/docs/review-and-rewind.md)
+- [Cross-model subagents](https://github.com/devdelion-one/Amethyst/blob/main/docs/agents.md)
+- [Orchestration](https://github.com/devdelion-one/Amethyst/blob/main/docs/orchestration.md)
+- [CLI and MCP server](https://github.com/devdelion-one/Amethyst/blob/main/docs/cli-and-mcp.md)
+- [Command and MCP reference](https://github.com/devdelion-one/Amethyst/blob/main/docs/commands.md)
+- [Worktrees and handoff](https://github.com/devdelion-one/Amethyst/blob/main/docs/worktrees-and-handoff.md)
+- [How handoff works](https://github.com/devdelion-one/Amethyst/blob/main/docs/handoff.md)
+- [Git, PRs, and issues](https://github.com/devdelion-one/Amethyst/blob/main/docs/git-and-github.md)
+- [Unreal Engine and debugger](https://github.com/devdelion-one/Amethyst/blob/main/docs/unreal-debugger.md)
+- [Support](https://github.com/devdelion-one/Amethyst/blob/main/docs/SUPPORT.md)
+- [Security](https://github.com/devdelion-one/Amethyst/blob/main/docs/SECURITY.md)

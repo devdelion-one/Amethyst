@@ -37,7 +37,9 @@ const now = (id: string) => [...k.chats()].find((c) => c.id === id && !c.ended) 
 function who(c: Chat) {
   if (c.agent === 'claude') return `claude|${auth.readAuth().method || ''}|${auth.accountNow(auth.readAuth(), auth.amOf(c)).id}`;
   if (c.agent !== 'codex') return `${c.agent}|${k.agentOf(c.agent).keyNow?.() || ''}`;
-  return `codex|${readJson(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'), null)?.tokens?.account_id || ''}`;
+  const codexEnv = k.agentOf('codex').env?.();
+  const dir = codexEnv?.CODEX_HOME || process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+  return `codex|${k.agentOf('codex').keyNow?.() || ''}|${readJson(path.join(dir, 'auth.json'), null)?.tokens?.account_id || ''}`;
 }
 function moved(c: Chat) {
   if (c.agent === 'claude') return !!c.acct && c.acct !== auth.accountNow(auth.readAuth(), auth.amOf(c)).id;

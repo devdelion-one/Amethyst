@@ -231,9 +231,12 @@ function fileItem(a: Account, n: string, from: string, to: string, r: Ready) {
   }
   if (n === 'history.jsonl') mergeJsonl(to, from);
   else if (!sameBytes(to, from)) {
-    const k = freeName(path.dirname(from), n, accountName(a));
-    fs.copyFileSync(to, k);
-    r.kept.push(k);
+    const fromSt = lst(from);
+    if (!fromSt || st.mtimeMs >= fromSt.mtimeMs - 500) {
+      const k = freeName(path.dirname(from), n, accountName(a));
+      fs.copyFileSync(to, k);
+      r.kept.push(k);
+    }
   }
   fs.unlinkSync(to);
   fs.linkSync(from, to);
@@ -281,6 +284,7 @@ export function ready(a: Account, idle: boolean): Ready {
 
 export function memoryOut(a: Account) {
   const projects = path.join(configDir(), 'projects');
+  if (!fs.existsSync(projects)) return;
   for (const p of fs.readdirSync(projects, { withFileTypes: true })) {
     const from = path.join(projects, p.name, 'memory'), to = path.join(a.dir!, 'memory', p.name);
     if (p.isDirectory() && fs.existsSync(from) && !fs.existsSync(to)) fs.cpSync(from, to, { recursive: true });

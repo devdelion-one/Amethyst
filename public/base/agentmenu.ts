@@ -1,4 +1,4 @@
-import { arrowIntoSub, bands, chip, copyHook, flyFocus, focusInMenu, ICONS, isBig, keepMenu, menuHead, menuQuery, menuQueryAll, newBtnColorRow, popMenu, setBig, setNewBtnColor, subMenu, topRow } from './controls.ts';
+import { arrowIntoSub, bands, chip, copyHook, flyFocus, focusInMenu, foldBands, ICONS, isBig, keepMenu, menuHead, menuQuery, menuQueryAll, newBtnColorRow, popMenu, setBig, setNewBtnColor, subMenu, topRow } from './controls.ts';
 import { bound, show } from './binds.ts';
 import { gem } from './kinds.ts';
 import { tell } from './notify.ts';
@@ -46,7 +46,7 @@ export const newHint = (one: string) => `<p>Pick a ${esc(one)} on the right, or<
 type AgentMore = { label: string; icon: string; rows: () => string; pick: (b: HTMLButtonElement) => unknown; none?: string };
 type AgentOpts = { place?: string; tail?: [string, () => unknown, string?]; more?: AgentMore | null; newBtn?: boolean; bigId?: string };
 
-export function agentMenu(x: number, y: number, pick: (program: string) => unknown, head = '', pre = 'chat:', focus: boolean | string = false, o: AgentOpts = {}, fly = '') {
+export function agentMenu(x: number, y: number, pick: (program: string) => unknown, head = '', pre = 'chat:', focus: boolean | string = false, o: AgentOpts = {}, fly = '', expanded = false) {
   const on = chatsOn(), place = o.place && on.length > 1 && pref('agent:pinRings') ? o.place : '', cur = place ? pinnedAt(place) : '';
   const ring = (k: string, label: string) => {
     if (!place) return '';
@@ -64,27 +64,29 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
   const nbActs = o.newBtn ? newBtnColorRow(fly) : '';
   const bigId = o.newBtn ? (o.bigId ?? '') : '';
   const nbOpts = bigId ? topRow(isBig(bigId), 'data-nb-big title="Bigger button&#10;Shows the label, like + Agent or + Claude, for this button only."', gem('ai'), 'bigger button') : '';
+  const extra = bands({ actions: copyHook.row() + nbActs, options: nbOpts, other: tail });
   popMenu(
     x,
     y,
-    (head || menuHead(gem('ai'), o.newBtn ? 'new agent' : 'agents')) + bands({ pick: ['new chat', on.map(item).join('') + more] }) + bands({ actions: copyHook.row() + nbActs, options: nbOpts, other: tail }),
+    (head || menuHead(gem('ai'), o.newBtn ? 'new agent' : 'agents')) + bands({ pick: ['new chat', on.map(item).join('') + more] }) + foldBands(extra, expanded),
     (b) => {
+      if ('mfold' in b.dataset) return agentMenu(x, y, pick, head, pre, '[data-mfold]', o, '', !expanded);
       if (copyHook.pick(b)) return;
       if (b.dataset.nbBig != null && bigId) return setBig(bigId, !isBig(bigId));
       if (b.dataset.fly === 'nbc') {
         const next = fly === 'nbc' ? '' : 'nbc';
-        agentMenu(x, y, pick, head, pre, false, o, next);
+        agentMenu(x, y, pick, head, pre, false, o, next, expanded);
         return next ? flyFocus()?.focus() : focusInMenu('[data-fly="nbc"]');
       }
       if ('nbc' in b.dataset) {
         setNewBtnColor(b.dataset.nbc!);
-        agentMenu(x, y, pick, head, pre, false, o, 'nbc');
+        agentMenu(x, y, pick, head, pre, false, o, 'nbc', expanded);
         return flyFocus()?.focus();
       }
       if (b.dataset.pin != null) {
         const k = b.dataset.pin;
         setPin(place, cur === k ? '' : k);
-        return agentMenu(x, y, pick, head, pre, `[data-pin="${k}"]`, o, fly);
+        return agentMenu(x, y, pick, head, pre, `[data-pin="${k}"]`, o, fly, expanded);
       }
       if (b.dataset.tail != null) return o.tail?.[1]();
       if (b.dataset.more != null) return mo && subMenu(b, mo.rows(), mo.pick);
@@ -103,14 +105,14 @@ export function agentMenu(x: number, y: number, pick: (program: string) => unkno
         (oo) => {
           if (!oo.dataset.off) return;
           setOff('agents:off', oo.dataset.off, true);
-          if (chatsOn().length > 1) agentMenu(x, y, pick, head, pre, true, o, fly);
+          if (chatsOn().length > 1) agentMenu(x, y, pick, head, pre, true, o, fly, expanded);
         },
       );
       focusInMenu('[data-off]');
     },
   );
   if (o.newBtn) {
-    keepMenu(() => agentMenu(x, y, pick, head, pre, false, o, fly));
+    keepMenu(() => agentMenu(x, y, pick, head, pre, false, o, fly, expanded));
     const inp = menuQuery<HTMLInputElement>('[data-nbc-pick]');
     if (inp) {
       const apply = () => {

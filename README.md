@@ -144,8 +144,8 @@ code, but using it needs a license.
 
 - Right now Amethyst is in beta and free, for personal and work projects. You can't buy a license yet: there is
   nothing to pay.
-- The day 1.0.0 comes out, licenses go on sale: Personal (one person, all your own computers, not for paid work)
-  and Commercial (per person, for paid work or use in a company). Prices are set then.
+- The day 1.0.0 comes out, one flat Desktop license goes on sale at $5 per month or $45 per year (per person, on
+  all computers you personally use, covering both personal and commercial work).
 - 30 days after 1.0.0 the beta ends. From then on every version needs a paid license, the beta versions too: an
   older version doesn't stay free.
 - A license covers Amethyst only while it's paid for. When it ends, you stop using every version, including the

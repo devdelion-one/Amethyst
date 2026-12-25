@@ -66,10 +66,10 @@ const line = (c: RowCtx, a: Agent, st: string, t: boolean, mid: string) => `${le
 const when = (a: Agent, t: boolean) => whenSpan(a, t);
 const xBtn = (a: Agent) => `<button class="oc-x" data-dk-end="${esc(a.id)}" title="Close it\nIt asks where from. Shift+click closes without asking." aria-label="close it">${ICONS.x}</button>`;
 const slotEnd = (a: Agent, t: boolean, time: boolean, x = true) => `<span class="oc-slot">${time ? when(a, t) : ''}${x ? xBtn(a) : ''}</span>`;
-const subLine = (a: Agent, s: Sub, t: boolean) => `<div class="oc-sub" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}\nOpens Agent activity: every subagent of this chat.`)}">${slot('working')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
+const subLine = (a: Agent, s: Sub, t: boolean) => `<div class="oc-sub" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}\nOpens Agent activity: every subagent of this chat.`)}">${slot('working')}<span class="n">${esc(s.name)}</span><span class="t dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
 const subDone = (a: Agent, s: Sub, t: boolean, kid = false) =>
   `<div class="oc-sub fin${kid ? ' kid' : ''}" data-oc-sub="${esc(s.id)}" data-oc-of="${esc(a.id)}" role="button" tabindex="0" title="${esc(`${s.name}
-${kid ? 'Opens it in Agent activity.' : 'Opens Agent activity: every subagent of this chat.'}`)}">${s.status === 'failed' ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${esc(s.name)}</span><span class="dk-tick" data-from="${s.start}">${t ? took(s) : ''}</span></div>`;
+${kid ? 'Opens it in Agent activity.' : 'Opens Agent activity: every subagent of this chat.'}`)}">${s.status === 'failed' ? `<i class="oc-sg" data-st="bad">${ICONS.wx}</i>` : slot('done')}<span class="n">${esc(s.name)}</span><span class="t">${t ? took(s) : ''}</span></div>`;
 const subOne = (a: Agent, s: Sub, t: boolean) => (s.status === 'running' ? subLine(a, s, t) : subDone(a, s, t));
 const finOpen = new Set<string>();
 function finLine(a: Agent, subs: Sub[], t: boolean) {

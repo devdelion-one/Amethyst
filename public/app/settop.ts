@@ -22,7 +22,7 @@ const TRAYS: Record<string, [string, string]> = {
   strip: ['Panels', 'They start at the top of the rail.'],
   modes: ['Modes', 'They start under the panels. Each layout and set has a button of its own under its mode.'],
   agent: ['Agents', 'New agent starts in the dashboard, at its right end.'],
-  make: ['Create', 'The tools from here on start at the bottom of the rail, above the site button.'],
+  make: ['Create', 'The tools from here on start at the bottom of the rail.'],
   quick: ['Quick tools', ''],
   ue: ['Unreal', 'Only while Unreal Engine 5 support is on, in Settings, Unreal.'],
   win: ['Windows', ''],
@@ -36,7 +36,7 @@ const barTip = (r: TopRow) => () => {
   if (r.fixed) return `${name}: always shown\nThis one can't be hidden.`;
   return shownNow(r) ? `${name}: shown\nClick to hide it.` : `${name}: hidden\nClick to show it.`;
 };
-const barAt = (r: TopRow): At => ({ key: r.k, place: 'top', ...(r.id ? { id: r.id } : {}), ...(r.fixed ? { fix: true, why: "the editor button can't be hidden" } : {}), tip: barTip(r) });
+const barAt = (r: TopRow): At => ({ key: r.k, place: 'top', ...(r.id ? { id: r.id } : {}), ...(r.fixed ? { fix: true, why: "this button can't be hidden" } : {}), tip: barTip(r) });
 const barRow = (r: TopRow): Row => ({ id: r.id ? `${r.k}:${r.id}` : r.k, key: r.k, at: [barAt(r)] });
 const barRows = () => trays().flatMap((t) => t.rows.map(barRow));
 

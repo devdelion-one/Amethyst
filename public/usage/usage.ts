@@ -3,7 +3,7 @@ import { barMenu, buttonMenu, chip, ICONS, inMenu, miRow, rowIcons } from '../ba
 import { icon } from '../base/icon.ts';
 import { api } from '../base/model.ts';
 import { page } from '../base/page.ts';
-import { allLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
+import { allLimits, clearLimits, limitsOf, limitsRead, watchLimits } from '../base/limits.ts';
 import { notify, tell } from '../base/notify.ts';
 import { chatOn, isOff, onPref, pref, PREFS, registerPrefList, setPref } from '../base/prefs.ts';
 import { $, AM, quietly, setSave, store } from '../base/util.ts';
@@ -36,7 +36,8 @@ registerPrefList('bar:off', () => {
 });
 const win = Object.assign(document.createElement('div'), { id: 'usage-win', className: 'float', hidden: true });
 document.body.append(win);
-let reading = { claude: { tokens: [] }, codex: null, antigravity: null, cursor: null, copilot: null, grok: null } as { claude: any; codex: any; antigravity: any; cursor: any; copilot: any; grok: any }, readAt = 0, asking: string | null = null, again = null as unknown as number, waitTill = 0;
+let reading = { claude: { tokens: [] }, codex: null, antigravity: null, cursor: null, copilot: null, grok: null } as { claude: any; codex: any; antigravity: any; cursor: any; copilot: any; grok: any }, readAt = 0, readSeq = 0, asking: string | null = null, again = null as unknown as number, waitTill = 0;
+let dedupBanner: { claude?: string; codex?: string } = {};
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 function resetLine(ms: number) {
@@ -177,7 +178,7 @@ function accounts() {
 }
 
 const signIns = agySignIns({ win, reading: () => reading, draw, closeClaude: () => (showMenu(false), codexAccts.menu(false)), fail: (what) => fail(what) });
-const codexAccts = codexAccounts({ reading: () => reading, draw, closeOthers: () => (showMenu(false), signIns.menu(false)), read: (fresh) => { if (fresh) readAt = 0; read(); }, waitForSignIn: () => (waitTill = Date.now() + 5 * 60e3), limitName, resetLine, fail: (what) => fail(what) });
+const codexAccts = codexAccounts({ reading: () => reading, draw, closeOthers: () => (showMenu(false), signIns.menu(false)), read: (fresh) => { if (fresh) readAt = 0; read(); }, bumpRead: () => { readSeq++; }, waitForSignIn: () => (waitTill = Date.now() + 5 * 60e3), limitName, resetLine, fail: (what) => fail(what) });
 const topBar = (on: boolean) => `<div class="uw-top float-head"><img src="amethyst.svg" alt="" draggable="false"><span>usage and limits</span><button class="uw-dash"${pref('usage:dashBtn') ? '' : ' hidden'} data-uw-dash aria-label="dashboard" title="Dashboard&#10;Opens the dashboard: tokens, cost, chats, commits and files changed per day.">${ICONS.dash}</button><button class="uw-pop"${pref('usage:popBtn') ? '' : ' hidden'} data-uw-pop role="switch" aria-checked="${on}" aria-label="usage pop-ups" title="Usage pop-ups: ${on ? 'on' : 'off'}&#10;A pop-up when a limit reaches 50, 75, 80, 90 and 100%. Click to turn them ${on ? 'off' : 'on'}.">${ICONS.bell}</button><button class="x" data-uw-close title="Close&#10;Closes this window." data-tip-keys="=esc:close" aria-label="close">${ICONS.wx}</button></div>`;
 function agyRows(list: Lim[]) {
   const groups = [...new Set(list.map(groupOf))];
@@ -217,10 +218,12 @@ function agent(id: 'claude' | 'codex' | 'antigravity' | 'cursor' | 'copilot' | '
   const head = `<div class="uw-head uw-fold" data-uw-fold="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${esc(name)}</span>${open ? (id === 'claude' ? accounts() : id === 'codex' ? codexAccts.accounts() : id === 'antigravity' ? signIns.accounts() : '') : mini(list, note)}</div>`;
   if (!open) return `<section class="uw-agent" data-agent="${id}">${head}</section>`;
   const asOf = id === 'claude' && list.length ? `<div class="uw-asof">as of ${clock(Math.max(...list.map((l) => l.at)))}</div>` : '';
+  const dup = id === 'claude' ? dedupBanner.claude : id === 'codex' ? dedupBanner.codex : '';
+  const toast = dup ? `<div class="uw-toast"><span>Already signed in as <b>${esc(dup.split('@')[0])}</b> — removed duplicate slot. Switch accounts in your browser to add a different one.</span><button class="outline" data-uw-dedup-try="${id}">Try another…</button></div>` : '';
   const rows = !list.length ? `<div class="uw-none">${esc(note)}</div>` : id === 'antigravity' ? agyRows(list) : list.map((l) => row(l)).join('');
   const toks = list.map((l) => [l, tokenLine(l, reading[id]?.tokens || [])] as const).filter(([, t]) => t).map(([l, t]) => `<span>${esc(`${shortName(l, true)}: ${t}`)}</span>`).join('');
   const foot = toks || sum ? `<div class="uw-toks">${toks}${sum ? `<span class="uw-sum"${sumTip ? ` title="${esc(sumTip)}"` : ''}>${esc(sum)}</span>` : ''}</div>` : '';
-  return `<section class="uw-agent open" data-agent="${id}">${head}${asOf}${rows}${foot || extra ? `<div class="uw-foot">${foot}${extra}</div>` : ''}</section>`;
+  return `<section class="uw-agent open" data-agent="${id}">${head}${toast}${asOf}${rows}${foot || extra ? `<div class="uw-foot">${foot}${extra}</div>` : ''}</section>`;
 }
 
 type UsageSlot = { id: string; agent: string | null; meter: boolean; left: boolean; name: boolean };
@@ -492,24 +495,31 @@ function popSteps() {
 }
 
 async function read(age?: number) {
+  const seq = ++readSeq;
   if (age == null) readAt = Date.now();
   const q = [age != null && `age=${age}`, chatOn('antigravity') && 'agy=1'].filter(Boolean).join('&');
   const got = await quietly(api('GET', '/api/agents/usage' + (q ? '?' + q : '')), null);
-  if (!got) return;
+  if (!got || seq !== readSeq) return;
   reading = got;
+  if (reading.claude?.deduped?.email) dedupBanner.claude = reading.claude.deduped.email;
+  if (reading.codex?.deduped?.email) dedupBanner.codex = reading.codex.deduped.email;
   if (reading.claude.limits) limitsRead('claude', reading.claude.limits, reading.claude.account ?? null);
-  limitsRead('codex', reading.codex?.limits || []);
+  limitsRead('codex', reading.codex?.limits || [], reading.codex?.account ?? null);
   if (reading.antigravity?.limits) limitsRead('antigravity', reading.antigravity.limits);
   draw();
   clearTimeout(again);
-  if (!win.hidden && Date.now() < waitTill && (reading.claude.accounts?.some((a: Acct) => !a.signedIn) || reading.codex?.accounts?.some((a: Acct) => !a.signedIn))) again = setTimeout(read, 3e3);
+  const cxCur = reading.codex?.accounts?.find((a: Acct) => a.id === reading.codex.account);
+  const cxWaiting = reading.codex?.accounts?.some((a: Acct) => !a.signedIn) || (cxCur?.signedIn && !reading.codex?.signedIn);
+  if (!win.hidden && Date.now() < waitTill && (reading.claude.accounts?.some((a: Acct) => !a.signedIn) || cxWaiting)) again = setTimeout(read, 3e3);
 }
 
 function took(auth: any) {
+  readSeq++;
   reading.claude = { ...reading.claude, accounts: auth.accounts, account: auth.account };
   draw();
 }
 async function signIn(id: string | null) {
+  delete dedupBanner.claude;
   const r = await api('POST', '/api/agent/account', id ? { id } : {});
   took(r.auth);
   waitTill = Date.now() + 5 * 60e3;
@@ -518,6 +528,7 @@ async function signIn(id: string | null) {
 }
 async function use(id: string) {
   const r = await api('PUT', '/api/agent/account', { use: id });
+  clearLimits('claude');
   took(r);
   const a = r.accounts.find((x: Acct) => x.id === id);
   const later = [r.busy && `${plural(r.busy, 'chat')} still answering finish on the account before`, r.terms && `${plural(r.terms, 'claude terminal')} keep the account before until restarted`].filter(Boolean);
@@ -527,9 +538,13 @@ async function use(id: string) {
 }
 async function forget(id: string) {
   asking = null;
+  const wasCur = id === inUse()?.id;
   const a = (reading.claude.accounts || []).find((x: Acct) => x.id === id), who = a?.signedIn ? userOf(a) : 'the account';
+  looks.delete(id);
+  if (wasCur) clearLimits('claude');
   took(await api('PUT', '/api/agent/account', { forget: id }));
   if (id === 'default') setSave(`${who} is signed out of Claude Code. Sign in… in its pane signs it in again.`);
+  readAt = 0;
   read();
 }
 function arm(set: (t: string) => unknown, get: () => string | undefined) {
@@ -601,6 +616,15 @@ win.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-uw-close]')) return toggle(false);
   if ((e.target as HTMLElement).closest('[data-uw-dash]')) return toggle(false), page.openDash();
   if ((e.target as HTMLElement).closest('[data-uw-pop]')) return setPref('usage:pop', !popOn()), draw();
+  const dt = (e.target as HTMLElement).closest('[data-uw-dedup-try]') as HTMLElement;
+  if (dt) {
+    const ag = dt.dataset.uwDedupTry as 'claude' | 'codex';
+    delete dedupBanner[ag];
+    draw();
+    if (ag === 'codex') codexAccts.signIn(null).catch(retry('add the account'));
+    else signIn(null).catch(retry('add the account'));
+    return;
+  }
   if ((e.target as HTMLElement).closest('[data-uw-open]')) return signIns.menu(false), codexAccts.menu(false), showMenu(!menu);
   if (signIns.click(e.target as HTMLElement)) return;
   if (codexAccts.click(e.target as HTMLElement)) return;
@@ -686,7 +710,7 @@ function toggle(open: boolean, from?: HTMLElement) {
   }
   armed = false;
   for (const [type, fn] of [['pointerdown', away], ['keydown', closeKey]] as [string, (e: any) => any][]) (open ? addEventListener : removeEventListener)(type, fn, true);
-  if (!open) return signIns.menu(false), codexAccts.menu(false), showMenu(false);
+  if (!open) return (dedupBanner = {}), signIns.menu(false), codexAccts.menu(false), showMenu(false);
   draw();
   if (Date.now() - readAt > FRESH) read();
 }

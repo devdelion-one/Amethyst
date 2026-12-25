@@ -8,7 +8,7 @@ import { AGENTS, perAgent } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
 import { upFirst } from '../base/words.ts';
 
-type Opt = { value: string; name: string; description?: string };
+type Opt = { value: string; name: string; description?: string; group?: string };
 export type Picker = { key: string; name: string; category?: string; description?: string; value: any; options: Opt[]; at?: number; kind?: string };
 type PickerOpts = {
   agent: string;
@@ -55,7 +55,7 @@ export const seenModels = (agent = 'claude'): { model: Opt[]; effort: Opt[]; mod
 export function keepModels(agent: string, switches: Picker[]) {
   const seen = seenModels(agent);
   const opts = (cat: string) => switches.find((p) => p.category === cat)?.options.map(({ value, name }) => ({ value, name })) || [];
-  const model = opts('model'), effort = opts('thought_level').filter((o) => o.value !== 'default'), mode = opts('mode');
+  const model = opts('model').filter((o) => o.value !== 'nano-banana-3'), effort = opts('thought_level').filter((o) => o.value !== 'default'), mode = opts('mode');
   if (model.length) seen.model = model;
   if (mode.length) seen.mode = agent === 'claude' ? mode.map((o) => ({ ...o, ...(MODE_TEXT[o.value]?.name ? { name: MODE_TEXT[o.value].name! } : {}) })) : mode;
   seen.effort = [...effort, ...seen.effort.filter((x) => !effort.some((o) => o.value === x.value))];
@@ -120,22 +120,42 @@ const modelAdvice = (agent: string) => {
 export const agentShort = (agent: string) => SHORT[agent] || 'the agent';
 const short = (o: Opt) => SHORT[o.value] || String(o.name).replace(/\s*\(([^)]*)\)/g, (_, x) => (/context/i.test(x) ? ' ' + x.replace(/\s*context\s*/i, '') : ''));
 
-function chipTip(p: Picker, cur: Opt | undefined, agent: string): { text: string; keys: string; set?: string } {
+function chipTip(p: Picker, cur: Opt | undefined, agent: string): { text: string; keys?: string; set?: string } {
   const name = cur?.name || p.value || '…';
   if (p.category === 'model') {
     const advice = modelAdvice(agent);
-    return { text: `Model: ${name}\nThe model this chat answers with. Click to pick another, or scroll over it to step through the list.${advice ? '\n\n' + advice : ''}`, keys: '=arrowup:previous model;=arrowdown:next model', set: 'keys/models' };
+    return { text: `Model: ${name}\nThe model this chat answers with. Click to pick another, or scroll over it to step through the list.${advice ? '\n\n' + advice : ''}`, keys: 'modelPrevKey:previous model;modelNextKey:next model', set: 'keys/models' };
   }
-  if (p.kind === 'level') return { text: `${p.name}: ${name}\nHow much the model thinks before it answers. Click a mark to set it, or scroll over it to step.\n\nMore effort takes longer and uses more of your limit.`, keys: '=arrowup:less effort;=arrowdown:more effort' };
+  if (p.kind === 'level') return { text: `${p.name}: ${name}\nHow much the model thinks before it answers. Click a mark to set it, or scroll over it to step.\n\nMore effort takes longer and uses more of your limit.` };
   if (p.category === 'mode') {
     const say = MODE_SAY[`${agent}:${p.value}`] || sentence(cur?.description);
     return { text: `Mode: ${name}\n${say ? say + ' ' : ''}Click to pick another mode.`, keys: `modeKey:next mode${bound('modeKey') ? `;=shift+${bound('modeKey')}:previous mode` : ''}` };
   }
   const say = sentence(cur?.description);
-  return { text: `${p.name}: ${name}\n${say ? say + ' ' : ''}Click to pick another, or scroll over it to step through the list.`, keys: '=arrowup:previous;=arrowdown:next' };
+  return { text: `${p.name}: ${name}\n${say ? say + ' ' : ''}Click to pick another, or scroll over it to step through the list.` };
+}
+const MODEL_DESCS: [RegExp, string][] = [
+  [/nano-banana/i, 'Generates or edits images inline'],
+  [/orchestrator/i, 'Multi-step planning & delegation'],
+  [/\bneon\b/i, 'Flagship reasoning & coding'],
+  [/\bcarbon\b/i, 'Balanced speed & depth'],
+  [/\bhelium\b/i, 'Fast everyday coding'],
+  [/\bhydrogen\b/i, 'Lightest & quickest answers'],
+  [/\bopus\b/i, 'Deep architecture & complex edits'],
+  [/\bsonnet\b/i, 'Fast, sharp everyday coding'],
+  [/\bhaiku\b/i, 'Lightest & quickest answers'],
+  [/\b(mini|terra)\b/i, 'Fast, lightweight coding'],
+  [/\b(codex|gpt-5|luna)\b/i, 'Flagship coding & reasoning'],
+  [/^(default|auto)$/i, 'Recommended default model'],
+];
+function modelDesc(o: Opt): string | undefined {
+  if (o.description) return o.description;
+  const hay = `${o.value} ${o.name}`;
+  return MODEL_DESCS.find(([re]) => re.test(hay))?.[1];
 }
 export function shapePicker(p: Picker, agent: string) {
   if (p.category === 'mode' && agent === 'claude') p.options = p.options.map((o) => ({ ...o, ...MODE_TEXT[o.value] }));
+  if (p.category === 'model') p.options = p.options.map((o) => (o.description ? o : { ...o, ...(modelDesc(o) ? { description: modelDesc(o) } : {}) }));
   p.at = p.options.findIndex((o) => o.value === p.value);
   p.kind = p.category === 'thought_level' ? 'level' : p.options.length === 2 && p.options.every((o) => o.value === 'on' || o.value === 'off') ? 'toggle' : 'list';
   return p;
@@ -143,13 +163,14 @@ export function shapePicker(p: Picker, agent: string) {
 export function chipHtml(p: Picker, agent: string, open?: string) {
   const slots = LV_SLOTS[agent];
   const cur = p.options[p.at!], name = esc(cur?.name || p.value || '…'), key = esc(p.key);
-  const val = `<b class="ch-val"><span>${esc(cur ? short(cur) : p.value || '…')}</span>${p.options.map((o) => `<span aria-hidden="true">${esc(short(o))}</span>`).join('')}</b>`;
+  const spanOpts = p.value === 'nano-banana-3' ? p.options : p.options.filter((o) => o.value !== 'nano-banana-3');
+  const val = `<b class="ch-val"><span>${esc(cur ? short(cur) : p.value || '…')}</span>${spanOpts.map((o) => `<span aria-hidden="true">${esc(short(o))}</span>`).join('')}</b>`;
   if (p.kind === 'toggle') {
     const on = p.value === 'on';
     return `<button type="button" class="ch-chip ch-tg ${on ? 'on' : ''}" data-pick="${key}" data-name="${esc(p.name)}" data-key="${key}" aria-pressed="${on}" aria-label="${esc(p.name)}" title="${esc(`${p.name}: ${on ? 'on' : 'off'}\n${sentence(p.description) ? sentence(p.description) + ' ' : ''}Click to turn it ${on ? 'off' : 'on'}.`)}">${icon(p.key)}</button>`;
   }
   const t = chipTip(p, cur, agent);
-  const attrs = `type="button" data-pick="${key}" data-name="${esc(p.name)}" aria-haspopup="listbox" aria-expanded="${open === p.key}" title="${esc(t.text)}" data-tip-keys="${esc(t.keys)}"${t.set ? ` data-tip-set="${t.set}"` : ''}`;
+  const attrs = `type="button" data-pick="${key}" data-name="${esc(p.name)}" aria-haspopup="listbox" aria-expanded="${open === p.key}" title="${esc(t.text)}"${t.keys ? ` data-tip-keys="${esc(t.keys)}"` : ''}${t.set ? ` data-tip-set="${t.set}"` : ''}`;
   if (p.kind === 'level') {
     const levels = p.options.filter((o) => o.value !== 'default');
     const lit = levels.findIndex((o) => o.value === p.value);
@@ -157,8 +178,8 @@ export function chipHtml(p: Picker, agent: string, open?: string) {
     return `<button class="ch-chip ch-lv" ${attrs} aria-label="${esc(p.name)}: ${name}">${crystals(gems, slots)}${lvWord(cur ? short(cur) : p.value || '…', p.options)}</button>`;
   }
   const tone = p.category === 'mode' && TONE[p.value];
-  const ic = icon(p.category === 'mode' ? p.value : p.category === 'model' ? 'model' : p.key);
-  const minor = p.category !== 'mode' && p.category !== 'model';
+  const ic = p.category === 'aspect_ratio' ? '' : icon(p.category === 'mode' ? p.value : p.category === 'model' ? (p.value === 'nano-banana-3' ? 'image' : 'model') : p.key);
+  const minor = p.category !== 'mode' && p.category !== 'model' && p.category !== 'aspect_ratio';
   return `<button class="ch-chip${minor ? ' ch-minor' : ''}${p.category === 'model' ? ' ch-pill' : ''}" ${attrs} ${tone ? `data-tone="${tone}"` : ''}>${ic}${val}</button>`;
 }
 export function shrinkHtml(on: boolean) {
@@ -224,7 +245,7 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     const rest = list.filter((p) => p.category !== 'mode');
     let html = rest.map(chip);
     const m = rest.findIndex((p) => p.category === 'model');
-    if (m >= 0 && !rest.some((p) => p.kind === 'level') && seenModels(agent).effort.length) html.splice(m + 1, 0, `<span class="ch-chip ch-lv off" title="Effort: None\nThis model has no effort levels.">${crystals([], slots)}${lvWord('none')}</span>`);
+    if (m >= 0 && !rest.some((p) => p.kind === 'level' || p.category === 'aspect_ratio') && seenModels(agent).effort.length) html.splice(m + 1, 0, `<span class="ch-chip ch-lv off" title="Effort: None\nThis model has no effort levels.">${crystals([], slots)}${lvWord('none')}</span>`);
     box.innerHTML = html.join('') + shrinkChip();
     modeBox.innerHTML = list.filter((p) => p.category === 'mode').map(chip).join('');
     $('.ch-box')!.toggleAttribute('data-ultra', list.some((p) => p.key === 'ultracode' && p.value === 'on'));
@@ -232,6 +253,7 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     if (had) at(had)?.focus();
     else if (hadShrink) box.querySelector<HTMLElement>('[data-ch="shrink"]')?.focus();
     if (roll) at(roll.key)?.querySelector('b')?.classList.add(roll.dir > 0 ? 'roll-down' : 'roll-up');
+    syncPop();
   }
 
   function setOpt(key: string, value: any, wait = 0, dir = 0) {
@@ -294,6 +316,31 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     setSave(said.length ? `${k}: ${said.join(', ')}` : `${k} sets nothing: pick its model in settings`);
   }
 
+  function fillPop(p: Picker) {
+    const isModel = p.category === 'model';
+    const hasDesc = p.options.some((o) => o.description);
+    const showDesc = !isModel || store.get('picker:desc', true);
+    const headRight = isModel && hasDesc
+      ? `<button type="button" class="cpp-desc" data-cpp-desc aria-pressed="${showDesc}" title="${showDesc ? 'Hide model descriptions' : 'Show model descriptions'}">${icon('info')}<span>${showDesc ? 'Hide' : 'Details'}</span></button>`
+      : `<span>${p.category === 'mode' ? esc(modeHint()) : 'or scroll'}</span>`;
+    let lastGroup = '';
+    popEl.innerHTML =
+      `<div class="cpp-head"><b>${esc(p.name)}</b>${headRight}</div>` +
+      p.options
+        .map((o, i) => {
+          const tone = p.category === 'mode' && TONE[o.value];
+          const inline = (isModel ? showDesc : INLINE_ABOUT.includes(p.category || '')) && !!o.description;
+          const tip = !inline && o.description ? ` title="${esc(`${o.name}\n${firstLine(o.description)}`)}"` : '';
+          const lead = p.category === 'mode' ? icon(o.value) : o.value === 'nano-banana-3' ? icon('image') : '';
+          let sep = '';
+          if (o.group && o.group !== lastGroup) {
+            sep = `<div class="cpp-sep"></div><div class="cpp-sub">${esc(o.group)}</div>`;
+            lastGroup = o.group;
+          }
+          return `${sep}<button type="button" role="option" class="cpo" data-i="${i}" aria-selected="${i === p.at}" ${tone ? `data-tone="${tone}"` : ''}${tip}>${lead}<span class="cpo-t"><b>${esc(o.name)}</b>${inline ? `<span>${esc(o.description!)}</span>` : ''}</span>${i === p.at ? icon('check', 'tick') : ''}</button>`;
+        })
+        .join('');
+  }
   function openPop(b: HTMLElement) {
     const key = b.dataset.pick!;
     if (pop?.key === key) return closePop();
@@ -301,16 +348,7 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     if (!p) return;
     pop = { key, options: p.options };
     popEl.setAttribute('aria-label', p.name);
-    popEl.innerHTML =
-      `<div class="cpp-head"><b>${esc(p.name)}</b><span>${p.category === 'mode' ? esc(modeHint()) : 'or scroll the chip'}</span></div>` +
-      p.options
-        .map((o, i) => {
-          const tone = p.category === 'mode' && TONE[o.value];
-          const inline = INLINE_ABOUT.includes(p.category || '');
-          const tip = !inline && o.description ? ` title="${esc(`${o.name}\n${firstLine(o.description)}`)}"` : '';
-          return `<button type="button" role="option" class="cpo" data-i="${i}" aria-selected="${i === p.at}" ${tone ? `data-tone="${tone}"` : ''}${tip}>${p.category === 'mode' ? icon(o.value) : ''}<span class="cpo-t"><b>${esc(o.name)}</b>${inline && o.description ? `<span>${esc(o.description)}</span>` : ''}</span>${i === p.at ? icon('check', 'tick') : ''}</button>`;
-        })
-        .join('');
+    fillPop(p);
     popEl.hidden = false;
     const at = () => $(`.ch-row [data-pick="${CSS.escape(key)}"]`) || b;
     const spot = () => {
@@ -325,6 +363,24 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
     offPop();
     offPop = onOutside([popEl, $('.ch-row')], () => closePop(false));
   }
+  function syncPop() {
+    if (!pop) return;
+    const p = pickerOf(pop.key);
+    if (!p) return closePop(false);
+    const items = [...popEl.querySelectorAll<HTMLElement>('.cpo')];
+    const inPop = popEl.contains(document.activeElement);
+    items.forEach((btn, i) => {
+      const on = pop!.options[i]?.value === p.value;
+      btn.setAttribute('aria-selected', String(on));
+      const tick = btn.querySelector('.tick');
+      if (on && !tick) btn.insertAdjacentHTML('beforeend', icon('check', 'tick'));
+      else if (!on && tick) tick.remove();
+      if (on) {
+        btn.scrollIntoView({ block: 'nearest' });
+        if (inPop) btn.focus();
+      }
+    });
+  }
   function closePop(refocus = true) {
     if (!pop) return;
     pop = null;
@@ -337,20 +393,39 @@ export function createPickers(form: HTMLElement, { agent: first, input, switches
   let offPop = () => {};
   REDRAW.set(form, () => renderOpts());
   let wheelSum = 0, wheelIdle = 0;
+  function onWheel(e: WheelEvent, key: string, target: HTMLElement) {
+    e.preventDefault();
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(() => (wheelSum = 0), 250);
+    wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    if (Math.abs(wheelSum) < 50) return;
+    const by = Math.sign(wheelSum);
+    wheelSum = 0;
+    if (busy()) return refuse(target, { title: "Can't change it with the wheel while it answers", line: 'Click it instead' });
+    stepOpt(key, by);
+  }
   $('.ch-row')!.addEventListener(
     'wheel',
     (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
       if (!b || b.classList.contains('ch-tg')) return;
-      e.preventDefault();
-      clearTimeout(wheelIdle);
-      wheelIdle = setTimeout(() => (wheelSum = 0), 250);
-      wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      if (Math.abs(wheelSum) < 50) return;
-      const by = Math.sign(wheelSum);
-      wheelSum = 0;
-      if (busy()) return refuse(b, { title: "Can't change it with the wheel while it answers", line: 'Click it instead' });
-      stepOpt(b.dataset.pick!, by);
+      onWheel(e, b.dataset.pick!, b);
+    },
+    { passive: false },
+  );
+  popEl.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-cpp-desc]');
+    if (!btn || !pop) return;
+    e.stopPropagation();
+    store.set('picker:desc', !store.get('picker:desc', true));
+    const p = pickerOf(pop.key);
+    if (p) fillPop(p);
+  });
+  popEl.addEventListener(
+    'wheel',
+    (e) => {
+      if (!pop) return;
+      onWheel(e, pop.key, popEl);
     },
     { passive: false },
   );
