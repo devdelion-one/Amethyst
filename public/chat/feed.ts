@@ -8,13 +8,14 @@ type FeedOpts = {
   draws: { events: number; frames: number };
   current: () => string | null;
   hidden?: () => boolean;
+  low?: () => boolean;
   onFirst: () => void;
   onEvents: (evs: ChatEvent[]) => void;
   onUnheard: () => void;
 };
 export type Feed = ReturnType<typeof createFeed>;
 
-export function createFeed(id: string, { draws, current, hidden, onFirst, onEvents, onUnheard }: FeedOpts) {
+export function createFeed(id: string, { draws, current, hidden, low, onFirst, onEvents, onUnheard }: FeedOpts) {
   let queue: ChatEvent[] = [], raf = 0, heard = false, banner = 0;
   const drop = () => {
     cancelAnimationFrame(raf);
@@ -55,6 +56,7 @@ export function createFeed(id: string, { draws, current, hidden, onFirst, onEven
   const unstream = stream({ chat: id }, on, {
     again: () => (drop(), (heard = false), arm()),
     failed: () => ((heard = false), arm()),
+    low,
   });
   arm();
   function stop() {
@@ -62,5 +64,5 @@ export function createFeed(id: string, { draws, current, hidden, onFirst, onEven
     clearTimeout(banner);
     unstream();
   }
-  return { stop, flush, queued: () => queue.length, frame: () => raf !== 0, hearing: () => heard };
+  return { stop, flush, boost: () => unstream.boost(), queued: () => queue.length, frame: () => raf !== 0, hearing: () => heard };
 }

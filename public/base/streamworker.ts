@@ -35,7 +35,10 @@ function connect() {
   };
   es.onerror = () => {
     open = false;
-    if (es!.readyState !== EventSource.CLOSED) return;
+    if (es!.readyState !== EventSource.CLOSED) {
+      all({ t: 'down' });
+      return;
+    }
     es = null;
     all({ t: 'failed' });
   };
@@ -66,6 +69,14 @@ onconnect = ({ ports: [port] }) => {
       ports.set(port, ports.get(port) || new Set());
       if (!es) connect();
       else if (open) send(port, { t: 'open', c });
+    } else if (d.t === 'reopen') {
+      if (open && d.c === c && es) {
+        open = false;
+        es.close();
+        es = null;
+        all({ t: 'down' });
+        connect();
+      }
     } else if (d.t === 'follow') {
       if (owner.has(d.f)) drop(d.f, false);
       let set = ports.get(port);

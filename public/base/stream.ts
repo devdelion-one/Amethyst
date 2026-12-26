@@ -6,30 +6,67 @@ import { addClosed } from './agentlook.ts';
 import type { Where } from './place.ts';
 import type { AgentInfo } from './types.ts';
 
-type Follow = { what: Record<string, unknown>; on: (ev: any) => void; again?: () => void; failed?: (why: string) => void; pid: string; wid: string; sent: boolean; tries: number; retry: ReturnType<typeof setTimeout> | 0 };
+type Follow = { what: Record<string, unknown>; on: (ev: any) => void; again?: () => void; failed?: (why: string) => void; low?: () => boolean; pid: string; wid: string; sent: boolean; tries: number; retry: ReturnType<typeof setTimeout> | 0 };
 export type Agent = AgentInfo;
 
 const OLD = 'The Amethyst server on this PC is older than this page. Close Amethyst and start it again.';
-const RETRY_BASE = 1000, RETRY_MAX = 30000;
+const RETRY_BASE = 1000, RETRY_MAX = 30000, LOW_MAX = 2;
 const shared = typeof SharedWorker === 'function';
 let c = uid();
 const follows = new Map<string, Follow>();
 let src: MessagePort | EventSource | null = null, open = false, down = false, lastRx = 0;
 let reconnect: ReturnType<typeof setTimeout> | 0 = 0, downTries = 0;
+let lowQueue: string[] = [], lowLive = 0, gen = 0;
 
+function clearLow() {
+  lowQueue = [];
+  lowLive = 0;
+}
+function paused() {
+  open = false;
+  gen++;
+  clearLow();
+  for (const x of follows.values()) {
+    clearTimeout(x.retry || undefined);
+    x.retry = 0;
+  }
+}
+function pumpLow() {
+  const g = gen;
+  while (open && lowLive < LOW_MAX && lowQueue.length) {
+    const f = lowQueue.shift()!;
+    const x = follows.get(f);
+    if (!x) continue;
+    lowLive++;
+    send(f, x).finally(() => {
+      if (g !== gen) return;
+      lowLive = Math.max(0, lowLive - 1);
+      pumpLow();
+    });
+  }
+}
 function send(f: string, x: Follow) {
   clearTimeout(x.retry || undefined);
   x.retry = 0;
   if (x.sent) x.again?.();
   x.sent = true;
   if (shared) (src as MessagePort).postMessage({ t: 'follow', f, wid: x.wid });
-  api('POST', '/api/stream', { c, f, ...x.what }, x.pid, x.wid).then(
+  return api('POST', '/api/stream', { c, f, ...x.what }, x.pid, x.wid).then(
     () => {
       x.tries = 0;
     },
     (e) => {
       if (follows.get(f) !== x) return;
       const old = /no such endpoint/i.test(e?.message);
+      if (/no such stream/i.test(e?.message)) {
+        x.failed?.(e?.message || String(e));
+        if (!open) return;
+        const stale = c;
+        paused();
+        if (shared && src) (src as MessagePort).postMessage({ t: 'reopen', c: stale });
+        else resyncStream(true);
+        return;
+      }
       x.failed?.(old ? OLD : e?.message || String(e));
       if (old || !open) return;
       const ms = Math.min(RETRY_BASE * 2 ** x.tries++, RETRY_MAX);
@@ -47,10 +84,14 @@ function opened(id: string) {
   downTries = 0;
   clearTimeout(reconnect || undefined);
   reconnect = 0;
+  gen++;
+  clearLow();
   for (const [f, x] of follows) {
     x.tries = 0;
-    send(f, x);
+    if (x.low?.()) lowQueue.push(f);
+    else send(f, x);
   }
+  pumpLow();
 }
 function got(f: string, e: unknown, size: number, t = performance.now()) {
   const x = follows.get(f);
@@ -58,14 +99,10 @@ function got(f: string, e: unknown, size: number, t = performance.now()) {
   if (x) note(Object.keys(x.what)[0], size, performance.now() - t);
 }
 function lost() {
-  open = false;
+  paused();
   down = true;
   if (!shared) src = null;
-  for (const x of follows.values()) {
-    clearTimeout(x.retry || undefined);
-    x.retry = 0;
-    x.failed?.(OLD);
-  }
+  for (const x of follows.values()) x.failed?.(OLD);
   if (!follows.size || reconnect) return;
   const ms = Math.min(RETRY_BASE * 2 ** downTries++, RETRY_MAX);
   reconnect = setTimeout(() => {
@@ -78,7 +115,7 @@ function lost() {
 function connect() {
   if (shared) {
     src = new SharedWorker('/base/streamworker.ts', { name: 'pm-stream' }).port;
-    src.onmessage = ({ data: d }) => (d.t === 'e' ? got(d.f, d.e, d.n) : d.t === 'open' ? opened(d.c) : d.t === 'failed' && lost());
+    src.onmessage = ({ data: d }) => (d.t === 'e' ? got(d.f, d.e, d.n) : d.t === 'open' ? opened(d.c) : d.t === 'down' ? paused() : d.t === 'failed' && lost());
     src.postMessage({ t: 'join' });
     return;
   }
@@ -96,16 +133,16 @@ function connect() {
     lastRx = Date.now();
   });
   es.onerror = () => {
-    open = false;
+    paused();
     if (es.readyState === EventSource.CLOSED) lost();
   };
 }
 
-export function resyncStream() {
+export function resyncStream(force = false) {
   if (shared || !follows.size) return;
   const es = src as EventSource | null;
-  if (es && es.readyState === EventSource.OPEN && Date.now() - lastRx < 20e3) return;
-  open = false;
+  if (!force && es && es.readyState === EventSource.OPEN && Date.now() - lastRx < 20e3) return;
+  paused();
   downTries = 0;
   clearTimeout(reconnect || undefined);
   reconnect = 0;
@@ -122,7 +159,7 @@ if (!shared && typeof document === 'object') {
 
 function bye() {
   if (!src) return;
-  open = false;
+  paused();
   clearTimeout(reconnect || undefined);
   reconnect = 0;
   if (shared) {
@@ -142,19 +179,25 @@ addEventListener('pageshow', (e) => {
   else if (!src) connect();
 });
 
-export function follow(what: Record<string, unknown>, on: (ev: any) => void, { again, failed, pid = '', wid = S.wid }: { again?: () => void; failed?: (why: string) => void; pid?: string; wid?: string } = {}) {
-  const f = uid(), x: Follow = { what, on, again, failed, pid, wid, sent: false, tries: 0, retry: 0 };
+export function follow(what: Record<string, unknown>, on: (ev: any) => void, { again, failed, low, pid = '', wid = S.wid }: { again?: () => void; failed?: (why: string) => void; low?: () => boolean; pid?: string; wid?: string } = {}) {
+  const f = uid(), x: Follow = { what, on, again, failed, low, pid, wid, sent: false, tries: 0, retry: 0 };
   follows.set(f, x);
   if (!src) connect();
-  else if (open) send(f, x);
-  else if (shared && down) {
+  else if (open) {
+    if (x.low?.()) {
+      lowQueue.push(f);
+      pumpLow();
+    } else send(f, x);
+  } else if (shared && down) {
     down = false;
     clearTimeout(reconnect || undefined);
     reconnect = 0;
     (src as MessagePort).postMessage({ t: 'join' });
   }
-  return () => {
+  const stop = () => {
     if (!follows.delete(f)) return;
+    const qi = lowQueue.indexOf(f);
+    if (qi >= 0) lowQueue.splice(qi, 1);
     clearTimeout(x.retry || undefined);
     x.retry = 0;
     if (!follows.size) {
@@ -164,6 +207,14 @@ export function follow(what: Record<string, unknown>, on: (ev: any) => void, { a
     if (shared) (src as MessagePort).postMessage({ t: 'stop', f });
     if (open && x.sent) quietly(api('POST', '/api/stream', { c, f, stop: true }, '', x.wid));
   };
+  return Object.assign(stop, {
+    boost() {
+      const qi = lowQueue.indexOf(f);
+      if (qi < 0) return;
+      lowQueue.splice(qi, 1);
+      if (open && follows.get(f) === x) send(f, x);
+    },
+  });
 }
 
 export const agents = { all: new Map<string, Agent>(), loaded: false, why: '' };

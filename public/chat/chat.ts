@@ -258,7 +258,9 @@ function signTip(stored: string) {
   return `Sign-in${plan ? `: ${plan}` : ''}\nThis chat uses ${m[1]}${[email, ...rest].filter(Boolean).map((x) => `, ${x}`).join('')}.`;
 }
 
-function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = null, openBeside, box = null, openSub = null, anchor, beside }: ChatOpts) {
+function makeChat(tab: Tab, opts: ChatOpts) {
+  let { saved, filesChanged, openFile, titled, openDiff = null, openBeside, box = null, openSub = null, anchor, beside } = opts;
+  let inPool = opts === LOOSE;
   let name = nameOf(tab);
   let named = !!tab.title, own = false;
   let starter = box, seed = box?.seed || null, ready = false;
@@ -1075,6 +1077,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       draws: el.draws!,
       current: () => mountedAt,
       hidden: () => !!el.closest('[hidden]'),
+      low: () => inPool,
       onFirst: () => {
         unheardLine(false);
         if (flow.childElementCount) reset(true);
@@ -1759,6 +1762,8 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
       pool.set(id, view);
     },
     adopt(t: Tab, o: ChatOpts) {
+      inPool = o === LOOSE;
+      if (!inPool) feed?.boost();
       tab = mine.tab = t;
       redraft(t.chat, null);
       ({ saved, filesChanged, openFile, titled, openDiff = null, openBeside, anchor, beside } = o);

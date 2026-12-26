@@ -9,6 +9,7 @@ interface Page {
   res: ServerResponse;
   follows: Map<string, () => unknown>;
   close: (drop?: boolean) => void;
+  armStall: () => void;
 }
 interface Here {
   root: () => string;
@@ -16,7 +17,8 @@ interface Here {
 }
 type Open = (value: unknown, out: Out, here: Here & { body: Record<string, unknown> }) => Off;
 
-const MAX_BUFFER = 4 * 1024 * 1024;
+const MAX_BUFFER = 64 * 1024 * 1024;
+const STALL_MS = 30e3;
 const pages = new Map<string, Page>();
 const channels = new Map<string, Open>();
 
@@ -36,10 +38,7 @@ function write(page: Page, chunk: string) {
     page.close(true);
     return false;
   }
-  if ((res.writableLength ?? 0) > MAX_BUFFER) {
-    page.close(true);
-    return false;
-  }
+  if ((res.writableLength ?? 0) > MAX_BUFFER) page.armStall();
   return true;
 }
 
@@ -49,12 +48,27 @@ function stream(c: string | null, req: IncomingMessage, res: ServerResponse) {
   pages.get(id)?.close();
   let dead = false;
   let ping: ReturnType<typeof setInterval> | null = null;
+  let stall: ReturnType<typeof setTimeout> | null = null;
+  const clearStall = () => {
+    if (!stall) return;
+    clearTimeout(stall);
+    stall = null;
+  };
   const page: Page = {
     res,
     follows: new Map(),
+    armStall() {
+      if (dead || stall) return;
+      stall = setTimeout(() => {
+        stall = null;
+        if (!dead && (res.writableLength ?? 0) > MAX_BUFFER) page.close(true);
+      }, STALL_MS);
+      if (typeof stall.unref === 'function') stall.unref();
+    },
     close(drop = false) {
       if (dead) return;
       dead = true;
+      clearStall();
       if (ping) {
         clearInterval(ping);
         ping = null;
@@ -86,6 +100,7 @@ function stream(c: string | null, req: IncomingMessage, res: ServerResponse) {
   }, 15e3);
   req.on('close', () => page.close());
   if (typeof res.on === 'function') {
+    res.on('drain', clearStall);
     res.on('close', () => page.close());
     res.on('error', () => page.close(true));
   }
