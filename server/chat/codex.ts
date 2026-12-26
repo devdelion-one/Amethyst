@@ -499,10 +499,10 @@ export function codexAgent(k: Kit) {
     if (r?.turn?.status && r.turn.status !== 'inProgress') c.turnDone?.(r.turn);
     else turnStarted(c, r?.turn?.id);
     const ended = await done;
-    if (c.steering) await c.steering.catch(() => {});
     c.turnDone = null;
     c.turnId = null;
     release(c);
+    if (c.steering) await c.steering.catch(() => {});
     if (ended?.error?.codexErrorInfo === 'usageLimitExceeded') quota.hit(c);
     const stopReason = ended?.status === 'interrupted' ? 'cancelled' : ended?.status === 'failed' ? 'error' : 'end_turn';
     k.emit(c, { type: 'turn', stopReason, ...(ended?.error?.message ? { text: ended.error.message } : {}) });
@@ -519,8 +519,9 @@ export function codexAgent(k: Kit) {
     return Object.fromEntries(Object.entries(c.codexBase).filter(([, v]) => v != null));
   }
   async function steer(c: Chat, msg: Queued) {
-    if (!c.turnId && c.busy) await new Promise<void>((go) => starting.set(c, [...(starting.get(c) || []), go]));
-    if (!c.turnId || !c.busy) return false;
+    const stops = c.stops;
+    if (!c.turnId && c.busy && (c.sending || c.turnDone)) await new Promise<void>((go) => starting.set(c, [...(starting.get(c) || []), go]));
+    if (!c.turnId || !c.busy || c.stops !== stops) return false;
     await k.rpc(c, 'turn/steer', { threadId: c.sessionId, input: inputOf(msg, null, k.home(c)), expectedTurnId: c.turnId });
     return true;
   }
@@ -605,7 +606,7 @@ export function codexAgent(k: Kit) {
     setMode: (c, mode) => (typeof mode === 'string' ? setMode(c, mode) : undefined),
     setOption: (c, config) => setOption(c, config),
   };
-  return { def, signedIn, message, open, turn, interrupt, compact, steer, fork, back, accountsInfo, prepareLogin, useAccount, forgetAccount, accountEnvFor, busyCount, accountNow, activeDir, activeEnv };
+  return { def, signedIn, message, open, turn, release, interrupt, compact, steer, fork, back, accountsInfo, prepareLogin, useAccount, forgetAccount, accountEnvFor, busyCount, accountNow, activeDir, activeEnv };
 }
 
 export { CLIENT, elicitReply };

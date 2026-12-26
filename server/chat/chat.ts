@@ -167,6 +167,8 @@ export interface Chat {
   turnId?: string | null;
   turnDone?: ((turn: any) => void) | null;
   stopped?: boolean;
+  stops?: number;
+  halt?: (() => void) | null;
   sending?: Queued | null;
   napAfter?: boolean;
   agyAcc?: string | null;

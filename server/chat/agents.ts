@@ -1051,6 +1051,14 @@ async function promptsDone(c: Chat) {
   }
 }
 
+async function beginPoints(c: Chat, msg: Queued) {
+  await closePoints(c);
+  if (c.sending !== msg) return;
+  points.busy(c, true);
+  c.words = msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) || null;
+  await points.begin(c);
+}
+
 async function prompt(c: Chat, msg: Queued) {
   c.busy = true;
   quota.began(c);
@@ -1085,18 +1093,17 @@ async function prompt(c: Chat, msg: Queued) {
       }));
       await w;
     }
+    if (!c.stopped && !c.nanoMode && AGENTS[c.agent].protocol !== 'codex') await Promise.race([beginPoints(c, msg), new Promise<void>((ok) => (c.halt = ok))]);
+    c.halt = null;
     c.sending = null;
     if (c.stopped) {
+      codex.release(c);
       emit(c, { type: 'unsent', qid: msg.qid, text: msg.text, images: msg.images.map((i) => ({ path: i.path })) });
       emit(c, { type: 'turn', stopReason: 'cancelled' });
     }
     else if (c.nanoMode) await runNanoTurn(c, msg, kit, AGENTS.antigravity.cmd, AGENTS.antigravity.env ? AGENTS.antigravity.env() : process.env);
     else if (AGENTS[c.agent].protocol === 'codex') await codex.turn(c, msg, carried);
     else {
-      await closePoints(c);
-      points.busy(c, true);
-      c.words = msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) || null;
-      await points.begin(c);
       c.copilotTurn = {};
       sendPrompt(c, blocksOf(c, msg, carried?.text));
       if (carried) {
@@ -1125,6 +1132,7 @@ async function prompt(c: Chat, msg: Queued) {
     c.busy = false;
     c.prompts = null;
     c.sending = null;
+    c.halt = null;
     c.stopped = false;
     behind.over(c);
     if (!c.behind?.open) {
@@ -1138,7 +1146,14 @@ async function prompt(c: Chat, msg: Queued) {
   if (next) prompt(c, next).catch(() => {});
   else shrink.napMarked(c, nap);
 }
-async function sendNow(c: Chat, qid: string) {
+async function steer(c: Chat, msg: Queued): Promise<boolean> {
+  if (AGENTS[c.agent].protocol === 'codex') return codex.steer(c, msg);
+  const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
+  if (r?.outcome !== 'injected') return false;
+  behind.steered(c);
+  return true;
+}
+async function sendNow(c: Chat, qid: string): Promise<void> {
   const msg = c.queue.find((m) => m.qid === qid);
   if (!msg) return;
   if (!c.busy) {
@@ -1155,38 +1170,21 @@ async function sendNow(c: Chat, qid: string) {
     sendPrompt(c, blocksOf(c, msg));
     return emit(c, youOf(msg));
   }
-  if (AGENTS[c.agent].protocol === 'codex') {
-    c.queue = c.queue.filter((m) => m !== msg);
-    const p = (async () => {
-      try {
-        await points.cut(c);
-        if (await codex.steer(c, msg)) return emit(c, youOf(msg));
-        if (c.busy) c.queue.unshift(msg);
-        else prompt(c, msg).catch(() => {});
-      } catch (e: any) {
-        c.queue.unshift(msg);
-        throw e;
-      }
-    })();
-    const q: Promise<void> = p.finally(() => c.steering === q && (c.steering = null));
-    c.steering = q;
-    return q;
-  }
-  c.queue = c.queue.filter((m) => m !== msg);
   const p = (async () => {
+    await points.cut(c);
+    if (c.ended || !c.queue.includes(msg)) return;
+    if (!c.busy) return sendNow(c, qid);
+    const stops = c.stops;
+    c.queue = c.queue.filter((m) => m !== msg);
     try {
-      await points.cut(c);
-      const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
-      if (r?.outcome === 'injected') {
-        behind.steered(c);
-        emit(c, youOf(msg));
-      }
-      else if (c.busy) c.queue.unshift(msg);
-      else prompt(c, msg).catch(() => {});
+      if (await steer(c, msg)) return emit(c, youOf(msg));
+      if (!c.busy && c.stops === stops) return void prompt(c, msg).catch(() => {});
+      c.queue.unshift(msg);
     } catch (e: any) {
       c.queue.unshift(msg);
-      throw e;
+      if (c.stops === stops) throw e;
     }
+    if (c.stops !== stops) unqueue(c, msg.qid, true);
   })();
   const q: Promise<void> = p.finally(() => c.steering === q && (c.steering = null));
   c.steering = q;
@@ -1273,9 +1271,13 @@ async function setOption(c: Chat, config: any) {
 }
 
 function cancel(c: Chat) {
-  if (!c.sessionId) return;
+  if (!c.sessionId && !c.sending) return;
+  c.stops = (c.stops || 0) + 1;
   unqueue(c, null, true);
-  if (c.sending) return void (c.stopped = true);
+  if (c.sending) {
+    c.stopped = true;
+    return c.halt?.();
+  }
   if (cancelNano(c)) return;
   if (AGENTS[c.agent].protocol === 'codex') codex.interrupt(c);
   else send(c, { method: 'session/cancel', params: { sessionId: c.sessionId } });

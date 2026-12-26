@@ -12,7 +12,7 @@ import { chatOn, chatsOn, onPref, pref, PREFS } from '../base/prefs.ts';
 import { agentShort, pinnedAt, pinOf, ringSvg, setPin } from '../base/agentmenu.ts';
 import { agents, endAgent, onAgents, started } from '../base/stream.ts';
 import { openQuick } from '../app/tabs.ts';
-import { $, agentName, AM, CHATS, chatProgram, chatTabOf, store, uid } from '../base/util.ts';
+import { $, agentName, AM, CHATS, chatProgram, chatTabOf, inText, store, uid } from '../base/util.ts';
 import { heldElsewhere, hold, on, onHeld, popWith, send, SOLO, WIN } from '../base/windows.ts';
 import { onPlace } from '../app/places.ts';
 import { agentHead, HEAD_BTNS, HEAD_SEL, headClick, paintHead, toolsSlot } from '../app/chathead.ts';
@@ -109,6 +109,11 @@ function make() {
     if ('qahide' in b.dataset) return hide();
     if ('qanew' in b.dataset) return renew();
     close(true, e.shiftKey);
+  });
+  (SOLO ? document : el).addEventListener('keydown', (e) => {
+    if (el.hidden || inText() || !w?.cur?.view.key(e as KeyboardEvent)) return;
+    e.preventDefault();
+    e.stopPropagation();
   });
   const hideBtn = el.querySelector<HTMLElement>('[data-qahide]')!;
   hideBtn.title = 'Hide\nHides the Quick Agent. The chat keeps working.';

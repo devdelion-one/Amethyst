@@ -739,6 +739,7 @@ function cancel(c: AgyChat) {
     k.bypass.clear();
     if (!k.ended) end(A, k, 'stopped', '');
   }
+  for (const w of A.workflows.values()) w.ended = true;
   A.timers.clear();
   A.busy.clear();
 }

@@ -1270,15 +1270,22 @@ function makeChat(tab: Tab, opts: ChatOpts) {
     }
   }
 
+  let posting = 0, halted = false;
   async function sendText(t: string, images: unknown[], go = false) {
-    keepDraft();
-    if (starter) await fire(t, images, go);
-    else {
-      backToEnd();
-      await composer.flush();
-      if (setting) await setting;
-      await post(t, images);
-      if (tab.chat) clearNote(tab.chat);
+    posting++;
+    try {
+      keepDraft();
+      if (starter) await fire(t, images, go);
+      else {
+        backToEnd();
+        await composer.flush();
+        if (setting) await setting;
+        await post(t, images);
+        if (tab.chat) clearNote(tab.chat);
+      }
+      if (halted) await cancelTurn();
+    } finally {
+      if (!--posting) halted = false;
     }
     quote.clear();
   }
@@ -1306,7 +1313,12 @@ function makeChat(tab: Tab, opts: ChatOpts) {
   const behind = () => (agentOf(tab) === 'claude' ? subs.running() : 0);
   const rewind = createRewind({ tab: () => tab, can, name: () => name, busy: () => busy, behind, rewound: (box: Line, key?: string | null) => rewound(box, key), put: (t: string) => composer.put(t), focus: () => input.focus(), from: (id: string | null) => (fromChat = id), tellTarget: () => el });
   const fork = createFork({ tab: () => tab, can, pid, turns: () => everywhere('.ch-you') as Line[], lastAi: () => lastAi });
-  const stopTurn = () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
+  const cancelTurn = async () => tab.chat && api('POST', '/api/agent/cancel', { id: tab.chat }).catch(showErr);
+  const canStop = () => busy || posting > 0;
+  const stopTurn = () => {
+    if (posting) halted = true;
+    if (busy) cancelTurn();
+  };
   const close = () => {
     const id = tab.chat, wasPosted = posted;
     posted = false;
@@ -1524,6 +1536,7 @@ function makeChat(tab: Tab, opts: ChatOpts) {
     isLink,
     live: () => !!starter || (!ended && !!tab.chat),
     busy: () => busy,
+    canStop,
     sendTip: () => (starter ? 'Send\nStarts a new chat with this message, right here in this tab.' : ''),
     onSend: sendText,
     onDraft: () => keepDraft(),
@@ -1728,7 +1741,7 @@ function makeChat(tab: Tab, opts: ChatOpts) {
   const escKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return false;
     if (lanes.seeing()) return lanes.hideSub(), true;
-    if (!busy) return false;
+    if (!canStop()) return false;
     stopTurn();
     return true;
   };

@@ -52,6 +52,7 @@ type ComposerOpts = {
   isLink: (rel: string) => unknown;
   live: () => boolean;
   busy: () => boolean;
+  canStop: () => boolean;
   sendTip?: () => string;
   onSend: (t: string, images: { path: string }[], go: boolean) => Promise<unknown>;
   onDraft?: () => void;
@@ -90,7 +91,7 @@ export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<for
         <button class="ch-send" data-ch="send" title="Send" data-tip-keys="=enter:send;=shift+enter:new line" aria-label="send" disabled>${icon('send')}</button></div>
     </div></form>`;
 
-export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, sent, dragLink, dragLinks, windowLink, isLink, live, busy, sendTip, onSend, onDraft, imgHere, imgUrl, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
+export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, sent, dragLink, dragLinks, windowLink, isLink, live, busy, canStop, sendTip, onSend, onDraft, imgHere, imgUrl, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => form.querySelector<T>(s);
   const sug = $('.ch-sug')!;
   const pk = createPickers(form, { agent: first, input, switches, onSwitch, live, busy, shrink, onShrink });
@@ -528,7 +529,7 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       pk.step('model', -1);
     } else if (e.key === 'Tab') {
       e.preventDefault();
-    } else if (e.key === 'Escape' && busy()) {
+    } else if (e.key === 'Escape' && canStop()) {
       e.preventDefault();
       e.stopPropagation();
       onStop();
