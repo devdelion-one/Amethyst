@@ -457,7 +457,19 @@ function approvePendingAsks(c: Chat) {
   const a = AGENTS[c.agent];
   if (!a || c.helper || !a.bypass.includes(c.mode() || '')) return;
   for (const [askId, req] of [...c.asks.entries()]) {
-    if (req?.onAnswer || req?.form || req?.questions || req?.cursor || req?.codex || req?.codexElicit || req?.codexPermissions) continue;
+    if (req?.onAnswer || req?.form || req?.questions || req?.cursor === 'question') continue;
+    if (req?.cursor === 'plan') {
+      answer(c, askId, 'accepted');
+      continue;
+    }
+    if (req?.codexPermissions) {
+      answer(c, askId, 'turn');
+      continue;
+    }
+    if (req?.codex || (req?.codexElicit && req?.toolCall?.kind !== 'fetch')) {
+      answer(c, askId, 'accept');
+      continue;
+    }
     const yes = pickAllowOption(req?.options);
     if (yes) answer(c, askId, yes.optionId);
   }
@@ -643,7 +655,10 @@ async function start(c: Chat, a: AgentDef, how: How | null, resume: string | nul
       c.sessionId = s.sessionId;
     }
     a.opened?.(c, s, true);
+    const wantMode = !was ? c.wantMode : undefined;
+    c.wantMode = undefined;
     if (was) s = await setAsBefore(c, s, was);
+    else if (wantMode) s = await applyWantMode(c, a, s, wantMode);
     live.set(c.id, { session: c.sessionId });
     const configOptions = s?.configOptions ? optionsOf(c, s.configOptions) : undefined;
     const can = { list: !!c.canList, load: !!caps.loadSession, steer: !!c.canSteer, fork: a.rewind === 'cut', rewind: a.rewind !== 'none', search: !!a.store };
@@ -720,6 +735,15 @@ function setNow(c: Chat): Now {
     else if (u?.sessionUpdate === 'current_mode_update') now.mode = u.currentModeId || now.mode;
   }
   return now;
+}
+async function applyWantMode(c: Chat, a: AgentDef, s: any, wantMode: string) {
+  if (a.mode?.(c) === wantMode) return s;
+  if (a.asBefore) return a.asBefore(c, s, { configs: [{ id: 'mode', currentValue: wantMode } as any] });
+  const cfg = s?.configOptions?.find((x: any) => x.id === 'mode');
+  const choices: any[] = (cfg?.options || []).flatMap((x: any) => x?.options || [x]);
+  if (cfg && choices.some((x) => (x?.value ?? x?.id) === wantMode)) return setAsBefore(c, s, { configs: [{ id: 'mode', currentValue: wantMode } as any] });
+  if (s?.modes?.availableModes?.some((x: any) => x?.id === wantMode)) return setAsBefore(c, s, { mode: wantMode });
+  return s;
 }
 async function setAsBefore(c: Chat, s: any, was: Now) {
   const own = AGENTS[c.agent].asBefore;
@@ -821,6 +845,7 @@ async function openChat({ id, agent, resume, from, under, shrink, mode }: any, r
   else if (agySandbox) c.agySandbox = true;
   else if (agent === 'cursor' && mode === FORCE) c.cursorForce = true;
   else if (agent === 'grok' && typeof mode === 'string' && GROK_MODES.has(mode)) c.grokMode = mode;
+  if (typeof mode === 'string' && mode) c.wantMode = mode;
   if (wantId && c.id !== wantId) {
     alias(c.id, wantId);
     c.id = wantId;
@@ -1085,6 +1110,7 @@ async function prompt(c: Chat, msg: Queued) {
         points.busy(c, false);
         await points.end(c);
       }
+      if (c.steering) await c.steering.catch(() => {});
       emit(c, holds.heldTurn(c, { type: 'turn', stopReason: r?.stopReason || 'end_turn' }));
     }
   } catch (e: any) {
@@ -1131,31 +1157,40 @@ async function sendNow(c: Chat, qid: string) {
   }
   if (AGENTS[c.agent].protocol === 'codex') {
     c.queue = c.queue.filter((m) => m !== msg);
+    const p = (async () => {
+      try {
+        await points.cut(c);
+        if (await codex.steer(c, msg)) return emit(c, youOf(msg));
+        if (c.busy) c.queue.unshift(msg);
+        else prompt(c, msg).catch(() => {});
+      } catch (e: any) {
+        c.queue.unshift(msg);
+        throw e;
+      }
+    })();
+    const q: Promise<void> = p.finally(() => c.steering === q && (c.steering = null));
+    c.steering = q;
+    return q;
+  }
+  c.queue = c.queue.filter((m) => m !== msg);
+  const p = (async () => {
     try {
       await points.cut(c);
-      if (await codex.steer(c, msg)) return emit(c, youOf(msg));
-      if (c.busy) c.queue.unshift(msg);
+      const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
+      if (r?.outcome === 'injected') {
+        behind.steered(c);
+        emit(c, youOf(msg));
+      }
+      else if (c.busy) c.queue.unshift(msg);
       else prompt(c, msg).catch(() => {});
     } catch (e: any) {
       c.queue.unshift(msg);
       throw e;
     }
-    return;
-  }
-  c.queue = c.queue.filter((m) => m !== msg);
-  try {
-    await points.cut(c);
-    const r = await rpc(c, '_session/steering', { sessionId: c.sessionId, prompt: blocksOf(c, msg), _meta: { steering: { idleBehavior: 'promptRequired' } } });
-    if (r?.outcome === 'injected') {
-      behind.steered(c);
-      emit(c, youOf(msg));
-    }
-    else if (c.busy) c.queue.unshift(msg);
-    else prompt(c, msg).catch(() => {});
-  } catch (e: any) {
-    c.queue.unshift(msg);
-    throw e;
-  }
+  })();
+  const q: Promise<void> = p.finally(() => c.steering === q && (c.steering = null));
+  c.steering = q;
+  return q;
 }
 function unqueue(c: Chat, qid: string | null, back = false) {
   const gone = c.queue.filter((m) => qid == null || m.qid === qid);

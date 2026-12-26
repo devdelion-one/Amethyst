@@ -1,4 +1,5 @@
 import { AGENT_IDS } from '../base/agents.ts';
+import { preferredModeOf } from '../base/defaultmode.ts';
 import { closeMenu, holdFocus, menuEl, menuQuery, onMenuClose, popMenu } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { api } from '../base/model.ts';
@@ -72,7 +73,8 @@ export async function forkTurnMenu(ctx: ForkMenuCtx, box: Line, anchor: HTMLElem
     const to = m.dataset.forkAgent;
     if (!to) return;
     if (m.getAttribute('aria-disabled')) return tell(anchor, { title: `Can't fork with ${agentName(to)}`, line: m.dataset.why || '', ms: 4000 });
-    void forkFromTurn({ id, from, to, pid: ctx.pid(), turn: slice.turn, before: slice.before, messageId: slice.messageId, canFork: ctx.can().fork, worktree })
+    const mode = preferredModeOf(to, ctx.pid());
+    void forkFromTurn({ id, from, to, pid: ctx.pid(), turn: slice.turn, before: slice.before, messageId: slice.messageId, canFork: ctx.can().fork, worktree, ...(mode ? { mode } : {}) })
       .then((res) => setSave(`forked turn ${res.turn} to ${agentName(res.agent)}${res.worktree ? ' in a new worktree' : ''}`))
       .catch(showErr);
   }, false, undefined, { keep: anchor });

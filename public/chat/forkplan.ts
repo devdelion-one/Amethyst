@@ -13,6 +13,7 @@ export type ForkOpts = {
   worktree?: boolean;
   go?: boolean;
   note?: string;
+  mode?: string;
   call: ForkCall;
 };
 export type ForkResult = {
@@ -59,13 +60,13 @@ export async function runForkTurn(opts: ForkOpts): Promise<ForkResult> {
       forked = null;
     }
     if (forked?.sessionId || forked?.copy) {
-      const created = await req('POST', '/api/agent', { agent: opts.to, ...(forked.sessionId ? { resume: forked.sessionId } : {}), from: opts.id }, opts.pid);
+      const created = await req('POST', '/api/agent', { agent: opts.to, ...(forked.sessionId ? { resume: forked.sessionId } : {}), ...(opts.mode ? { mode: opts.mode } : {}), from: opts.id }, opts.pid);
       await req('PUT', '/api/agent/owner', { id: created.id, place: { orch: true }, go }, opts.pid);
       return { id: created.id, agent: opts.to, mode: 'native', worktree: false, turn: opts.turn };
     }
   }
   const snap = await req('GET', handoffSnapshotUrl(opts.id, opts.from, opts.to, opts.before), undefined, opts.pid);
-  const created = await req('POST', '/api/agent', { agent: opts.to }, opts.pid);
+  const created = await req('POST', '/api/agent', { agent: opts.to, ...(opts.mode ? { mode: opts.mode } : {}) }, opts.pid);
   await req('PUT', '/api/agent/owner', { id: created.id, place: { orch: true }, go }, opts.pid);
   const prompt = buildForkSeed(String(snap?.text || ''), opts.turn, opts.note);
   await req('POST', '/api/agent/prompt', { id: created.id, prompt, ...(opts.worktree ? { worktree: true } : {}) }, opts.pid);

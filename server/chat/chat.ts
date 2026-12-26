@@ -173,6 +173,8 @@ export interface Chat {
   agyAt?: number;
   homing?: Promise<void> | null;
   wantWt?: StartFrom | null;
+  wantMode?: string;
+  steering?: Promise<unknown> | null;
   pointsOff?: boolean;
   forked?: { session: string; key: string | null; copy?: boolean };
   lastAi?: string | null;

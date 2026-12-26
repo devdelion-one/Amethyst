@@ -274,10 +274,18 @@ export function antigravityAgent(k: Core) {
     },
     options,
     mode: (c) => (c.agySkip ? SKIP : c.agySandbox ? SANDBOX : undefined),
-    setMode: (c, _mode, config) =>
-      config?.id === 'mode' && (config.value === SKIP || config.value === SANDBOX || c.agySkip || c.agySandbox)
-        ? setMode(c, config.value).then((r) => void (r?.configOptions && k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: options(c, r.configOptions) } })))
-        : undefined,
+    setMode: (c, mode, config) => {
+      const to = typeof mode === 'string' ? mode : config?.id === 'mode' ? String(config.value) : '';
+      if (!to || (to !== SKIP && to !== SANDBOX && !c.agySkip && !c.agySandbox)) return undefined;
+      return setMode(c, to).then((r) => {
+        if (r?.configOptions) k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: options(c, r.configOptions) } });
+        else if (typeof mode === 'string') {
+          const list = k.setNow(c).configs;
+          if (list) k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: k.optionsOf(c, list) } });
+        }
+        if (typeof mode === 'string') k.emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: to } });
+      });
+    },
     used: (c, r) => {
       const entry = recordAgyUsage(r?.usage);
       if (entry) note(c.agyAcc, (x) => ({ tokens: (x.tokens || 0) + entry.total, tokenLog: [...pruneAgyLog(x.tokenLog, entry.at), entry] }));

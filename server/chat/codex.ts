@@ -466,11 +466,13 @@ export function codexAgent(k: Kit) {
     c.codexModel = r.model || (c.codexModels.find((m) => m.isDefault) || c.codexModels[0])?.model || '';
     c.codexEffort = r.reasoningEffort || codexModelNow(c)?.defaultReasoningEffort || '';
     c.codexMode = r.collaborationMode?.mode || 'default';
+    const wantMode = c.wantMode;
+    c.wantMode = undefined;
     if (was) {
       if (c.codexModels.some((m) => m.model === was.model)) c.codexModel = was.model;
       c.codexEffort = was.effort || c.codexEffort;
       c.codexMode = was.mode || c.codexMode;
-    }
+    } else if (wantMode && modeIds(c).includes(wantMode)) c.codexMode = wantMode;
     c.canList = true;
     live.set(c.id, { session: c.sessionId });
     if (resume && !c.rousing) replay(c, r?.thread);
@@ -497,6 +499,7 @@ export function codexAgent(k: Kit) {
     if (r?.turn?.status && r.turn.status !== 'inProgress') c.turnDone?.(r.turn);
     else turnStarted(c, r?.turn?.id);
     const ended = await done;
+    if (c.steering) await c.steering.catch(() => {});
     c.turnDone = null;
     c.turnId = null;
     release(c);

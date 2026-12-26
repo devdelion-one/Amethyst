@@ -1273,7 +1273,6 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     else {
       backToEnd();
       await composer.flush();
-      if (!ready) await agentReady();
       if (setting) await setting;
       await post(t, images);
       if (tab.chat) clearNote(tab.chat);
