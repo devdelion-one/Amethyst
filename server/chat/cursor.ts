@@ -125,12 +125,6 @@ export function cursorAgent(k: Kit): AgentDef {
     mode: (c) => (c.cursorForce ? FORCE : undefined),
     setMode: (c, mode, config) => (mode === FORCE || (config?.id === 'mode' && config.value === FORCE) || (c.cursorForce && (typeof mode === 'string' || config?.id === 'mode')) ? force(c, mode, config) : undefined),
     request: (c, m) => {
-      if (m.method === 'session/request_permission') {
-        const yes = c.cursorForce && (m.params?.options || []).find((o: any) => o.kind === 'allow_once');
-        if (!yes) return false;
-        k.send(c, { id: m.id, result: { outcome: { outcome: 'selected', optionId: yes.optionId } } });
-        return true;
-      }
       if (!m.method?.startsWith('cursor/')) return false;
       message(c, m);
       return true;

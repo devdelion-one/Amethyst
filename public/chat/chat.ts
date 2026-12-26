@@ -1218,7 +1218,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     setBusy(false);
     state(resume ? 'opening the chat…' : `starting ${name}…`, '');
     try {
-      const r = await api('POST', '/api/agent', { id, agent, resume, ...(from ? { from } : {}), ...(!resume && store.get('chat:shrink', false) ? { shrink: true } : {}) }, pid());
+      const r = await api('POST', '/api/agent', { id, agent, resume, ...(from ? { from } : {}), ...(last?.mode ? { mode: last.mode } : {}), ...(!resume && store.get('chat:shrink', false) ? { shrink: true } : {}) }, pid());
       if (gone()) {
         forgetAgent(id);
         quietly(api('DELETE', '/api/agent?id=' + encodeURIComponent(r.id), {}));
@@ -1273,6 +1273,7 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     else {
       backToEnd();
       await composer.flush();
+      if (!ready) await agentReady();
       if (setting) await setting;
       await post(t, images);
       if (tab.chat) clearNote(tab.chat);
@@ -1485,7 +1486,8 @@ function makeChat(tab: Tab, { saved, filesChanged, openFile, titled, openDiff = 
     paintAgent();
     modes = null;
     configs = [];
-    last = null;
+    const savedSw = store.get('switches', {})[lastKey()] || null, defMode = defaultModeOf(to);
+    last = savedSw?.mode || !defMode ? savedSw : { ...savedSw, mode: defMode };
     composer.render();
     showModel();
     const done = api('POST', '/api/agent/switch', { id: tab.chat, to, ...(shrink !== undefined ? { shrink } : {}) });

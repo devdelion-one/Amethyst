@@ -1,4 +1,5 @@
 import { agentShort, pinOf } from '../base/agentmenu.ts';
+import { preferredModeOf } from '../base/defaultmode.ts';
 import { ICONS } from '../base/controls.ts';
 import { icon } from '../base/icon.ts';
 import { inIosApp, postIos, registerIosHooks, syncIosTheme } from '../base/ios.ts';
@@ -311,7 +312,8 @@ function start() {
   async function createChat(pid: string, program: string) {
     closeSheet();
     if (!pid) return;
-    const r = await quietly(api('POST', '/api/agent', { agent: program || 'claude' }, pid, wid), null);
+    const ag = program || 'claude', wantMode = preferredModeOf(ag, pid);
+    const r = await quietly(api('POST', '/api/agent', { agent: ag, ...(wantMode ? { mode: wantMode } : {}) }, pid, wid), null);
     const id = r?.id;
     if (!id) return;
     await whenAgent(id, 5000);

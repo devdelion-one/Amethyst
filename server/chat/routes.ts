@@ -19,7 +19,7 @@ import { HttpError } from '../base/http.ts';
 import { overlaps, WIN } from '../base/paths.ts';
 import { quoteCommand } from '../base/proc.ts';
 import { ADAPTER } from './claude.ts';
-import { AGENTS, agentInstallInfo, agentOf, agyAuth, codexAuth, answer, codexFork, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
+import { AGENTS, agentInstallInfo, agentOf, agyAuth, codexAuth, answer, approvePendingAsks, codexFork, canStart, cancel, chats, cliVersionOf, closeChat, contextOf, emit, hydrate, installAgentCli, installed, latestCliVersion, mcpFor, nap, newerVersion, openChat, prompt, recheck, rewindInPlace, rewindSwap, rpc, sendNow, setOption, unqueue, updateAgentCli, wake, whyOf } from './agents.ts';
 import type { ChatPlace } from '../../public/base/types.ts';
 import type { Routes } from '../base/http.ts';
 import type { Chat, Ev, Shrunk } from './chat.ts';
@@ -119,6 +119,7 @@ async function modeJob(id: unknown, mode: unknown, config?: any) {
     await rpc(c, 'session/set_mode', { sessionId: c.sessionId, modeId: mode });
     emit(c, { type: 'update', update: { sessionUpdate: 'current_mode_update', currentModeId: mode } });
   }
+  approvePendingAsks(c);
   return { ok: true };
 }
 async function configJob(id: unknown, config: any) {
@@ -142,6 +143,7 @@ async function configJob(id: unknown, config: any) {
   if (own) await own;
   else if (typeof config.id === 'string') await setOption(c, config);
   else throw new HttpError(400, 'nothing to send');
+  approvePendingAsks(c);
   return { ok: true };
 }
 function sendJob(b: any) {

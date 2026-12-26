@@ -290,9 +290,11 @@ export function codexAgent(k: Kit) {
     }
     codexEmit(c, subs.codexKid(c.codexSubs!, m, codexTool));
   }
+  const bypassed = (c: Chat) => !c.helper && def.bypass.includes(c.mode() || '');
   function askOf(c: Chat, m: RpcMsg) {
     const p = m.params || {}, isCommand = m.method === 'item/commandExecution/requestApproval';
     const decisionSet = Array.isArray(p.availableDecisions) ? p.availableDecisions : ['accept', 'acceptForSession', 'decline', 'cancel'];
+    if (bypassed(c) && decisionSet.includes('accept')) return k.send(c, { id: m.id, result: { decision: 'accept' } });
     const options = decisionSet.filter((d: unknown) => typeof d === 'string' && decisionName[d]).map((d: string) => ({ optionId: d, name: decisionName[d], kind: d === 'accept' ? 'allow_once' : undefined }));
     const toolCall = {
       toolCallId: p.itemId,
@@ -316,6 +318,7 @@ export function codexAgent(k: Kit) {
   function elicit(c: Chat, m: RpcMsg) {
     const p = m.params || {}, meta = p._meta || {}, toolCallId = c.codexMcpCall?.get(p.threadId) || `elicit-${m.id}`;
     if (meta.codex_approval_kind === 'mcp_tool_call') {
+      if (bypassed(c)) return k.send(c, { id: m.id, result: elicitReply('accept', null) });
       const tool = /tool "([^"]+)"/.exec(p.message || '')?.[1];
       const params = meta.tool_params && typeof meta.tool_params === 'object' && Object.keys(meta.tool_params).length ? meta.tool_params : null;
       const toolCall = { toolCallId, kind: 'other', title: kidSays(c, p, tool ? `${p.serverName}: ${tool}${params ? ' ' + JSON.stringify(params).slice(0, 300) : ''}` : p.message || 'Run an MCP tool') };
@@ -340,6 +343,7 @@ export function codexAgent(k: Kit) {
     if (fs.write?.length) asked.push(`write ${fs.write.join(', ')}`);
     if (fs.entries?.length && !fs.read?.length && !fs.write?.length) asked.push(`reach ${fs.entries.length} more path${fs.entries.length === 1 ? '' : 's'}`);
     const granted = Object.fromEntries(Object.entries(want).filter(([, v]) => v != null));
+    if (bypassed(c)) return k.send(c, { id: m.id, result: { permissions: granted, scope: 'turn' } });
     const toolCall = { toolCallId: p.itemId, kind: 'other', title: kidSays(c, p, `More permissions: ${asked.join('; ') || 'more than the sandbox allows'}`), ...(p.reason ? { rawInput: { description: p.reason } } : {}) };
     c.asks.set(m.id, { codexPermissions: granted, toolCall });
     k.emit(c, { type: 'ask', ask: m.id, toolCall, options: [{ optionId: 'turn', name: 'Allow for this turn', kind: 'allow_once' }, { optionId: 'session', name: 'Always allow this session', kind: 'allow_always' }, { optionId: 'decline', name: 'Decline', kind: 'reject_once' }] });

@@ -437,6 +437,32 @@ function updateOut(c: Chat, u: any) {
   return out;
 }
 
+function pickAllowOption(options: unknown) {
+  const opts: any[] = Array.isArray(options) ? options : [];
+  return (
+    opts.find((o) => o?.kind === 'allow_once') ||
+    opts.find((o) => o?.kind === 'allow_always') ||
+    opts.find((o) => /^(?:allow|yes|accept|approve)\b/i.test(String(o?.name || '').trim())) ||
+    opts.find((o) => o?.optionId && !/^reject/i.test(String(o?.kind || '')) && !/^(?:deny|reject|cancel|no)\b/i.test(String(o?.name || '').trim())) ||
+    null
+  );
+}
+
+function bypassOption(c: Chat, a: AgentDef, params: any) {
+  if (c.helper || !a.bypass.includes(c.mode() || '')) return null;
+  return pickAllowOption(params?.options);
+}
+
+function approvePendingAsks(c: Chat) {
+  const a = AGENTS[c.agent];
+  if (!a || c.helper || !a.bypass.includes(c.mode() || '')) return;
+  for (const [askId, req] of [...c.asks.entries()]) {
+    if (req?.onAnswer || req?.form || req?.questions || req?.cursor || req?.codex || req?.codexElicit || req?.codexPermissions) continue;
+    const yes = pickAllowOption(req?.options);
+    if (yes) answer(c, askId, yes.optionId);
+  }
+}
+
 function onMessage(c: Chat, m: RpcMsg) {
   const a = AGENTS[c.agent];
   if (a.protocol === 'codex') return codex.message(c, m);
@@ -460,6 +486,8 @@ function onMessage(c: Chat, m: RpcMsg) {
   }
   if (a.request?.(c, m)) return;
   if (m.method === 'session/request_permission') {
+    const yes = bypassOption(c, a, m.params);
+    if (yes) return send(c, { id: m.id, result: { outcome: { outcome: 'selected', optionId: yes.optionId } } });
     c.asks.set(m.id, m.params);
     return emit(c, { type: 'ask', ask: m.id, toolCall: m.params?.toolCall, options: m.params?.options || [] });
   }
@@ -780,14 +808,19 @@ function nap(c: Chat) {
   live.set(c.id, { status: live.get(c.id)?.status === 'done' ? 'done' : 'idle' });
 }
 
-async function openChat({ id, agent, resume, from, under, shrink }: any, root: string, pid: string | undefined, am = 1) {
+async function openChat({ id, agent, resume, from, under, shrink, mode }: any, root: string, pid: string | undefined, am = 1) {
   if (!root) throw new HttpError(400, 'AI agents work inside a project');
   auth.pinAm(am);
   const { a, how } = await canStart(agent, am);
   const parent = typeof under === 'string' && under ? chats.get(under) : null;
   if (under && !parent) throw new HttpError(404, 'the chat to start it under has ended');
   const wantId = typeof id === 'string' && /^[a-z0-9]{6,24}$/i.test(id) && !chats.has(id) ? id : null;
-  const c = (parent ? null : spares.take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
+  const agySkip = agent === 'antigravity' && mode === SKIP, agySandbox = agent === 'antigravity' && mode === SANDBOX;
+  const c = (parent || agySkip || agySandbox ? null : spares.take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
+  if (agySkip) c.agySkip = true;
+  else if (agySandbox) c.agySandbox = true;
+  else if (agent === 'cursor' && mode === FORCE) c.cursorForce = true;
+  else if (agent === 'grok' && typeof mode === 'string' && GROK_MODES.has(mode)) c.grokMode = mode;
   if (wantId && c.id !== wantId) {
     alias(c.id, wantId);
     c.id = wantId;
@@ -1270,4 +1303,4 @@ function chatFor(id: string, full = true) {
 }
 
 export type { Chat };
-export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, codex as codexAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, agentInstallInfo, installAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap, codexFork };
+export { init, AGENTS, AGENT_IDS, agentOf, agyAuth, codex as codexAuth, chats, NAMES, renameChat, follow, stopAll, leave, slimOld, warmUp, installed, parseCliVersion, newerVersion, cliVersionOf, latestCliVersion, updateAgentCli, agentInstallInfo, installAgentCli, recheck, onEvent, onUpdate, emit, emitSub, addAsk, dropAsk, approvePendingAsks, sessionMeta, chatFor, hydrate, wake, canStart, newChat, start, stop, nap, rpc, send, cancel, unqueue, sendNow, answer, prompt, setOption, setNow, updateOut, whyOf, mcpFor, contextOf, openChat, closeChat, rewindInPlace, rewindSwap, codexFork };

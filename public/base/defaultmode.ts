@@ -59,6 +59,11 @@ export const defaultModeMap = (): Record<string, string> => {
 
 export const defaultModeOf = (agent: string): string => defaultModeMap()[agent] || '';
 
+export function preferredModeOf(agent: string, pid: string): string {
+  const key = agent === 'claude' ? pid : `${agent}:${pid}`;
+  return (store.get('switches', {}) as Record<string, { mode?: string }>)[key]?.mode || defaultModeOf(agent);
+}
+
 export function setDefaultMode(agent: string, value: string) {
   const next = { ...defaultModeMap() };
   if (value) next[agent] = value;

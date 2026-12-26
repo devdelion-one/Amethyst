@@ -307,12 +307,16 @@ export async function attachOf(list: unknown, base: string, guard?: AttachGuard)
 type Start = { who: Caller; agent: string; root: string; pid: string; R: unknown; am: number; q?: URLSearchParams; by?: string | null; worktree?: boolean; model?: unknown; mode?: unknown; effort?: unknown; under?: string };
 
 export async function startChat(o: Start) {
-  const r = await agents.openChat({ agent: o.agent || 'claude', ...(o.under ? { under: o.under } : {}) }, o.root, o.pid, o.am);
+  const agent = o.agent || 'claude';
+  const caller = !o.mode && !o.under && o.who && mayAnswer(o.who) ? agents.chatFor(o.who.id, false) : null;
+  const inherited = caller && agents.agentOf(caller.agent)?.bypass.includes(caller.mode() || '') ? agents.agentOf(agent)?.bypass[0] : undefined;
+  const mode = o.mode ?? inherited;
+  const r = await agents.openChat({ agent, ...(o.under ? { under: o.under } : {}), ...(mode ? { mode: String(mode) } : {}) }, o.root, o.pid, o.am);
   if (o.by) started.set(r.id, o.by);
   if (o.worktree === true) wantWt.add(r.id);
   const c = agents.chatFor(r.id);
   const notes: string[] = [];
-  const want = [['model', o.model], ['effort', o.effort], ['mode', o.mode]] as const;
+  const want = [['model', o.model], ['effort', o.effort], ['mode', mode && c?.mode() !== String(mode) ? mode : undefined]] as const;
   if (c?.woken && want.some(([, v]) => v)) await c.woken.catch(() => {});
   for (const [k, v] of want) {
     if (!v || !c) continue;

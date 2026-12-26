@@ -60,7 +60,7 @@ async function email(c: Chat) {
   return null;
 }
 const SANDBOX_OPTION = { value: SANDBOX, name: 'Sandbox', description: 'Runs terminal commands inside a restricted sandbox with workspace access and no network. Fewer approval prompts without skipping all permissions.' };
-const SKIP_OPTION = { value: SKIP, name: 'Dangerously skip permissions', description: 'Approves every tool request without asking: file edits, commands, web requests and MCP tools. Your deny rules still apply and protected commands still ask. Use it only where a mistake can be undone.' };
+const SKIP_OPTION = { value: SKIP, name: 'Dangerously skip permissions', description: 'Approves every tool request without asking: file edits, commands, web requests and MCP tools. Your deny rules still apply. Use it only where a mistake can be undone.' };
 const noModels = (s: any) => Array.isArray(s?.configOptions) && !s.configOptions.find((o: any) => o.id === 'model')?.options?.length;
 const options = (c: Chat, list: any[]) => list?.map((o) => (o.id !== 'mode' ? o : { ...o, options: [...o.options, SANDBOX_OPTION, SKIP_OPTION], ...(c.agySkip ? { currentValue: SKIP } : c.agySandbox ? { currentValue: SANDBOX } : {}) }));
 
@@ -192,12 +192,19 @@ export function antigravityAgent(k: Core) {
     save(list.map((x) => (x.id === id ? { ...x, fresh: undefined } : x)), now);
   }
   async function setMode(c: Chat, mode: string) {
-    if (c.busy) throw new HttpError(409, 'Wait for this turn to end, or stop it, then change this mode.');
     const skip = mode === SKIP, sandbox = mode === SANDBOX;
+    if (c.busy && !skip) throw new HttpError(409, 'Wait for this turn to end, or stop it, then change this mode.');
     const wasSkip = !!c.agySkip, wasSandbox = !!c.agySandbox;
     if (wasSkip !== skip || wasSandbox !== sandbox) {
       c.agySkip = skip;
       c.agySandbox = sandbox;
+      if (c.busy) {
+        c.napAfter = true;
+        c.saved();
+        const configs = k.setNow(c).configs;
+        if (configs) k.emit(c, { type: 'update', update: { sessionUpdate: 'config_option_update', configOptions: k.optionsOf(c, configs) } });
+        return null;
+      }
       c.hydrated = true;
       k.nap(c);
       try {

@@ -1,4 +1,5 @@
 import { AGENTS, agentWord } from '../base/agents.ts';
+import { preferredModeOf } from '../base/defaultmode.ts';
 import { icon } from '../base/icon.ts';
 import { isLifted, land, lift, onOutside } from '../base/lift.ts';
 import { api, levelKey, S } from '../base/model.ts';
@@ -167,7 +168,8 @@ export async function launchFanout({
   if (targets.length < 2 || targets.length > 3) throw new Error('Pick 2 to 3 providers for fan-out');
   return Promise.all(
     targets.map(async (target) => {
-      const created = await request('POST', '/api/agent', { agent: target.agent }, pid, wid);
+      const wantMode = preferredModeOf(target.agent, pid);
+      const created = await request('POST', '/api/agent', { agent: target.agent, ...(wantMode ? { mode: wantMode } : {}) }, pid, wid);
       const id = String(created?.id || '');
       if (!id) throw new Error(`Could not start ${agentWord(target.agent)}`);
       if (target.model) {
