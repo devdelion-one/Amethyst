@@ -940,7 +940,7 @@ export function createPhoneChat(host: HTMLElement, cb: PhoneChatCallbacks) {
       renderPreviews();
       paintNow(true);
 
-      stopFollow = follow({ chat: agent.id, tools: true }, onEvent, { wid, pid });
+      stopFollow = follow({ chat: agent.id }, onEvent, { wid, pid });
       quietly(api('POST', '/api/agents/seen', { id: agent.id }, pid, wid));
     },
     close() {
