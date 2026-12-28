@@ -74,17 +74,45 @@ export const G = {
 };
 
 export const panel = $<HTMLElement>('#scm');
-export function dragHeight(grip: string, sel: string, { room, most, least, key }: { room: number; most: number; least: number; key: string }) {
+const sized: { sel: string; least: number; key: string }[] = [];
+export function dragHeight(grip: string, sel: string, { least, key }: { least: number; key: string }) {
+  if (!sized.some((s) => s.sel === sel)) sized.push({ sel, least, key });
   panel.querySelector<HTMLElement>(grip)!.addEventListener('pointerdown', (e) => {
-    const box = panel.querySelector<HTMLElement>(sel)!, y0 = e.clientY, h0 = box.offsetHeight;
+    const repo = panel.querySelector<HTMLElement>('.sc-repo')!;
+    const box = panel.querySelector<HTMLElement>(sel)!;
+    const filesEl = panel.querySelector<HTMLElement>('.sc-files')!;
+    const others = sized
+      .filter((s) => s.sel !== sel)
+      .map((s) => ({ ...s, el: panel.querySelector<HTMLElement>(s.sel)! }))
+      .filter((s) => !s.el.hidden && s.el.offsetHeight > 0)
+      .map((s) => ({ ...s, h0: s.el.offsetHeight, style0: s.el.style.height }));
+    const otherEls = new Set(others.map((o) => o.el));
+    const kids = [...repo.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.hidden && getComputedStyle(c).display !== 'none');
+    const gap = parseFloat(getComputedStyle(repo).rowGap) || 0;
+    const fixed = kids.filter((c) => c !== box && c !== filesEl && !otherEls.has(c)).reduce((n, c) => n + c.offsetHeight, 0) + Math.max(0, kids.length - 1) * gap;
+    const filesMin = !filesEl.hidden ? parseFloat(getComputedStyle(filesEl).minHeight) || 0 : 0;
+    const otherMin = others.reduce((n, o) => n + o.least, 0);
+    const budget = Math.max(0, repo.clientHeight - fixed);
+    const max = Math.max(least, budget - filesMin - otherMin);
+    const y0 = e.clientY, h0 = box.offsetHeight;
     e.preventDefault();
     track(e, {
       capture: e.target as Element,
       move: (ev) => {
-        const max = Math.max(most, panel.querySelector<HTMLElement>('.sc-repo')!.offsetHeight - room);
-        box.style.height = Math.round(Math.min(max, Math.max(least, h0 - (ev.clientY - y0)))) + 'px';
+        const want = Math.round(Math.min(max, Math.max(least, h0 - (ev.clientY - y0))));
+        box.style.height = want + 'px';
+        let left = Math.max(otherMin, budget - filesMin - want), remMin = otherMin;
+        for (const o of others) {
+          remMin -= o.least;
+          const cap = Math.min(Math.max(o.h0, o.least), Math.max(o.least, left - remMin));
+          o.el.style.height = Math.round(cap) + 'px';
+          left -= cap;
+        }
       },
-      end: () => store.set(key, box.offsetHeight),
+      end: () => {
+        store.set(key, box.offsetHeight);
+        for (const o of others) if (o.el.style.height !== o.style0) store.set(o.key, o.el.offsetHeight);
+      },
     });
   });
 }

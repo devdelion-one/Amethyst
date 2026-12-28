@@ -244,7 +244,7 @@ async function refMenu(btn: HTMLElement) {
 let typing = 0;
 let lastClick = { hash: '', at: 0 };
 export function wireHist() {
-  dragHeight('.sc-hsplit', '.sc-hist', { room: 260, most: 120, least: 80, key: 'git:histH' });
+  dragHeight('.sc-hsplit', '.sc-hist', { least: 80, key: 'git:histH' });
   const input = panel.querySelector<HTMLInputElement>('.sc-hq')!;
   input.addEventListener('input', () => {
     clearTimeout(typing);

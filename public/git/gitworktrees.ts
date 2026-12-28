@@ -54,7 +54,7 @@ export const WTS_HTML = `<div class="sc-split sc-wsplit" title="Resize&#10;Drag 
       <div class="sc-wts"></div>`;
 
 export function wireWts() {
-  dragHeight('.sc-wsplit', '.sc-wts', { room: 220, most: 60, least: 44, key: 'gitWtH' });
+  dragHeight('.sc-wsplit', '.sc-wts', { least: 44, key: 'gitWtH' });
 }
 export function wtClick(t: HTMLElement): boolean {
   const add = t.closest<HTMLElement>('[data-gwadd]');
