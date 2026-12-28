@@ -78,6 +78,12 @@ export function land(el: HTMLElement) {
 export const isLifted = (el: HTMLElement) => lifted.has(el);
 export const nearCaret = (p: { x: number; y: number; top: number }, w: number, h: number) => ({ left: Math.max(4, Math.min(p.x, innerWidth - w - 4)), top: p.y + 4 + h > innerHeight ? p.top - h - 4 : p.y + 4 });
 
+export function keepOpen(veil: HTMLElement): HTMLElement {
+  veil.tabIndex = -1;
+  veil.addEventListener('mousedown', (e) => e.target === veil && e.preventDefault());
+  return veil;
+}
+
 type Inside = Element | string | null | undefined;
 const escs = new Set<unknown>();
 export const escOpen = () => escs.size > 0;

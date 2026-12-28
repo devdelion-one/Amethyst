@@ -1,6 +1,7 @@
 import { ICONS } from '../base/controls.ts';
 import { gem } from '../base/kinds.ts';
 import { api, S } from '../base/model.ts';
+import { keepOpen } from '../base/lift.ts';
 import { tell } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { pref } from '../base/prefs.ts';
@@ -106,7 +107,7 @@ function shell(kind: Kind, body: string, hint: string, wide = false) {
       onGo();
     }
   });
-  veil.addEventListener('mousedown', (e) => e.target === veil && close());
+  keepOpen(veil);
   box.querySelector('[data-nw-cancel]')!.addEventListener('click', close);
   box.querySelector('[data-nw-go]')!.addEventListener('click', () => onGo());
   return { box, close, go: (fn: () => unknown) => (onGo = fn), btn: box.querySelector<HTMLButtonElement>('[data-nw-go]')! };

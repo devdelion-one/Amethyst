@@ -278,7 +278,7 @@ export function createPlaybookManager(form: HTMLElement, { onInsert, onChanged, 
     pop!.hidden = false;
     if (!isLifted(pop!)) lift(pop!, () => box, { side: 'up', match: true, away: () => close(false) });
     off();
-    off = onOutside([pop!, box], () => close(false));
+    off = onOutside([pop!, box], () => !editing && close(false));
   }
 
   function close(refocus = true) {

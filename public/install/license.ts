@@ -1,3 +1,4 @@
+import { keepOpen } from '../base/lift.ts';
 import { notify } from '../base/notify.ts';
 import { page } from '../base/page.ts';
 import { esc } from '../base/text.ts';
@@ -62,7 +63,7 @@ export function openLicense(forUpdate = !!now?.update) {
     e.stopPropagation();
     if (e.key === 'Escape') e.preventDefault(), close();
   });
-  veil.addEventListener('mousedown', (e) => e.target === veil && close());
+  keepOpen(veil);
   veil.querySelector('[data-lic-later]')!.addEventListener('click', close);
   veil.querySelector('[data-lic-agree]')?.addEventListener('click', async () => {
     close();

@@ -1,11 +1,12 @@
 import { codeBox } from './codebox.ts';
-import { focusInMenu, inMenu, onMenuClose } from './controls.ts';
+import { focusInMenu, inMenu } from './controls.ts';
 import { gem } from './kinds.ts';
 import { holdFor } from './settle.ts';
 import { esc } from './text.ts';
 import { hideTip, hint } from './tips.ts';
 import { $, folderName } from './util.ts';
 import { centreOver, lift } from './layer.ts';
+import { keepOpen } from './lift.ts';
 
 type AskCheck = { id: string; name: string; group?: string; on?: boolean; busy?: string; mark?: string };
 type Choice<V = unknown> = { label: unknown; value: V; main?: boolean };
@@ -42,7 +43,7 @@ interface AskOpts {
 
 const closeWatchers = new Set<() => void>();
 let modalRef: HTMLElement | null = null;
-const modalEl = (): HTMLElement => (modalRef?.isConnected ? modalRef : (modalRef = $('#modal')));
+const modalEl = (): HTMLElement => (modalRef?.isConnected ? modalRef : (modalRef = keepOpen($('#modal'))));
 export const modalOpen = (): boolean => !modalEl().hidden;
 export function onModalClose(fn: () => void): () => void {
   closeWatchers.add(fn);
@@ -217,7 +218,6 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
     }
     centreOver(part('.box'));
     let over = false;
-    const opened = performance.now();
     const okBtn = held ? (m.querySelector('[data-ok]') as HTMLElement | null) : null;
     const hold = okBtn ? holdFor(okBtn) : null;
     const onAbort = () => !over && cancel();
@@ -263,10 +263,8 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       const b = mb();
       if (!b || b.disabled) return;
       menu!.open(b, (v) => !over && done({ value: v, ticked: said() }), said());
-      onMenuClose(() => (shut = performance.now()), { once: true });
       focusInMenu('.set-rows button.mi:not(:disabled)');
     };
-    let shut = 0;
     const onKey = (e: KeyboardEvent) => {
       if (inMenu(e.target)) return;
       if (menu && e.key !== 'Escape') {
@@ -297,7 +295,7 @@ export function ask({ title, text = '', warn = '', safe = '', code, value = '', 
       else if (c) chose(choices![+c.dataset.choice!].value);
       else if ((e.target as Element).closest('[data-browse]')) browse();
       else if ((e.target as Element).closest('[data-ok]')) ok();
-      else if ((e.target as Element).closest('[data-cancel]') || (e.target === m && performance.now() - shut > 500 && performance.now() - opened > 400)) cancel();
+      else if ((e.target as Element).closest('[data-cancel]')) cancel();
     };
     const onWheel = (e: WheelEvent) => {
       if (e.target !== m) return;
