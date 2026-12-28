@@ -129,7 +129,7 @@ document.addEventListener('pointerdown', (e) => {
 }, true);
 let fromTree = false;
 const away = (on: boolean) => $('#app').classList.toggle('side-away', on);
-$('#tree').addEventListener('dragstart', () => (fromTree = sideOver() && sideShown()));
+for (const q of ['#tree', '#setup']) $(q).addEventListener('dragstart', () => (fromTree = sideOver() && sideShown()));
 document.addEventListener('dragover', (e) => fromTree && !(e.target as HTMLElement).closest?.('#side') && away(true), true);
 const dragDone = () => setTimeout(() => ((fromTree = false), away(false)));
 document.addEventListener('dragend', dragDone, true);

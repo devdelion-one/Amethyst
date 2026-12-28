@@ -57,7 +57,7 @@ export function linkAt(text: unknown, pos: number): { kind: string; href: string
 
 const slashes = (s: unknown) => String(s || '').replace(/\\/g, '/').replace(/\/+$/, '');
 const winPath = (p: string) => /^([a-z]:|\/\/)/i.test(p);
-const floorOf = (p: string) => (/^\/\//.test(p) ? 4 : /^([a-z]:)?\//i.test(p) ? 1 : 0);
+export const floorOf = (p: string) => (/^\/\//.test(p) ? 4 : /^([a-z]:)?\//i.test(p) ? 1 : 0);
 function clean(path: string, floor = floorOf(path)): string | null {
   const out: string[] = [];
   for (const [i, seg] of path.split('/').entries()) {

@@ -1,6 +1,7 @@
 import { everyName, everyOn } from './every.ts';
 import { dragKeys } from './treesel.ts';
-import { levelKey, mode, S } from '../base/model.ts';
+import { floorOf } from '../base/links.ts';
+import { absOf, levelKey, mode, S } from '../base/model.ts';
 import { page } from '../base/page.ts';
 import { tell } from '../base/notify.ts';
 import { $, isChatTab } from '../base/util.ts';
@@ -167,7 +168,7 @@ main.addEventListener('drop', (e: DragEvent) => {
     const into = () => (g ||= s.side ? placeBeside(s.g, group([]), s.side) : groupById(s.g.g) || activeGroup());
     return page.openFiles(paths, { into, at: s.side ? null : s.at }, e.target as Element);
   }
-  const path = fromTree(e), kind = !path && newDragged(e), many = path ? treeFiles(S.dragging) : [];
+  const path = fromTree(e), kind = !path && newDragged(e), many = path ? treeFiles(S.dragging) : [], link = !!S.dragging?.startsWith('link:');
   if (!dragging && !path && !kind) return;
   e.preventDefault();
   const id = dragging, s = spotAt(e);
@@ -178,7 +179,10 @@ main.addEventListener('drop', (e: DragEvent) => {
   if (kind === 'text' || TYPES[kind as string]?.ext) return newFile(null, into, TYPES[kind as string]?.ext);
   if (kind) return newInTab('board', into);
   const paths = (many.length > 1 ? many : [path]).filter((p): p is string => S.thoughts.has(p as string));
-  if (!paths.length) return;
+  if (!paths.length) {
+    const abs = link && path ? (floorOf(path) ? path : absOf(path)) : null;
+    return abs ? page.openFiles([abs], { into, at: s.side ? null : s.at }, e.target as Element) : undefined;
+  }
   const target = s.side ? placeBeside(s.g, group([]), s.side) : s.g;
   const g = groupById(target.g) ? target : activeGroup();
   let at = s.side ? null : s.at;

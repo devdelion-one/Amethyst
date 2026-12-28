@@ -1,7 +1,8 @@
 import { ask } from '../base/dialog.ts';
 import { bands, fileManager, ICONS, menuHead, miRow, offClasses, popMenu } from '../base/controls.ts';
 import { showPath } from '../base/follow.ts';
-import { api, atLaunch, levelKey } from '../base/model.ts';
+import { relIn } from '../base/links.ts';
+import { api, atLaunch, levelKey, projectOf, S } from '../base/model.ts';
 import { openExternal } from '../app/tabs.ts';
 import { $, setSave, showErr, store, baseName } from '../base/util.ts';
 import { AGENTS as ALL } from '../base/agents.ts';
@@ -52,7 +53,7 @@ const whose = (w: Scope, kind: string) => {
   return a.shared?.[kind] ? (a.share === 'main' ? "It is the main account's, shared with added accounts." : 'It is shared with the main account.') : `Only ${a.name} uses it.`;
 };
 const row = (w: Scope, abs: string, name: string, hint = '', del = '', about = '', kind = '') =>
-  `<div class="su-r" data-su-open="${esc(abs)}" title="${esc([abs, about, `${whose(w, kind) ? whose(w, kind) + ' ' : ''}Click to open it.`].filter(Boolean).join('\n'))}"${about || whose(w, kind) ? '' : ' data-tip-mono'}>${tag(w)}<span class="nm">${esc(name)}</span>${hint ? `<span class="d">${esc(hint)}</span>` : ''}${del}</div>`;
+  `<div class="su-r" data-su-open="${esc(abs)}" title="${esc([abs, about, `${whose(w, kind) ? whose(w, kind) + ' ' : ''}Drag it into a chat to add it to your message. Click to open it.`].filter(Boolean).join('\n'))}"${about || whose(w, kind) ? '' : ' data-tip-mono'}>${tag(w)}<span class="nm">${esc(name)}</span>${hint ? `<span class="d">${esc(hint)}</span>` : ''}${del}</div>`;
 const delBtn = (attrs: string, what: string) => `<button class="su-x" ${attrs} aria-label="remove ${esc(what)}">×</button>`;
 const delFile = (kind: 'instructions' | 'config', w: Scope, abs: string) => delBtn(`data-su="del-file" data-su-k="${kind}" data-su-w="${w}" data-su-abs="${esc(abs)}" data-su-n="${esc(baseName(abs))}"`, baseName(abs));
 const ruleRow = (w: Scope) => (r: any) => row(w, r.abs, r.name, 'rule', delBtn(`data-su="del-rule" data-su-w="${w}" data-su-n="${esc(r.name)}"`, `rule ${r.name}`), '', 'rules');
@@ -148,6 +149,12 @@ function draw() {
   const chips = AGENTS.filter(([k]) => chatOn(k)).map(([k, w]) => `<button class="chip ${k === U.agent ? 'on' : ''}" data-su-agent="${k}" title="${esc(w)}\nThe skills, memory and instructions ${esc(w)} uses here." data-tip-icon="agent">${esc(w)}</button>`).join('');
   const body = !U.key ? `<p class="su-empty">open a workspace or a project</p>` : !i ? '' : i.error ? `<p class="su-empty err">${esc(i.error)}</p>` : instructions(i) + memory(i) + skills(i) + agents(i) + config(i) + plugins(i);
   panel.innerHTML = `<div class="su-agents">${chips}</div>${account(i)}${versionRow()}<div class="su-body">${body}</div>`;
+  const root = projectOf(S.pid)?.path;
+  for (const r of panel.querySelectorAll<HTMLElement>('[data-su-open]')) {
+    const abs = r.dataset.suOpen!;
+    r.draggable = true;
+    r.dataset.drag = `link:${relIn(abs, root) ?? abs.replace(/\\/g, '/')}`;
+  }
 }
 
 const run = async (call: () => Promise<any>, word?: string) => {
