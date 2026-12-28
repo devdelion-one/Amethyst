@@ -41,7 +41,7 @@ const claudeOf = (am: number): SetupAgent => {
   return {
     skills: { global: () => [path.join(h.setup, 'skills')], project: (root) => [path.join(root, '.claude', 'skills')] },
     instructions: { global: () => [path.join(h.setup, 'CLAUDE.md')], project: (root) => [path.join(root, '.claude', 'CLAUDE.md'), path.join(root, 'CLAUDE.md')] },
-    rules: { global: () => path.join(h.setup, 'rules') },
+    rules: { global: () => path.join(h.setup, 'rules'), project: (root) => path.join(root, '.claude', 'rules') },
     memory: (root) => h.memory(root),
   };
 };

@@ -37,7 +37,9 @@ const boxRows = (): Row[] => [
   one('chat:worktree', 'box'),
   one('chat:wtStrip', 'box'),
   one('chat:quota', 'box'),
+  one('chat:quotaAllBtn', 'box'),
   item('chrow:off', 'mode', 'box'),
+  item('chrow:off', 'fanout', 'box'),
   one('chat:mic', 'box'),
 ];
 const msgRows = (): Row[] => [one('chat:artifacts', 'art'), one('quote:on', 'sel'), one('liveCmds', 'cmd'), item('chat:off', 'compact', 'comp'), item('chat:off', 'notice', 'notice'), item('chat:off', 'brief', 'brief'), item('chat:off', 'time', 'time'), one('chatMarks', 'scroll'), item('chat:off', 'up', 'up'), one('chat:holdStart', 'hold'), one('edits:strip', 'edits')];
@@ -50,7 +52,7 @@ const effortRows = (): Row[] => {
   return [{ id: 'effort:look', key: 'effort:look', plain: true, at: [{ key: 'effort:look', place: 'box' }], own: { label: e.label, desc: e.desc, find: 'Effort shows as' }, pick: { get: () => pref('effort:look'), set: (v) => setPref('effort:look', v), def: e.def, choices: () => e.choices as Choice[], reset: 'p:effort:look' } }];
 };
 const SEL: Record<string, string> = {
-  'effort:look': '[data-pick="effort"]', 'chat:hint': '.ch-ta .hr-ph', 'chrow:off:attach': '.ch-attach', 'chrow:off:usage': '.ch-usage', 'chrow:off:mode': '.ch-mode', 'chat:shrinkRow': '[data-ch="shrink"]', 'chat:off:color': '.ch-usage', 'chat:worktree': '.ch-wt', 'chat:mic': '.ch-mic', 'chat:wtStrip': '.ch-wtstrip', 'chat:quota': '.ch-quota',
+  'effort:look': '[data-pick="effort"]', 'chat:hint': '.ch-ta .hr-ph', 'chrow:off:attach': '.ch-attach', 'chrow:off:usage': '.ch-usage', 'chrow:off:mode': '.ch-mode', 'chrow:off:fanout': '.ch-fanout', 'chat:shrinkRow': '[data-ch="shrink"]', 'chat:off:color': '.ch-usage', 'chat:worktree': '.ch-wt', 'chat:mic': '.ch-mic', 'chat:wtStrip': '.ch-wtstrip', 'chat:quota': '.ch-quota', 'chat:quotaAllBtn': '.qs-all',
   'chat:artifacts': '.ch-artifacts', 'quote:on': '.quote-bar', liveCmds: '.ch-io:has(pre.term)', 'chat:off:compact': '.st.compact', 'chat:off:notice': '.st.ch-notice', 'chat:off:brief': '.sa-brief', 'chat:off:time': '.ch-time', chatMarks: '.ch-marks', 'chat:off:up': '.ch-up', 'chat:holdStart': '.hr-hold', 'edits:strip': '.ch-edits',
   'marks:on': '[data-dk-mark]:not(.mk-sign)', 'palette:chats': '.hr-pal ul',
 };
