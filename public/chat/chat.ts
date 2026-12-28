@@ -315,7 +315,7 @@ function makeChat(tab: Tab, opts: ChatOpts) {
   const bar = $('.ch-tools'), head = $('.ch-head');
   const log = $('.ch-log');
   const refs = createRefs({ el, log, pid: () => pid(), where: (p: string) => where(p), openFile: (p: string) => openFile(p) });
-  const { isLink, dragLink, dragLinks, windowLink, rawOf, openRef, refMenu } = refs;
+  const { isLink, dragLink, dragLinks, windowLink, rawOf, openRef, openChip, refMenu } = refs;
   const shownPath = (rel: string) => {
     const c = where(pid()), f = fullPath(rel, c);
     return relIn(f, c.root) || f;
@@ -1549,7 +1549,7 @@ function makeChat(tab: Tab, opts: ChatOpts) {
     shrink: () => (canShrink() ? shrinkOn : null),
     onShrink: setShrink,
     onStop: stopTurn,
-    onOpen: (path: string) => openFile(path),
+    onOpen: openChip,
     self: () => tab.chat || null,
     onCommand: (name: string) => {
       if (name === 'clear') { newChat(); return true; }

@@ -45,6 +45,10 @@ export function createRefs({ el, log, pid, where, openFile }: RefsCtx) {
     if (rel && !out) setTimeout(() => page.reveal(rel, true));
     followLink(t, { out, openFile });
   }
+  function openChip(path: string) {
+    if (S.thoughts.has(path)) openFile(path);
+    else followLink(targetOf(path), { openFile });
+  }
   function targetOf(path: string) {
     const c = where(pid()), mine = c.here && c.root;
     return target(path, { root: c.root, ...(mine ? { has: c.has, isDir: (p: string) => S.dirs.has(p) } : {}) });
@@ -165,5 +169,5 @@ export function createRefs({ el, log, pid, where, openFile }: RefsCtx) {
     log.addEventListener('mouseout', (e) => { if (!pvf.hidden && (e.target as HTMLElement).closest?.('.ch-img')) pvf.hidden = true; });
     log.addEventListener('scroll', () => { if (!pvf.hidden) pvf.hidden = true; }, { passive: true });
   }
-  return { isLink, dragLink, dragLinks, windowLink, rawOf, openRef, refMenu, listen };
+  return { isLink, dragLink, dragLinks, windowLink, rawOf, openRef, openChip, refMenu, listen };
 }

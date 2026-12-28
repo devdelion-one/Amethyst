@@ -1,6 +1,6 @@
 import { copyIn, moveDir, moveItem, moveMany, newFolder, placeFolder, placeThought } from './actions.ts';
 import { dragKeys, isOpen } from './treesel.ts';
-import { levelKey, S, within } from '../base/model.ts';
+import { levelKey, mention, S, within } from '../base/model.ts';
 import { tell } from '../base/notify.ts';
 import { TYPES } from './tabs.ts';
 import { newFile, newInTab } from './newfile.ts';
@@ -35,7 +35,7 @@ document.addEventListener('dragstart', (e) => {
   if (!el) return;
   S.dragging = el.dataset.drag!;
   const link = S.dragging!.startsWith('link:');
-  e.dataTransfer!.setData('text/plain', link ? '@' + S.dragging!.slice(5) : S.dragging!);
+  e.dataTransfer!.setData('text/plain', link ? mention(S.dragging!.slice(5)) : S.dragging!);
   const paths = draggedKeys().filter((k) => S.thoughts.has(k));
   if (link || S.dragging!.startsWith('file:') || paths.length) e.dataTransfer!.setData('application/x-pm-file', JSON.stringify({ lvl: levelKey(), path: paths[0] ?? S.dragging!.slice(5), paths }));
   e.dataTransfer!.effectAllowed = 'move';
