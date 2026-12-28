@@ -21,6 +21,7 @@ import { fileLinks, IMG_MD, imgLink, imgsIn, outKeys, outTo, relIn, withHint } f
 import { showPath } from '../base/follow.ts';
 import { api, edShown, mode, S } from '../base/model.ts';
 import { isSelected, seenWhenPicked } from '../app/seen.ts';
+import { setupFiles } from '../app/setupfiles.ts';
 import { fullPath, inProject, quotePieces, quoteSplit, quoteToken, refLabel, streamed, youLinks } from '../base/chattext.ts';
 import { agentPrograms, agents, forgetAgent, onAgents, started } from '../base/stream.ts';
 import { agentName, bigStore, chatProgram, chatTabOf, quietly, showErr, store, uid, baseName } from '../base/util.ts';
@@ -1529,6 +1530,7 @@ function makeChat(tab: Tab, opts: ChatOpts) {
     switches,
     commands: () => [{ name: 'clear', description: 'End this chat and start a new one', run: true }, ...commands.filter((c) => c.name !== 'clear')],
     files: () => [...S.thoughts.keys(), ...[...S.dirs.keys()].filter(Boolean).map((p) => p + '/')],
+    setupFiles: (agent, came) => setupFiles(agent, pid(), came),
     sent: () => (everywhere('.ch-you') as Line[]).map((b) => b.raw).filter(Boolean).reverse(),
     dragLink,
     dragLinks,

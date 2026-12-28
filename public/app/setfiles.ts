@@ -19,7 +19,7 @@ const SEL: Record<string, string> = {
   'tabdirty:on': '.tab[data-dirty]', 'tbar:off:split': '.hr-split', 'tbar:off:gclose': '[data-gclose]', 'txbar:off:preview': '.tx-pv', 'txbar:off:move': '.tx-move',
   'scm:off:ai': '[data-gact="ai"]', 'scm:off:model': '.sc-mod', 'scm:off:push': '[data-gact="push"]', 'scm:off:last': '.sc-last', 'scm:off:remote': '.sc-remote', 'scm:off:check': '.hr-chk', 'scm:off:pull': '.hr-io', 'scm:off:sync': '[data-gact="sync"]', 'scm:off:pr': '.sc-pr', 'scm:off:who': '.sc-by', 'scm:off:history': '.sc-hh', 'scm:off:stashes': '.sc-sh', 'scm:off:parts': '.df-part', 'git:worktrees': '.sc-wh', 'gh:notify': '.notice',
   'archive:off:show': '.arc-disk',
-  'setup:off:tag': '.su-sc', 'setup:off:count': '.su-n', 'setup:off:add': '.su-add', 'setup:off:clear': '.su-clear', 'setup:off:account': '.su-acct',
+  'setup:look': '.fs-mk', 'setup:off:tag': '.su-sc', 'setup:off:count': '.su-n', 'setup:off:add': '.su-add', 'setup:off:clear': '.su-clear', 'setup:off:account': '.su-acct',
   'wsx:off:new': '[data-wxnew]', 'wsx:off:dir': '[data-wxdir]', 'wsx:off:fold': '[data-wxfold]', 'wsx:off:load': '[data-wxload]',
 };
 const sel = (a: At) => (a.key === 'explorer:guides' ? (a.place === 'wsx' ? '.hr-wxt' : '#tree') : SEL[a.id ? `${a.key}:${a.id}` : a.key] || '');
@@ -31,7 +31,7 @@ const exRows = (): Row[] => [one('focusBtn', 'explorer'), one('foldAll', 'explor
 const tabRows = (): Row[] => [one('tabdirty:on', 'tabbar'), ...items('tbar:off', ['split', 'gclose'], 'tabbar'), ...items('txbar:off', ['preview', 'move'], 'txbar')];
 const scmRows = (): Row[] => [...items('scm:off', ['ai', 'model', 'push', 'last', 'remote', 'check', 'pull', 'sync', 'pr', 'who', 'history', 'stashes', 'parts'], (id) => (id === 'parts' ? 'diff' : 'scm')), one('git:worktrees', 'scm'), one('gh:notify', 'ghnote')];
 const arRows = (): Row[] => items('archive:off', ['show'], 'archive');
-const suRows = (): Row[] => items('setup:off', ['tag', 'count', 'add', 'clear', 'account'], 'setup');
+const suRows = (): Row[] => [...items('setup:off', ['tag', 'count', 'add', 'clear', 'account'], 'setup'), one('setup:look', 'setup')];
 const wxRows = (): Row[] => items('wsx:off', ['new', 'dir', 'fold', 'load'], 'wsx');
 
 const frag = (html: string) => {

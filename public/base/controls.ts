@@ -639,7 +639,7 @@ export const ROW_IC: Record<string, () => string> = {
   foldAll: () => ICONS.foldAll, winSize: () => ICONS.window, 'win:every': () => ICONS.pin,
   'explorer:guides': () => ICONS.guides, 'explorer:away': () => ICONS.reveal,
   'wsx:off:new': () => ICONS.newFile, 'wsx:off:dir': () => ICONS.newFolder, 'wsx:off:fold': () => ICONS.foldAll, 'wsx:off:load': () => ICONS.reset,
-  'setup:off:tag': () => ICONS.tag, 'setup:off:count': () => '<b class="tb-tx">3</b>', 'setup:off:account': () => ICONS.person, 'setup:off:add': () => '<b class="tb-tx">+</b>', 'setup:off:clear': () => ICONS.archive,
+  'setup:look': () => ICONS.drop, 'setup:off:tag': () => ICONS.tag, 'setup:off:count': () => '<b class="tb-tx">3</b>', 'setup:off:account': () => ICONS.person, 'setup:off:add': () => '<b class="tb-tx">+</b>', 'setup:off:clear': () => ICONS.archive,
   'archive:off:show': () => ICONS.reveal, 'edits:strip': () => ICONS.editsList, 'chat:artifacts': () => gem('file'),
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);

@@ -1803,6 +1803,7 @@ span.ag-mk[data-ag="antigravity"] { --c: var(--c-cyan); }
 .su-sc.project { color: var(--text-faint); }
 .su-r .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .su-r .d { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-faint); font-size: var(--fs-xs); }
+.su-r .fs-mk { position: static; translate: none; flex: none; width: 14px; margin-left: -4px; }
 .su-make .nm { color: var(--accent); }
 .su-none { cursor: default; }
 .su-none:hover { background: none; }

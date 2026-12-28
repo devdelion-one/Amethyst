@@ -1,5 +1,7 @@
 import { is } from '../base/binds.ts';
 import { quoteIn, quoteOut, quoteToken } from '../base/chattext.ts';
+import { setupHits } from '../app/setupfiles.ts';
+import type { SetupFile } from '../app/setupfiles.ts';
 import { agentMark, agentsOn } from '../app/treesel.ts';
 import { IMG_TYPES, notPicture, readB64 } from '../base/chips.ts';
 import { icon } from '../base/icon.ts';
@@ -45,6 +47,7 @@ type ComposerOpts = {
   switches: () => Picker[];
   commands: () => { name: string; description?: string; run?: boolean }[];
   files: () => string[];
+  setupFiles: (agent: string, came: () => void) => SetupFile[];
   sent: () => (string | undefined)[];
   dragLink: () => string | null;
   dragLinks?: () => (string | null)[];
@@ -91,7 +94,7 @@ export const composerHtml = ({ chat = false }: { chat?: boolean } = {}) => `<for
         <button class="ch-send" data-ch="send" title="Send" data-tip-keys="=enter:send;=shift+enter:new line" aria-label="send" disabled>${icon('send')}</button></div>
     </div></form>`;
 
-export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, sent, dragLink, dragLinks, windowLink, isLink, live, busy, canStop, sendTip, onSend, onDraft, imgHere, imgUrl, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
+export function createComposer(form: HTMLElement, { agent: first, switches, commands, files, setupFiles, sent, dragLink, dragLinks, windowLink, isLink, live, busy, canStop, sendTip, onSend, onDraft, imgHere, imgUrl, imgKeep, onSwitch, shrink, onShrink, onStop, onCommand, onOpen, input, self }: ComposerOpts) {
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => form.querySelector<T>(s);
   const sug = $('.ch-sug')!;
   const pk = createPickers(form, { agent: first, input, switches, onSwitch, live, busy, shrink, onShrink });
@@ -272,12 +275,18 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
     input.focus();
   }
 
-  let sugItems: SugItem[] = [], sugAt = 0, sugFrom = 0, sugWord = '';
+  let sugItems: SugItem[] = [], sugAt = 0, sugFrom = 0, sugWord = '', sugOpen = false;
   function hideSug() {
     land(sug);
     sug.hidden = true;
     sugItems = [];
     sugWord = '';
+    sugOpen = false;
+  }
+  function setupCame() {
+    if (!sugOpen || !form.isConnected) return;
+    sugWord = '';
+    showSug();
   }
   function showSug() {
     const before = input.value.slice(0, input.selectionStart);
@@ -313,18 +322,20 @@ export function createComposer(form: HTMLElement, { agent: first, switches, comm
       };
       const usedMine = mine.filter((p) => isUsed.has(p)).map(item(false));
       const freshMine = mine.filter((p) => !isUsed.has(p)).map(item(false));
+      const setups: SugItem[] = setupHits(setupFiles(pk.agent(), setupCame), q, known).slice(0, 50).map((f) => ({ insert: mention(f.path) + ' ', path: f.path, label: f.name, desc: f.what, mark: `<span class="ag-mk">${esc(f.tag)}</span>`, icon: `<i class="ch-sic">${fileIcon()}</i>` }));
       const otherFiles = others.slice(0, 200 - mine.length).map(item(true));
       const ags: SugItem[] = agentsHere(m[2]);
       const agPre = ags.filter((a) => a.prefix), agSub = ags.filter((a) => !a.prefix);
       const chats: SugItem[] = chatsHere(self?.() ?? null, m[2]).map((c) => ({ insert: '@' + c.code + ' ', label: c.code, desc: `${c.title || 'a chat'}, ${c.status}`, color: c.color }));
       sugItems = looksLikeCode(m[2])
-        ? [...chats, ...usedMine, ...agPre, ...freshMine, ...agSub, ...otherFiles]
+        ? [...chats, ...usedMine, ...agPre, ...freshMine, ...setups, ...agSub, ...otherFiles]
         : !q
           ? [...usedMine, ...ags, ...freshMine, ...chats, ...otherFiles]
-          : [...usedMine, ...agPre, ...freshMine, ...chats, ...agSub, ...otherFiles];
+          : [...usedMine, ...agPre, ...freshMine, ...setups, ...chats, ...agSub, ...otherFiles];
     } else return hideSug();
     sugFrom = before.length - m![2].length - 1;
-    if (!sugItems.length) return hideSug();
+    if (!sugItems.length) return hideSug(), void (sugOpen = true);
+    sugOpen = true;
     sugWord = word!;
     sug.innerHTML = sugItems.map((s, i) => s.color
       ? `<button type="button" class="ch-schat" data-sug="${i}" style="--gem-c:${esc(s.color)}"><span class="dk-code">${esc(s.label)}</span><b>${esc(s.desc)}</b></button>`

@@ -155,6 +155,7 @@ const cacheRows = (): Row[] => [...(shown('cache:notice') ? [sw('cache:notice', 
 const noticeRows = (): Row[] => (shown('notice:screen') ? [pk('notice:screen', 'chat notifications show on')] : []);
 const moveRows = (): Row[] => [
   pk('chat:beside', 'ctrl click on an earlier chat'),
+  sw('chat:setupAt', 'at mention global memory instructions rules skills agent setup'),
   sw('scratch:chatGo', 'follow the chat you send scratch text to'),
   sw('deck:moveGo', 'follow a chat you move with »'),
   ...(shown('deck:setAms') ? [sw('deck:setAms', 'other Amethysts in the » menu')] : []),

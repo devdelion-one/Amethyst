@@ -1,13 +1,16 @@
 import { ask } from '../base/dialog.ts';
-import { bands, fileManager, ICONS, menuHead, miRow, offClasses, popMenu } from '../base/controls.ts';
+import { bands, colorRow, fileManager, flyFocus, focusInMenu, ICONS, keepMenu, markBadge, menuHead, miRow, offClasses, popMenu, trayName } from '../base/controls.ts';
 import { showPath } from '../base/follow.ts';
-import { relIn } from '../base/links.ts';
-import { api, atLaunch, levelKey, projectOf, S } from '../base/model.ts';
+import { api, atLaunch, hexOr, levelKey, S } from '../base/model.ts';
+import { markRow } from '../app/filestyle.ts';
+import { setupPath } from '../app/setupfiles.ts';
 import { openExternal } from '../app/tabs.ts';
 import { $, setSave, showErr, store, baseName } from '../base/util.ts';
 import { AGENTS as ALL } from '../base/agents.ts';
 import { esc } from '../base/text.ts';
-import { chatOn, chatsOn, onPref } from '../base/prefs.ts';
+import { chatOn, chatsOn, onPref, pref, setPref } from '../base/prefs.ts';
+import { col, onTheme } from '../base/theme.ts';
+import { gem } from '../base/kinds.ts';
 import { agentPrograms } from '../base/stream.ts';
 
 const AGENTS = ALL.map((a) => [a.id, a.word]);
@@ -52,6 +55,30 @@ const whose = (w: Scope, kind: string) => {
   if (!a || !kind || (w !== 'global' && kind !== 'memory')) return '';
   return a.shared?.[kind] ? (a.share === 'main' ? "It is the main account's, shared with added accounts." : 'It is shared with the main account.') : `Only ${a.name} uses it.`;
 };
+type Look = { color?: string; mark?: number; tint?: string };
+const lookKey = (abs: string) => abs.replace(/\\/g, '/').toLowerCase();
+const looks = (): Record<string, Look> => pref('setup:style') || {};
+function lookOf(abs: string): Look {
+  const l = pref('setup:look') ? looks()[lookKey(abs)] : null;
+  return { color: hexOr(l?.color, undefined), mark: l?.mark, tint: hexOr(l?.tint, undefined) };
+}
+function setLook(abs: string, patch: Look) {
+  const { [lookKey(abs)]: old, ...rest } = looks(), next = Object.fromEntries(Object.entries({ ...old, ...patch }).filter(([, v]) => v));
+  setPref('setup:style', Object.keys(next).length ? { ...rest, [lookKey(abs)]: next } : rest);
+}
+function lookRows(abs: string, fly: string): string {
+  const { color, mark = 0, tint } = lookOf(abs), page = gem('file'), sign = ICONS['mark' + mark];
+  const pick = (k: string, label: string, tip: string, own: string | undefined, icon: string, dflt: string) => colorRow({ k, label, tip, chip: `<i class="pk-ic sw-ic"${own ? ` style="--ly-c:${esc(col(own))}"` : ''}>${icon}</i>`, now: own ? trayName(own) : dflt, attr: k, cls: 'sw-ic', dfltCls: 'sw-ic', dfltTip: `${dflt}. The default.`, dfltStyle: '', style: (h) => `--ly-c:${col(h)}`, icon }, own, fly);
+  return pick('suc', 'color', 'the color of its name', color, page, "the theme's") + markRow(mark, fly, 'icon', 'a sign beside its name', tint && col(tint)) + (mark ? pick('sui', 'icon color', 'the color of the icon beside its name', tint, sign, "the icon's own") : '');
+}
+function pickLook(abs: string, b: HTMLElement): boolean {
+  const d = b.dataset;
+  if (d.suc != null) setLook(abs, { color: d.suc });
+  else if (d.sui != null) setLook(abs, { tint: d.sui });
+  else if (d.fsMark != null) setLook(abs, { mark: +d.fsMark });
+  else return false;
+  return true;
+}
 const row = (w: Scope, abs: string, name: string, hint = '', del = '', about = '', kind = '') =>
   `<div class="su-r" data-su-open="${esc(abs)}" title="${esc([abs, about, `${whose(w, kind) ? whose(w, kind) + ' ' : ''}Drag it into a chat to add it to your message. Click to open it.`].filter(Boolean).join('\n'))}"${about || whose(w, kind) ? '' : ' data-tip-mono'}>${tag(w)}<span class="nm">${esc(name)}</span>${hint ? `<span class="d">${esc(hint)}</span>` : ''}${del}</div>`;
 const delBtn = (attrs: string, what: string) => `<button class="su-x" ${attrs} aria-label="remove ${esc(what)}">×</button>`;
@@ -121,7 +148,7 @@ function plugins(i: any) {
   return section('plugins', n, add, list('global') + own);
 }
 
-export const setupPic = () => `<div class="su-agents">${AGENTS.filter(([k]) => chatOn(k)).slice(0, 2).map(([k, w], i) => `<button class="chip${i ? '' : ' on'}" data-su-agent="${k}">${esc(w)}</button>`).join('')}</div><div class="su-acct"><b>main</b><span class="su-dir">~/.claude</span><span class="su-mode">${SHARE_WORDS.main}</span></div><div class="su-body">${section('memory', 2, `<button class="su-clear" data-su="clear">clear</button>${plus('data-su="pic"', 'new memory')}`, row('project', 'dock-order.md', 'dock-order.md') + row('project', 'themes.md', 'themes.md'))}</div>`;
+export const setupPic = () => `<div class="su-agents">${AGENTS.filter(([k]) => chatOn(k)).slice(0, 2).map(([k, w], i) => `<button class="chip${i ? '' : ' on'}" data-su-agent="${k}">${esc(w)}</button>`).join('')}</div><div class="su-acct"><b>main</b><span class="su-dir">~/.claude</span><span class="su-mode">${SHARE_WORDS.main}</span></div><div class="su-body">${section('memory', 2, `<button class="su-clear" data-su="clear">clear</button>${plus('data-su="pic"', 'new memory')}`, row('project', 'dock-order.md', 'dock-order.md') + row('project', 'themes.md', 'themes.md', '', markBadge(4)))}</div>`;
 const SHARE_WORDS: Record<string, string> = { main: 'the main setup', all: 'shared with main', own: 'its own setup' };
 let cliVers: Map<string, string | null> | null = null, cliAsked = false;
 function loadCliVers() {
@@ -148,13 +175,19 @@ function draw() {
   const i = U.info;
   const chips = AGENTS.filter(([k]) => chatOn(k)).map(([k, w]) => `<button class="chip ${k === U.agent ? 'on' : ''}" data-su-agent="${k}" title="${esc(w)}\nThe skills, memory and instructions ${esc(w)} uses here." data-tip-icon="agent">${esc(w)}</button>`).join('');
   const body = !U.key ? `<p class="su-empty">open a workspace or a project</p>` : !i ? '' : i.error ? `<p class="su-empty err">${esc(i.error)}</p>` : instructions(i) + memory(i) + skills(i) + agents(i) + config(i) + plugins(i);
+  const top = panel.querySelector('.su-body')?.scrollTop || 0;
   panel.innerHTML = `<div class="su-agents">${chips}</div>${account(i)}${versionRow()}<div class="su-body">${body}</div>`;
-  const root = projectOf(S.pid)?.path;
   for (const r of panel.querySelectorAll<HTMLElement>('[data-su-open]')) {
-    const abs = r.dataset.suOpen!;
+    const abs = r.dataset.suOpen!, { color, mark, tint } = lookOf(abs);
     r.draggable = true;
-    r.dataset.drag = `link:${relIn(abs, root) ?? abs.replace(/\\/g, '/')}`;
+    r.dataset.drag = `link:${setupPath(abs, S.pid)}`;
+    const nm = r.querySelector<HTMLElement>('.nm')!;
+    if (color) nm.style.color = col(color);
+    nm.insertAdjacentHTML('afterend', markBadge(mark));
+    const sign = r.querySelector<HTMLElement>('.fs-mk');
+    if (sign && tint) sign.style.color = col(tint);
   }
+  panel.querySelector('.su-body')!.scrollTop = top;
 }
 
 const run = async (call: () => Promise<any>, word?: string) => {
@@ -242,24 +275,34 @@ panel.addEventListener('click', (e: MouseEvent) => {
   const r = (e.target as Element).closest<HTMLElement>('[data-su-open]');
   if (r) openExternal(r.dataset.suOpen!);
 });
-panel.addEventListener('contextmenu', (e: MouseEvent) => {
-  const r = (e.target as Element).closest<HTMLElement>('[data-su-open]');
-  if (!r) return;
-  e.preventDefault();
-  const abs = r.dataset.suOpen!, del = r.querySelector<HTMLElement>('.su-x');
+function rowMenu(e: MouseEvent, abs: string, name: string, del: HTMLElement | null, fly = '') {
+  const again = (f: string) => rowMenu(e, abs, name, del, f);
   const actions =
     miRow('data-sum="open"', ICONS.page, 'open') +
     miRow('data-sum="show"', ICONS.reveal, `show in ${fileManager()}`, '', 'Opens the folder that holds this file, with the file selected.') +
     miRow('data-sum="copy"', ICONS.copy, 'copy path', '', "Copies the file's full path.") +
-    (del ? miRow('data-sum="remove"', ICONS.archive, 'remove…', '', 'Asks first: move it to the archive, or delete it forever.') : '');
-  popMenu(e.clientX, e.clientY, menuHead(ICONS.setup, r.querySelector('.nm')!.textContent!) + bands({ actions }), (b) => {
+    (del ? miRow('data-sum="remove"', ICONS.archive, 'remove…', '', 'Asks first: move it to the archive, or delete it forever.') : '') +
+    (pref('setup:look') ? '<div class="sep"></div>' + lookRows(abs, fly) : '');
+  popMenu(e.clientX, e.clientY, menuHead(ICONS.setup, name) + bands({ actions }), (b) => {
+    const f = b.dataset.fly;
+    if (f) return again(fly === f ? '' : f), fly === f ? focusInMenu(`[data-fly="${f}"]`) : flyFocus()?.focus();
+    if (pickLook(abs, b)) return again(fly), flyFocus()?.focus();
     const k = b.dataset.sum;
     if (k === 'open') openExternal(abs);
     else if (k === 'show') showPath(abs);
     else if (k === 'copy') navigator.clipboard?.writeText(abs).then(() => setSave('copied ' + abs), () => setSave('could not copy', true));
     else if (k === 'remove' && del) ACTS[del.dataset.su!](del);
   });
+  keepMenu(() => again(fly));
+}
+panel.addEventListener('contextmenu', (e: MouseEvent) => {
+  const r = (e.target as Element).closest<HTMLElement>('[data-su-open]');
+  if (!r) return;
+  e.preventDefault();
+  rowMenu(e, r.dataset.suOpen!, r.querySelector('.nm')!.textContent!, r.querySelector<HTMLElement>('.su-x'));
 });
 addEventListener('focus', refreshSetup);
 offClasses('setup:off', 'setup');
 onPref('agents:off', () => shown() && load());
+for (const k of ['setup:look', 'setup:style']) onPref(k, draw);
+onTheme(draw);
