@@ -124,9 +124,9 @@ async function answer(projects: string[], range: number) {
   return dashboard(projects, range);
 }
 
-export async function claudeTokens() {
+export async function claudeTokens(max = FRESH) {
   if (!logs) return [];
-  if (!logs.ready() || logs.reading() || Date.now() - logs.since() > FRESH) {
+  if (!logs.ready() || logs.reading() || Date.now() - logs.since() > max) {
     const job = logs.refresh();
     if ((await job.planned) <= BIG) await job.done;
   }

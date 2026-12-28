@@ -248,6 +248,8 @@ export interface AgentDef {
   keyNow?(): string;
   stale?(c: Chat): boolean;
   spareKey(how: How | null): string | null;
+  spareMode?(mode?: string): string;
+  applySpareMode?(c: Chat, mode: string): void;
   signedIn?(): Promise<boolean>;
   signInError?: RegExp;
   authenticate?(c: Chat, init: any): Promise<unknown>;

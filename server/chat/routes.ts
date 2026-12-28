@@ -361,7 +361,8 @@ const ROUTES: Routes = {
   'POST /api/agent/warm': async (b, _q, root) => {
     if (!root) return { ok: false };
     const agent = typeof b?.agent === 'string' && AGENTS[b.agent] ? b.agent : undefined;
-    spares.want(agent);
+    const mode = typeof b?.mode === 'string' ? b.mode : undefined;
+    spares.want(agent, mode);
     return { ok: true };
   },
   'POST /api/agent': (b, _q, root, pid, _R, am = 1) => openChat(b, root, pid, am),

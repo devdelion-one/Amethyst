@@ -585,7 +585,7 @@ async function boot(c: Chat, a: AgentDef, how: How | null) {
   const args = [...a.args, ...(a.flags?.(c) || [])];
   if (c.ended) throw new HttpError(409, 'the agent stopped');
   if (entry) c.proc = spawn(process.versions.electron ? 'node' : process.execPath, [entry], { cwd: home(c), env, windowsHide: true, stdio: 'pipe' });
-  else if (WIN) {
+  else if (WIN && !/\.exe$/i.test(a.cmd)) {
     const line = [a.cmd, ...args].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ');
     c.proc = spawn(line, { cwd: home(c), env, shell: true, windowsHide: true, stdio: 'pipe' });
   } else c.proc = spawn(a.cmd, args, { cwd: home(c), env, windowsHide: true, stdio: 'pipe' });
@@ -764,13 +764,14 @@ async function setAsBefore(c: Chat, s: any, was: Now) {
 function wake(c: Chat) {
   if (!c.asleep) return c;
   hydrate(c);
-  const spare = spares.any() && !c.agySkip && !c.agySandbox && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null) : null;
+  const wakeMode = AGENTS[c.agent].mode?.(c) || '';
+  const spare = spares.any() && !(c.agent === 'copilot' && c.copilotEffort) ? spares.take(c.agent, AGENTS[c.agent].how?.(auth.amOf(c)) || null, wakeMode) : null;
   if (spare) {
     const wasId = spare.id;
     const {
       id, cwd, sessionId, events, state, clients, asks, cards, subs, images, named, mine, auto, spoke,
       wt, wantWt, meta, sessions, carry, review, points: marks, plan, lastAi, forked, ctxSeen,
-      copilotAll, copilotModel, copilotEffort, grokMode, agySteps, agyQuota, said, rewinding,
+      copilotAll, copilotModel, copilotEffort, grokMode, agySkip, agySandbox, agySteps, agyQuota, said, rewinding,
       pointsOff, cursorForce, claudeBaseCost, codexModel, codexEffort, codexMode, codexBase, codexUse,
       nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, quotaAt, limitHit, napAfter, helper,
     } = c;
@@ -778,7 +779,7 @@ function wake(c: Chat) {
     Object.assign(spare, {
       id, cwd, sessionId, events, state, clients, asks, cards, subs, images, named, mine, auto, spoke,
       wt, wantWt, meta, sessions, carry, review, points: marks, plan, lastAi, forked, ctxSeen,
-      copilotAll, copilotModel, copilotEffort, grokMode, agySteps, agyQuota, said, rewinding,
+      copilotAll, copilotModel, copilotEffort, grokMode, agySkip, agySandbox, agySteps, agyQuota, said, rewinding,
       pointsOff, cursorForce, claudeBaseCost, codexModel, codexEffort, codexMode, codexBase, codexUse,
       nanoMode, nanoAspect, queue, held, quota: limit, quotaSent, quotaAt, limitHit, napAfter, helper, kept: true, hydrated: true,
     });
@@ -811,7 +812,7 @@ async function rouse(c: Chat) {
       live.set(c.id, { wt: null, wtBranch: null });
       emit(c, { type: 'worktree', wt: c.wt });
     }
-    spares.want(c.agent);
+    spares.want(c.agent, AGENTS[c.agent].mode?.(c) || '');
     await start(c, a, how, c.spoke ? c.sessionId : null);
   } catch (e: any) {
     nap(c);
@@ -839,13 +840,14 @@ async function openChat({ id, agent, resume, from, under, shrink, mode }: any, r
   const parent = typeof under === 'string' && under ? chats.get(under) : null;
   if (under && !parent) throw new HttpError(404, 'the chat to start it under has ended');
   const wantId = typeof id === 'string' && /^[a-z0-9]{6,24}$/i.test(id) && !chats.has(id) ? id : null;
-  const agySkip = agent === 'antigravity' && mode === SKIP, agySandbox = agent === 'antigravity' && mode === SANDBOX;
-  const c = (parent || agySkip || agySandbox ? null : spares.take(agent, how)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
+  const wantMode = typeof mode === 'string' && mode ? mode : '';
+  const agySkip = agent === 'antigravity' && wantMode === SKIP, agySandbox = agent === 'antigravity' && wantMode === SANDBOX;
+  const c = (parent ? null : spares.take(agent, how, wantMode)) || newChat({ ...(wantId ? { id: wantId } : {}), agent });
   if (agySkip) c.agySkip = true;
   else if (agySandbox) c.agySandbox = true;
-  else if (agent === 'cursor' && mode === FORCE) c.cursorForce = true;
-  else if (agent === 'grok' && typeof mode === 'string' && GROK_MODES.has(mode)) c.grokMode = mode;
-  if (typeof mode === 'string' && mode) c.wantMode = mode;
+  else if (agent === 'cursor' && wantMode === FORCE) c.cursorForce = true;
+  else if (agent === 'grok' && wantMode && GROK_MODES.has(wantMode)) c.grokMode = wantMode;
+  if (wantMode) c.wantMode = wantMode;
   if (wantId && c.id !== wantId) {
     alias(c.id, wantId);
     c.id = wantId;
@@ -869,7 +871,8 @@ async function openChat({ id, agent, resume, from, under, shrink, mode }: any, r
   else if (was && was.sessionId === resume) points.carry(was, c);
   c.kept = !parent;
   c.spoke = !!resume;
-  spares.want(agent);
+  if (parent) spares.want();
+  else spares.want(agent, wantMode);
   chats.set(c.id, c);
   live.set(c.id, { kind: 'chat', program: a.program, cwd: root, pid, status: 'starting', am, ...(c.wt ? { wt: c.wt.path } : {}), ...(parent ? { under: parent.id } : {}) });
   if (c.wt) emit(c, { type: 'worktree', wt: c.wt });

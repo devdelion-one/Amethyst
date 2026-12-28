@@ -28,7 +28,7 @@ const source = () => {
 function askCodex({ cmd, args, env }: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }) {
   return new Promise<any>((resolve) => {
     const line = [cmd, ...args].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ');
-    const p = WIN ? spawn(line, { cwd: os.homedir(), env, shell: true, windowsHide: true, stdio: 'pipe' }) : spawn(cmd, args, { cwd: os.homedir(), env, windowsHide: true, stdio: 'pipe' });
+    const p = WIN && !/\.exe$/i.test(cmd) ? spawn(line, { cwd: os.homedir(), env, shell: true, windowsHide: true, stdio: 'pipe' }) : spawn(cmd, args, { cwd: os.homedir(), env, windowsHide: true, stdio: 'pipe' });
     const said: any = {};
     const done = () => {
       clearTimeout(late);
@@ -152,7 +152,7 @@ export const ROUTES: Routes = {
     const s = source();
     s.pin(am);
     const age = Number(q?.get('age')), bg = q?.has('age') && age >= 60e3 ? age : 0;
-    const [tokens, limits, codex, rest] = await Promise.all([claudeTokens(), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), s.rest(am, bg, q?.get('agy') === '1')]);
+    const [tokens, limits, codex, rest] = await Promise.all([claudeTokens(bg || undefined), claudeLimits(undefined, bg || 60e3, am), codexUsage(bg || 60e3), s.rest(am, bg, q?.get('agy') === '1')]);
     const codexRest = rest.codex as { accounts?: any[]; account?: string; deduped?: { email: string } | null } | null | undefined;
     const codexOut = codex
       ? {

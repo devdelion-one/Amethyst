@@ -2,6 +2,7 @@ import { icon } from '../base/icon.ts';
 import { filesChanged, setMark, togglePin } from './actions.ts';
 import { markMenu } from '../base/agentrow.ts';
 import { agentMenu, launchAgent, pinOf } from '../base/agentmenu.ts';
+import { preferredModeOf } from '../base/defaultmode.ts';
 import type { TopRowRef } from './topbar.ts';
 import { ask, modalOpen } from '../base/dialog.ts';
 import { readAgain } from '../base/appsettings.ts';
@@ -219,7 +220,11 @@ export function renderModes() {
   const at = m !== 'editor' ? `${m}|${S.wid}|${S.pid}` : '';
   if (at !== warmed) {
     warmed = at;
-    if (m === 'orch') quietly(api('POST', '/api/agent/warm', { ...(pinOf('top') ? { agent: pinOf('top') } : {}) }, S.pid));
+    if (m === 'orch') {
+      const top = pinOf('top');
+      const wantMode = top ? preferredModeOf(top, S.pid) : '';
+      quietly(api('POST', '/api/agent/warm', { ...(top ? { agent: top, mode: wantMode } : {}) }, S.pid));
+    }
   }
   decks.at(atLaunch() ? '' : `${S.wid}|${S.pid}`);
   decks.show(at ? m : null, at ? setOn(m) : null);

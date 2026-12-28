@@ -255,6 +255,11 @@ export function antigravityAgent(k: Core) {
     env,
     keyNow,
     spareKey: () => 'agy:' + JSON.stringify(way()),
+    spareMode: (mode) => (mode === SKIP || mode === SANDBOX ? mode : ''),
+    applySpareMode: (c, mode) => {
+      if (mode === SKIP) c.agySkip = true;
+      else if (mode === SANDBOX) c.agySandbox = true;
+    },
     info,
     saveKey: async (body) => {
       const busy = body.method == null ? await signOut() : saveWay(String(body.method), body.apiKey);

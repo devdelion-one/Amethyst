@@ -196,10 +196,12 @@ export function reader(o: Opts) {
   }
 
   function prune(since: number, found: Found[]) {
-    for (const [id, t] of turns) if (t[0] < since) turns.delete(id);
-    for (const [id, s] of sessions) if (s[0] < since) sessions.delete(id);
+    let changed = false;
+    for (const [id, t] of turns) if (t[0] < since) { turns.delete(id); changed = true; }
+    for (const [id, s] of sessions) if (s[0] < since) { sessions.delete(id); changed = true; }
     const live = new Set(found.map((f) => f.file));
-    for (const f of Object.keys(files)) if (!live.has(f)) delete files[f];
+    for (const f of Object.keys(files)) if (!live.has(f)) { delete files[f]; changed = true; }
+    return changed;
   }
 
   async function save() {
@@ -212,9 +214,13 @@ export function reader(o: Opts) {
     const planned = new Promise<number>((r) => (plan = r));
     const done = (async () => {
       const since = Date.now() - KEEP, found = await listAll(), todo: Found[] = [];
+      let dirty = !ever;
       for (const f of found) {
         const rec = files[f.file];
-        if (rec && f.size < rec.offset) delete files[f.file];
+        if (rec && f.size < rec.offset) {
+          delete files[f.file];
+          dirty = true;
+        }
         const from = files[f.file]?.offset || 0;
         if (f.size > from && (files[f.file] || f.mtime >= since)) todo.push(f);
       }
@@ -224,11 +230,12 @@ export function reader(o: Opts) {
         const rec = (files[f.file] ||= { offset: 0, size: 0, ctx: {} });
         const start = rec.offset;
         const upTo = await eachLine(f.file, start, f.size, NEEDLES[f.kind], lineOf(f.kind, f.file, rec.ctx, since), (n) => (progress.done += n)).catch(() => start);
+        if (upTo !== rec.offset || f.size !== rec.size) dirty = true;
         rec.offset = upTo;
         rec.size = f.size;
       }
-      prune(since, found);
-      await save();
+      if (prune(since, found)) dirty = true;
+      if (dirty) await save();
       ever = true;
     })().finally(() => {
       plan(0);
