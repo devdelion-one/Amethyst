@@ -294,7 +294,9 @@ export function savePins(list: Pin[], background = false) {
   if (background) quietly(put);
   else put.catch(showErr);
 }
+const early = () => !S.data && (setSave('This project is still loading. Try again when its files show.', true), true);
 export function togglePin(p: { kind: string; path?: string; session?: string; id?: string; program?: string; title?: string }) {
+  if (early()) return;
   if (isPinned(p)) savePins(S.pins.filter((x) => !samePin(x, p)));
   else {
     savePins([...S.pins, p as Pin]);
@@ -304,6 +306,7 @@ export function togglePin(p: { kind: string; path?: string; session?: string; id
 }
 
 export function setMark(session: string, n: number) {
+  if (early()) return;
   const marks = { ...S.marks };
   if (n) marks[session] = n;
   else delete marks[session];

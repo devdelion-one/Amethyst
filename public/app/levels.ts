@@ -5,7 +5,7 @@ import { sortable } from '../base/sortable.ts';
 import { closeEditorNow, flushNow } from '../editor/editor.ts';
 import { decks } from '../decks/decks.ts';
 import { api, atLaunch, atWs, HOME, wsColor, mode, pjColor, projectOf, S, showPid } from '../base/model.ts';
-import { hydrateTree, setWorkspacePins } from './load.ts';
+import { blankTree, hydrateTree, setWorkspacePins, treeAsked } from './load.ts';
 import { pjMark } from '../base/kinds.ts';
 import { col } from '../base/theme.ts';
 import { onWsAllMenu, peekProjectColor } from './dock.ts';
@@ -17,7 +17,7 @@ import { $, amKey, setSave, showErr, store, baseName, joinPath, caseKey } from '
 import { esc } from '../base/text.ts';
 import { page } from '../base/page.ts';
 import { refuse } from '../base/notify.ts';
-import { clearSearch, reload } from './views.ts';
+import { clearSearch, leaveLoads, reload, takeLoads } from './views.ts';
 import { switched } from './places.ts';
 import { lastWorkspace, ordered } from './launch.ts';
 import { announce, WIN } from '../base/windows.ts';
@@ -44,52 +44,55 @@ function arrive() {
   page.render();
 }
 
-export async function switchLevel(pid: string, over?: Element) {
-  if (pid === S.pid || S.switching) return;
-  const p = pid && projectOf(pid);
-  if (pid && (!p || p.missing)) return refuse(over, { title: "That project's folder is not there" });
+let trips = 0, leaving: Promise<void> | null = null, trip: Promise<boolean> = Promise.resolve(true);
+const here = (wid: string, pid: string) => !leaving && wid === S.wid && pid === S.pid;
+function go(wid: string, pid: string, made?: Project): Promise<boolean> {
+  if (here(wid, pid)) return trip;
+  const n = ++trips;
   S.switching = true;
-  try {
-    await leaveLevel();
-    S.pid = pid;
-    arrive();
-    if (!atWs() && hydrateTree()) {
-      await sync();
-      reload().catch(showErr);
-    } else {
-      await reload();
-      await sync();
-    }
-    setSave('');
-  } catch (e) {
-    showErr(e);
-  } finally {
+  leaveLoads();
+  leaving ||= leaveLevel().finally(() => (leaving = null));
+  return (trip = leaving.then(() => n === trips && enter(wid, pid, () => n === trips, made)).catch((e) => (showErr(e), n === trips)).finally(() => {
+    if (n !== trips) return;
+    takeLoads();
     S.switching = false;
     switched();
+  }));
+}
+async function enter(wid: string, pid: string, still: () => boolean, made?: Project): Promise<boolean> {
+  if (wid !== S.wid) {
+    S.wid = wid;
+    S.projects = [];
+    S.ws = null;
   }
+  S.pid = pid;
+  if (pid && !projectOf(pid)) {
+    if (made) S.projects = [...S.projects, made];
+    S.ws = null;
+  }
+  takeLoads();
+  const kept = !!pid && !!S.ws && hydrateTree(), joined = !kept && treeAsked();
+  if (!kept) blankTree();
+  arrive();
+  if (!kept) await reload();
+  if (!still()) return false;
+  await sync();
+  if (!still()) return false;
+  if (kept || joined) reload().catch(showErr);
+  setSave('');
+  return true;
 }
 
-export async function switchWorkspace(wid: string, over?: Element, pid = '') {
-  if ((wid === S.wid && S.pid === pid) || S.switching) return;
+export async function switchLevel(pid: string, over?: Element): Promise<boolean> {
+  const p = pid && projectOf(pid);
+  if (!here(S.wid, pid) && pid && (!p || p.missing)) return refuse(over, { title: "That project's folder is not there" }), true;
+  return go(S.wid, pid);
+}
+
+export async function switchWorkspace(wid: string, over?: Element, pid = ''): Promise<boolean> {
   const w = (wid && S.workspaces.find((x) => x.id === wid)) as WorkspaceEntry | undefined;
-  if (w?.missing) return refuse(over, { title: "That workspace's folder is not there" });
-  S.switching = true;
-  try {
-    await leaveLevel();
-    S.wid = wid;
-    S.pid = pid;
-    S.ws = null;
-    S.projects = [];
-    arrive();
-    await reload();
-    if (pid) await sync();
-    setSave('');
-  } catch (e) {
-    showErr(e);
-  } finally {
-    S.switching = false;
-    switched();
-  }
+  if (!here(wid, pid) && w?.missing) return refuse(over, { title: "That workspace's folder is not there" }), true;
+  return go(wid, pid);
 }
 
 export const goUp = () => (S.pid ? switchLevel('') : S.wid ? switchWorkspace('') : null);
@@ -123,10 +126,8 @@ function twinNote(dir: string) {
 
 export async function addProject(body: { id?: string; name: string; path: string }) {
   try {
-    const p = body.id ? body : await api('POST', '/api/project', body, '');
-    S.ws = null;
-    await reload();
-    await switchLevel(p.id);
+    const wid = S.wid, p = body.id ? body : await api('POST', '/api/project', body, '');
+    if (S.wid === wid) await go(wid, p.id, p);
     setSave(`new project: ${p.name}`);
   } catch (e) {
     showErr(e);
@@ -173,7 +174,9 @@ export async function resetOrder() {
 export async function showWsEditor(on: boolean) {
   if (mode() !== 'editor') setMode('editor');
   if (on === S.wsEditor || S.pid || !S.wid || S.switching) return;
+  const wid = S.wid;
   await leaveLevel();
+  if (S.switching || S.pid || S.wid !== wid) return;
   S.wsEditor = on;
   if (on) store.set('wsEditor' + amKey, S.wid);
   loadTabsAndChats();
@@ -200,9 +203,10 @@ export async function moveExt(t: Tab) {
   try {
     const { path } = await api('POST', '/api/ext/move', { path: t.abs, project: to }, '');
     dropExt(t.abs!);
-    await switchLevel(to);
-    if (!S.thoughts.has(path)) await reload();
-    await openInTab(path);
+    if (await switchLevel(to)) {
+      if (!S.thoughts.has(path)) await reload();
+      if (S.pid === to) await openInTab(path);
+    }
     setSave(`moved “${name}” into ${projectOf(to)?.name}`);
   } catch (e) {
     showErr(e);
@@ -248,7 +252,7 @@ export async function newWorkspace() {
 async function addWorkspace(body: { name: string; path: string }) {
   try {
     const w = await api('POST', '/api/workspace', body, '', '');
-    await reload();
+    if (atLaunch()) await reload();
     await switchWorkspace(w.id);
     setSave(`new workspace: ${w.name}`);
   } catch (e) {

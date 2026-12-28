@@ -23,7 +23,7 @@ import { $, amKey, amTag, baseName, quietly, showErr } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { gem, NAMES } from '../base/kinds.ts';
 import { loadTabsAndChats, place } from './groups.ts';
-import { renderTree, revealWaiting } from './tree.ts';
+import { paintLoading, renderTree, revealWaiting } from './tree.ts';
 import { followNote, renderLaunch, renderStart } from './launch.ts';
 import { loadArchive } from './archive.ts';
 import { prune, renamed, shows, TYPES } from './tabs.ts';
@@ -39,34 +39,52 @@ type FilesEv = { type?: 'files'; all?: boolean; paths?: string[]; git?: boolean 
 
 let asked = 0, running: Promise<boolean> | null = null, next: Promise<unknown> | null = null;
 let want: Set<string> | null | undefined;
+let trip = 0, away = false, letGo = () => {};
 const wantMore = (paths: Iterable<string> | null | undefined) => (want = paths && want !== null ? new Set([...(want ?? []), ...paths]) : null);
 export function reload(paths?: string[] | Set<string>) {
+  if (away) return Promise.resolve(false);
   asked++;
   wantMore(Array.isArray(paths) || paths instanceof Set ? paths : undefined);
   if (!running) return start();
-  return (next ||= running.catch(() => {}).then(() => ((next = null), start())));
+  const at = trip;
+  return (next ||= running.catch(() => {}).then(() => (at === trip ? ((next = null), start()) : false)));
 }
+export function leaveLoads() {
+  trip++;
+  asked++;
+  away = true;
+  want = undefined;
+  running = next = null;
+  letGo();
+}
+export const takeLoads = () => void (away = false);
 export function reloadAll(paths?: string[] | Set<string>) {
   send('files', { lvl: levelKey(), ...(paths ? { paths: [...paths] } : {}) });
   return reload(paths);
 }
 function start() {
-  const n = asked, job = want;
+  const n = asked, job = want, at = trip;
   want = undefined;
-  running = refresh(() => n === asked, job).finally(() => (running = null));
-  return running.then((drawn) => drawn || next);
+  const left = new Promise<boolean>((r) => (letGo = () => r(false)));
+  running = Promise.race([refresh(() => n === asked, job), left]).finally(() => at === trip && (running = null));
+  return running.then((drawn) => drawn || (at === trip ? next : false));
 }
 async function refresh(keep: () => boolean, job: Set<string> | null | undefined) {
+  const at = trip;
   const q = S.query, hits = q && searchHits(q);
   let back: 'full' | boolean | null = job ? await patch([...job], keep) : 'full';
   if (back === 'full') back = await load(keep);
-  if (back === null) return wantMore(job), false;
+  if (back === null) {
+    if (at === trip) wantMore(job);
+    return false;
+  }
   if (back) {
     loadTabsAndChats();
   }
   if (atLaunch()) return render(), true;
   if (hits) {
     const h = await hits;
+    if (at !== trip) return false;
     if (q === S.query) S.hits = h as Set<string>;
   }
   prune();
@@ -252,6 +270,7 @@ export function render(force = false) {
   return span('render', draw);
 }
 function draw() {
+  paintLoading();
   span('render.layout', () => layout(false));
   span('render.modes', renderModes);
   span('render.pins', renderPins);
@@ -269,7 +288,6 @@ function draw() {
     span('render.start', renderStart);
     return span('render.here', renderHere);
   }
-  if (!S.data) return span('render.here', renderHere);
   span('render.tree', renderTree);
   span('render.list', renderList);
   span('render.where', renderWhere);
@@ -360,7 +378,8 @@ export function renderList() {
       if (own) h += `<div class="box folder" data-drop="" style="--bc:${esc(tintOf(root))}"><span class="bt" data-dir=""><i class="g">${dirGem(root)}</i> ${esc(root.name)}</span>${own}</div>`;
       h += root.kids.map((k) => containerBox(k)).join('');
     }
-    if (!S.roots.some((r) => r.kids.length)) h += `<div class="hello">No ${NAMES.folder} yet. Press <b>e</b> to make one.</div>`;
+    if (!S.data) h += '<div class="hello">Loading files…</div>';
+    else if (!S.roots.some((r) => r.kids.length)) h += `<div class="hello">No ${NAMES.folder} yet. Press <b>e</b> to make one.</div>`;
   }
   if (S.query && !h.includes('class="th')) h += `<div class="hello">Nothing matches “${esc(S.query)}”.</div>`;
   if (h !== listHtml) $('#list').innerHTML = listHtml = h;

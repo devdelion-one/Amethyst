@@ -917,6 +917,7 @@ async function load(t: Tab): Promise<unknown> {
   if (t.type === 'scratch') return openScratch(t.id);
   if (t.type === 'sketch') return openSketch(t.id);
   if (!t.path) return t.type === 'board' ? newBoard(t.dir, t.id) : undefined;
+  if (!S.data) return page.render();
   if (!S.thoughts.has(t.path)) {
     pull(t);
     save(false);

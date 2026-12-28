@@ -81,6 +81,7 @@ function holderOf(path: string): string {
   const up = path.replace(/[\\/][^\\/]+$/, ''), drive = /^[a-z]:/i.exec(up)?.[0];
   return up === drive ? up + '\\' : up.length <= 12 || !drive ? up.slice(0, 12) : `${drive}\\…`;
 }
+export const LOADING_LINE = '<div class="ti note-ti load-ti" style="--d:1"><b class="tg"></b><span class="nm">loading files</span><span class="load-bar" role="progressbar" aria-label="loading files"><i></i></span></div>';
 const AWAY_LINE = '<div class="ti note-ti hr-away" style="--d:0;box-shadow:inset 0 1px var(--line);border-radius:0;background:none"><b class="tg"></b><span class="nm">from elsewhere</span></div>';
 
 let kept = '';
@@ -109,6 +110,7 @@ export function treeRows(root: Folder, filter = true): TreeRow[] {
 export function sidePic(focusIcon: string): string {
   const rows = [
     `<div class="ti tf" style="--d:0"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">Project</span></div>`,
+    LOADING_LINE,
     `<div class="ti tf" style="--d:1"><b class="tg open"></b><i class="sq">${dirIcon(true)}</i><span class="nm">src</span></div>`,
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('CLAUDE.md')}</span>${agentTag('claude')}</div>`,
     `<div class="ti tt" style="--d:2"><b class="tg"></b><i class="gl">${fileIcon()}</i><span class="nm">${nameHtml('plan.md')}</span>${markBadge(1)}</div>`,

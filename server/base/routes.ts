@@ -293,7 +293,7 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
             }
             const f = {} as FileInfo;
             node.files.push(f);
-            jobs.push(quiet(fileInfo(r).then((inf) => (inf ? Object.assign(f, inf) : gone.push([node, f])))));
+            jobs.push(quiet(fileInfo(r, true).then((inf) => (inf ? Object.assign(f, inf) : gone.push([node, f])))));
           }
         }
         if (budget.cut) break;
@@ -306,11 +306,11 @@ export function openRoot(disk: Disk, saved: string | null, store: ArchiveStore, 
     return root;
   }
 
-  async function fileInfo(rel: string): Promise<FileInfo | null> {
+  async function fileInfo(rel: string, listed = false): Promise<FileInfo | null> {
     const name = baseName(rel);
     const c = await tree.file(rel, () =>
       slots(async () => {
-        const st = await disk.stat(rel);
+        const st = await (listed ? disk.statListed(rel) : disk.stat(rel));
         if (!st) return null;
         const c: CachedFile = { title: titleOf(name), kind: kindOf(name), size: st.size, mtime: st.mtime };
         if (c.kind === 'file' && (await isText(rel, st.size).catch(() => false))) c.kind = 'code';

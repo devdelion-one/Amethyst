@@ -20,6 +20,7 @@ export interface Disk {
   bytes(rel: string, n: number): Promise<Uint8Array>;
   write(rel: string, text: string, opts?: { fresh?: boolean; atomic?: boolean }): Promise<unknown>;
   stat(rel: string): Promise<DiskStat | null>;
+  statListed(rel: string): Promise<DiskStat | null>;
   list(rel: string): Promise<DiskEntry[]>;
   mkdir(rel: string): Promise<unknown>;
   move(rel: string, dest: string): Promise<unknown>;
@@ -113,6 +114,10 @@ export function nodeDisk(ROOT: string): Disk & { abs: (rel: string) => string; r
       await replace(p, text);
     },
     stat: (rel: string) => real(rel).then((p) => fsp.stat(p)).then((s) => ({ dir: s.isDirectory(), size: s.size, mtime: s.mtimeMs }), () => null),
+    async statListed(rel: string) {
+      const s = await fsp.lstat(at(rel)).catch(() => null);
+      return s?.isFile() ? { dir: false, size: s.size, mtime: s.mtimeMs } : null;
+    },
     async list(rel: string) {
       const p = await real(rel);
       return (await fsp.readdir(p, { withFileTypes: true })).filter((e) => !hidden(ROOT, path.join(p, e.name))).map((e) => ({ name: e.name, dir: e.isDirectory(), file: e.isFile() }));

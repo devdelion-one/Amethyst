@@ -1,7 +1,7 @@
 import { showSide, sideOver } from './side.ts';
 import { ask } from '../base/dialog.ts';
 import { ICONS } from '../base/controls.ts';
-import { isOpen, keepShown, mark, pick, setOpen, treeRows } from './treesel.ts';
+import { isOpen, keepShown, LOADING_LINE, mark, pick, setOpen, treeRows } from './treesel.ts';
 import type { TreeRow } from './treesel.ts';
 import { onSize } from '../base/measure.ts';
 import { pref, PREFS, setPref } from '../base/prefs.ts';
@@ -21,7 +21,7 @@ import { paintFocusButton } from '../focus/focusbtn.ts';
 type Naming = { dir: string; row: HTMLElement; input: HTMLInputElement; shown?: boolean; done(name: string | null): void };
 let naming: Naming | null = null;
 
-const WINDOW_AT = 300, AROUND = 40, STEP = 20;
+const SLOW_AFTER = 300, WINDOW_AT = 300, AROUND = 40, STEP = 20;
 type Want = { key: string; html?: string; el?: HTMLElement };
 let lines: TreeRow[] = [], drawn = new Map<string, { html?: string; el: HTMLElement }>(), spanned = '', dragged: string | null = null, frame = 0;
 const keyOf = new WeakMap<Element, string>();
@@ -88,12 +88,22 @@ addEventListener('amethyst:gitmarks', (e) => setTreeMarks((e as CustomEvent<Tree
 store.watch('tree:git', () => renderTree());
 
 onExtColors(() => renderTree());
+let slow = false, slowTimer = 0, slowFor = '';
+export function paintLoading() {
+  const now = !S.data && S.pid ? `${S.wid}/${S.pid}` : '';
+  if (now === slowFor) return;
+  slowFor = now;
+  slow = false;
+  clearTimeout(slowTimer);
+  if (now) slowTimer = window.setTimeout(() => ((slow = true), page.render()), SLOW_AFTER);
+}
 export function renderTree() {
   if (atWs()) return;
   const top = treeTop();
   lines = top ? treeRows(top) : [];
   const cut = S.cut;
   if (cut) lines.push({ key: 'n', depth: 1, note: true, html: () => `<div class="ti note-ti" style="--d:1"><b class="tg"></b><span class="nm">a big folder: the first ${cut.toLocaleString()} things show</span></div>` });
+  if (slow && pref('explorer:loading')) lines.push({ key: 'n', depth: 1, note: true, html: () => LOADING_LINE });
   drawRows();
   placeDraft();
   renderFoldButton();

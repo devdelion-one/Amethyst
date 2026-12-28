@@ -1768,6 +1768,10 @@ span.ag-mk[data-ag="antigravity"] { --c: var(--c-cyan); }
 .ti.tt.on { --bc: var(--tc, var(--accent)); }
 
 .ti.note-ti .nm { color: var(--text-faint); font-size: var(--fs-xs); white-space: normal; }
+.ti.load-ti .nm { flex: none; }
+.load-bar { flex: 1; min-width: 24px; height: 4px; margin: 0 var(--s2); overflow: hidden; border-radius: var(--r-mark); background: var(--hover); }
+.load-bar i { display: block; width: 30%; height: 100%; border-radius: inherit; background: var(--accent); animation: up-slide 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .load-bar i { margin-left: 35%; } }
 .ti.flash { outline: none; }
 :is(#tree, .nt-tree) .ti:is(.on, .sel, .flash), .wx-i.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-sm); box-shadow: none; color: var(--text-strong); }
 :is(#tree, .nt-tree) .ti:is(.on, .sel, .flash) .ol, .wx-i.on .ol { stroke: var(--ic, var(--accent)); }

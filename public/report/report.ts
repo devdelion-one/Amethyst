@@ -56,7 +56,7 @@ export function ringCard(r: ReportRing) {
 async function go(id: string) {
   const a = await whenAgent(id, 10000);
   if (!a || a.status === 'ended') return void setSave('That chat has ended.', true);
-  await page.switchLevel(a.pid);
+  if (!(await page.switchLevel(a.pid))) return;
   await page.showAgent(a);
 }
 

@@ -29,6 +29,7 @@ export const newTabSwitchHtml = (view: NtView = 'recent') =>
 
 let recentOf: Tree | null | undefined, recentListHtml = '';
 function recentList() {
+  if (!S.data) return '';
   if (S.data === recentOf && !atWs()) return recentListHtml;
   recentOf = atWs() ? null : S.data;
   const recent = atWs() ? [] : [...S.thoughts.values()].sort((a, b) => b.touched - a.touched).slice(0, 16);
@@ -71,7 +72,7 @@ function newTabRecent() {
   if (view === 'explorer') return newTabSwitchHtml('explorer') + explorerList();
   const list = recentList();
   if (!list && !sw) return '';
-  return (sw ? newTabSwitchHtml('recent') : '<h3>recent</h3>') + (list || '<div class="nt-recent"><p class="nt-empty">No recent files yet.</p></div>');
+  return (sw ? newTabSwitchHtml('recent') : '<h3>recent</h3>') + (list || `<div class="nt-recent"><p class="nt-empty">${S.data ? 'No recent files yet.' : 'Loading files…'}</p></div>`);
 }
 export function refreshNewTabs() {
   const rc = newTabRecent();
@@ -109,7 +110,7 @@ function readOnly(el: HTMLElement, t: Tab, th: Note | undefined) {
   if (t.type === 'scratch') return (el.innerHTML = `<p class="phint">the scratch pad, click to write in it</p>`);
   if (t.type === 'sketch') return (el.innerHTML = `<p class="phint">the sketch board, paint and images</p>`);
   if (!t.path) return (el.innerHTML = `<p class="phint">a new ${t.type}, click to write</p>`);
-  if (!th) return (el.innerHTML = `<p class="phint">This file isn't here any more (moved or archived).</p>`);
+  if (!th) return (el.innerHTML = `<p class="phint">${S.data ? "This file isn't here any more (moved or archived)." : 'Loading files…'}</p>`);
   if (th.file) {
     const pic = isImage(th.path) ? `<img class="pboard" src="${rawUrl(th.path, th.mtime)}" alt="" draggable="false">` : '';
     return (el.innerHTML = fileCard(absOf(th.path) ?? th.path, { size: th.size, pic }));

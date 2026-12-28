@@ -115,7 +115,7 @@ async function go(id: string) {
   const a = agents.all.get(id);
   closeAskBox();
   if (!a) return;
-  await page.switchLevel(a.pid);
+  if (!(await page.switchLevel(a.pid))) return;
   page.showAgent(a);
 }
 

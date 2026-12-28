@@ -51,8 +51,8 @@ export interface Page {
   openDash: () => void;
   openSettingsAt: (at: string, opts?: { flash?: boolean; focus?: boolean; block?: ScrollLogicalPosition }) => void;
   settingsName: (at: string) => string;
-  switchLevel: (pid: string, over?: Element) => Promise<void>;
-  switchWorkspace: (wid: string, over?: Element) => Promise<void>;
+  switchLevel: (pid: string, over?: Element) => Promise<boolean>;
+  switchWorkspace: (wid: string, over?: Element) => Promise<boolean>;
   showWsEditor: (on: boolean) => Promise<void>;
   addProject: (body: { id?: string; name: string; path: string }) => Promise<void>;
   showGit: () => void;

@@ -1,5 +1,5 @@
 import { flushNow } from '../editor/editor.ts';
-import { switchLevel, switchWorkspace } from './levels.ts';
+import { switchWorkspace } from './levels.ts';
 import { floatOpen } from './float.ts';
 import { levelKey, S } from '../base/model.ts';
 import { loadTabsAndChats } from './groups.ts';
@@ -17,26 +17,7 @@ import type { Msg } from '../base/windows.ts';
 const DESKTOP = window.amethyst?.desktop ? window.amethyst : null;
 const quickFile = (p: string, text = false) => openInTab(p, { text });
 
-let want: { w: string; p: string } | null = null, going = false;
-async function follow(w: string, p: string) {
-  want = { w, p };
-  if (going) {
-    while (going) await new Promise((r) => setTimeout(r, 50));
-    return;
-  }
-  going = true;
-  try {
-    while (want) {
-      const at = want;
-      want = null;
-      while (S.switching) await new Promise((r) => setTimeout(r, 50));
-      if (at.w !== S.wid) await switchWorkspace(at.w, undefined, at.p);
-      else if (at.p !== S.pid) await switchLevel(at.p);
-    }
-  } finally {
-    going = false;
-  }
-}
+const follow = (w: string, p: string) => switchWorkspace(w, undefined, p);
 on('moved', (m) => m.lvl === levelKey() && moved(m.from, m.to, false));
 const backs = new Map<number, number>();
 const comeBack = (n: number) => (clearTimeout(backs.get(n)), backs.delete(n));
@@ -67,7 +48,7 @@ if (WIN > 1) {
   };
   if (!POP) watchAskClose();
   if (POP) {
-    const settle = (m: Msg) => (typeof m.p === 'string' && m.p ? follow(String(m.w ?? ''), m.p) : Promise.resolve());
+    const settle = (m: Msg) => (typeof m.p === 'string' && m.p ? follow(String(m.w ?? ''), m.p) : Promise.resolve(true));
     const wireSize = (k: string) => DESKTOP?.onSize && DESKTOP.onSize(sizeBar($('#pop-acts'), (x) => DESKTOP.sizeWindow(x), k));
     on('claimact', (m) => (forMe(m) || toSpare(m)) && (wireSize('activity'), void settle(m)));
     on('claimrev', (m) => (forMe(m) || toSpare(m)) && (wireSize('review'), void settle(m)));

@@ -2,6 +2,7 @@ import { isPlace, MAX_PATHS } from '../base/files.ts';
 import { setPlaces } from '../base/links.ts';
 import { HOME, S, api, atLaunch, atWs, colorOf, levelKey, projectOf, showPid } from '../base/model.ts';
 import type { FileInfo, Folder, Note, Tree, TreeNode } from '../base/types.ts';
+import { page } from '../base/page.ts';
 import { byTitle, caseKey, parentOf, quietly, showErr } from '../base/util.ts';
 import { WIN } from '../base/windows.ts';
 
@@ -28,6 +29,21 @@ export function hydrateTree(): boolean {
   S.marks = tree.marks || {};
   build(tree);
   return true;
+}
+export function blankTree() {
+  S.pins = [];
+  S.marks = {};
+  build({ ...EMPTY, layout: {} });
+  S.data = null;
+}
+const asked = new Map<string, Promise<Tree>>();
+export const treeAsked = () => asked.has(levelKey());
+function askTree(): Promise<Tree> {
+  const key = levelKey(), was = asked.get(key);
+  if (was) return was;
+  const p: Promise<Tree> = api('GET', '/api/tree').then((tree) => (cacheTree(key, tree), tree)).finally(() => asked.delete(key));
+  asked.set(key, p);
+  return p;
 }
 export function setLayout(patch: Record<string, unknown>) {
   if (!S.data) return;
@@ -58,11 +74,22 @@ export async function load(keep = () => true, tries = 0): Promise<boolean | null
     build(EMPTY);
     return false;
   }
-  const page = atWs();
-  const wsCall = page || !S.ws ? api('GET', '/api/workspace', undefined, '') : null;
-  let tree: any, ws: any;
+  const wsCall = atWs() || !S.ws ? api('GET', '/api/workspace', undefined, '') : null;
+  const treeCall = atWs() && S.wid !== HOME ? Promise.resolve(EMPTY) : askTree();
+  treeCall.catch(() => {});
+  let tree: Tree;
   try {
-    [tree, ws] = await Promise.all([page && S.wid !== HOME ? EMPTY : api('GET', '/api/tree'), wsCall]);
+    const ws = await wsCall;
+    if (ws && keep()) {
+      S.ws = ws;
+      S.projects = ws.projects;
+      S.wsSuggest = ws.suggest;
+      if (!S.data) {
+        blankTree();
+        page.render();
+      }
+    }
+    tree = await treeCall;
   } catch (e) {
     if (!keep()) return null;
     if (WIN > 1 && S.pid) {
@@ -81,15 +108,9 @@ export async function load(keep = () => true, tries = 0): Promise<boolean | null
     return (await load(keep)) === null ? null : true;
   }
   if (!keep()) return null;
-  if (ws) {
-    S.ws = ws;
-    S.projects = ws.projects;
-    S.wsSuggest = ws.suggest;
-  }
   S.pins = tree.pins || [];
   S.marks = tree.marks || {};
   build(tree);
-  if (!page) cacheTree(levelKey(), tree);
   return false;
 }
 
@@ -153,7 +174,7 @@ function build(d: Tree) {
   S.thoughts.clear();
   S.dirs.clear();
   const box = (props: Partial<Folder> & Pick<Folder, 'kind' | 'path' | 'loc' | 'name'>): Folder => ({ thoughts: [], kids: [], parent: null, ...props });
-  const root = box({ kind: 'root', id: 'main', path: '', loc: '', name: (S.pid ? projectOf(S.pid)?.name : '') || 'workspace' });
+  const root = box({ kind: 'root', id: 'main', path: '', loc: '', name: S.pid ? projectOf(S.pid)?.name || '…' : 'workspace' });
   const dirMeta = (d.dirs ||= {});
   S.dirs.set('', root);
   const walk = (n: TreeNode, into: Folder) => {

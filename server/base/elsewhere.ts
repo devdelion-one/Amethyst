@@ -125,6 +125,14 @@ export function projectDisk(root: string): Disk & { real: (rel: string, own?: bo
         return null;
       }
     },
+    async statListed(rel) {
+      try {
+        const x = at(rel);
+        return await x.disk.statListed(x.rest);
+      } catch {
+        return null;
+      }
+    },
     async list(rel) {
       if (rel) {
         const x = at(rel);

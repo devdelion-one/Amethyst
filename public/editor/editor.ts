@@ -65,13 +65,16 @@ const scratchFocus = () => (isText(S.open) ? body?.focus() : pad.focus());
 export async function openScratch(tab: string | null = null, mode = 'text') {
   if (S.open?.scratch && S.open.mode === mode) return scratchFocus();
   await flushNow();
+  const lvl = levelKey();
   try {
     if (mode !== 'text') {
       const { content } = await api('GET', '/api/scratch?mode=' + mode);
+      if (lvl !== levelKey()) return;
       openEditor({ tab, scratch: true, mode, path: null, dir: undefined, title: '', content, meta: {}, autoTitle: false });
       return scratchFocus();
     }
     const r = await api('GET', '/api/scratch/tabs');
+    if (lvl !== levelKey()) return;
     stabs = r.tabs;
     await openTab(r.on, tab);
   } catch (e) {
@@ -95,8 +98,10 @@ onPref('scratch:tabs', drawStrip);
 const saveTabs = (on = S.open?.sid) => api('PUT', '/api/scratch/tabs', { tabs: stabs.map(({ id, name }) => ({ id, name })), on });
 const tabsChanged = () => send('stabs', { lvl: levelKey(), tabs: stabs });
 async function openTab(id: string, tab = S.open?.tab ?? null) {
+  const lvl = levelKey();
   const { content } = await api('GET', `/api/scratch?mode=text&tab=${encodeURIComponent(id)}`);
   await bodyReady();
+  if (lvl !== levelKey()) return;
   openEditor({ tab, scratch: true, mode: 'text', sid: id, path: null, dir: undefined, title: '', content, meta: {}, autoTitle: false });
   scratchFocus();
 }
@@ -170,8 +175,10 @@ export async function openThought(path: string, tab: string | null = null) {
   if (!t) return;
   if (t.code || t.file) return page.openInTab(path, { beside: !tab });
   await flushNow();
+  const lvl = levelKey();
   try {
     const { content, mtime = null } = await api('GET', '/api/file?path=' + encodeURIComponent(path));
+    if (lvl !== levelKey()) return;
     openEditor({ tab, path, dir: t.dir, board: t.board, title: t.title, reqTitle: t.title, content, disk: content, mtime, touched: t.touched, meta: {}, autoTitle: false });
     const seen = Date.now();
     patchMeta('file', path, { seen });
