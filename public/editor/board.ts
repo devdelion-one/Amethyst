@@ -1,16 +1,26 @@
 import { store } from '../base/util.ts';
 import { esc } from '../base/text.ts';
 import { onSize } from '../base/measure.ts';
-import { createCanvas, createHistory, grow, H, NS, PAD, r1, readBoard, union, W } from './boardfile.ts';
-import type { Box, Camera } from './boardfile.ts';
+import { hideMenu, ICONS, rowIcons } from '../base/controls.ts';
+import { EDIT_ICONS, editHead, editMenu } from '../base/editmenu.ts';
+import { readB64 } from '../base/chips.ts';
+import { tell } from '../base/notify.ts';
+import { isOff, onPref } from '../base/prefs.ts';
+import { createCanvas, createHistory, grow, H, NS, PAD, picture, r1, readBoard, union, W } from './boardfile.ts';
+import type { Box, Camera, Drawn } from './boardfile.ts';
+import { takePics, type Pic } from './boardimages.ts';
+import { createSelect, isPhoto, putAttrs, shifted, type Change } from './boardselect.ts';
 
 type Tool = { glyph: string; label: string; width?: number; opacity?: number; title?: string };
 type Gone = [Element, ChildNode | null];
-type Op = { add?: Element[]; del?: Gone[]; bg?: string[] };
+type Op = { add?: Element[]; del?: Gone[]; set?: Change[]; bg?: string[] };
 
 const ZMIN = 0.0001;
 const ZMAX = 16;
 const FILE_MAX = 4096;
+const FULL = 15e6;
+const CLIP = 'application/x-pm-board';
+const OVERLAYS = '.bd-rail, .bd-zoom';
 
 const BACKGROUNDS = [
   { name: 'paper', hex: '#fbf8f1' },
@@ -21,12 +31,19 @@ const BACKGROUNDS = [
 ];
 const INKS = ['#1d1f24', '#ffffff', '#d0474f', '#e8873a', '#e6b450', '#4caf6a', '#3f8fd0', '#8a5cd0', '#e070b0', '#8a6a4a'];
 const TOOLS: Record<string, Tool> = {
+  select: { glyph: '↖\ufe0e', label: 'select', title: 'Select\nClick something or drag a box around it to move, copy or delete it.' },
   pen: { glyph: '✎', label: 'pen', title: 'Pen\nDraws thin, solid lines.', width: 4, opacity: 1 },
   brush: { glyph: '▬', label: 'brush', title: 'Brush\nPaints wide, see-through strokes.', width: 22, opacity: 0.55 },
   eraser: { glyph: '⌫', label: 'eraser', title: 'Eraser\nRubs out what you drew.', width: 24 },
   hand: { glyph: '✥', label: 'move', title: 'Move\nDrag to move around the board.\n\nYou can also drag with the right or middle mouse button.' },
 };
+const TOOL_KEYS: Record<string, string> = { select: '=v:select', hand: '=space:hold to move around' };
+const ARROWS: Record<string, number[]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const SIZES = [0.25, 0.5, 1, 2, 4, 8];
+
+const toolBtn = (k: string, on: boolean) => `<button class="tl ${on ? 'on' : ''}" data-tool="${k}" title="${esc(TOOLS[k].title || TOOLS[k].label)}"${TOOL_KEYS[k] ? ` data-tip-keys="${TOOL_KEYS[k]}"` : ''}${isOff('board:off', k) ? ' hidden' : ''}>${TOOLS[k].glyph}</button>`;
+export const boardToolsPic = () => `<div class="bd-rail">${Object.keys(TOOLS).map((k) => toolBtn(k, k === 'pen').replace(' hidden>', '>')).join('')}</div>`;
+rowIcons(Object.fromEntries(Object.entries(TOOLS).map(([k, t]) => [`board:off:${k}`, () => t.glyph])));
 
 export const emptyBoard = (bg = BACKGROUNDS[0].hex) =>
   `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-mind="board">\n<rect class="bg" width="${W}" height="${H}" fill="${bg}"/>\n<g class="ink"></g>\n</svg>\n`;
@@ -76,12 +93,15 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     dot.setAttribute('r', (1.1 / cam.z) as unknown as string);
     dot.setAttribute('fill', lum(st.fill) > 0.5 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.14)');
     zoomLbl.textContent = cam.zoomText();
+    select.zoomed();
   }
 
   const canvas = createCanvas({ stage, ink, zMin: ZMIN, zMax: ZMAX, smooth: true, minDist: 1.5, panClass: 'panning', spaceClass: 'can-pan', onView: view });
   const { cam } = canvas;
   canvas.bindPinch();
   canvas.bindWheel({ ignore: '.bd-rail', smartPan: true });
+  const select = createSelect({ svg, ink, canvas, onChange: (set) => (set.forEach((c) => putAttrs(c.el, c.to)), history.push({ set }), select.refresh()) });
+  const pics = takePics(stage, canvas, { ignore: OVERLAYS, add: addPics });
 
   function bounds() {
     const boxes: Box[] = [];
@@ -118,9 +138,7 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     }
     tools.innerHTML =
       `<button class="fold" data-fold>‹</button>` +
-      Object.entries(TOOLS)
-        .map(([k, t]) => `<button class="tl ${st.tool === k ? 'on' : ''}" data-tool="${k}" title="${esc(t.title || t.label)}"${k === 'hand' ? ' data-tip-keys="=space:hold to move around"' : ''}>${t.glyph}</button>`)
-        .join('') +
+      Object.keys(TOOLS).map((k) => toolBtn(k, st.tool === k)).join('') +
       `<span class="sep"></span>` +
       SIZES.map((s, i) => `<button class="sz ${st.size === s ? 'on' : ''}" data-size="${s}"><i style="--d:${3 + i * 2.6}px"></i></button>`).join('') +
       `<span class="sep"></span>` +
@@ -139,19 +157,70 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     onChange?.();
   };
 
+  function setTool(tool: string) {
+    st.tool = tool;
+    if (tool !== 'select') select.clear();
+    renderTools();
+  }
+
   function apply(op: Op, back: boolean) {
     if (op.add) for (const el of op.add) back ? el.remove() : ink.append(el);
     if (op.del) {
       if (back) for (const [el, next] of [...op.del].reverse()) ink.insertBefore(el, next?.parentNode === ink ? next : null);
       else for (const [el] of op.del) el.remove();
     }
+    if (op.set) for (const c of op.set) putAttrs(c.el, back ? c.from : c.to);
     if (op.bg) {
       st.fill = op.bg[back ? 0 : 1];
       cam.render();
     }
+    const shown = op.set?.map((c) => c.el) || (back ? op.del?.map(([el]) => el) : op.add);
+    select.refresh(st.tool === 'select' ? shown : undefined);
   }
 
   const history = createHistory<Op>({ limit: 200, apply, onChange: changed });
+
+  const locked = () => host.classList.contains('locked');
+  const weight = (els: Iterable<Element>) => [...els].reduce((n, el) => n + 200 + (el.getAttribute(isPhoto(el) ? 'href' : 'd') || '').length, 0);
+  function put(els: Element[]) {
+    if (!els.length || locked()) return;
+    if (weight([...ink.children, ...under.children, ...els]) > FULL) return tell(stage, { title: 'This board is full', line: `A board holds up to ${FULL / 1e6} MB, pictures included`, ms: 2500 });
+    ink.append(...els);
+    setTool('select');
+    select.choose(els);
+    history.push({ add: els });
+  }
+  async function addPics(got: Pic[], live: () => boolean) {
+    const els = await Promise.all(got.map(async ({ file, box }) => picture(`data:${file.type};base64,${await readB64(file)}`, box)));
+    if (live()) put(els);
+  }
+  function remove(els: Element[]) {
+    if (!els.length || locked()) return;
+    const del = els.map((el): Gone => [el, el.nextSibling]);
+    for (const el of els) el.remove();
+    select.refresh();
+    history.push({ del });
+  }
+  const copyOf = (els: Element[], dx: number, dy: number) =>
+    els.map((el) => {
+      const c = el.cloneNode() as Element;
+      putAttrs(c, shifted(el, dx, dy).to);
+      return c;
+    });
+  const duplicate = () => put(copyOf(select.list(), r1(20 / cam.z), r1(20 / cam.z)));
+  let nudged: { op: Op; at: number } | null = null;
+  function nudge([x, y]: number[], far: boolean) {
+    if (locked()) return;
+    const by = Math.max(0.1, r1((far ? 10 : 1) / cam.z)), els = select.list(), last = nudged && history.last() === nudged.op && performance.now() - nudged.at < 800 ? nudged.op.set! : null;
+    const set = els.map((el) => shifted(el, x * by, y * by)), same = last?.length === set.length && last.every((c, i) => c.el === set[i].el);
+    for (const c of set) putAttrs(c.el, c.to);
+    select.refresh();
+    if (same) last!.forEach((c, i) => (c.to = set[i].to));
+    const op = same ? nudged!.op : { set };
+    nudged = { op, at: performance.now() };
+    if (same) changed();
+    else history.push(op);
+  }
 
   function eraseAt(e: PointerEvent, del: Gone[]) {
     const r = (TOOLS.eraser.width! * st.size) / 2;
@@ -159,7 +228,7 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     for (let k = 0; k <= 8; k++) {
       const a = (k / 8) * Math.PI * 2;
       const [x, y] = k === 8 ? [e.clientX, e.clientY] : [e.clientX + Math.cos(a) * r, e.clientY + Math.sin(a) * r];
-      for (const el of document.elementsFromPoint(x, y)) if (el.parentNode === ink) hit.add(el);
+      for (const el of document.elementsFromPoint(x, y)) if (el.parentNode === ink && !isPhoto(el)) hit.add(el);
     }
     for (const el of hit) {
       del.push([el, el.nextSibling]);
@@ -167,14 +236,17 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     }
   }
 
+  let rightAt: number[] | null = null;
   stage.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.bd-zoom, .bd-rail')) return;
+    if ((e.target as Element).closest(OVERLAYS)) return;
+    rightAt = e.button === 2 ? [e.clientX, e.clientY] : null;
     onPress?.();
     e.preventDefault();
     stage.focus();
     if (canvas.touchDown(e)) return;
     if (st.tool === 'hand' || canvas.space() || e.button === 1 || e.button === 2) return void canvas.pan(e);
     if (e.button !== 0) return;
+    if (st.tool === 'select') return select.down(e);
     if (st.tool === 'eraser') {
       const del: Gone[] = [];
       return void canvas.erase(e, { onAt: (ev) => eraseAt(ev, del), onEnd: () => del.length && history.push({ del }) });
@@ -187,17 +259,78 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
       onEnd: (el) => history.push({ add: [el] }),
     });
   });
-  stage.addEventListener('contextmenu', (e) => e.preventDefault());
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if ((e.target as Element).closest('.bd-rail')) return hideMenu(e.clientX, e.clientY, 'board');
+    if ((e.target as Element).closest('.bd-zoom') || (rightAt && Math.hypot(e.clientX - rightAt[0], e.clientY - rightAt[1]) > 4)) return;
+    const el = select.itemAt(e);
+    if (!el) return;
+    canvas.cancel();
+    if (st.tool !== 'select') setTool('select');
+    if (!select.has(el)) select.choose([el]);
+    const n = select.size();
+    editMenu(e.clientX, e.clientY, editHead(n > 1 ? `${n} selected` : isPhoto(el) ? 'image' : 'drawing'), [
+      [
+        { icon: EDIT_ICONS.cut, label: 'cut', key: 'ctrl x', run: () => clip('cut') },
+        { icon: EDIT_ICONS.copy, label: 'copy', key: 'ctrl c', run: () => clip('copy') },
+        { icon: EDIT_ICONS.add, label: 'duplicate', key: 'ctrl d', run: duplicate },
+      ],
+      [{ icon: ICONS.bin, label: 'delete', key: 'delete', run: () => remove(select.list()) }],
+    ]);
+  });
+
+  stage.addEventListener('copy', (e) => copyOut(e));
+  stage.addEventListener('cut', (e) => copyOut(e) && remove(select.list()));
+  function copyOut(e: ClipboardEvent) {
+    const els = select.list();
+    if (!els.length || !e.clipboardData) return false;
+    e.preventDefault();
+    e.clipboardData.setData(CLIP, markup(els));
+    return true;
+  }
+  function clip(what: 'copy' | 'cut') {
+    const take = (e: ClipboardEvent) => (e.stopPropagation(), copyOut(e) && what === 'cut' && remove(select.list()));
+    document.addEventListener(what, take, true);
+    stage.focus();
+    document.execCommand(what);
+    document.removeEventListener(what, take, true);
+  }
+  function pasteIn(e: ClipboardEvent) {
+    if (locked()) return false;
+    const text = e.clipboardData?.getData(CLIP);
+    if (!text && !pics.paste(e)) return false;
+    stage.focus();
+    if (!text) return true;
+    e.preventDefault();
+    const { items } = readBoard(`<svg xmlns="${NS}" data-mind="board"><g class="ink">${text}</g></svg>`);
+    if (!items.length) return true;
+    ink.append(...items);
+    select.refresh(items);
+    const b = select.box()!, [x, y] = pics.spot();
+    for (const el of items) el.remove();
+    for (const el of items) putAttrs(el, shifted(el, r1(x - b.x - b.w / 2), r1(y - b.y - b.h / 2)).to);
+    select.refresh();
+    put(items);
+    return true;
+  }
+  stage.addEventListener('paste', pasteIn);
 
   stage.addEventListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, some = select.size() > 0;
+    if (canvas.busy() && k !== ' ' && k !== 'escape') return void (e.preventDefault(), e.stopPropagation());
     if (e.key === ' ') canvas.setSpace(true);
-    else if (e.ctrlKey || e.metaKey) {
-      if (k === 'z' && !e.shiftKey) history.undo();
-      else if (k === 'y' || (k === 'z' && e.shiftKey)) history.redo();
+    else if (ctrl) {
+      if (k === 'z' && !e.shiftKey) locked() || history.undo();
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) locked() || history.redo();
       else if (k === '0') fit();
+      else if (k === 'a') (setTool('select'), select.choose([...ink.children]));
+      else if (k === 'd' && some) duplicate();
       else return;
-    } else if (k === '+' || k === '=') cam.zoomAt(1.25);
+    } else if (k === 'delete' || k === 'backspace') remove(select.list());
+    else if (k === 'escape' && some) select.clear();
+    else if (ARROWS[e.key] && some) nudge(ARROWS[e.key], e.shiftKey);
+    else if (k === 'v' && !e.altKey) setTool('select');
+    else if (k === '+' || k === '=') cam.zoomAt(1.25);
     else if (k === '-') cam.zoomAt(0.8);
     else if (k === 'f') fit();
     else return;
@@ -223,17 +356,18 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
     if ('fold' in d || 'unfold' in d) {
       st.rail = 'unfold' in d;
       store.set('boardRail', st.rail);
-    } else if (d.tool) st.tool = d.tool;
+    } else if (d.tool) return setTool(d.tool);
     else if (d.size) st.size = Number(d.size);
     else if (d.ink) {
       st.ink = d.ink;
-      if (st.tool === 'eraser' || st.tool === 'hand') st.tool = 'pen';
+      if (!TOOLS[st.tool].opacity) return setTool('pen');
     } else if ('undo' in d) return void history.undo();
     else if ('redo' in d) return void history.redo();
     else if ('clear' in d) {
       if (!ink.children.length) return;
       const op = { del: [...ink.children].map((el): Gone => [el, el.nextSibling]) };
       ink.replaceChildren();
+      select.refresh();
       return history.push(op);
     } else if (d.bg) {
       const from = st.fill;
@@ -247,19 +381,35 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
   tools.addEventListener('input', (e) => {
     if ((e.target as HTMLInputElement).type !== 'color') return;
     st.ink = (e.target as HTMLInputElement).value;
-    if (st.tool === 'eraser' || st.tool === 'hand') st.tool = 'pen';
+    if (!TOOLS[st.tool].opacity) (st.tool = 'pen'), select.clear();
     ((e.target as HTMLInputElement).parentNode as HTMLElement).style.setProperty('--c', st.ink);
   });
+  onPref('board:off', renderTools);
   tools.addEventListener('change', (e) => (e.target as HTMLInputElement).type === 'color' && renderTools());
+
+  const ser = new XMLSerializer();
+  const markup = (els: Element[]) =>
+    els.map((el) => '  ' + (isPhoto(el) ? `<image ${['x', 'y', 'width', 'height', 'href'].map((k) => `${k}="${esc(el.getAttribute(k) || '')}"`).join(' ')}/>` : ser.serializeToString(el).replace(/ xmlns="[^"]*"/, ''))).join('\n');
+  function withOld(items: Drawn[]) {
+    const old = new Map([...ink.children].filter(isPhoto).map((el) => [el.getAttribute('href'), el]));
+    return items.map((el) => {
+      const href = isPhoto(el) ? el.getAttribute('href') : null, had = href && old.get(href);
+      if (!had) return el;
+      old.delete(href);
+      for (const { name, value } of el.attributes) if (name !== 'href') had.setAttribute(name, value);
+      return had;
+    });
+  }
 
   return {
     load(text: string, keep = false) {
       canvas.cancel();
       history.clear();
-      const { fill, strokes, pic } = readBoard(text || emptyBoard());
+      if (!keep) pics.forget();
+      const { fill, items, pic } = readBoard(text || emptyBoard());
       st.fill = fill || BACKGROUNDS[0].hex;
-      ink.replaceChildren();
-      for (const p of strokes) ink.append(p);
+      ink.replaceChildren(...withOld(items));
+      select.refresh([]);
       if (!pic) under.replaceChildren();
       else if (!under.firstChild?.isEqualNode(pic)) under.replaceChildren(pic);
       renderTools();
@@ -268,14 +418,13 @@ export function createBoard(host: HTMLElement, { onChange, onPress }: { onChange
       else fitPending = true;
     },
     serialize() {
-      const ser = new XMLSerializer();
-      const inner = (g: Element) => [...g.children].map((el) => '  ' + ser.serializeToString(el).replace(/ xmlns="[^"]*"/, '')).join('\n');
-      const u = under.children.length ? `<g class="under">\n${inner(under)}\n</g>\n` : '';
+      const u = under.children.length ? `<g class="under">\n${markup([...under.children])}\n</g>\n` : '';
       const b = bounds();
       const [x, y, w, h] = b ? [b.x - PAD, b.y - PAD, b.w + 2 * PAD, b.h + 2 * PAD].map((v) => Math.round(v)) : [0, 0, W, H];
       const k = Math.min(1, FILE_MAX / Math.max(w, h));
-      return `<svg xmlns="${NS}" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w * k)}" height="${Math.round(h * k)}" data-mind="board">\n<rect class="bg" x="${x}" y="${y}" width="${w}" height="${h}" fill="${st.fill}"/>\n${u}<g class="ink">\n${inner(ink)}\n</g>\n</svg>\n`;
+      return `<svg xmlns="${NS}" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w * k)}" height="${Math.round(h * k)}" data-mind="board">\n<rect class="bg" x="${x}" y="${y}" width="${w}" height="${h}" fill="${st.fill}"/>\n${u}<g class="ink">\n${markup([...ink.children])}\n</g>\n</svg>\n`;
     },
     focus: () => stage.focus(),
+    paste: pasteIn,
   };
 }

@@ -6,11 +6,12 @@ import { esc } from '../base/text.ts';
 import { brBarPic } from '../browser/browser.ts';
 import { styleRows } from './filestyle.ts';
 import { edFootBtnsPic, edSelPic } from '../editor/editor.ts';
+import { boardToolsPic } from '../editor/board.ts';
 import { padBarPic } from '../editor/pad.ts';
 import { addPart, box, mark, pic, rowHtml, subh } from './setstd.ts';
 import type { At, Row } from './setstd.ts';
 
-export const EDIT_LEAD = 'The sketch board, the scratch pad, the bars over selected text, a browser tab and the debug column. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.';
+export const EDIT_LEAD = 'The sketch board, the tools of a board, the scratch pad, the bars over selected text, a browser tab and the debug column. Click a switch, or the ringed part in the picture a row opens, to hide or show it. Right-clicking it in the app does the same.';
 
 const SEL: Record<string, string> = {
   'fmt:off:bar': '.hr-fmt', 'fmt:off:file': '[data-ed="file"]', 'fmt:off:chat': '[data-ed="chat"]',
@@ -24,6 +25,7 @@ const one = (key: string, place: string, o: Partial<Row> = {}): Row => ({ id: ke
 const barNote = () => (isOff('fmt:off', 'bar') ? 'Only shows while the formatting bar shows.' : '');
 
 const sketchRows = (): Row[] => ['move', 'paint', 'bg'].map((id) => item('pad:off', id, 'board'));
+const toolRows = (): Row[] => ['select', 'pen', 'brush', 'eraser', 'hand'].map((id) => item('board:off', id, 'btools'));
 const scratchRows = (): Row[] => ['file', 'chat'].map((id) => item('fmt:off', id, 'ssel'));
 const scratchTabRows = (): Row[] => [one('scratch:tabs', 'stabs', { sw: 'onoff', plain: true, noPic: true })];
 const footRows = (): Row[] => [
@@ -48,6 +50,7 @@ const footHtml = (kind: string) => {
   return `<div class="panel hr-edfoot" data-kind="${kind}"><div class="hr-above"></div><div class="foot"><span class="grow"></span>${tab}${kind === 'wfoot' ? wide : ''}</div></div>`;
 };
 const boardHtml = () => `<div class="hr-board">${padBarPic()}</div>`;
+const toolsHtml = () => `<div class="hr-board hr-btools">${boardToolsPic()}</div>`;
 const selText = (inner: string, row: string) => `<div class="hr-tx hr-seltx"><span class="hr-gut">1</span><div class="hr-ln">${inner}<div class="hr-selrow">${row}</div></div></div>`;
 const scratchSel = () => selText('<span class="hr-selt">the plan for the sketch board</span>', fmtBar('after') + edSelPic());
 function fileSel() {
@@ -91,6 +94,7 @@ const ats = (list: Row[], place?: string) => list.flatMap((r) => r.at).filter((a
 function example(a: At) {
   const p = (html: string, list: At[]) => pic(mark(html, list, sel, a), a.place, ' hr-dk');
   if (a.place === 'board') return p(boardHtml(), ats(sketchRows()));
+  if (a.place === 'btools') return p(toolsHtml(), ats(toolRows()));
   if (a.place === 'sfoot' || a.place === 'kfoot') return p(footHtml(a.place), ats(footRows(), a.place));
   if (a.place === 'wfoot') return p(footHtml(a.place), [footRows()[0].at[0], a]);
   if (a.place === 'ssel') return p(scratchSel(), ats(scratchRows()));
@@ -101,12 +105,13 @@ function example(a: At) {
   return p(colorHtml(), [a]);
 }
 
-addPart({ rows: () => [...sketchRows(), ...scratchRows(), ...scratchTabRows(), ...footRows(), ...fmtRows(), ...selRows(), ...brRows()], example, home: 'show/edit' });
+addPart({ rows: () => [...sketchRows(), ...toolRows(), ...scratchRows(), ...scratchTabRows(), ...footRows(), ...fmtRows(), ...selRows(), ...brRows()], example, home: 'show/edit' });
 addPart({ rows: menuRows, example, home: 'show/all' });
 
 const rows = (list: Row[]) => list.map(rowHtml).join('');
 export function editPartHtml() {
   return box('sketch', 'Sketch board', rows(sketchRows()), 'A board to paint on and drop pictures into. The sketch board button in the rail opens it. Its toolbar floats at the bottom of the board.') +
+    box('board', 'Board tools', rows(toolRows()), 'The tools at the left of a board. Colors, sizes, undo and backgrounds sit below them. Right-clicking the tools hides and shows the same buttons.') +
     box('scratch', 'Scratch pad', rows([...scratchTabRows(), ...scratchRows()]), keyed('A page for quick notes. The scratch pad button in the rail opens it{scratch:, and so does %}. The buttons show beside the formatting bar when you select text in it.')) +
     box('edfoot', 'The bar under the scratch pad, sketch board and boards', rows(footRows()), "The bar along the bottom of the editor's panel while it shows the scratch pad, the sketch board, or a board open outside a tab. Right-clicking it hides and shows the same buttons.") +
     box('fmt', 'Formatting bar', rows([fmtRows()[0]]) + `<div class="hr-sublook">${subh('Its buttons')}${rows(fmtBtnRows())}</div>`, 'The small bar that shows over text you select in a file or in the scratch pad.') +

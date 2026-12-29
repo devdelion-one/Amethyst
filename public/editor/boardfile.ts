@@ -94,6 +94,7 @@ export type History<T> = {
   undo(): boolean;
   redo(): boolean;
   clear(): void;
+  last(): T | undefined;
   canUndo(): boolean;
   canRedo(): boolean;
   size(): { undo: number; redo: number };
@@ -137,6 +138,7 @@ export function createHistory<T>({
       undoStack = [];
       redoStack = [];
     },
+    last: () => undoStack.at(-1),
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0,
     size: () => ({ undo: undoStack.length, redo: redoStack.length }),
@@ -295,10 +297,23 @@ export function createCanvas({
     fn?.();
   }
 
+  function drag(e: PointerEvent, { move, end, esc }: { move: (ev: PointerEvent) => void; end?: (ok: boolean) => void; esc?: () => boolean }) {
+    const stop = track(e, {
+      move,
+      esc,
+      end(ok) {
+        if (stopActive === stop) stopActive = null;
+        end?.(ok);
+      },
+    });
+    stopActive = stop;
+    return stop;
+  }
+
   function pan(e: PointerEvent, onEnd?: () => void) {
     let prev = local(e);
     stage.classList.add(panClass);
-    const stop = track(e, {
+    return drag(e, {
       move(ev) {
         const p = local(ev);
         cam.panBy(p[0] - prev[0], p[1] - prev[1]);
@@ -306,12 +321,9 @@ export function createCanvas({
       },
       end() {
         stage.classList.remove(panClass);
-        if (stopActive === stop) stopActive = null;
         onEnd?.();
       },
     });
-    stopActive = stop;
-    return stop;
   }
 
   function draw(
@@ -365,15 +377,7 @@ export function createCanvas({
 
   function erase(e: PointerEvent, { onAt, onEnd }: { onAt: (ev: PointerEvent) => void; onEnd?: (ok: boolean) => void }) {
     onAt(e);
-    const stop = track(e, {
-      move: onAt,
-      end(ok) {
-        if (stopActive === stop) stopActive = null;
-        onEnd?.(ok);
-      },
-    });
-    stopActive = stop;
-    return stop;
+    return drag(e, { move: onAt, end: onEnd });
   }
 
   function bindPinch() {
@@ -430,6 +434,8 @@ export function createCanvas({
     worldRaw,
     space: () => space,
     setSpace,
+    busy: () => !!stopActive,
+    drag,
     pan,
     draw,
     erase,
@@ -438,6 +444,50 @@ export function createCanvas({
     touchDown,
     bindWheel,
   };
+}
+
+const GAP = 16, ROOM = 0.6, LEAST = 60;
+export function layPics(sizes: { w: number; h: number }[], view: Box, z: number, at: number[] | null, dpr = 1): Box[] {
+  const cols = Math.ceil(Math.sqrt(sizes.length)), rows: Box[][] = [], gap = GAP / z;
+  const maxW = (view.w * ROOM) / cols, maxH = (view.h * ROOM) / Math.ceil(sizes.length / cols);
+  let y = 0, wide = 0;
+  for (let i = 0; i < sizes.length; i += cols) {
+    let x = 0;
+    const row = sizes.slice(i, i + cols).map(({ w, h }) => {
+      const k = Math.min(Math.max(1 / dpr, LEAST / Math.max(w, h)) / z, maxW / w, maxH / h), b = { x, y, w: w * k, h: h * k };
+      x += b.w + gap;
+      return b;
+    });
+    rows.push(row);
+    y += Math.max(...row.map((b) => b.h)) + gap;
+    wide = Math.max(wide, x - gap);
+  }
+  const tall = y - gap, [cx, cy] = at || [view.x + view.w / 2, view.y + view.h / 2];
+  const inside = (v: number, size: number, from: number, room: number) => Math.max(from, Math.min(v - size / 2, from + room - size));
+  const x0 = inside(cx, wide, view.x, view.w), y0 = inside(cy, tall, view.y, view.h), r = (v: number) => Math.round(v * 1000) / 1000;
+  return rows.flat().map((b) => ({ x: r(b.x + x0), y: r(b.y + y0), w: r(b.w), h: r(b.h) }));
+}
+
+export function resizeBox(b: Box, corner: string, dx: number, dy: number, min: number): Box {
+  const left = corner.includes('w'), top = corner.includes('n');
+  const along = ((left ? -dx : dx) * b.w + (top ? -dy : dy) * b.h) / (b.w ** 2 + b.h ** 2);
+  const k = Math.max(Math.min(1, min / b.w), 1 + along), w = b.w * k, h = b.h * k;
+  return { x: left ? b.x + b.w - w : b.x, y: top ? b.y + b.h - h : b.y, w, h };
+}
+
+export const meets = (a: Box, b: Box) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+export function lineMeets(b: Box, [x0, y0]: number[], [x1, y1]: number[]) {
+  let from = 0, to = 1;
+  for (const [p, d, lo, hi] of [[x0, x1 - x0, b.x, b.x + b.w], [y0, y1 - y0, b.y, b.y + b.h]]) {
+    if (!d) {
+      if (p < lo || p > hi) return false;
+      continue;
+    }
+    const s = (lo - p) / d, t = (hi - p) / d;
+    from = Math.max(from, Math.min(s, t));
+    to = Math.min(to, Math.max(s, t));
+  }
+  return from <= to;
 }
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -454,7 +504,7 @@ const PEN: Record<string, RegExp> = {
 const FRAME = /^(?:xmlns|xmlns:.*|xml:space|data-mind|viewBox|width|height|x|y|version|preserveAspectRatio)$/;
 const PLAIN = /^(?:id|class|font-family|font-size|font-weight)$/;
 const UNSEEN = new Set(['defs', 'style', 'symbol', 'clipPath', 'mask', 'marker', 'pattern', 'linearGradient', 'radialGradient', 'filter', 'script', 'title', 'desc', 'metadata']);
-const PIC = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/;
+const PIC = /^data:image\/svg\+xml;base64,/, PHOTO = /^data:image\/(?:png|jpeg|gif|webp);base64,/;
 const SIZES: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
 function boxOf([x, y, w, h]: number[]): Box | null {
@@ -472,6 +522,10 @@ function inherited(ink: Element) {
   for (let el: Element | null = ink; el; el = el.parentElement) for (const { name } of el.attributes) if (!FRAME.test(name) && !PLAIN.test(name)) names.add(name);
   return [...names];
 }
+export function isPacked(href: string, kind = PHOTO) {
+  const head = kind.exec(href)?.[0], data = head ? href.slice(head.length) : '';
+  return !!data && !/[^A-Za-z0-9+/]/.test(data.replace(/={1,2}$/, ''));
+}
 function strokeOf(el: Element, above: string[]) {
   if (el.namespaceURI !== NS || el.localName !== 'path' || el.firstElementChild) return null;
   const p = document.createElementNS(NS, 'path');
@@ -484,7 +538,16 @@ function strokeOf(el: Element, above: string[]) {
   return p;
 }
 
-function picture(href: string, b: Box) {
+const PHOTO_ATTR = /^(?:xmlns(?::xlink)?|x|y|width|height|href|xlink:href)$/;
+function photoOf(el: Element, above: string[]) {
+  if (el.namespaceURI !== NS || el.localName !== 'image' || el.firstElementChild) return null;
+  if (![...el.attributes].every((a) => PHOTO_ATTR.test(a.name)) || !above.every((k) => Object.hasOwn(PEN, k))) return null;
+  const href = el.getAttribute('href') ?? el.getAttribute('xlink:href') ?? '', b = placeOf(el);
+  return b && isPacked(href) ? picture(href, b) : null;
+}
+
+const placeOf = (el: Element) => boxOf([el.getAttribute('x') ?? 0, el.getAttribute('y') ?? 0, el.getAttribute('width') || NaN, el.getAttribute('height') || NaN].map(Number));
+export function picture(href: string, b: Box) {
   const el = document.createElementNS(NS, 'image');
   for (const [k, v] of Object.entries({ x: b.x, y: b.y, width: b.w, height: b.h })) el.setAttribute(k, String(v));
   el.setAttribute('href', href);
@@ -492,8 +555,8 @@ function picture(href: string, b: Box) {
 }
 function savedPicture(els: Element[]) {
   const [el] = els, href = el?.getAttribute('href') || '';
-  if (els.length !== 1 || el.namespaceURI !== NS || el.localName !== 'image' || !PIC.test(href)) return null;
-  const b = boxOf(['x', 'y', 'width', 'height'].map((k) => Number(el.getAttribute(k) ?? NaN)));
+  if (els.length !== 1 || el.namespaceURI !== NS || el.localName !== 'image' || !isPacked(href, PIC)) return null;
+  const b = placeOf(el);
   return b && picture(href, b);
 }
 function pictureOf(node: Node, b: Box) {
@@ -508,12 +571,34 @@ function pictureOf(node: Node, b: Box) {
   return picture('data:image/svg+xml;base64,' + btoa(bin), b);
 }
 
-function pathPoints(d: string) {
+const NUMBER = '([-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)[\\s,]*';
+const ARC = new RegExp(NUMBER.repeat(3) + '([01])[\\s,]*([01])[\\s,]*' + NUMBER.repeat(2), 'gi');
+function pathSteps(d: string): [string, number[]][] {
+  return [...d.matchAll(/([mlhvcsqtaz])([^mlhvcsqtaz]*)/gi)].map(([, c, rest]) => {
+    if (c === 'a' || c === 'A') rest = rest.replace(ARC, '$1 $2 $3 $4 $5 $6 $7 ');
+    return [c, (rest.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []).map(Number)];
+  });
+}
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+export function shiftPath(d: string, dx: number, dy: number) {
+  let first = true;
+  return pathSteps(d).map(([c, v]) => {
+    const k = c.toLowerCase(), n = SIZES[k];
+    const out = v.map((num, i) => {
+      if (c === k && !(first && i < 2)) return num;
+      if (k === 'a' && i % n < 5) return num;
+      const down = k === 'v' || (k !== 'h' && (k === 'a' ? i % n === 6 : i % 2 === 1));
+      return r4(num + (down ? dy : dx));
+    });
+    first = false;
+    return c + out.join(' ');
+  }).join('');
+}
+export function pathPoints(d: string) {
   const out: number[][] = [];
   let x = 0, y = 0, sx = 0, sy = 0;
-  for (const [, c, rest] of d.matchAll(/([mlhvcsqtaz])([^mlhvcsqtaz]*)/gi)) {
+  for (const [c, v] of pathSteps(d)) {
     const k = c.toLowerCase(), rel = c === k, n = SIZES[k];
-    const v = (rest.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []).map(Number);
     if (k === 'z') [x, y] = [sx, sy];
     for (let i = 0; n && i + n <= v.length; i += n) {
       const ox = rel ? x : 0, oy = rel ? y : 0;
@@ -615,19 +700,20 @@ function foreign(root: Element) {
   return pictureOf(g, FOREIGN);
 }
 
-export function readBoard(text: string): { fill: string; strokes: SVGPathElement[]; pic: SVGImageElement | null } {
+export type Drawn = SVGPathElement | SVGImageElement;
+export function readBoard(text: string): { fill: string; items: Drawn[]; pic: SVGImageElement | null } {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
-  if (root?.localName !== 'svg' || doc.querySelector('parsererror')) return { fill: '', strokes: [], pic: null };
-  if (root.getAttribute('data-mind') !== 'board') return { fill: '#ffffff', strokes: [], pic: foreign(root) };
+  if (root?.localName !== 'svg' || doc.querySelector('parsererror')) return { fill: '', items: [], pic: null };
+  if (root.getAttribute('data-mind') !== 'board') return { fill: '#ffffff', items: [], pic: foreign(root) };
   const fill = root.querySelector('rect.bg')?.getAttribute('fill') || '';
-  const ink = root.querySelector('g.ink'), strokes: SVGPathElement[] = [];
+  const ink = root.querySelector('g.ink'), items: Drawn[] = [];
   const above = ink ? inherited(ink) : [];
   for (const el of [...(ink?.children || [])]) {
-    const p = strokeOf(el, above);
+    const p = strokeOf(el, above) || photoOf(el, above);
     if (!p) continue;
-    strokes.push(p);
+    items.push(p);
     el.remove();
   }
-  return { fill: HEX.test(fill) ? fill : '', strokes, pic: layerOf(root, ink, root.querySelector('g.under')) };
+  return { fill: HEX.test(fill) ? fill : '', items, pic: layerOf(root, ink, root.querySelector('g.under')) };
 }

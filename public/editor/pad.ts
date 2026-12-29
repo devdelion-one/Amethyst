@@ -1,15 +1,15 @@
 import { bands, fileManager, hideMenu, ICONS, menuHead, menuQuery, miRow, popMenu, rowIcons } from '../base/controls.ts';
 import { EDIT_ICONS } from '../base/editmenu.ts';
 import { saveImages } from '../base/textbox.ts';
-import { pastedImages } from '../base/chips.ts';
 import { gem } from '../base/kinds.ts';
 import { imgUrl } from '../base/model.ts';
 import { isOff, onPref } from '../base/prefs.ts';
 import { COLORS as TINTS } from '../base/theme.ts';
-import { setSave, showErr, store, track, baseName } from '../base/util.ts';
+import { setSave, store, track, baseName } from '../base/util.ts';
 import { onSize } from '../base/measure.ts';
-import { createCanvas, flatToPoints, hitFlat, makeStroke, PAD, pointsBox, pointsToFlat, union } from './boardfile.ts';
+import { createCanvas, flatToPoints, hitFlat, makeStroke, PAD, pointsBox, pointsToFlat, resizeBox, union } from './boardfile.ts';
 import type { Box, Camera } from './boardfile.ts';
+import { takePics, type Pic } from './boardimages.ts';
 
 type Item = { id: string; type: string; x: number; y: number; w: number; h: number; path: string };
 type Stroke = { i: string; c: string; w: number; d: number[] };
@@ -17,7 +17,6 @@ type Stroke = { i: string; c: string; w: number; d: number[] };
 const GX = 120, GY = 90;
 const ZMIN = 0.1, ZMAX = 2;
 const MINW = 60;
-const THUMB = 160;
 const COLORS = ['#1d1f24', '#f4f4f4', '#d0474f', '#e6b450', '#4caf6a', '#3f8fd0', '#8a5cd0'];
 const SIZES = [2, 5, 12];
 const tintName = (hex: string) => TINTS.find((c) => c.hex === hex)?.name;
@@ -62,6 +61,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
   const { cam } = canvas;
   canvas.bindPinch();
   canvas.bindWheel({ ignore: '.pd-view', smartPan: false });
+  const pics = takePics(host, canvas, { ignore: '.pd-bar, .pd-tools, .pd-view', add: addPics });
 
   const changed = () => onChange?.();
   const byId = (i: string) => items.find((n) => n.id === i);
@@ -134,29 +134,25 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
       strokes = [];
       bg = BG0;
     }
-    if (!quiet) needFit = true;
+    if (!quiet) {
+      needFit = true;
+      pics.forget();
+    }
     draw();
     if (needFit) fit();
   }
   const serialize = () => JSON.stringify({ v: 1, items, strokes, bg });
 
-  function add(n: Omit<Item, 'id'>) {
-    items.push({ id: id(), ...n });
+  async function addPics(got: Pic[], live: () => boolean) {
+    const made: Item[] = [];
+    for (const { file, box, rel } of got) {
+      const path = rel ?? (await saveImages([file]))[0];
+      if (path) made.push({ id: id(), type: 'image', ...box, path });
+    }
+    if (!made.length || !live()) return;
+    items.push(...made);
     draw();
     changed();
-  }
-  async function addImages(files: File[], at?: number[]) {
-    const paths = await saveImages(files);
-    let k = 0;
-    for (const path of paths) {
-      const im = new Image();
-      im.src = imgUrl(path);
-      await im.decode().catch(() => {});
-      const w = THUMB / cam.z, h = (im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w * 0.75);
-      const [px, py] = at || [cam.x + host.clientWidth / 2 / cam.z - w / 2, cam.y + host.clientHeight / 2 / cam.z - h / 2];
-      add({ type: 'image', x: px + k * 24 / cam.z, y: py + k * 24 / cam.z, w, h, path });
-      k++;
-    }
   }
   function remove(i: string) {
     items = items.filter((n) => n.id !== i);
@@ -184,14 +180,13 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
     }, () => moved);
   }
   function resize(e: PointerEvent, n: Item) {
-    const x0 = e.clientX, w0 = n.w, h0 = n.h;
+    const was = { x: n.x, y: n.y, w: n.w, h: n.h };
     go(e, (ev) => {
-      n.w = Math.max(MINW, w0 + (ev.clientX - x0) / cam.z);
-      n.h = n.w * h0 / w0;
+      Object.assign(n, resizeBox(was, 'se', (ev.clientX - e.clientX) / cam.z, (ev.clientY - e.clientY) / cam.z, MINW));
       place(n);
     }, (ok) => {
       if (ok) return changed();
-      Object.assign(n, { w: w0, h: h0 });
+      Object.assign(n, was);
       place(n);
     }, () => true);
   }
@@ -272,19 +267,7 @@ export function createPad(host: HTMLElement, { onChange, onShow }: { onChange?: 
   });
   host.addEventListener('keyup', (e) => e.code === 'Space' && canvas.setSpace(false));
   host.addEventListener('focusout', () => canvas.setSpace(false));
-  host.addEventListener('paste', (e) => {
-    const files = pastedImages(e);
-    if (!files.length) return;
-    e.preventDefault();
-    addImages(files).catch(showErr);
-  });
-  host.addEventListener('dragover', (e) => [...(e.dataTransfer?.types || [])].includes('Files') && e.preventDefault());
-  host.addEventListener('drop', (e) => {
-    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
-    if (!files.length) return;
-    e.preventDefault();
-    addImages(files, canvas.worldRaw(e)).catch(showErr);
-  });
+  host.addEventListener('paste', pics.paste);
 
   const onBar = (e: MouseEvent) => {
     const b = (e.target as Element).closest('button');

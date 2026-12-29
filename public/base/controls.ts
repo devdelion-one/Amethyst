@@ -644,7 +644,7 @@ export const ROW_IC: Record<string, () => string> = {
 };
 export const rowIcons = (m: Record<string, () => string>) => Object.assign(ROW_IC, m);
 const MENU_IC: Record<string, () => string> = {
-  bar: () => ICONS.dock, chrow: () => ICONS.toChat, quota: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'),
+  bar: () => ICONS.dock, chrow: () => ICONS.toChat, quota: () => ICONS.toChat, tbar: () => ICONS.tab, drafts: () => ICONS.strip, modes: () => ICONS.modes, strip: () => ICONS.strip, tiles: () => gem('link'), txbar: () => gem('file'), fmt: () => ICONS.fmtBar, pad: () => gem('sketch'), board: () => gem('board'),
   explorer: () => ICONS.explorer, scm: () => ICONS.git, setup: () => ICONS.setup, usage: () => ICONS.usage, settings: () => ICONS.settings, hgbar: () => ICONS.bug, wsx: () => ICONS.explorer,
   orch: () => modeGem('orch'), ochead: () => modeGem('orch'), head: () => ICONS.header, qagent: () => gem('ai'), size: () => ICONS.window, quote: () => ICONS.toChat, edfoot: () => gem('scratch'), wspage: () => ICONS.workspaces, launch: () => ICONS.workspaces, browser: () => gem('link'), archive: () => gem('archive'), edits: () => ICONS.editsList, artifacts: () => gem('file'),
 };

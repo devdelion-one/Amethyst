@@ -464,6 +464,10 @@ const board = createBoard($('#ed-board'), {
   },
   onPress: () => ($<HTMLDetailsElement>('#ed-web').open = false),
 });
+document.addEventListener('paste', (e: ClipboardEvent) => {
+  const on = e.target as Element, typing = !!on.closest?.('input, textarea, [contenteditable], .xterm') && !$('#editor').contains(on);
+  if (S.open?.board && !typing && !e.defaultPrevented && $('#ed-board').getClientRects().length) board.paste(e);
+});
 $('#ed-wide').addEventListener('click', () => {
   S.boardWide = !S.boardWide;
   page.layout();
